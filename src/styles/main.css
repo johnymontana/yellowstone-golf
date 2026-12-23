@@ -201,8 +201,10 @@ p .text-button { min-height: 0; padding: 10px 2px; margin: -10px 0; font: inheri
 .bar-shot strong { font-size: 0.9375rem; }
 .bar-shot span { opacity: 0.86; }
 .bar-club { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; border: solid #45403b; border-width: 0 1px; margin: 9px 0; }
-.bar-name { min-width: 0; display: grid; text-align: center; line-height: 1.25; }
+.bar-name { min-width: 0; display: grid; justify-content: center; text-align: center; line-height: 1.25; }
 .bar-name strong { font: 700 1.1875rem/1.15 var(--sign); white-space: nowrap; }
+/* "Pitching wedge" between two larger arrows. */
+.large .bar-name strong { font-size: 1.0625rem; }
 .bar-name span { font-size: 0.75rem; opacity: 0.86; }
 .hud[data-stage='swing'] .hud-foot, .hud[data-stage='swing'] .geyser { opacity: 0; }
 
@@ -553,10 +555,12 @@ p .text-button { min-height: 0; padding: 10px 2px; margin: -10px 0; font: inheri
   .hud-intro { padding-right: var(--gap); padding-bottom: calc(60px + var(--b)); }
 }
 
+@media (max-width: 380px) {
+  .bar-map { width: 60px; }
+}
 @media (max-width: 350px) {
   :root { --gap: 14px; }
   .wordmark { font-size: 2.125rem; }
-  .bar-map { width: 60px; }
   .bar-shot { width: 78px; }
 }
 
