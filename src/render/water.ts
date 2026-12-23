@@ -69,7 +69,8 @@ export const WATER_OUT = /* glsl */ `
   if (wetM > 0.0) {
     // A film of water over dark rock: it mirrors the sky faintly, and the sun in points.
     vec3 vd = normalize(vRay), r = reflect(vd, wnrm);
-    float f = (0.025 + 0.4 * graze(dot(-vd, wnrm))) * wetM;
+    // Knobs of the rock that turn away from the eye would flash as pale squares: they get no more than the rest.
+    float f = (0.025 + 0.4 * graze(max(dot(-vd, wnrm), 0.28))) * wetM;
     vec3 sky = textureLod(uSkyMap, skyUv(normalize(vec3(r.x, abs(r.y) + 0.05, r.z))), 4.5).rgb;
     outgoingLight += f * mix(sky, vec3(dot(sky, vec3(0.3, 0.5, 0.2))), 0.5) * bakedL.g
       + wetM * uSunColor * pow(max(dot(r, uSunDir), 0.0), 60.0) * 0.22 * mix(bakedL.r, 1.0, liveL) * cloudL;
