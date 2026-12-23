@@ -190,5 +190,40 @@
   "from": 230,
   "min": 1,
   "max": 6
- }
+ },
+ "current": {
+  "speed": 1.0,
+  "color": [
+   0.05,
+   0.056,
+   0.034
+  ],
+  "weed": 0.7
+ },
+ "geysers": [
+  {
+   "id": "riverside",
+   "name": "Riverside",
+   "at": [
+    84.6,
+    -54.6
+   ],
+   "height": 23,
+   "style": "cone",
+   "lean": {
+    "az": 245,
+    "deg": 21
+   }
+  }
+ ],
+ "pools": [
+  {
+   "at": [
+    -120.4,
+    -229.2
+   ],
+   "radius": 4.2,
+   "steam": 0.3
+  }
+ ]
 }
