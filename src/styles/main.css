@@ -1265,7 +1265,7 @@ p .text-button {
   gap: 0 18px;
 }
 .board.is-two {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .board h3 {
   display: flex;
@@ -1286,7 +1286,7 @@ p .text-button {
   margin: 0;
 }
 .is-tight button {
-  grid-template-columns: 26px 1fr;
+  grid-template-columns: 1.625rem minmax(0, 1fr);
   gap: 0;
   min-height: var(--touch);
   padding: 3px 0;
@@ -1300,9 +1300,6 @@ p .text-button {
 .is-tight strong {
   font-size: 0.9375rem;
   line-height: 1.2;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .is-tight .hole-text .hole-len {
   font-size: 0.75rem;
@@ -1720,7 +1717,7 @@ p .text-button {
 }
 .card tbody .num {
   display: inline-block;
-  width: 26px;
+  width: 1.625rem;
   font-size: 1.125rem;
 }
 .card tfoot tr {
@@ -1783,7 +1780,7 @@ p .text-button {
   font-size: 0.75rem;
 }
 .is-two .card tbody .num {
-  width: 22px;
+  width: 1.375rem;
   font-size: 0.875rem;
 }
 .is-two .card .card-name {
@@ -1843,7 +1840,7 @@ p .text-button {
     font-size: 0.78rem;
   }
   .is-two .card tbody .num {
-    width: 19px;
+    width: 1.2rem;
   }
   .sheet-holed:has(.is-two) .actions {
     gap: 8px;
