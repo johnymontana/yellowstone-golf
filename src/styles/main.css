@@ -1670,8 +1670,9 @@ p .text-button {
 /* The card */
 .cards.is-two {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 18px;
+  /* Two beside each other, or with large text on a narrow phone one below the other: a name is not cut. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(9.2rem, 50% - 18px)), 1fr));
+  gap: 9px 18px;
   align-items: start;
 }
 .card {
@@ -1684,7 +1685,6 @@ p .text-button {
   display: flex;
   align-items: baseline;
   gap: 14px;
-  padding: 9px 0 0;
   font: 700 1.25rem/1.2 var(--sign);
   grid-column: 1 / -1;
 }
@@ -1778,6 +1778,9 @@ p .text-button {
 .is-two .card thead th {
   height: auto;
   font-size: 0.75rem;
+}
+.is-two .card thead th:nth-child(3) {
+  padding-left: 4px;
 }
 .is-two .card tbody .num {
   width: 1.375rem;
