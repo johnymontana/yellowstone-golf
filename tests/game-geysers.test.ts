@@ -145,3 +145,28 @@ it('waits for the end of what is running, not for the start of something else', 
   }
   expect(seen).toBeGreaterThan(50);
 });
+
+it('keeps an eruption planned for the green until the ball is there, but not for ever', () => {
+  const def: GeyserDef = { ...g('old-faithful', 45), due: 'green' };
+  for (let seed = 0; seed < 30; seed++) {
+    const c = new GeyserClock([def], seed, 1000);
+    const first = c.next(1000)!.at;
+    expect(first - 1000).toBeGreaterThanOrEqual(8 * 60);
+    expect(first - 1000).toBeLessThanOrEqual(11 * 60);
+    // A par player reaches this green some five minutes after the tee.
+    c.arrive(1300);
+    expect(c.next(1300)!.at).toBe(1310);
+    expect(c.preplay('old-faithful', 1305)).toBe(true);
+    // It stands while the putts are played.
+    expect(c.power('old-faithful', 1370)).toBeGreaterThan(0.6);
+    expect(c.next(1320)!.at - 1310).toBeGreaterThanOrEqual(240);
+    const end = c.next(1320)!.at;
+    c.arrive(1330);
+    expect(c.next(1331)!.at).toBe(end);
+  }
+  const late = new GeyserClock([def], 4, 0);
+  const went = late.next(0)!.at;
+  expect(late.power('old-faithful', went + 30)).toBeGreaterThan(0.6);
+  late.arrive(went + 40);
+  expect(late.next(went + 41)!.kind).toBe('end');
+});

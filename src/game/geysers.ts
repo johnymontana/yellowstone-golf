@@ -160,11 +160,17 @@ export class GeyserClock {
       const r = rng(seed ^ hash(def.id));
       const often = habit.every <= HOUR;
       const planned = habit.window !== null || often;
-      const lead = planned
-        ? Math.min(habit.every, 28 * MIN) * (0.12 + 0.88 * r())
-        : r() < (habit.every < SELDOM ? 0.35 : 0)
-          ? (6 + 30 * r()) * MIN
-          : habit.every * r();
+      // Even a slow player is near the green by then: arrive() lets it go sooner.
+      const lead =
+        def.due === 'green'
+          ? (8 + 3 * r()) * MIN
+          : def.due === 'tee'
+            ? (1 + 2 * r()) * MIN
+            : planned
+              ? Math.min(habit.every, 28 * MIN) * (0.12 + 0.88 * r())
+              : r() < (habit.every < SELDOM ? 0.35 : 0)
+                ? (6 + 30 * r()) * MIN
+                : habit.every * r();
       const v: Vent = { def, habit, r, list: [], state: 'quiet' };
       v.list.push(this.one(v, now + lead));
       this.vents.push(v);
@@ -173,6 +179,18 @@ export class GeyserClock {
     for (const v of this.vents) {
       const first = v.habit.after && this.find(v.habit.after.id);
       if (first) first.list = [{ start: v.list[0]!.start - v.habit.after!.lead, end: v.list[0]!.start + 60 }];
+    }
+  }
+
+  /**
+   * The ball has come to the green. A vent that is planned for this moment (`due` in the design file) goes a few
+   * seconds from now, and stands while the player putts; one that has begun already is left alone.
+   */
+  arrive(t: number): void {
+    for (const v of this.vents) {
+      const e = v.list[0]!;
+      if (v.def.due !== 'green' || v.list.length > 1 || e.start < t + 10) continue;
+      v.list[0] = { start: t + 10, end: t + 10 + Math.max(e.end - e.start, 0.8 * v.habit.lasts[1]) };
     }
   }
 

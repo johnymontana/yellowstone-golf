@@ -55,14 +55,17 @@ export function places(hole: Hole): Record<Place, Spots> {
     }
   }
 
-  for (const f of json.falls ?? [])
-    put(
-      'falls',
-      f.bottom[0],
-      f.bottom[1],
-      (f.top[2] - f.bottom[2]) * f.width * 0.5,
-      f.bottom[2] + 0.2 * (f.top[2] - f.bottom[2]),
-    );
+  for (const f of json.falls ?? []) {
+    const drop = f.top[2] - f.bottom[2];
+    const [x, z, y] = [f.bottom[0], f.bottom[1], f.bottom[2] + 0.2 * drop];
+    // As loud as there is water and as far as it falls. Water that runs down rock hisses more than it roars.
+    const power = drop * f.width * 0.5;
+    if (!f.style) put('falls', x, z, power, y);
+    else {
+      put('falls', x, z, power * 0.25, y);
+      put('stream', x, z, power * 0.5, y);
+    }
+  }
 
   // Open water away from any stream, where it meets land, is a lake shore.
   const L = 16;

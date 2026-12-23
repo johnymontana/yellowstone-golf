@@ -47,7 +47,7 @@ Every file under `public/`, where it comes from, which tool writes it and on wha
 
 | Files | What | Written by | Sources and terms |
 |---|---|---|---|
-| `audio/*.mp3` | Water, wind, animals and birds | `tools/audio/build.py` | Yellowstone Sound Library, National Park Service, public domain; each recording and its author is in the Credits. Strokes, bounces and the drop in the cup are computed in `src/audio/synth.ts` |
+| `audio/*.mp3` | Water, wind, animals and birds | `tools/audio/build.py` | Yellowstone Sound Library, National Park Service, public domain; each recording and its author is in the Credits. Strokes, bounces, the drop in the cup and the small waves of the lake are computed in `src/audio/synth.ts` |
 | `fonts/*.woff2`, `fonts/fonts.css`, `fonts/*-OFL.txt` | National Park, Noto Sans, Source Serif 4, cut down to Latin letters | `tools/maps/fonts.py` | SIL Open Font License 1.1; the texts lie beside the fonts |
 | `licenses.txt` | Licence texts and terms of the open data | By hand | |
 

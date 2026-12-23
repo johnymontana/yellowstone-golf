@@ -601,6 +601,8 @@ export class Game {
       const tee = j.tees[S.teeFor(card, r.setup.tee)] ?? Object.values(j.tees)[0]!;
       this.round = S.teeUp(r, [tee.at[0], this.hole!.ground.height(...tee.at), tee.at[1]]);
     }
+    const at = this.round!.ball;
+    if (this.hole!.surfaceAt(at[0], at[2]) === Surface.green) this.geysers.arrive(r.clock);
     this.cast.place(this.round!.ball);
     this.world.focus.set(...this.round!.ball);
     this.save();
@@ -1582,6 +1584,7 @@ export class Game {
       flat(r.start, r.end),
     );
     this.record(r, stroke, before.clock);
+    if (r.endSurface === Surface.green) this.geysers?.arrive(this.round.clock);
     if (ruling?.herd) this.herdMovesOff(ruling.herd, r.end);
     this.walked = false;
     this.save();

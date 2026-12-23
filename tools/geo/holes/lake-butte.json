@@ -191,5 +191,6 @@
   "min": 2,
   "max": 7
  },
- "thermal": "none"
+ "thermal": "none",
+ "surf": true
 }

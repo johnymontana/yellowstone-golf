@@ -59,6 +59,7 @@ const KIND: Record<Synth, [gain: number, half: number]> = {
   holed: [0.75, 18],
   herd: [0.6, 25],
   hooves: [0.55, 30],
+  wash: [0.42, 24],
   geyser: [0.9, 90],
   building: [0.8, 40],
   'ui-tick': [0.22, 1],
@@ -209,6 +210,7 @@ export function createSound(
   let voices: { s: Singer; due: number }[] = [];
   let birds = 0;
   let quiet = 0;
+  let nextWave = 0;
   const layers = new Map<string, Voicing>();
   const vents = new Map<string, Vent>();
   const ear: V3 = [0, 0, 0];
@@ -320,6 +322,7 @@ export function createSound(
       'geyser',
       'scald',
       'hooves',
+      ...(hole?.json.surf ? (['wash'] as const) : []),
     ];
     for (let v = 0; v < VARIANTS; v++) {
       for (const k of often) {
@@ -525,6 +528,33 @@ export function createSound(
     }
   }
 
+  /** Waves come in one by one along the nearest stretch of shore, now here, now there. */
+  function waves(dt: number): void {
+    if (!hole?.json.surf || !spots?.lake.length || (nextWave -= dt) > 0) return;
+    nextWave = 1.1 + 2.4 * random();
+    const s = spots.lake;
+    let best = -1;
+    let least = 160;
+    for (let i = 0; i < s.length; i += 4) {
+      const d = Math.hypot(s[i]! - ear[0], s[i + 2]! - ear[2]) * (0.75 + 0.7 * random());
+      if (d < least) [least, best] = [d, i];
+    }
+    const b = best < 0 ? null : sample('wash');
+    if (!b) return;
+    const [gain, half] = KIND.wash;
+    const w = shared.uWind.value;
+    shoot(
+      b,
+      [s[best]!, s[best + 1]!, s[best + 2]!],
+      gain * Math.min(1.4, 0.55 + 0.1 * Math.hypot(w.x, w.z)) * (0.6 + 0.6 * random()),
+      half,
+      {
+        rate: 0.82 + random() * 0.3,
+        bus: ambience,
+      },
+    );
+  }
+
   function clear(): void {
     for (const v of layers.values()) v.stop();
     layers.clear();
@@ -555,6 +585,8 @@ export function createSound(
       birds = h ? chorus(h) : 0;
       // The first calls come soon, in no fixed order.
       voices = h ? singers(h).map((s) => ({ s, due: 4 + random() * Math.min(60, s.every) })) : [];
+      // The waves of a lake are made for the hole that has one.
+      if (h?.json.surf) ready = null;
       quiet = 3;
       heardFrom = false;
       // Recordings that this hole has no use for give their memory back.
@@ -656,7 +688,10 @@ export function createSound(
       // The place changes slowly: walk its thousands of points every other look.
       if (turn++ % 2 === 0) ambient();
       erupting();
-      if (hole && heardFrom) animals(step);
+      if (hole && heardFrom) {
+        animals(step);
+        waves(step);
+      }
     },
 
     mute(on) {
