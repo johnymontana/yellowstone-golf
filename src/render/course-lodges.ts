@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { Hole } from '../course/hole.ts';
 import type { HoleJson, XZ } from '../course/types.ts';
-import { Builder, rand, type P3 } from './course-parts.ts';
+import { Builder, rand, stripV, type P3 } from './course-parts.ts';
 import { HOUSES, type Roof } from './course-roofs.ts';
 
 /** Rectangle in the footprint's own axes: u along `angle`, v to its right. */
@@ -129,6 +129,14 @@ export interface LodgeKit {
   log: THREE.BufferGeometry;
 }
 
+/** The unit log for houses that nobody comes near: five sides and no end grain. A village has a thousand of them. */
+export function plainLog(): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(0.95, 1, 1, 5, 1, true).translate(0, 0.5, 0);
+  const uv = g.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), stripV(6, uv.getX(i)));
+  return g;
+}
+
 type Style = 'log' | 'stone';
 const STONE = /albright|executive|chapel|headquarters|museum|heritage|fort/i;
 
@@ -158,8 +166,14 @@ function fit(r: Roof, ax: XZ, poly: XZ[]): Roof {
   return { ...r, u0: r.u0 + u, u1: r.u1 + u, v0: r.v0 + v, v1: r.v1 + v };
 }
 
-/** Build one house into the kit's meshes. */
-export function lodge(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number], seed: number): void {
+/** Build one house into the kit's meshes. `near`: a player can come close enough to see how its timber ends. */
+export function lodge(
+  k: LodgeKit,
+  hole: Hole,
+  b: HoleJson['buildings'][number],
+  seed: number,
+  near: boolean,
+): void {
   const p = plan(b.poly);
   if (!p.blocks.length || p.area < 4) return;
   const known = HOUSES.find((h) => h.name.test(b.name ?? ''));
@@ -318,9 +332,21 @@ export function lodge(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number],
             [y0 - 0.1, 0.1],
           ] as const) {
             if (door && y < y0) continue;
-            const a = q(c - ww - 0.12, y + hh, 0.02);
-            const e = q(c + ww + 0.12, y + hh, 0.02);
-            k.wood.beam(a, e, 0.17, hh, 6, 0.5, rand(i, f + seed));
+            if (near) {
+              const a = q(c - ww - 0.12, y + hh, 0.02);
+              const e = q(c + ww + 0.12, y + hh, 0.02);
+              k.wood.beam(a, e, 0.17, hh, 6, 0.5, rand(i, f + seed));
+            } else {
+              // From far away only its face counts.
+              const [l, r, v0, v1] = [c - ww - 0.12, c + ww + 0.12, stripV(6, 1), stripV(6, 0)];
+              const grain: [number, number][] = [
+                [0.7, v0],
+                [0, v0],
+                [0, v1],
+                [0.7, v1],
+              ];
+              quad(k.wood, q(r, y, 0.1), q(l, y, 0.1), q(l, y + hh, 0.1), q(r, y + hh, 0.1), grain, 0.4);
+            }
           }
         }
       }

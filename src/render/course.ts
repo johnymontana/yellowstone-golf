@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { deckAt } from '../course/decks.ts';
 import type { Hole } from '../course/hole.ts';
+import { stations } from '../course/spans.ts';
 import { along } from '../course/hole.ts';
 import { Surface } from '../course/surfaces.ts';
 import type { TeeId, XZ } from '../course/types.ts';
 import { holeLength, type Units } from '../game/units.ts';
-import { lodge, type LodgeKit } from './course-lodges.ts';
+import { lodge, plainLog, type LodgeKit } from './course-lodges.ts';
 import { tower } from './course-tower.ts';
 import { Builder, material, part, rand, untile, type P3 } from './course-parts.ts';
 import { benches } from './course-benches.ts';
@@ -834,9 +835,12 @@ export async function create(w: World): Promise<CourseActor> {
       wood: new Builder(o),
       log: part(kit, 'log'),
     };
+    const far: LodgeKit = { ...k, log: own(plainLog()) };
+    const play = Object.values(j.tees).flatMap((t) => stations([t.at, ...j.path], 15));
     j.buildings.forEach((b, i) => {
+      const near = play.some((s) => b.poly.some((p) => Math.hypot(p[0] - s.x, p[1] - s.z) < 90));
       if (/lookout/i.test(b.name ?? '')) tower(k, hole, b);
-      else if (i !== inn) lodge(k, hole, b, i + j.number * 40);
+      else if (i !== inn) lodge(near ? k : far, hole, b, i + j.number * 40, near);
       skirt(shades, hole, b.poly, b.height ?? 7);
     });
     const mats: Record<string, THREE.Material> = { wood: painted };
