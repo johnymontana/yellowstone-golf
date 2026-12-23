@@ -63,11 +63,9 @@ const SOFT_VERTEX = /* glsl */ `
   float wide = mix(0.3, 0.34 * (1.0 - 0.85 * ty / aC.z), aFlora.w);
   vKeep = wide / max(0.0093 * ty / max(uSunDir.y, 0.08), wide);
 `;
-const SOFT_HEAD = /* glsl */ `
-varying float vKeep;
-float half2(vec2 a) { a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
-`;
-const SOFT_CUT = 'if (half2(gl_FragCoord.xy * 0.5) * 0.25 + half2(gl_FragCoord.xy) >= vKeep) discard;';
+// Quarters of a square of two by two: any coarser pattern comes through the filter as a weave.
+const SOFT_CUT =
+  'vec2 cell = floor(gl_FragCoord.xy); if (fract(cell.x * 0.5 + cell.y * cell.y * 0.75) + 0.125 >= vKeep) discard;';
 
 const MESH_LIGHT = /* glsl */ `
   float t = ty / aC.z;
@@ -275,7 +273,7 @@ export class Stand {
         uniforms: { ...shared, ...uniforms },
         vertexHead: `${MESH_HEAD}${TREE_TINT}uniform vec3 uSunDir; varying float vKeep;`,
         vertex: MESH_VERTEX + SOFT_VERTEX,
-        cutHead: `varying vec2 vUvT; uniform sampler2D uBranch;${SOFT_HEAD}`,
+        cutHead: 'varying vec2 vUvT; uniform sampler2D uBranch; varying float vKeep;',
         cut: `if (texture2D(uBranch, vUvT).a < 0.36) discard;\n${SOFT_CUT}`,
       }),
     );
