@@ -577,7 +577,7 @@ export class Park implements GraphApi {
     for (const id of lineZones) {
       const z = this.atlas.zone(id);
       const h = z && this.herds.find((q) => dist(z.x, z.z, q.at[0], q.at[1]) < q.radius + q.keep);
-      if (h) return { text: `${cap(h.name)} are standing there`, ref: { label: 'Herd', id: h.id } };
+      if (h) return { text: `${cap(h.name)} are ${dist(z.x, z.z, h.at[0], h.at[1]) < h.radius ? 'standing there' : 'too close to it'}`, ref: { label: 'Herd', id: h.id } };
     }
     return null;
   }
@@ -962,7 +962,7 @@ export class Park implements GraphApi {
         const f = this.atlas.features.get(id);
         const rest = await this.behind(id, new Set());
         if (!rest.length) return this.found(ref.id);
-        if (!f) return this.join([{ text: this.ventName(id), ref, rel: null }], rest);
+        if (!f) return this.join([{ text: `${this.ventName(id)} erupts`, ref, rel: null }], rest);
         const text = f.geyser ? `${f.name}. ${f.geyser.note}`.replace(/\.$/, '') : f.name;
         return this.join([{ text, ref, rel: null, ...(f.geyser && { source: { title: f.source[0], url: f.source[1] } }) }], rest);
       }
@@ -993,7 +993,9 @@ export class Park implements GraphApi {
   /** What stands behind an eruption: the neighbours a vent is joined to, then what the park says about it. */
   private async behind(id: string, skip: Set<string>): Promise<Behind[]> {
     const own = (await this.rows<{ reason: string }>('whyGeyser', { id }))[0]?.reason ?? this.atlas.content.holes.flatMap((h) => h.vents).find((v) => v[0] === id)?.[2];
-    return [...(await this.plumbing(id, skip)), ...(own ? await this.reasons(own) : [])];
+    const near = await this.plumbing(id, skip);
+    // What the neighbours do and what the vent does by itself are two things, not one behind the other.
+    return [...near, ...(own ? await this.reasons(own) : []).map((r, i) => (near.length && !i ? { ...r, how: 'and' } : r))];
   }
 
   private async reasons(id: string): Promise<Behind[]> {
@@ -1009,7 +1011,7 @@ export class Park implements GraphApi {
       .map((r) => {
         const k = this.atlas.content.kinds[r.type]!;
         const title = this.atlas.content.links.find((l) => l.url === r.url)?.title;
-        return { how: r.out ? k.rel : k.back, step: { text: `${r.name}. ${r.text}`.replace(/\.$/, ''), ref: { label: 'Feature', id: r.id }, rel: null, ...(r.url && title && { source: { title, url: r.url } }) } };
+        return { how: r.out ? k.rel : k.back, step: { text: (r.text.startsWith(r.name) ? r.text : `${r.name}. ${r.text}`).replace(/\.$/, ''), ref: { label: 'Feature', id: r.id }, rel: null, ...(r.url && title && { source: { title, url: r.url } }) } };
       });
   }
 

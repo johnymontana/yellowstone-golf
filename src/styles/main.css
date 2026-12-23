@@ -358,7 +358,7 @@ p .text-button { min-height: 0; padding: 10px 2px; margin: -10px 0; font: inheri
 /* Journal */
 .entry-list section { padding-top: 16px; }
 .entry-list h3 { font-size: 0.8125rem; color: var(--soft); padding-bottom: 4px; border-bottom: 1px solid var(--ink); }
-.entry-list button { display: block; width: 100%; min-height: var(--touch); padding: 9px 0; border-bottom: 1px solid var(--rule); }
+.entry-list section button { display: block; width: 100%; min-height: var(--touch); padding: 9px 0; border-bottom: 1px solid var(--rule); }
 .entry-list button[aria-current='true'] { font-weight: 700; }
 .entry-name { font-weight: 600; }
 .entry-name.is-wild, .entry-name.is-hot { font-style: italic; }

@@ -67,12 +67,13 @@ export function openJournal(screens: Screens, game: Game, lens: (r: Ref) => void
       const all = new Map(entries.map((e) => [e.id, e]));
       const found = entries.filter((e) => e.state === 'found');
       const clues = entries.filter((e) => e.state === 'clue');
-      if (!entries.length) {
-        const state = journalState(game, failed);
-        const again = state === 'failed' ? () => game.retryGraph() : state === 'unread' ? () => void fill() : null;
+      const state = journalState(game, failed);
+      // Another tab has the journal: what this one holds is not the player's.
+      if (!entries.length || state === 'elsewhere') {
+        const act = state === 'failed' ? button('Try again', () => game.retryGraph(), 'button') : state === 'unread' ? button('Try again', () => void fill(), 'button') : state === 'elsewhere' ? button('Play here', () => void game.bringHere(), 'button') : null;
         list.replaceChildren(
           h('p', { class: 'reading', role: 'status' }, NOTHING[state]),
-          again ? button('Try again', again, 'button') : state === 'elsewhere' ? button('Play here', () => void game.bringHere(), 'button') : '',
+          act ? h('div', { class: 'actions' }, act) : '',
         );
         root.classList.add('is-empty');
         root.classList.remove('is-reading');

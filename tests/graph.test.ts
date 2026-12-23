@@ -646,6 +646,7 @@ describe('lines of play', () => {
     const park = parkOf(content, wasm);
     await park.boot();
     await park.startRound(setup(1));
+    let near = 0;
     for (const herd of content.herds) {
       const hole = herd.home.split('/')[0]!;
       const { herds } = await park.arrive(hole, 0);
@@ -656,6 +657,14 @@ describe('lines of play', () => {
       const now = await park.lines(hole, at, { herds: [there] });
       const shut = now.find((l) => !l.open)!;
       expect(shut.closedBy).toMatchObject({ text: expect.stringMatching(/ are standing there$/) as string, ref: { label: 'Herd', id: herd.id } });
+      // Beside the place the ball goes to, but nearer than one may come: then it is not said to be there.
+      const [x, z] = smart.points[1]!;
+      const beside: [number, number] = [x + there.radius + 5, z];
+      for (const l of (await park.lines(hole, at, { herds: [{ ...there, at: beside }] })).filter((q) => !q.open)) {
+        const d = l.points.slice(1).map((q) => Math.hypot(q[0] - beside[0], q[1] - beside[1])).find((q) => q < there.radius + there.keep)!;
+        expect(l.closedBy!.text).toMatch(d < there.radius ? / are standing there$/ : / are too close to it$/);
+        if (d >= there.radius) near++;
+      }
       for (const l of now) if (l.open) expect(Math.hypot(l.points[1]![0] - there.at[0], l.points[1]![1] - there.at[1])).toBeGreaterThan(there.radius + there.keep);
       // On any of the places where herds really stand there is still a way.
       for (const g of atlas.holes.get(hole)!.grounds) {
@@ -663,6 +672,7 @@ describe('lines of play', () => {
         expect(open.some((l) => l.open && l.kind === 'smart')).toBe(true);
       }
     }
+    expect(near).toBeGreaterThan(0);
     fine(park);
   });
 });
