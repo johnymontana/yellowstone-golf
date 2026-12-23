@@ -6,7 +6,7 @@ import { Chunks, STRIDE } from '../src/render/flora.ts';
 import { pickModel } from '../src/render/forest.ts';
 import { Ground, Photo, type Growth } from '../src/render/grass-ground.ts';
 import { CHUNK, KINDS, Scatter } from '../src/render/grass-items.ts';
-import { TURF } from '../src/render/terrain.ts';
+import { TURF, season } from '../src/render/terrain.ts';
 import { diskFetcher, holeIds } from './helpers.ts';
 
 /** A plain olive photo: colours are not under test here. */
@@ -47,6 +47,17 @@ it('paints turf in the olive of high country, not in emerald', () => {
     expect(r).toBeGreaterThan(b);
     expect(1 - b / g).toBeLessThan(0.65);
   }
+});
+
+it('has greener turf in June than in September', () => {
+  const june = season('06-20');
+  const autumn = season('09-24');
+  expect(autumn.tint).toEqual([1, 1, 1]);
+  expect(autumn.thirst).toBe(1);
+  expect(june.tint[0]).toBeLessThan(0.9);
+  expect(june.thirst).toBeLessThan(0.5);
+  const seen = ['06-20', '07-20', '08-15', '09-05', '10-08'].map((d) => season(d).thirst);
+  expect(seen).toEqual([...seen].sort((a, b) => a - b));
 });
 
 it('gives no more colour to meadows that are green in the photo', () => {

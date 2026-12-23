@@ -318,7 +318,7 @@ const HOLE_COLOR = /* glsl */ `
   // Mowing stripes: blades lean away from or toward the viewer.
   vec2 view2 = normalize(ray0.xz + 1e-4);
   vec2 md = uMow.xy, mx = vec2(-md.y, md.x);
-  // The man on the mower does not steer to the inch.
+  // Nobody steers a mower to the inch.
   float s1 = smoothstep(-0.12, 0.12, sin((dot(vXZ, mx) + (place - 0.5) * 0.4) * 3.14159 / uMow.z));
   float lean = dot(view2, md) * (s1 * 2.0 - 1.0);
   float flatV = smoothstep(0.9, 0.25, abs(normalize(ray0).y));
@@ -333,12 +333,12 @@ const HOLE_COLOR = /* glsl */ `
   fairC *= 1.0 + lean * flatV * vec3(0.18, 0.16, 0.20);
   greenC *= 1.0 + gLean * flatV * vec3(0.11, 0.10, 0.12);
 
-  // Two strongest natural materials, blended by height.
   // Sinter takes no turf: round the mown shapes lie a metre or so of carried soil and dry bunches, thinning outward.
   float inside = max(sd.r + 3.0, max(sd.g + 1.2, sd.a));
   float fray = hand * 0.6 + place * 0.4 - 0.5;
   float vivid = max(photo.r, max(photo.g, photo.b)) - min(photo.r, min(photo.g, photo.b));
   float soil = crust * (1.0 - sandM) * smoothstep(-1.5, 0.0, inside + fray * 1.4) * (1.0 - smoothstep(0.2, 0.35, vivid)); // not over coloured mats
+  // Two strongest natural materials, blended by height.
   float dryW = max(0.0, 1.0 - cov.r - cov.g - cov.b - cov.a);
   float w[5]; w[0] = cov.g; w[1] = dryW; w[2] = cov.r; w[3] = cov.b; w[4] = cov.a;
   int a = 0; int b = 1; float wa = -1.0; float wb = -1.0;
@@ -373,30 +373,30 @@ const HOLE_COLOR = /* glsl */ `
     }
     near = 1.0;
   } else {
-  float scaleA = 2.6;
-  dx /= scaleA; dy /= scaleA;
-  // Patches of the same sheet, each shifted by its own amount and joined where they match best: no tiles in sight.
-  float patchN = place * 7.0;
-  float patchI = floor(patchN), patchF = patchN - patchI;
-  vec2 offA = sin(vec2(3.0, 7.0) * patchI) * 5.3, offB = sin(vec2(3.0, 7.0) * (patchI + 1.0)) * 5.3;
-  vec2 tu = vXZ / scaleA + offA, tv = vXZ / scaleA + offB;
-  bool two = near > 0.04 && patchF > 0.3 && patchF < 0.7;
-  if (patchF >= 0.7) tu = tv;
-  da = textureGrad(uDetail, vec3(tu, la), dx, dy);
-  na = textureGrad(uDetailN, vec3(tu, la), dx, dy);
-  if (two) {
-    vec4 d2 = textureGrad(uDetail, vec3(tv, la), dx, dy);
-    float k = smoothstep(0.3, 0.7, patchF + 0.6 * (d2.a - da.a) * (0.2 - abs(patchF - 0.5)) * 5.0);
-    da = mix(da, d2, k);
-    na = mix(na, textureGrad(uDetailN, vec3(tv, la), dx, dy), k);
-  }
-  if (la != lb) {
-    vec4 db = textureGrad(uDetail, vec3(tu, lb), dx, dy);
-    float k = wb / max(wa + wb, 1e-3);
-    bl = smoothstep(-0.12, 0.12, (k - 0.5) * 1.4 + (db.a - da.a) * 0.5);
-    da = mix(da, db, bl);
-    na = mix(na, textureGrad(uDetailN, vec3(tu, lb), dx, dy), bl);
-  }
+    float scaleA = 2.6;
+    dx /= scaleA; dy /= scaleA;
+    // Patches of the same sheet, each shifted by its own amount and joined where they match best: no tiles in sight.
+    float patchN = place * 7.0;
+    float patchI = floor(patchN), patchF = patchN - patchI;
+    vec2 offA = sin(vec2(3.0, 7.0) * patchI) * 5.3, offB = sin(vec2(3.0, 7.0) * (patchI + 1.0)) * 5.3;
+    vec2 tu = vXZ / scaleA + offA, tv = vXZ / scaleA + offB;
+    bool two = near > 0.04 && patchF > 0.3 && patchF < 0.7;
+    if (patchF >= 0.7) tu = tv;
+    da = textureGrad(uDetail, vec3(tu, la), dx, dy);
+    na = textureGrad(uDetailN, vec3(tu, la), dx, dy);
+    if (two) {
+      vec4 d2 = textureGrad(uDetail, vec3(tv, la), dx, dy);
+      float k = smoothstep(0.3, 0.7, patchF + 0.6 * (d2.a - da.a) * (0.2 - abs(patchF - 0.5)) * 5.0);
+      da = mix(da, d2, k);
+      na = mix(na, textureGrad(uDetailN, vec3(tv, la), dx, dy), k);
+    }
+    if (la != lb) {
+      vec4 db = textureGrad(uDetail, vec3(tu, lb), dx, dy);
+      float k = wb / max(wa + wb, 1e-3);
+      bl = smoothstep(-0.12, 0.12, (k - 0.5) * 1.4 + (db.a - da.a) * 0.5);
+      da = mix(da, db, bl);
+      na = mix(na, textureGrad(uDetailN, vec3(tu, lb), dx, dy), bl);
+    }
   }
   // Steep faces: the same rock seen from the side, so that it does not smear down the slope.
   vec3 cliffN = vec3(0.0);
