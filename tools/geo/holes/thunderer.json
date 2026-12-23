@@ -4,7 +4,7 @@
  "name": "The Thunderer",
  "place": "Soda Butte Creek",
  "par": 5,
- "blurb": "The west wall of The Thunderer stands more than three thousand feet over every shot. A dry flood channel crosses the way home: carry it with the second for a short pitch, or stay on the near bank and play a full iron over sand to a green out in the open under the wall.",
+ "blurb": "The Thunderer stands more than three thousand feet over every shot. A dry flood channel crosses the way home: carry it with the second for a short pitch, or stay on the near bank and play a full iron over sand to a green out in the open under the wall.",
  "tees": {
   "gold": { "at": [-126, -192], "yaw": 113, "w": 8, "l": 10, "lift": 0.9, "blend": 7 },
   "blue": { "at": [-100, -178], "yaw": 112, "w": 8, "l": 10, "lift": 0.8, "blend": 7 },
