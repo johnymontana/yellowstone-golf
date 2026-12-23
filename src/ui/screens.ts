@@ -99,7 +99,7 @@ export class Screens {
   }
 
   private changed(): void {
-    this.onChange(this.stack.length > 0, this.stack.some((s) => s.options.full || s.root.clientWidth >= innerWidth - 2));
+    this.onChange(this.stack.length > 0, this.stack.some((s) => s.options.full || (s.root.clientWidth >= innerWidth - 2 && s.root.clientHeight >= innerHeight - 2)));
   }
 
   private trap(e: KeyboardEvent, root: HTMLElement): void {
