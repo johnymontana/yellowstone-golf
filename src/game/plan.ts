@@ -659,7 +659,8 @@ export class Planner {
     this.plan.aimDeg = (this.plan.aimDeg + deg + 360) % 360;
     this.stale = true;
     if (this.onGreen) return;
-    const d = clamp(to(this.ball, this.target) + metres, 3, 340);
+    // From the brow of a mountain a driver goes farther than 340 m.
+    const d = clamp(to(this.ball, this.target) + metres, 3, Math.max(340, this.reach));
     const a = along(this.plan.aimDeg);
     this.target = [this.ball[0] + a[0] * d, this.ball[2] + a[1] * d];
     // Turning hardly changes the power; it is worked out when the hand rests.
