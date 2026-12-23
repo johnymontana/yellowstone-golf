@@ -54,7 +54,7 @@ describe('the best score', () => {
 });
 
 describe('Expeditions of the last days', () => {
-  const log = { '2026-03-01': '12, level par', '2026-02-28': '13, 1 over par, blue tees, Standard', '2026-02-27': '14, 2 over par', '2026-02-24': '11, 1 under par' };
+  const log = { '2026-03-01': '12, level par', '2026-02-28': '13, 1 over par, blue tees, standard', '2026-02-27': '14, 2 over par', '2026-02-24': '11, 1 under par' };
   it('are listed by the calendar, today first', () => {
     const w = lastWeek('2026-03-02', log);
     expect(w.map((d) => d.day)).toEqual(['2026-03-02', '2026-03-01', '2026-02-28', '2026-02-27', '2026-02-26', '2026-02-25', '2026-02-24']);

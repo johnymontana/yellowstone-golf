@@ -233,7 +233,7 @@ export class App {
       const all = readJson<Record<string, string>>('expeditions', {});
       const day = dayOf(new Date());
       const t = totals(round.scores);
-      all[day] ??= `${t.strokes}, ${toParWords(t.toPar)}`;
+      all[day] ??= `${t.strokes}, ${toParWords(t.toPar)}, ${setup.tee} tees, ${setup.difficulty}`;
       write('expeditions', JSON.stringify(Object.fromEntries(Object.entries(all).slice(-40))));
     }
     openRecap(this.screens, this.game, round, recap, quest, {
