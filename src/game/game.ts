@@ -17,9 +17,11 @@ import { CameraRig } from './camera.ts';
 import { Cast } from './cast.ts';
 import { loadCards } from './course.ts';
 import { GeyserClock, notice, splashRadius } from './geysers.ts';
-import { Governor } from './governor.ts';
+import { countLoss, liftCeiling, lower, told, tooMuch, under, untold } from './ceiling.ts';
+import { Governor, idleFrame } from './governor.ts';
 import { noGraph } from './graph-null.ts';
 import { graphModule, report } from './modules.ts';
+import { watchPicture } from './picture.ts';
 import { Planner, SHOT_LABEL } from './plan.ts';
 import { clamp, hash, rng, smooth } from './random.ts';
 import { herdGap, rule } from './rules.ts';
@@ -92,7 +94,9 @@ export class Game {
   private hudT = 0;
   private raf = 0;
   private lastFrame = 0;
-  private skipDraw = false;
+  private drew = false;
+  /** Milliseconds the page itself needed for the last picture. */
+  private work = 0;
   private lastTouch = 0;
   private token = 0;
   private roundStarted = false;
@@ -132,16 +136,17 @@ export class Game {
     this.world = await World.create(this.canvas, this.tier());
     this.governor.onScale = (s) => this.world.setScale(s);
     this.governor.onSlow = () => {
-      const lower: Record<Tier, Tier | null> = { high: 'medium', medium: 'low', low: null };
-      const t = lower[this.world.quality.tier];
+      const t = lower(this.world.quality.tier);
       if (t) this.emit({ type: 'slow', tier: t });
     };
+    watchPicture(this.canvas, document, { lost: () => this.lostPicture(), offer: () => this.emit({ type: 'fail', message: 'The picture was lost and did not come back. Your place is saved.' }), reload: () => location.reload() });
     const saved = this.saved();
     const day = hash(S.dayOf(new Date()));
     // A new player first sees the most famous water in the park; later the title travels.
     const famous = read('explored') === null ? this.cards.find((c) => c.id === 'midway') : undefined;
     const first = saved?.setup.holes[saved.index] ?? famous?.id ?? this.cards[day % this.cards.length]!.id;
     await this.loadHole(first);
+    if (this.gone) return;
     this.showTitle();
     void this.ears.load(this.settings.volume);
   }
@@ -149,12 +154,33 @@ export class Game {
   private tier(): Tier {
     const want = this.settings.quality === 'auto' ? guessTier() : this.settings.quality;
     // The flag stays set when the page was killed while visible, which on a phone means out of memory.
-    const crashed = read('boot') === 'running';
+    if (read('boot') === 'running') tooMuch(under(want));
     const mark = () => write('boot', document.hidden ? 'ok' : 'running');
     document.addEventListener('visibilitychange', mark);
     addEventListener('pagehide', () => write('boot', 'ok'));
     mark();
-    return crashed && this.settings.quality === 'auto' ? (want === 'high' ? 'medium' : 'low') : want;
+    this.lighter = untold(want);
+    return under(want);
+  }
+  /** The picture has been made lighter, and there was no strip to say it in yet. */
+  private lighter = false;
+  private gone = false;
+
+  /** The graphics context is gone. Answers whether to load the page again without asking. */
+  private lostPicture(): boolean {
+    this.gone = true;
+    this.stop();
+    // Browsers draw a broken picture in its place.
+    this.canvas.style.visibility = 'hidden';
+    // Whatever was still loading must not go on to show a picture.
+    this.token++;
+    this.entered++;
+    if (this.round) this.save();
+    const times = countLoss();
+    if (times > 1) tooMuch(this.world.quality.tier);
+    this.emit({ type: 'load', note: 'The picture was lost. Getting it back', fraction: 0 });
+    this.setStage('loading');
+    return times < 3;
   }
 
   get quality(): Quality {
@@ -265,7 +291,7 @@ export class Game {
       this.dressed(part);
     });
     await Promise.race([all, sleep(25_000)]);
-    this.governor.reset(performance.now());
+    this.governor.reset();
   }
 
   /** A part of the scene has arrived: bring it up to date. */
@@ -1178,6 +1204,7 @@ export class Game {
   change(patch: Partial<Settings>): void {
     this.settings = { ...this.settings, ...patch };
     saveSettings(this.settings);
+    if (patch.quality) liftCeiling();
     this.ears.volume(this.settings.volume);
     if (patch.units) this.speak(patch.units);
     if (this.world && this.cast && this.rig) {
@@ -1324,23 +1351,31 @@ export class Game {
   private readonly clearAt = new Vector3();
 
   start(): void {
+    if (this.gone) return;
     const frame = (now: number) => {
       this.raf = requestAnimationFrame(frame);
       const ms = now - this.lastFrame;
       this.lastFrame = now;
+      const drew = this.drew;
+      this.drew = false;
       if (document.hidden || !this.hole || this.stage === 'loading') return;
-      // Golf is mostly standing still: half the frames will do while nothing is happening, and the phone stays cool.
+      if (drew) this.governor.frame(ms, this.work);
       const idle = (this.stage === 'aim' || this.stage === 'title') && now - this.lastTouch > 1500 && this.world.quality.tier !== 'high';
       this.acc += Math.min(0.1, ms / 1000);
-      this.skipDraw = idle && !this.skipDraw;
-      if (this.skipDraw) return;
+      if (idle && !idleFrame(this.acc)) return;
       const dt = this.acc;
       this.acc = 0;
       if (this.covered) return;
+      const from = performance.now();
       this.step(dt);
       this.world.render();
-      this.governor.target = idle ? 1000 / 30 : 1000 / 60;
-      this.governor.frame(idle ? ms * 2 : ms, now);
+      this.drew = true;
+      this.work = performance.now() - from;
+      if (this.lighter && this.stage === 'aim' && !this.paused) {
+        this.lighter = false;
+        told();
+        this.emit({ type: 'say', text: 'The picture was too heavy for this device, so it is lighter now. You can change it in the settings.' });
+      }
     };
     this.lastFrame = performance.now();
     this.raf = requestAnimationFrame(frame);

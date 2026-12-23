@@ -17,7 +17,8 @@ export function write(key: string, value: string | null): void {
     if (value === null) localStorage.removeItem(KEY + key);
     else localStorage.setItem(KEY + key, value);
   } catch {
-    // Kept in memory for this visit.
+    // Kept in memory for this visit, and in the history entry, which outlives a reload.
+    carry();
   }
 }
 
@@ -37,8 +38,26 @@ export function keys(): string[] {
 
 /** Everything written in this visit, for a host that swaps in a new version of the page. */
 export const kept = (): Record<string, string> => Object.fromEntries(memory);
+
+function carry(): void {
+  try {
+    history.replaceState({ ...(history.state as object | null), kept: kept() }, '');
+  } catch {
+    // Too much, too often or not allowed.
+  }
+}
+/** What a visit without storage had written before the page was loaded again. */
+export function carried(): unknown {
+  try {
+    return (history.state as { kept?: unknown } | null)?.kept;
+  } catch {
+    return undefined;
+  }
+}
+
 export function restore(data: unknown): void {
-  if (data && typeof data === 'object') for (const [k, v] of Object.entries(data)) if (typeof v === 'string') memory.set(k, v);
+  // `boot` says that this page is running; to the next one it would look like a crash.
+  if (data && typeof data === 'object') for (const [k, v] of Object.entries(data)) if (typeof v === 'string' && k !== 'boot') memory.set(k, v);
 }
 
 export function readJson<T>(key: string, fallback: T): T {

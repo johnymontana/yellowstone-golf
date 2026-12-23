@@ -1,6 +1,6 @@
 import { Game } from './game/game.ts';
 import { App } from './ui/app.ts';
-import { kept, restore } from './game/store.ts';
+import { carried, kept, restore } from './game/store.ts';
 
 declare global {
   interface Window {
@@ -30,6 +30,7 @@ const hooksOf = (game: Game, app: App, ready: () => boolean) => ({
 });
 
 async function start(data: unknown): Promise<void> {
+  restore(carried());
   restore(data);
   const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
   const game = new Game(canvas);
