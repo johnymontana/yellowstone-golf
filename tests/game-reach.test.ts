@@ -18,7 +18,20 @@ function tee(hole: Hole, name: TeeId, seed: number): { sim: Sim; p: Planner } {
   const pin = j.pins[hash(`${seed}/${j.id}`) % j.pins.length]!;
   const sim = new Sim(hole, [pin[0], hole.ground.height(pin[0], pin[1]), pin[1]], 'standard');
   const w = j.wind;
-  sim.set({ wind: { from: w.from + (seed % 40) - 20, speed: w.min + ((w.max - w.min) * (seed % 7)) / 7, gust: w.max, seed }, tempC: 14, stimp: 10, wet: 0.35 }, { herds: [], geysers: [], flag: true });
+  sim.set(
+    {
+      wind: {
+        from: w.from + (seed % 40) - 20,
+        speed: w.min + ((w.max - w.min) * (seed % 7)) / 7,
+        gust: w.max,
+        seed,
+      },
+      tempC: 14,
+      stimp: 10,
+      wet: 0.35,
+    },
+    { herds: [], geysers: [], flag: true },
+  );
   const t = j.tees[name]!.at;
   const ball: V3 = [t[0], hole.ground.height(t[0], t[1]), t[1]];
   const p = new Planner(sim, ball, 'standard', (aim) => sim.lie(ball, aim, seed, null, false));
@@ -46,9 +59,13 @@ describe('the power mark', () => {
             if (Math.abs(p.plan.power - power) > 0.05) moved.push(tag);
             // In a wood or against a wall the preview shows what is in the way.
             const r = p.preview!;
-            if (r.events.some((e) => e.kind === 'canopy' || e.kind === 'trunk' || e.kind === 'building')) return;
+            if (r.events.some((e) => e.kind === 'canopy' || e.kind === 'trunk' || e.kind === 'building'))
+              return;
             const mark = Math.min(away(p.ball, p.target), p.reach);
-            const miss = Math.min(Math.abs(away(p.ball, r.end) - mark), Math.abs(away(p.ball, r.events[0]!.at) - mark));
+            const miss = Math.min(
+              Math.abs(away(p.ball, r.end) - mark),
+              Math.abs(away(p.ball, r.events[0]!.at) - mark),
+            );
             if (miss > 25) wrong.push(`${tag}, ${miss.toFixed(0)} m from the mark`);
           };
           p.step(1);
@@ -80,8 +97,12 @@ describe('the power mark', () => {
           expect(p.preview!.end[1], tag).toBeGreaterThan(p.pin[1] - 25);
           // Labels rise with the pull, and the target's own stands where it belongs among them.
           const g = p.scale('yards', 'standard');
-          const row = [...g.marks.map((m) => ({ at: m.at, d: Number(m.label) })), { at: g.target!, d: parseInt(g.targetLabel) }].sort((a, b) => a.at - b.at);
-          for (let i = 1; i < row.length; i++) expect(row[i]!.d, `${tag}: ${JSON.stringify(row)}`).toBeGreaterThanOrEqual(row[i - 1]!.d - 1);
+          const row = [
+            ...g.marks.map((m) => ({ at: m.at, d: Number(m.label) })),
+            { at: g.target!, d: parseInt(g.targetLabel) },
+          ].sort((a, b) => a.at - b.at);
+          for (let i = 1; i < row.length; i++)
+            expect(row[i]!.d, `${tag}: ${JSON.stringify(row)}`).toBeGreaterThanOrEqual(row[i - 1]!.d - 1);
         }
         // The number beside a club: what it carries on the level, and what the drop to the green adds. Never the river.
         for (const id of ['pw', 'gw', 'sw'] as const) {

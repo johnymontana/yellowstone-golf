@@ -58,5 +58,9 @@ export const browserStore: SaveStore = {
 
 export function memoryStore(): SaveStore {
   let v: string | null = null;
-  return { read: async () => v, write: async (j, key = KEY) => (key === KEY && (v = j), true), clear: async () => void (v = null) };
+  return {
+    read: async () => v,
+    write: async (j, key = KEY) => (key === KEY && (v = j), true),
+    clear: async () => void (v = null),
+  };
 }

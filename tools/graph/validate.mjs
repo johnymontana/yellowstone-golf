@@ -20,10 +20,17 @@ const content = JSON.parse(readFileSync(file, 'utf8'));
 const problems = check(content);
 
 const ids = holeIds();
-if (ids.join() !== content.holes.map((h) => h.id).join() || inputs(ids) !== content.inputs) problems.push('the content is older than the holes or content/park.json: run node tools/graph/build.mjs');
+if (ids.join() !== content.holes.map((h) => h.id).join() || inputs(ids) !== content.inputs)
+  problems.push('the content is older than the holes or content/park.json: run node tools/graph/build.mjs');
 
 const asked = [];
-problems.push(...(await askEngine(content, readFileSync(`${ROOT}node_modules/@relate/relate-wasm/relate_bg.wasm`), (what, n) => asked.push(`${n} ${what}`))));
+problems.push(
+  ...(await askEngine(
+    content,
+    readFileSync(`${ROOT}node_modules/@relate/relate-wasm/relate_bg.wasm`),
+    (what, n) => asked.push(`${n} ${what}`),
+  )),
+);
 
 for (const p of new Set(problems)) console.error(`problem: ${p}`);
 console.log(`${problems.length ? 'failed' : 'fine'}: ${content.holes.length} holes, ${asked.join(', ')}`);

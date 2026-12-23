@@ -15,15 +15,19 @@ type RGB = readonly [number, number, number];
 
 const G = 9.81;
 /** As the terrain draws them. */
-const SAND: Record<NonNullable<HoleJson['sand']>, RGB> = { pale: [0.56, 0.47, 0.33], black: [0.104, 0.099, 0.097], ochre: [0.44, 0.29, 0.15] };
-const SOIL: RGB = [0.060, 0.047, 0.032];
+const SAND: Record<NonNullable<HoleJson['sand']>, RGB> = {
+  pale: [0.56, 0.47, 0.33],
+  black: [0.104, 0.099, 0.097],
+  ochre: [0.44, 0.29, 0.15],
+};
+const SOIL: RGB = [0.06, 0.047, 0.032];
 /** In the tones of TURF in terrain.ts: brighter or greener, a divot glows. */
 const GRASS: RGB = [0.082, 0.106, 0.043];
 const STRAW: RGB = [0.24, 0.19, 0.075];
 const BARK: RGB = [0.15, 0.095, 0.058];
-const WOOD: RGB = [0.40, 0.27, 0.15];
+const WOOD: RGB = [0.4, 0.27, 0.15];
 const NEEDLE: RGB = [0.048, 0.082, 0.026];
-const WATER: RGB = [0.80, 0.85, 0.87];
+const WATER: RGB = [0.8, 0.85, 0.87];
 const WHITE: RGB = [0.86, 0.87, 0.88];
 const DENT: RGB = [0.046, 0.058, 0.026];
 const DRY_DUST: RGB = [0.3, 0.24, 0.17];
@@ -33,14 +37,14 @@ const DIRT: RGB = [0.33, 0.27, 0.2];
 
 /** Dry ground: what dust and stones look like there. */
 const DUST: Partial<Record<SurfaceId, RGB>> = {
-  [Surface.sinter]: [0.60, 0.57, 0.52],
-  [Surface.gravel]: [0.36, 0.30, 0.23],
-  [Surface.paved]: [0.20, 0.195, 0.19],
+  [Surface.sinter]: [0.6, 0.57, 0.52],
+  [Surface.gravel]: [0.36, 0.3, 0.23],
+  [Surface.paved]: [0.2, 0.195, 0.19],
   [Surface.rock]: [0.28, 0.25, 0.22],
-  [Surface.scree]: [0.33, 0.27, 0.20],
-  [Surface.boardwalk]: [0.30, 0.27, 0.24],
-  [Surface.mat]: [0.34, 0.20, 0.08],
-  [Surface.sage]: [0.30, 0.24, 0.17],
+  [Surface.scree]: [0.33, 0.27, 0.2],
+  [Surface.boardwalk]: [0.3, 0.27, 0.24],
+  [Surface.mat]: [0.34, 0.2, 0.08],
+  [Surface.sage]: [0.3, 0.24, 0.17],
 };
 
 /** Clouds in four tiles: soft puff, flung grains, flung drops, torn steam. */
@@ -59,9 +63,15 @@ function cloudSheet(size: number): THREE.DataTexture {
     u = u * u * (3 - 2 * u);
     v = v * v * (3 - 2 * v);
     const at = (a: number, b: number) => grid[(((b % P) + P) % P) * P + (((a % P) + P) % P)]!;
-    return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
+    return (
+      (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v
+    );
   };
-  const fbm = (x: number, y: number) => val(x, y) * 0.5 + val(x * 2.03 + 7, y * 2.03) * 0.26 + val(x * 4.1, y * 4.1 + 3) * 0.15 + val(x * 8.3 + 1, y * 8.3) * 0.09;
+  const fbm = (x: number, y: number) =>
+    val(x, y) * 0.5 +
+    val(x * 2.03 + 7, y * 2.03) * 0.26 +
+    val(x * 4.1, y * 4.1 + 3) * 0.15 +
+    val(x * 8.3 + 1, y * 8.3) * 0.09;
   const h = n / 2;
   const put = (tx: number, ty: number, x: number, y: number, a: number, l: number) => {
     if (x < 0 || y < 0 || x >= h || y >= h) return;
@@ -73,14 +83,28 @@ function cloudSheet(size: number): THREE.DataTexture {
   };
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < h; x++) {
-      const u = (x + 0.5) / h * 2 - 1;
-      const v = (y + 0.5) / h * 2 - 1;
+      const u = ((x + 0.5) / h) * 2 - 1;
+      const v = ((y + 0.5) / h) * 2 - 1;
       const r = Math.hypot(u, v);
       const f = fbm(u * 2.2 + 5, v * 2.2 + 5);
       const edge = Math.max(1 - r, 0);
-      put(0, 0, x, y, Math.min(edge * 1.5, 1) * Math.min(Math.max((f + edge * 0.55 - 0.52) * 2.2, 0), 1), 0.72 + 0.4 * (f - 0.5) + 0.12 * -v);
+      put(
+        0,
+        0,
+        x,
+        y,
+        Math.min(edge * 1.5, 1) * Math.min(Math.max((f + edge * 0.55 - 0.52) * 2.2, 0), 1),
+        0.72 + 0.4 * (f - 0.5) + 0.12 * -v,
+      );
       const w = fbm(u * 2.6 + f * 1.6 + 11, v * 1.7 + f * 2.2);
-      put(1, 1, x, y, Math.min(edge * 1.7, 1) * Math.min(Math.max((w + edge * 0.42 - 0.5) * 2.6, 0), 1), 0.9 + 0.2 * (w - 0.5));
+      put(
+        1,
+        1,
+        x,
+        y,
+        Math.min(edge * 1.7, 1) * Math.min(Math.max((w + edge * 0.42 - 0.5) * 2.6, 0), 1),
+        0.9 + 0.2 * (w - 0.5),
+      );
       // A hint of finer spray behind the separate drops and grains.
       const m = Math.min(edge * 1.2, 1) * Math.max(f + edge * 0.5 - 0.62, 0);
       put(1, 0, x, y, m * 1.1, 0.8);
@@ -96,7 +120,9 @@ function cloudSheet(size: number): THREE.DataTexture {
       const r = (r0 + (r1 - r0) * rnd() ** 3) * (h / 128);
       const l = 0.62 + 0.38 * rnd();
       const R = Math.ceil(r * tall + 1);
-      for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) put(tx, ty, Math.round(cx) + x, Math.round(cy) + y, 1.15 - Math.hypot(x, y / tall) / r, l);
+      for (let y = -R; y <= R; y++)
+        for (let x = -R; x <= R; x++)
+          put(tx, ty, Math.round(cx) + x, Math.round(cy) + y, 1.15 - Math.hypot(x, y / tall) / r, l);
     }
   };
   dots(1, 0, 760, 0.45, 1.5, 1);
@@ -122,9 +148,12 @@ class Pool {
     this.n = n;
     const g = new THREE.InstancedBufferGeometry();
     g.setIndex(base.getIndex());
-    for (const k of ['position', 'normal', 'uv']) if (base.getAttribute(k)) g.setAttribute(k, base.getAttribute(k));
+    for (const k of ['position', 'normal', 'uv'])
+      if (base.getAttribute(k)) g.setAttribute(k, base.getAttribute(k));
     this.rows = names.map((k) => {
-      const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage);
+      const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(
+        THREE.DynamicDrawUsage,
+      );
       g.setAttribute(k, a);
       return a;
     });
@@ -169,7 +198,8 @@ class Pool {
 export const travel = (v: number, k: number, t: number): number => (v * (1 - Math.exp(-k * t))) / k;
 
 /** Height of a piece thrown up at `v` m/s from `y`; it settles to a fall of g/k. */
-export const flight = (y: number, v: number, k: number, t: number): number => y + travel(v + G / k, k, t) - (G / k) * t;
+export const flight = (y: number, v: number, k: number, t: number): number =>
+  y + travel(v + G / k, k, t) - (G / k) * t;
 
 /** The same path in the shader. `vt` is the speed a piece settles to. */
 const FLY = /* glsl */ `
@@ -185,7 +215,10 @@ function lump(detail: number): THREE.BufferGeometry {
     const x = p.getX(i);
     const y = p.getY(i);
     const z = p.getZ(i);
-    const k = 1 + 0.28 * Math.sin(x * 3.1 + y * 2.3 + 1) * Math.sin(y * 3.7 - z * 2.9) + 0.12 * Math.sin(z * 7 + x * 5);
+    const k =
+      1 +
+      0.28 * Math.sin(x * 3.1 + y * 2.3 + 1) * Math.sin(y * 3.7 - z * 2.9) +
+      0.12 * Math.sin(z * 7 + x * 5);
     p.setXYZ(i, x * k, y * k, z * k);
   }
   g.computeVertexNormals();
@@ -225,8 +258,14 @@ function bitMaterial(): THREE.MeshStandardMaterial {
         .replace('#include <common>', '#include <common>\nvarying vec4 vTint;')
         .replace('#include <map_fragment>', 'diffuseColor.rgb = vTint.rgb;')
         // Drops and thin blades pass light on: they have no dark side.
-        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, diffuseColor.rgb * 0.24 * uSunColor * mix(bakedL.r, 1.0, liveL), vTint.a);')
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.08, vTint.a);');
+        .replace(
+          '#include <aomap_fragment>',
+          '#include <aomap_fragment>\nreflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, diffuseColor.rgb * 0.24 * uSunColor * mix(bakedL.r, 1.0, liveL), vTint.a);',
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.08, vTint.a);',
+        );
     },
   });
 }
@@ -299,7 +338,10 @@ function markMaterial(): THREE.MeshStandardMaterial {
     key: 'marks',
     patch: (s) => {
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uTime;\nattribute vec4 kAt, kAxis, kUp, kTint;\nvarying vec2 vK; varying vec4 vKind; varying vec3 vKX, vKY, vKUp;')
+        .replace(
+          '#include <common>',
+          '#include <common>\nuniform float uTime;\nattribute vec4 kAt, kAxis, kUp, kTint;\nvarying vec2 vK; varying vec4 vKind; varying vec3 vKX, vKY, vKUp;',
+        )
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = kUp.xyz;')
         .replace(
           '#include <begin_vertex>',
@@ -317,7 +359,10 @@ function markMaterial(): THREE.MeshStandardMaterial {
              gl_Position.z = n.z / n.w * gl_Position.w; }`,
         )
         // Look the shadow up a hand above the ground, whose mesh would otherwise shade its own marks.
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nworldPosition.xyz += kUp.xyz * 0.09;')
+        .replace(
+          '#include <worldpos_vertex>',
+          '#include <worldpos_vertex>\nworldPosition.xyz += kUp.xyz * 0.09;',
+        )
         .replace('varying vec3 vKX', 'varying vec4 vKTint;\nvarying vec3 vKX');
       s.fragmentShader = s.fragmentShader
         .replace(
@@ -381,7 +426,10 @@ function markMaterial(): THREE.MeshStandardMaterial {
            vec3 kN = normalize(vKUp - vKX * kd.x * deep - vKY * kd.y * deep / max(vKind.z, 0.2));
            vec3 normal = normalize((viewMatrix * vec4(kN, 0.0)).xyz); vec3 nonPerturbedNormal = normal;`,
         )
-        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= mix(1.0, 0.6, clamp(-kS.x, 0.0, 1.0));');
+        .replace(
+          '#include <aomap_fragment>',
+          '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= mix(1.0, 0.6, clamp(-kS.x, 0.0, 1.0));',
+        );
     },
   });
 }
@@ -436,7 +484,11 @@ function ringMaterial(): THREE.ShaderMaterial {
   });
 }
 
-const SIZES = { low: { bits: 220, clouds: 90, sheet: 256 }, medium: { bits: 420, clouds: 150, sheet: 256 }, high: { bits: 700, clouds: 240, sheet: 256 } } as const;
+const SIZES = {
+  low: { bits: 220, clouds: 90, sheet: 256 },
+  medium: { bits: 420, clouds: 150, sheet: 256 },
+  high: { bits: 700, clouds: 240, sheet: 256 },
+} as const;
 
 export async function create(w: World): Promise<EffectsActor> {
   const hole = w.hole!;
@@ -447,7 +499,13 @@ export async function create(w: World): Promise<EffectsActor> {
   const bits = new Pool(q.bits, base, ['iFrom', 'iVel', 'iSize', 'iTint', 'iSpin'], bitMaterial(), 0);
   bits.mesh.receiveShadow = true;
   const card = new THREE.PlaneGeometry(1, 1);
-  const clouds = new Pool(q.clouds, card, ['cFrom', 'cVel', 'cLook', 'cTint', 'cMore'], cloudMaterial(sheet), 8);
+  const clouds = new Pool(
+    q.clouds,
+    card,
+    ['cFrom', 'cVel', 'cLook', 'cTint', 'cMore'],
+    cloudMaterial(sheet),
+    8,
+  );
   const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
   const marks = new Pool(24, flat, ['kAt', 'kAxis', 'kUp', 'kTint'], markMaterial(), 2);
   marks.mesh.receiveShadow = true;
@@ -474,7 +532,20 @@ export async function create(w: World): Promise<EffectsActor> {
    * One solid piece, thrown `ahead` m/s along the shot, `side` across and `up`. It flies until it meets the ground.
    * `wet` pieces shine.
    */
-  const bit = (ahead: number, side: number, up: number, drag: number, sx: number, sy: number, sz: number, c: RGB, tone: number, life: number, wet = false, floor = NaN): void => {
+  const bit = (
+    ahead: number,
+    side: number,
+    up: number,
+    drag: number,
+    sx: number,
+    sy: number,
+    sz: number,
+    c: RGB,
+    tone: number,
+    life: number,
+    wet = false,
+    floor = NaN,
+  ): void => {
     const vx = fx * ahead - fz * side;
     const vz = fz * ahead + fx * side;
     const px = x + mid(-0.03, 0.03);
@@ -484,7 +555,9 @@ export async function create(w: World): Promise<EffectsActor> {
     let dt = 0.06;
     for (let i = 0; i < 60; i++) {
       const u = t + dt;
-      const h = Number.isNaN(floor) ? ground.height(px + travel(vx, drag, u), pz + travel(vz, drag, u)) : floor;
+      const h = Number.isNaN(floor)
+        ? ground.height(px + travel(vx, drag, u), pz + travel(vz, drag, u))
+        : floor;
       if (flight(y, up, drag, u) < h + sy * 0.5) {
         dt /= 2;
         if (dt < 0.004) break;
@@ -504,7 +577,22 @@ export async function create(w: World): Promise<EffectsActor> {
   };
 
   /** One soft card. `fall` is its weight in m/s², negative for steam; `drift` its share of the wind; `stretch` smears it along its flight. */
-  const cloud = (tile: number, ahead: number, side: number, up: number, drag: number, s0: number, s1: number, c: RGB, alpha: number, life: number, fall: number, drift: number, stretch = 0, late = 0): void => {
+  const cloud = (
+    tile: number,
+    ahead: number,
+    side: number,
+    up: number,
+    drag: number,
+    s0: number,
+    s1: number,
+    c: RGB,
+    alpha: number,
+    life: number,
+    fall: number,
+    drift: number,
+    stretch = 0,
+    late = 0,
+  ): void => {
     const i = clouds.next(now + life + late);
     clouds.set(0, i, x + mid(-0.04, 0.04), y - y0 + s0 * 0.3, z + mid(-0.04, 0.04), now + late);
     clouds.set(1, i, fx * ahead - fz * side, up, fz * ahead + fx * side, drag);
@@ -536,26 +624,145 @@ export async function create(w: World): Promise<EffectsActor> {
       if (s === Surface.green || s === Surface.fringe) {
         // A ball coming down on a green dents it and throws up a few clippings.
         mark(1, 0.022 + 0.022 * p, 0.022 + 0.02 * p, DENT, 0.75, 0);
-        for (let i = 0; i < 4 + 8 * p; i++) bit(mid(-0.4, 1.6) * p, mid(-0.7, 0.7) * p, mid(0.8, 2.6) * p, 3, mid(0.003, 0.007), 0.0007, 0.0009, GRASS, mid(0.8, 1.5), mid(3, 6));
+        for (let i = 0; i < 4 + 8 * p; i++)
+          bit(
+            mid(-0.4, 1.6) * p,
+            mid(-0.7, 0.7) * p,
+            mid(0.8, 2.6) * p,
+            3,
+            mid(0.003, 0.007),
+            0.0007,
+            0.0009,
+            GRASS,
+            mid(0.8, 1.5),
+            mid(3, 6),
+          );
         return;
       }
       const dry = s === Surface.meadow || s === Surface.sage || s === Surface.forest;
       const green = dry ? STRAW : GRASS;
       mark(0, 0.045 + 0.055 * p, 0.022 + 0.018 * p, SOIL, 0.96, 0.05 + 0.04 * p);
       // The pelt of turf itself, then clods, crumbs and cut blades.
-      for (let i = 0; i < 3 + 3 * p; i++) bit(mid(2.5, 7.5) * p, mid(-0.7, 0.7), mid(2.2, 4) * p, 0.5, mid(0.018, 0.044), mid(0.007, 0.013), mid(0.014, 0.028), i % 2 ? SOIL : green, mid(0.8, 1.2), mid(14, 22));
-      for (let i = 0; i < 14 + 24 * p; i++) bit(mid(0.8, 6.5) * p, mid(-1.2, 1.2), mid(1, 4.4) * p, 0.8, mid(0.003, 0.014), mid(0.003, 0.010), mid(0.003, 0.012), SOIL, mid(0.8, 1.9), mid(8, 15));
-      for (let i = 0; i < 26 + 40 * p; i++) bit(mid(0.6, 7) * p, mid(-1.4, 1.4), mid(1, 5) * p, 2.8, mid(0.008, 0.024), 0.0009, mid(0.0011, 0.002), green, mid(0.8, 1.7), mid(6, 12));
-      for (let i = 0; i < 7; i++) cloud(TILE.grain, mid(1.5, 5.5) * p, mid(-0.5, 0.5), mid(1, 3.4) * p, 2, 0.08, mid(0.28, 0.55), i % 2 ? SOIL : green, 0.5 * p, mid(0.35, 0.65), 6, 0, 0.7);
-      if (dry) for (let i = 0; i < 4; i++) cloud(TILE.puff, mid(0.5, 2) * p, mid(-0.4, 0.4), mid(0.3, 0.9), 3, 0.08, mid(0.4, 0.7), DRY_DUST, 0.26 * p, mid(0.9, 1.6), 0.4, 0.5);
+      for (let i = 0; i < 3 + 3 * p; i++)
+        bit(
+          mid(2.5, 7.5) * p,
+          mid(-0.7, 0.7),
+          mid(2.2, 4) * p,
+          0.5,
+          mid(0.018, 0.044),
+          mid(0.007, 0.013),
+          mid(0.014, 0.028),
+          i % 2 ? SOIL : green,
+          mid(0.8, 1.2),
+          mid(14, 22),
+        );
+      for (let i = 0; i < 14 + 24 * p; i++)
+        bit(
+          mid(0.8, 6.5) * p,
+          mid(-1.2, 1.2),
+          mid(1, 4.4) * p,
+          0.8,
+          mid(0.003, 0.014),
+          mid(0.003, 0.01),
+          mid(0.003, 0.012),
+          SOIL,
+          mid(0.8, 1.9),
+          mid(8, 15),
+        );
+      for (let i = 0; i < 26 + 40 * p; i++)
+        bit(
+          mid(0.6, 7) * p,
+          mid(-1.4, 1.4),
+          mid(1, 5) * p,
+          2.8,
+          mid(0.008, 0.024),
+          0.0009,
+          mid(0.0011, 0.002),
+          green,
+          mid(0.8, 1.7),
+          mid(6, 12),
+        );
+      for (let i = 0; i < 7; i++)
+        cloud(
+          TILE.grain,
+          mid(1.5, 5.5) * p,
+          mid(-0.5, 0.5),
+          mid(1, 3.4) * p,
+          2,
+          0.08,
+          mid(0.28, 0.55),
+          i % 2 ? SOIL : green,
+          0.5 * p,
+          mid(0.35, 0.65),
+          6,
+          0,
+          0.7,
+        );
+      if (dry)
+        for (let i = 0; i < 4; i++)
+          cloud(
+            TILE.puff,
+            mid(0.5, 2) * p,
+            mid(-0.4, 0.4),
+            mid(0.3, 0.9),
+            3,
+            0.08,
+            mid(0.4, 0.7),
+            DRY_DUST,
+            0.26 * p,
+            mid(0.9, 1.6),
+            0.4,
+            0.5,
+          );
     },
     sand(p) {
       const c = SAND[hole.json.sand ?? 'pale'];
-      mark(2, 0.10 + 0.16 * p, 0.09 + 0.11 * p, c, 0.92, 0.04);
+      mark(2, 0.1 + 0.16 * p, 0.09 + 0.11 * p, c, 0.92, 0.04);
       // A sheet of grains fans out ahead, the heavy part low, fine sand hanging behind it.
-      for (let i = 0; i < 16 + 14 * p; i++) cloud(TILE.grain, mid(0.6, 6.5) * p, mid(-1.5, 1.5) * p, mid(1.6, 6) * p, 1.5, mid(0.10, 0.2), mid(0.55, 1.4), c, mid(0.55, 0.9), mid(0.5, 1), 8.5, 0.05, 0.9);
-      for (let i = 0; i < 9; i++) cloud(TILE.puff, mid(0.5, 4.2) * p, mid(-0.8, 0.8), mid(0.8, 3.6) * p, 2.2, 0.16, mid(0.7, 1.3), c, 0.55, mid(0.6, 1.3), 3, 0.5);
-      for (let i = 0; i < 40 + 50 * p; i++) bit(mid(-0.5, 5) * p, mid(-1.6, 1.6) * p, mid(1.2, 5) * p, 0.9, mid(0.0016, 0.005), mid(0.0014, 0.004), mid(0.0016, 0.005), c, mid(0.75, 1.25), mid(1.6, 3));
+      for (let i = 0; i < 16 + 14 * p; i++)
+        cloud(
+          TILE.grain,
+          mid(0.6, 6.5) * p,
+          mid(-1.5, 1.5) * p,
+          mid(1.6, 6) * p,
+          1.5,
+          mid(0.1, 0.2),
+          mid(0.55, 1.4),
+          c,
+          mid(0.55, 0.9),
+          mid(0.5, 1),
+          8.5,
+          0.05,
+          0.9,
+        );
+      for (let i = 0; i < 9; i++)
+        cloud(
+          TILE.puff,
+          mid(0.5, 4.2) * p,
+          mid(-0.8, 0.8),
+          mid(0.8, 3.6) * p,
+          2.2,
+          0.16,
+          mid(0.7, 1.3),
+          c,
+          0.55,
+          mid(0.6, 1.3),
+          3,
+          0.5,
+        );
+      for (let i = 0; i < 40 + 50 * p; i++)
+        bit(
+          mid(-0.5, 5) * p,
+          mid(-1.6, 1.6) * p,
+          mid(1.2, 5) * p,
+          0.9,
+          mid(0.0016, 0.005),
+          mid(0.0014, 0.004),
+          mid(0.0016, 0.005),
+          c,
+          mid(0.75, 1.25),
+          mid(1.6, 3),
+        );
     },
     splash(p) {
       ring(4.2, 0.45 + 0.35 * p, 0.03);
@@ -563,47 +770,252 @@ export async function create(w: World): Promise<EffectsActor> {
       // A crown at once, then the jet that rebounds from the hollow.
       for (let i = 0; i < 18; i++) {
         const a = (i / 18) * Math.PI * 2 + rnd() * 0.4;
-        cloud(TILE.drop, Math.cos(a) * mid(0.8, 1.7) * (0.6 + p) + 0.5 * p, Math.sin(a) * mid(0.8, 1.7) * (0.6 + p), mid(2, 3.8) * (0.45 + p * 0.75), 1.1, 0.16, mid(0.45, 0.8), WHITE, mid(0.8, 1), mid(0.6, 1), 9.2, 0, 0.8);
+        cloud(
+          TILE.drop,
+          Math.cos(a) * mid(0.8, 1.7) * (0.6 + p) + 0.5 * p,
+          Math.sin(a) * mid(0.8, 1.7) * (0.6 + p),
+          mid(2, 3.8) * (0.45 + p * 0.75),
+          1.1,
+          0.16,
+          mid(0.45, 0.8),
+          WHITE,
+          mid(0.8, 1),
+          mid(0.6, 1),
+          9.2,
+          0,
+          0.8,
+        );
       }
-      for (let i = 0; i < 10; i++) cloud(TILE.drop, mid(-0.2, 0.8), mid(-0.3, 0.3), mid(2.4, 6) * (0.45 + p * 0.75), 0.9, 0.14, mid(0.32, 0.62), WHITE, mid(0.8, 1), mid(0.7, 1.2), 9.2, 0, 1, 0.08);
-      for (let i = 0; i < 3; i++) cloud(TILE.puff, mid(-0.4, 0.6), mid(-0.4, 0.4), mid(0.6, 1.6), 2.4, 0.2, mid(0.7, 1.2), WHITE, 0.3, mid(0.8, 1.4), 0.8, 0.5);
+      for (let i = 0; i < 10; i++)
+        cloud(
+          TILE.drop,
+          mid(-0.2, 0.8),
+          mid(-0.3, 0.3),
+          mid(2.4, 6) * (0.45 + p * 0.75),
+          0.9,
+          0.14,
+          mid(0.32, 0.62),
+          WHITE,
+          mid(0.8, 1),
+          mid(0.7, 1.2),
+          9.2,
+          0,
+          1,
+          0.08,
+        );
+      for (let i = 0; i < 3; i++)
+        cloud(
+          TILE.puff,
+          mid(-0.4, 0.6),
+          mid(-0.4, 0.4),
+          mid(0.6, 1.6),
+          2.4,
+          0.2,
+          mid(0.7, 1.2),
+          WHITE,
+          0.3,
+          mid(0.8, 1.4),
+          0.8,
+          0.5,
+        );
       for (let i = 0; i < 44 + 40 * p; i++) {
         const a = rnd() * Math.PI * 2;
         const v = mid(0.4, 2) * (0.5 + p);
         const s = mid(0.0025, 0.0075);
-        bit(Math.cos(a) * v + 0.6 * p, Math.sin(a) * v, mid(1.4, 5.2) * (0.45 + p * 0.75), 0.35, s, s, s, WATER, mid(0.8, 1.2), 3, true, y);
+        bit(
+          Math.cos(a) * v + 0.6 * p,
+          Math.sin(a) * v,
+          mid(1.4, 5.2) * (0.45 + p * 0.75),
+          0.35,
+          s,
+          s,
+          s,
+          WATER,
+          mid(0.8, 1.2),
+          3,
+          true,
+          y,
+        );
       }
     },
     scald(p) {
       ring(3.4, 0.35 + 0.2 * p, 0.03);
       for (let i = 0; i < 8; i++) {
         const a = rnd() * Math.PI * 2;
-        cloud(TILE.drop, Math.cos(a) * mid(0.5, 1.2), Math.sin(a) * mid(0.5, 1.2), mid(1.4, 3) * (0.5 + p * 0.6), 1.2, 0.08, mid(0.3, 0.5), WHITE, 0.7, mid(0.5, 0.85), 9, 0, 0.8);
+        cloud(
+          TILE.drop,
+          Math.cos(a) * mid(0.5, 1.2),
+          Math.sin(a) * mid(0.5, 1.2),
+          mid(1.4, 3) * (0.5 + p * 0.6),
+          1.2,
+          0.08,
+          mid(0.3, 0.5),
+          WHITE,
+          0.7,
+          mid(0.5, 0.85),
+          9,
+          0,
+          0.8,
+        );
       }
-      for (let i = 0; i < 16; i++) cloud(TILE.steam, mid(-0.5, 0.5), mid(-0.5, 0.5), mid(0.5, 2.2), 1.5, mid(0.2, 0.35), mid(1.1, 2.3), WHITE, mid(0.35, 0.55), mid(1.8, 3.8), -0.9, 0.8, 0, i * 0.045);
+      for (let i = 0; i < 16; i++)
+        cloud(
+          TILE.steam,
+          mid(-0.5, 0.5),
+          mid(-0.5, 0.5),
+          mid(0.5, 2.2),
+          1.5,
+          mid(0.2, 0.35),
+          mid(1.1, 2.3),
+          WHITE,
+          mid(0.35, 0.55),
+          mid(1.8, 3.8),
+          -0.9,
+          0.8,
+          0,
+          i * 0.045,
+        );
       for (let i = 0; i < 18; i++) {
         const a = rnd() * Math.PI * 2;
         const s = mid(0.002, 0.006);
-        bit(Math.cos(a) * mid(0.3, 1.4), Math.sin(a) * mid(0.3, 1.4), mid(1.2, 3.4), 0.4, s, s, s, WATER, 1, 3, true, y);
+        bit(
+          Math.cos(a) * mid(0.3, 1.4),
+          Math.sin(a) * mid(0.3, 1.4),
+          mid(1.2, 3.4),
+          0.4,
+          s,
+          s,
+          s,
+          WATER,
+          1,
+          3,
+          true,
+          y,
+        );
       }
     },
     dust(p, s) {
       const c = DUST[s] ?? DIRT;
       mark(3, 0.07 + 0.09 * p, 0.05 + 0.05 * p, c, 0.5, 0.03);
       const loose = s === Surface.paved || s === Surface.boardwalk || s === Surface.rock ? 0.4 : 1;
-      for (let i = 0; i < 14; i++) cloud(TILE.puff, mid(-0.2, 3.2) * p, mid(-0.8, 0.8), mid(0.3, 1.5) * (0.4 + p), 2.8, mid(0.06, 0.12), mid(0.45, 1.1), c, mid(0.5, 0.8) * loose, mid(0.9, 2.1), 0.35, 0.55);
-      for (let i = 0; i < 4; i++) cloud(TILE.grain, mid(0.3, 3) * p, mid(-0.8, 0.8), mid(0.8, 2.4) * p, 2, 0.05, mid(0.2, 0.45), c, 0.7 * loose, mid(0.35, 0.65), 8, 0, 0.7);
-      for (let i = 0; i < (8 + 14 * p) * loose; i++) bit(mid(0, 4) * p, mid(-1.4, 1.4) * p, mid(0.8, 3.4) * p, 0.5, mid(0.002, 0.007), mid(0.0015, 0.005), mid(0.002, 0.006), c, mid(0.6, 1.2), mid(5, 10));
+      for (let i = 0; i < 14; i++)
+        cloud(
+          TILE.puff,
+          mid(-0.2, 3.2) * p,
+          mid(-0.8, 0.8),
+          mid(0.3, 1.5) * (0.4 + p),
+          2.8,
+          mid(0.06, 0.12),
+          mid(0.45, 1.1),
+          c,
+          mid(0.5, 0.8) * loose,
+          mid(0.9, 2.1),
+          0.35,
+          0.55,
+        );
+      for (let i = 0; i < 4; i++)
+        cloud(
+          TILE.grain,
+          mid(0.3, 3) * p,
+          mid(-0.8, 0.8),
+          mid(0.8, 2.4) * p,
+          2,
+          0.05,
+          mid(0.2, 0.45),
+          c,
+          0.7 * loose,
+          mid(0.35, 0.65),
+          8,
+          0,
+          0.7,
+        );
+      for (let i = 0; i < (8 + 14 * p) * loose; i++)
+        bit(
+          mid(0, 4) * p,
+          mid(-1.4, 1.4) * p,
+          mid(0.8, 3.4) * p,
+          0.5,
+          mid(0.002, 0.007),
+          mid(0.0015, 0.005),
+          mid(0.002, 0.006),
+          c,
+          mid(0.6, 1.2),
+          mid(5, 10),
+        );
     },
     needles(p) {
-      for (let i = 0; i < 60 + 60 * p; i++) bit(mid(-1.2, 4.5), mid(-2.4, 2.4), mid(-1, 3), mid(4.5, 7), mid(0.014, 0.027), 0.0011, 0.0011, i % 4 ? NEEDLE : STRAW, mid(0.9, 2.2), mid(9, 15));
-      for (let i = 0; i < 3 + 3 * p; i++) bit(mid(-0.4, 1.8), mid(-0.7, 0.7), mid(-0.2, 1.2), 2.2, mid(0.02, 0.06), 0.0022, 0.0026, BARK, mid(0.8, 1.2), mid(12, 18));
-      for (let i = 0; i < 4; i++) cloud(TILE.puff, mid(-0.3, 1), mid(-0.5, 0.5), mid(-0.2, 0.4), 3, 0.15, mid(0.5, 0.9), POLLEN, 0.3, mid(1, 1.8), 0.3, 0.7);
+      for (let i = 0; i < 60 + 60 * p; i++)
+        bit(
+          mid(-1.2, 4.5),
+          mid(-2.4, 2.4),
+          mid(-1, 3),
+          mid(4.5, 7),
+          mid(0.014, 0.027),
+          0.0011,
+          0.0011,
+          i % 4 ? NEEDLE : STRAW,
+          mid(0.9, 2.2),
+          mid(9, 15),
+        );
+      for (let i = 0; i < 3 + 3 * p; i++)
+        bit(
+          mid(-0.4, 1.8),
+          mid(-0.7, 0.7),
+          mid(-0.2, 1.2),
+          2.2,
+          mid(0.02, 0.06),
+          0.0022,
+          0.0026,
+          BARK,
+          mid(0.8, 1.2),
+          mid(12, 18),
+        );
+      for (let i = 0; i < 4; i++)
+        cloud(
+          TILE.puff,
+          mid(-0.3, 1),
+          mid(-0.5, 0.5),
+          mid(-0.2, 0.4),
+          3,
+          0.15,
+          mid(0.5, 0.9),
+          POLLEN,
+          0.3,
+          mid(1, 1.8),
+          0.3,
+          0.7,
+        );
     },
     wood(p) {
       // The ball comes back off the trunk, so the bark flies toward the player too.
-      for (let i = 0; i < 12 + 16 * p; i++) bit(mid(-3.2, 1) * p, mid(-1.8, 1.8) * p, mid(-0.2, 2.6), 0.9, mid(0.006, 0.022), mid(0.0015, 0.004), mid(0.005, 0.013), i % 4 ? BARK : WOOD, mid(0.8, 1.35), mid(9, 15));
-      for (let i = 0; i < 4; i++) cloud(TILE.puff, mid(-1.2, 0.2), mid(-0.6, 0.6), mid(-0.1, 0.6), 3.2, 0.08, mid(0.3, 0.55), BARK_DUST, 0.3, mid(0.7, 1.2), 0.5, 0.6);
+      for (let i = 0; i < 12 + 16 * p; i++)
+        bit(
+          mid(-3.2, 1) * p,
+          mid(-1.8, 1.8) * p,
+          mid(-0.2, 2.6),
+          0.9,
+          mid(0.006, 0.022),
+          mid(0.0015, 0.004),
+          mid(0.005, 0.013),
+          i % 4 ? BARK : WOOD,
+          mid(0.8, 1.35),
+          mid(9, 15),
+        );
+      for (let i = 0; i < 4; i++)
+        cloud(
+          TILE.puff,
+          mid(-1.2, 0.2),
+          mid(-0.6, 0.6),
+          mid(-0.1, 0.6),
+          3.2,
+          0.08,
+          mid(0.3, 0.55),
+          BARK_DUST,
+          0.3,
+          mid(0.7, 1.2),
+          0.5,
+          0.6,
+        );
     },
   };
 

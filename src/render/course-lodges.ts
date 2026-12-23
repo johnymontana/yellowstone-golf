@@ -75,7 +75,9 @@ export function plan(poly: XZ[]): Plan {
   const nu = us.length - 1;
   const nv = vs.length - 1;
   const free = new Uint8Array(Math.max(nu * nv, 0));
-  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) free[j * nu + i] = insidePoly(q, (us[i]! + us[i + 1]!) / 2, (vs[j]! + vs[j + 1]!) / 2) ? 1 : 0;
+  for (let j = 0; j < nv; j++)
+    for (let i = 0; i < nu; i++)
+      free[j * nu + i] = insidePoly(q, (us[i]! + us[i + 1]!) / 2, (vs[j]! + vs[j + 1]!) / 2) ? 1 : 0;
   const solid = Uint8Array.from(free);
   const blocks: Block[] = [];
   let left = area;
@@ -91,7 +93,8 @@ export function plan(poly: XZ[]): Plan {
           if (!ok[i0]) continue;
           let gain = 0;
           for (let i1 = i0; i1 < nu && ok[i1]; i1++) {
-            for (let j = j0; j <= j1; j++) if (free[j * nu + i1]) gain += (us[i1 + 1]! - us[i1]!) * (vs[j + 1]! - vs[j]!);
+            for (let j = j0; j <= j1; j++)
+              if (free[j * nu + i1]) gain += (us[i1 + 1]! - us[i1]!) * (vs[j + 1]! - vs[j]!);
             const w = Math.min(us[i1 + 1]! - us[i0]!, vs[j1 + 1]! - vs[j0]!);
             if (gain > best + 0.01 && w > 1.2) {
               best = gain;
@@ -163,7 +166,11 @@ export function lodge(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number],
   const floor = Math.min(hi, lo + 1.6) + 0.25;
   const guess = p.area < 30 ? 3.4 : p.area < 150 ? 5.2 : p.area < 500 ? 7.5 : 10;
   const total = b.height ?? guess;
-  const at = (u: number, v: number, y: number): P3 => [u * p.ax[0] - v * p.ax[1], y, u * p.ax[1] + v * p.ax[0]];
+  const at = (u: number, v: number, y: number): P3 => [
+    u * p.ax[0] - v * p.ax[1],
+    y,
+    u * p.ax[1] + v * p.ax[0],
+  ];
   const hue = 0.86 + 0.28 * rand(seed, 1);
   const roofTint: P3 = style === 'stone' ? [0.98, 0.52, 0.4] : [0.82 * hue, 0.76 * hue, 0.7 * hue];
   const main = p.blocks[0]!;
@@ -193,7 +200,16 @@ export function lodge(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number],
     const [s0, s1, t0, t1] = long ? [r.u0, r.u1, r.v0, r.v1] : [r.v0, r.v1, r.u0, r.u1];
     const pt = (s: number, t: number, y: number): P3 => (long ? at(s, t, y) : at(t, s, y));
     // `at` keeps the winding when s runs along u; swapping the axes mirrors it.
-    const quad = (m: Builder, a: P3, c: P3, d: P3, e: P3, uv: [number, number][], sh: number | [number, number, number, number], tint?: P3) => {
+    const quad = (
+      m: Builder,
+      a: P3,
+      c: P3,
+      d: P3,
+      e: P3,
+      uv: [number, number][],
+      sh: number | [number, number, number, number],
+      tint?: P3,
+    ) => {
       if (long) m.quad(a, c, d, e, uv, sh, tint);
       else if (typeof sh === 'number') m.quad(c, a, e, d, [uv[1]!, uv[0]!, uv[3]!, uv[2]!], sh, tint);
       else m.quad(c, a, e, d, [uv[1]!, uv[0]!, uv[3]!, uv[2]!], [sh[1], sh[0], sh[3], sh[2]], tint);
@@ -217,7 +233,21 @@ export function lodge(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number],
       rows.push([y1 - 0.9, y1, skin, 1, 0.42, wallTint]);
       for (const [ya, yb, m, sa0, sb0, tint] of rows) {
         const [a1, a2] = m === k.stone ? TILE.stone : [tu, tv];
-        quad(m, pt(sb, tb, ya), pt(sa, ta, ya), pt(sa, ta, yb), pt(sb, tb, yb), [[(u + L) / a1, -(ya - floor) / a2], [u / a1, -(ya - floor) / a2], [u / a1, -(yb - floor) / a2], [(u + L) / a1, -(yb - floor) / a2]], [sa0, sa0, sb0, sb0], tint);
+        quad(
+          m,
+          pt(sb, tb, ya),
+          pt(sa, ta, ya),
+          pt(sa, ta, yb),
+          pt(sb, tb, yb),
+          [
+            [(u + L) / a1, -(ya - floor) / a2],
+            [u / a1, -(ya - floor) / a2],
+            [u / a1, -(yb - floor) / a2],
+            [(u + L) / a1, -(yb - floor) / a2],
+          ],
+          [sa0, sa0, sb0, sb0],
+          tint,
+        );
       }
       // Openings, a storey at a time.
       const storeys = Math.max(1, Math.floor((y1 - floor + 0.4) / 2.9));
@@ -228,7 +258,12 @@ export function lodge(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number],
       for (let f = 0; f < storeys; f++) {
         for (let i = 0; i < nw; i++) {
           const c = L / 2 + (i - (nw - 1) / 2) * 2.7;
-          const door = f === 0 && bi === 0 && i === Math.floor(nw / 2) && L > 6 && Math.abs(L - Math.max(s1 - s0, 0)) < 0.1;
+          const door =
+            f === 0 &&
+            bi === 0 &&
+            i === Math.floor(nw / 2) &&
+            L > 6 &&
+            Math.abs(L - Math.max(s1 - s0, 0)) < 0.1;
           const ww = door ? 0.62 : 0.58;
           const y0 = floor + f * 2.9 + (door ? 0.02 : 0.95);
           // Under a low eave the windows are shorter, down to a slot.
@@ -237,14 +272,34 @@ export function lodge(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number],
           // Blocks may overlap: the earlier one owns the wall there, and its windows.
           const [cs, ct] = [sa + ((sb - sa) * c) / L, ta + ((tb - ta) * c) / L];
           const [cu, cv] = long ? [cs, ct] : [ct, cs];
-          if (p.blocks.some((m, mi) => mi < bi && cu > m.u0 - 0.7 && cu < m.u1 + 0.7 && cv > m.v0 - 0.7 && cv < m.v1 + 0.7)) continue;
+          if (
+            p.blocks.some(
+              (m, mi) => mi < bi && cu > m.u0 - 0.7 && cu < m.u1 + 0.7 && cv > m.v0 - 0.7 && cv < m.v1 + 0.7,
+            )
+          )
+            continue;
           const o = 0.05;
-          const q = (d: number, y: number, out = o): P3 => pt(sa + ((sb - sa) * d) / L + nx * out, ta + ((tb - ta) * d) / L + ns * out, y);
+          const q = (d: number, y: number, out = o): P3 =>
+            pt(sa + ((sb - sa) * d) / L + nx * out, ta + ((tb - ta) * d) / L + ns * out, y);
           const cell: [number, number] = door ? [0, 0.5] : diamond && f > 0 ? [0, 0] : [0.5, 0];
-          const uv = (x: number, y: number): [number, number] => [cell[0] + 0.004 + x * 0.492, cell[1] + 0.004 + y * 0.492];
-          quad(k.window, q(c + ww, y0), q(c - ww, y0), q(c - ww, y0 + h), q(c + ww, y0 + h), [uv(1, 1), uv(0, 1), uv(0, 0), uv(1, 0)], [1, 1, 0.8, 0.8]);
+          const uv = (x: number, y: number): [number, number] => [
+            cell[0] + 0.004 + x * 0.492,
+            cell[1] + 0.004 + y * 0.492,
+          ];
+          quad(
+            k.window,
+            q(c + ww, y0),
+            q(c - ww, y0),
+            q(c - ww, y0 + h),
+            q(c + ww, y0 + h),
+            [uv(1, 1), uv(0, 1), uv(0, 0), uv(1, 0)],
+            [1, 1, 0.8, 0.8],
+          );
           // Head and sill stand proud of the wall.
-          for (const [y, hh] of [[y0 + h, 0.14], [y0 - 0.1, 0.1]] as const) {
+          for (const [y, hh] of [
+            [y0 + h, 0.14],
+            [y0 - 0.1, 0.1],
+          ] as const) {
             if (door && y < y0) continue;
             const a = q(c - ww - 0.12, y + hh, 0.02);
             const e = q(c + ww + 0.12, y + hh, 0.02);
@@ -259,24 +314,36 @@ export function lodge(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number],
     wall(s1, t1, s1, t0, eave);
 
     // Gables: shingled above the plate.
-    for (const [s, dir] of [[s0, -1], [s1, 1]] as const) {
+    for (const [s, dir] of [
+      [s0, -1],
+      [s1, 1],
+    ] as const) {
       const a = pt(s, t0, eave);
       const c = pt(s, t1, eave);
       const d = pt(s, tm, ridge);
-      const uv: [number, number][] = [[t0 / 2.24, 0], [t1 / 2.24, 0], [tm / 2.24, -rise / 2.24]];
+      const uv: [number, number][] = [
+        [t0 / 2.24, 0],
+        [t1 / 2.24, 0],
+        [tm / 2.24, -rise / 2.24],
+      ];
       const tint: P3 = [0.66 * hue, 0.56 * hue, 0.48 * hue];
-      if ((dir > 0) === long) k.shingle.tri(c, a, d, [uv[1]!, uv[0]!, uv[2]!], tint);
+      if (dir > 0 === long) k.shingle.tri(c, a, d, [uv[1]!, uv[0]!, uv[2]!], tint);
       else k.shingle.tri(a, c, d, uv, tint);
       if (rise > 2.2) {
         const y = eave + rise * 0.22;
         const o = s + dir * 0.05;
         const ww = 0.55;
-        const uvw: [number, number][] = [[0.496, 0.496], [0.004, 0.496], [0.004, 0.004], [0.496, 0.004]];
+        const uvw: [number, number][] = [
+          [0.496, 0.496],
+          [0.004, 0.496],
+          [0.004, 0.004],
+          [0.496, 0.004],
+        ];
         const l = pt(o, tm - ww, y);
         const m = pt(o, tm + ww, y);
         const n = pt(o, tm + ww, y + 1.25);
         const z = pt(o, tm - ww, y + 1.25);
-        if ((dir > 0) === long) k.window.quad(m, l, z, n, uvw);
+        if (dir > 0 === long) k.window.quad(m, l, z, n, uvw);
         else k.window.quad(l, m, n, z, uvw);
       }
     }
@@ -300,33 +367,134 @@ export function lodge(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number],
       const e = pt(e0, tm, yr);
       const lowr = (q: P3): P3 => [q[0], q[1] - th - 0.02, q[2]];
       if (sg > 0) {
-        quad(k.shingle, a, c, d, e, [[U0, V1], [U1, V1], [U1, 0], [U0, 0]], [0.92, 0.92, 1.05, 1.05], roofTint);
-        quad(k.wood, lowr(c), lowr(a), lowr(e), lowr(d), [[U1, 0.79], [U0, 0.79], [U0, 0.86], [U1, 0.86]], 0.22);
-        quad(k.wood, lowr(a), lowr(c), c, a, [[0, 0.86], [4, 0.86], [4, 0.8], [0, 0.8]], 0.5);
+        quad(
+          k.shingle,
+          a,
+          c,
+          d,
+          e,
+          [
+            [U0, V1],
+            [U1, V1],
+            [U1, 0],
+            [U0, 0],
+          ],
+          [0.92, 0.92, 1.05, 1.05],
+          roofTint,
+        );
+        quad(
+          k.wood,
+          lowr(c),
+          lowr(a),
+          lowr(e),
+          lowr(d),
+          [
+            [U1, 0.79],
+            [U0, 0.79],
+            [U0, 0.86],
+            [U1, 0.86],
+          ],
+          0.22,
+        );
+        quad(
+          k.wood,
+          lowr(a),
+          lowr(c),
+          c,
+          a,
+          [
+            [0, 0.86],
+            [4, 0.86],
+            [4, 0.8],
+            [0, 0.8],
+          ],
+          0.5,
+        );
       } else {
-        quad(k.shingle, c, a, e, d, [[U1, V1], [U0, V1], [U0, 0], [U1, 0]], [0.92, 0.92, 1.05, 1.05], roofTint);
-        quad(k.wood, lowr(a), lowr(c), lowr(d), lowr(e), [[U0, 0.79], [U1, 0.79], [U1, 0.86], [U0, 0.86]], 0.22);
-        quad(k.wood, lowr(c), lowr(a), a, c, [[0, 0.86], [4, 0.86], [4, 0.8], [0, 0.8]], 0.5);
+        quad(
+          k.shingle,
+          c,
+          a,
+          e,
+          d,
+          [
+            [U1, V1],
+            [U0, V1],
+            [U0, 0],
+            [U1, 0],
+          ],
+          [0.92, 0.92, 1.05, 1.05],
+          roofTint,
+        );
+        quad(
+          k.wood,
+          lowr(a),
+          lowr(c),
+          lowr(d),
+          lowr(e),
+          [
+            [U0, 0.79],
+            [U1, 0.79],
+            [U1, 0.86],
+            [U0, 0.86],
+          ],
+          0.22,
+        );
+        quad(
+          k.wood,
+          lowr(c),
+          lowr(a),
+          a,
+          c,
+          [
+            [0, 0.86],
+            [4, 0.86],
+            [4, 0.8],
+            [0, 0.8],
+          ],
+          0.5,
+        );
       }
       // Barge boards on the gable ends.
-      for (const [s, dir] of [[e0, -1], [e1, 1]] as const) {
+      for (const [s, dir] of [
+        [e0, -1],
+        [e1, 1],
+      ] as const) {
         const x = pt(s, te, ye);
         const y = pt(s, tm, yr);
         const f = (q: P3): P3 => [q[0], q[1] - 0.3, q[2]];
-        const uv: [number, number][] = [[0, 0.86], [sl / 2, 0.86], [sl / 2, 0.8], [0, 0.8]];
+        const uv: [number, number][] = [
+          [0, 0.86],
+          [sl / 2, 0.86],
+          [sl / 2, 0.8],
+          [0, 0.8],
+        ];
         if (dir * sg > 0) quad(k.wood, f(y), f(x), x, y, uv, 0.55);
         else quad(k.wood, f(x), f(y), y, x, uv, 0.55);
       }
     }
     // Purlin ends carry the overhang.
-    for (const [s, dir] of [[s0, -1], [s1, 1]] as const) {
+    for (const [s, dir] of [
+      [s0, -1],
+      [s1, 1],
+    ] as const) {
       for (const f of [-0.92, -0.46, 0, 0.46, 0.92]) {
         const y = eave + rise * (1 - Math.abs(f)) - 0.14;
-        logBetween(k.wood, k.log, pt(s - dir * 0.3, tm + f * hw, y), pt(s + dir * 0.72, tm + f * hw, y), 0.13, LOG_TINT);
+        logBetween(
+          k.wood,
+          k.log,
+          pt(s - dir * 0.3, tm + f * hw, y),
+          pt(s + dir * 0.72, tm + f * hw, y),
+          0.13,
+          LOG_TINT,
+        );
       }
     }
     // Corner logs hide the joint of the wall sheets.
-    if (style === 'log') for (const s of [s0, s1]) for (const t of [t0, t1]) logBetween(k.wood, k.log, pt(s, t, floor - 0.1), pt(s, t, eave), 0.2, LOG_TINT);
+    if (style === 'log')
+      for (const s of [s0, s1])
+        for (const t of [t0, t1])
+          logBetween(k.wood, k.log, pt(s, t, floor - 0.1), pt(s, t, eave), 0.2, LOG_TINT);
 
     // Chimney on the ridge.
     const fires = bi === 0 && p.area > 45 ? Math.min(3, 1 + Math.floor((s1 - s0) / 28)) : 0;
@@ -337,14 +505,71 @@ export function lodge(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number],
       const y1 = ridge + 1.1;
       const y0 = eave;
       const c = (a: number, d: number, y: number, gg = 1) => pt(s + a * cw * gg, t + d * cw * 0.7 * gg, y);
-      const faces: [number, number, number, number][] = [[1, -1, -1, -1], [-1, 1, 1, 1], [-1, -1, -1, 1], [1, 1, 1, -1]];
+      const faces: [number, number, number, number][] = [
+        [1, -1, -1, -1],
+        [-1, 1, 1, 1],
+        [-1, -1, -1, 1],
+        [1, 1, 1, -1],
+      ];
       for (const [a, d, e, f] of faces) {
         const L = Math.hypot(a - e, d - f) * cw * 0.5;
-        quad(k.stone, c(e, f, y0), c(a, d, y0), c(a, d, y1), c(e, f, y1), [[L, (y1 - y0) / 1.9], [0, (y1 - y0) / 1.9], [0, 0], [L, 0]], [0.8, 0.8, 1, 1]);
-        quad(k.stone, c(e, f, y1 - 0.2, 1.14), c(a, d, y1 - 0.2, 1.14), c(a, d, y1, 1.14), c(e, f, y1, 1.14), [[L, 0.1], [0, 0.1], [0, 0], [L, 0]], 1.1);
+        quad(
+          k.stone,
+          c(e, f, y0),
+          c(a, d, y0),
+          c(a, d, y1),
+          c(e, f, y1),
+          [
+            [L, (y1 - y0) / 1.9],
+            [0, (y1 - y0) / 1.9],
+            [0, 0],
+            [L, 0],
+          ],
+          [0.8, 0.8, 1, 1],
+        );
+        quad(
+          k.stone,
+          c(e, f, y1 - 0.2, 1.14),
+          c(a, d, y1 - 0.2, 1.14),
+          c(a, d, y1, 1.14),
+          c(e, f, y1, 1.14),
+          [
+            [L, 0.1],
+            [0, 0.1],
+            [0, 0],
+            [L, 0],
+          ],
+          1.1,
+        );
       }
-      quad(k.stone, c(-1, 1, y1, 1.14), c(1, 1, y1, 1.14), c(1, -1, y1, 1.14), c(-1, -1, y1, 1.14), [[0, 1], [1, 1], [1, 0], [0, 0]], 0.9);
-      quad(k.stone, c(-1, 1, y1 + 0.01, 0.55), c(1, 1, y1 + 0.01, 0.55), c(1, -1, y1 + 0.01, 0.55), c(-1, -1, y1 + 0.01, 0.55), [[0, 1], [1, 1], [1, 0], [0, 0]], 0.04);
+      quad(
+        k.stone,
+        c(-1, 1, y1, 1.14),
+        c(1, 1, y1, 1.14),
+        c(1, -1, y1, 1.14),
+        c(-1, -1, y1, 1.14),
+        [
+          [0, 1],
+          [1, 1],
+          [1, 0],
+          [0, 0],
+        ],
+        0.9,
+      );
+      quad(
+        k.stone,
+        c(-1, 1, y1 + 0.01, 0.55),
+        c(1, 1, y1 + 0.01, 0.55),
+        c(1, -1, y1 + 0.01, 0.55),
+        c(-1, -1, y1 + 0.01, 0.55),
+        [
+          [0, 1],
+          [1, 1],
+          [1, 0],
+          [0, 0],
+        ],
+        0.04,
+      );
     }
   });
 }

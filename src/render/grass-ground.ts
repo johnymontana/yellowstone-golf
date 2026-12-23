@@ -26,9 +26,15 @@ export function vnoise(x: number, y: number): number {
   let g = y - j;
   f = f * f * (3 - 2 * f);
   g = g * g * (3 - 2 * g);
-  return (hash12(i, j) * (1 - f) + hash12(i + 1, j) * f) * (1 - g) + (hash12(i, j + 1) * (1 - f) + hash12(i + 1, j + 1) * f) * g;
+  return (
+    (hash12(i, j) * (1 - f) + hash12(i + 1, j) * f) * (1 - g) +
+    (hash12(i, j + 1) * (1 - f) + hash12(i + 1, j + 1) * f) * g
+  );
 }
-export const fbm = (x: number, y: number) => vnoise(x, y) * 0.55 + vnoise(x * 2.13 + 7.1, y * 2.13 + 7.1) * 0.28 + vnoise(x * 4.7 + 3.3, y * 4.7 + 3.3) * 0.17;
+export const fbm = (x: number, y: number) =>
+  vnoise(x, y) * 0.55 +
+  vnoise(x * 2.13 + 7.1, y * 2.13 + 7.1) * 0.28 +
+  vnoise(x * 4.7 + 3.3, y * 4.7 + 3.3) * 0.17;
 export const step = (a: number, b: number, v: number) => {
   const t = Math.min(Math.max((v - a) / (b - a), 0), 1);
   return t * t * (3 - 2 * t);
@@ -40,7 +46,10 @@ export class Photo {
   private readonly px: Uint8ClampedArray;
   private readonly n: number;
   private readonly size: number;
-  private static readonly TO_LINEAR = Float32Array.from({ length: 256 }, (_, i) => 0.92 * Math.pow(new THREE.Color().setRGB(i / 255, 0, 0, THREE.SRGBColorSpace).r, 1.12));
+  private static readonly TO_LINEAR = Float32Array.from(
+    { length: 256 },
+    (_, i) => 0.92 * Math.pow(new THREE.Color().setRGB(i / 255, 0, 0, THREE.SRGBColorSpace).r, 1.12),
+  );
 
   constructor(px: Uint8ClampedArray, n: number, size: number) {
     this.px = px;
@@ -59,10 +68,15 @@ export class Photo {
     const o = (j * n + i) * 4;
     const L = Photo.TO_LINEAR;
     for (let c = 0; c < 3; c++) {
-      out[c] = mix(mix(L[px[o + c]!]!, L[px[o + 4 + c]!]!, a), mix(L[px[o + n * 4 + c]!]!, L[px[o + n * 4 + 4 + c]!]!, a), b);
+      out[c] = mix(
+        mix(L[px[o + c]!]!, L[px[o + 4 + c]!]!, a),
+        mix(L[px[o + n * 4 + c]!]!, L[px[o + n * 4 + 4 + c]!]!, a),
+        b,
+      );
     }
     const l = 0.2126 * out[0]! + 0.7152 * out[1]! + 0.0722 * out[2]!;
-    const chroma = 1.18 * (1 - 0.36 * step(0.1, 0.36, 1 - Math.max(out[0]!, out[2]!) / Math.max(out[1]!, 1e-3)));
+    const chroma =
+      1.18 * (1 - 0.36 * step(0.1, 0.36, 1 - Math.max(out[0]!, out[2]!) / Math.max(out[1]!, 1e-3)));
     for (let c = 0; c < 3; c++) out[c] = Math.max(l + (out[c]! - l) * chroma, 0);
   }
 }
@@ -84,7 +98,15 @@ export interface Growth {
 
 /** Dry bunches in the soil round turf on sinter, as terrain.ts paints them. */
 const STRAW = [0.15, 0.128, 0.066] as const;
-const BARE = new Set<number>([Surface.sinter, Surface.mat, Surface.water, Surface.hotwater, Surface.paved, Surface.boardwalk, Surface.gravel]);
+const BARE = new Set<number>([
+  Surface.sinter,
+  Surface.mat,
+  Surface.water,
+  Surface.hotwater,
+  Surface.paved,
+  Surface.boardwalk,
+  Surface.gravel,
+]);
 
 export class Ground {
   readonly hole: Hole;
@@ -124,8 +146,18 @@ export class Ground {
     const place = vnoise(x * 0.55, z * 0.55);
     const jit = (hand - 0.5) * 0.35;
     const crust = step(0.3, 0.6, thermal);
-    const rough = Math.max(step(-7.6, -3.2, fair + jit * 3), step(-7.6, -2.5, green + jit * 3), step(-6.5, -2.5, tee + jit * 5) * 0.9) * (1 - crust);
-    const moist = Math.max(step(-5.5, -2.9, fair + jit * 3), step(-3.6, -1.2, green + jit * 3), step(-2.6, -0.3, tee + jit * 3));
+    const rough =
+      Math.max(
+        step(-7.6, -3.2, fair + jit * 3),
+        step(-7.6, -2.5, green + jit * 3),
+        step(-6.5, -2.5, tee + jit * 5) * 0.9,
+      ) *
+      (1 - crust);
+    const moist = Math.max(
+      step(-5.5, -2.9, fair + jit * 3),
+      step(-3.6, -1.2, green + jit * 3),
+      step(-2.6, -0.3, tee + jit * 3),
+    );
     const cut = step(-3.1, -2.7, fair + jit);
     const mown = Math.max(step(-0.14, 0.14, fair), step(-1.3, -1.1, green), step(-0.07, 0.07, tee));
 
@@ -133,16 +165,27 @@ export class Ground {
     const f = fbm(x * 0.21, z * 0.21);
     const patchy = fbm(x * 0.09, z * 0.09) - 0.5;
     const { tint } = this.season;
-    const thirst = (step(0.42, 0.92, place * 0.55 + hand * 0.65) * 0.42 + Math.max(patchy, 0) * 0.5) * this.season.thirst;
+    const thirst =
+      (step(0.42, 0.92, place * 0.55 + hand * 0.65) * 0.42 + Math.max(patchy, 0) * 0.5) * this.season.thirst;
     const inside = Math.max(fair + 3, green + 1.2, tee);
     const fray = hand * 0.6 + place * 0.4 - 0.5;
     const soil = crust * step(-1.5, 0, inside + fray * 1.4);
     const rim = crust * step(1.3, 0, inside + fray * 1.6) * 0.75;
     for (let k = 0; k < 3; k++) {
-      let v = mix(c[k]!, mix(mix(TURF.rough[k]!, TURF.roughDry[k]!, f), TURF.rough[k]! * 0.92, moist) * tint[k]!, rough * mix(0.8, 0.98, moist));
+      let v = mix(
+        c[k]!,
+        mix(mix(TURF.rough[k]!, TURF.roughDry[k]!, f), TURF.rough[k]! * 0.92, moist) * tint[k]!,
+        rough * mix(0.8, 0.98, moist),
+      );
       v = mix(v, STRAW[k]!, soil * 0.9);
       v = mix(v, mix(TURF.firstCut[k]!, TURF.fairwayDry[k]! * 0.9, rim) * tint[k]!, cut);
-      c[k] = mix(v, mix(TURF.fairway[k]!, TURF.fairwayDry[k]!, thirst) * (1 + 0.22 * patchy + 0.2 * (hand - 0.5) + 0.1 * (place - 0.5)) * tint[k]!, mown);
+      c[k] = mix(
+        v,
+        mix(TURF.fairway[k]!, TURF.fairwayDry[k]!, thirst) *
+          (1 + 0.22 * patchy + 0.2 * (hand - 0.5) + 0.1 * (place - 0.5)) *
+          tint[k]!,
+        mown,
+      );
     }
     if (green > -0.12 || sand > -0.08 || water > 0.35) return;
     const under = h.natural(x, z);
@@ -157,11 +200,20 @@ export class Ground {
 
     // Wild grass: thick and tall where the photo is green, thin bunches on dry ground, a few blades among litter and stones.
     const tall = fbm(x * 0.33 + 40, z * 0.33);
-    const wild = Math.min(lush * 1.05 + bare * 0.42 + litter * 0.16 + rock * 0.08, 1) * step(0.30, 0.52, tall + 0.35 * lush + 0.12);
-    const high = 0.10 + 0.24 * step(0.25, 0.8, tall) * (0.45 + 0.55 * lush) - 0.03 * litter;
-    g.density = mix(wild * (1 - step(0.12, 0.4, thermal)), 1, Math.max(rough, cut, mown)) * (1 - step(0.12, 0.35, water));
-    g.length = mix(mix(mix(high, 0.060 + 0.022 * tall, rough), 0.033, cut), 0.015, mown);
-    g.dry = Math.max(0, Math.min(1, 0.42 + 0.7 * bare - 0.35 * lush + 0.7 * (f - 0.5))) * (1 - 0.65 * rough) * (1 - 0.8 * moist * rough) * (1 - cut) * (1 - mown);
+    const wild =
+      Math.min(lush * 1.05 + bare * 0.42 + litter * 0.16 + rock * 0.08, 1) *
+      step(0.3, 0.52, tall + 0.35 * lush + 0.12);
+    const high = 0.1 + 0.24 * step(0.25, 0.8, tall) * (0.45 + 0.55 * lush) - 0.03 * litter;
+    g.density =
+      mix(wild * (1 - step(0.12, 0.4, thermal)), 1, Math.max(rough, cut, mown)) *
+      (1 - step(0.12, 0.35, water));
+    g.length = mix(mix(mix(high, 0.06 + 0.022 * tall, rough), 0.033, cut), 0.015, mown);
+    g.dry =
+      Math.max(0, Math.min(1, 0.42 + 0.7 * bare - 0.35 * lush + 0.7 * (f - 0.5))) *
+      (1 - 0.65 * rough) *
+      (1 - 0.8 * moist * rough) *
+      (1 - cut) *
+      (1 - mown);
     if (fair > 0) {
       const s = Math.sin(((x * -this.mow[1] + z * this.mow[0] + (place - 0.5) * 0.4) * Math.PI) / 5.5);
       g.stripe = step(-0.12, 0.12, s) * 2 - 1;

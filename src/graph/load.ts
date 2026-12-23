@@ -6,7 +6,11 @@ import { DDL, LABELS, type Label, Q, SAVE_EDGES, SAVE_LABELS, SAVE_NODES, SAVE_R
 
 export const step = (q: keyof typeof Q, params?: unknown): Step => ({ q, cypher: Q[q], params });
 
-const nodes = (label: Label, rows: object[]): Step => ({ q: `load ${label}`, cypher: `UNWIND $rows AS row CREATE (n:${label}) SET n = row`, params: { rows } });
+const nodes = (label: Label, rows: object[]): Step => ({
+  q: `load ${label}`,
+  cypher: `UNWIND $rows AS row CREATE (n:${label}) SET n = row`,
+  params: { rows },
+});
 const edges = (type: string, from: Label, to: Label, rows: { a: string; b: string; p?: object }[]): Step => ({
   q: `load ${type}`,
   cypher: `UNWIND $rows AS e MATCH (a:${from} {id: e.a}) MATCH (b:${to} {id: e.b}) CREATE (a)-[r:${type}]->(b) SET r = coalesce(e.p, {})`,
@@ -26,17 +30,40 @@ export function parkSteps(atlas: Atlas): Step[] {
   const byType = new Map<string, { a: string; b: string; p: object }[]>();
   for (const l of c.links) {
     if (!byType.has(l.type)) byType.set(l.type, []);
-    byType.get(l.type)!.push({ a: l.from, b: l.to, p: { text: l.text, source: l.source, url: l.url, lagMin: l.lag?.[0], lagMax: l.lag?.[1] } });
+    byType.get(l.type)!.push({
+      a: l.from,
+      b: l.to,
+      p: { text: l.text, source: l.source, url: l.url, lagMin: l.lag?.[0], lagMax: l.lag?.[1] },
+    });
   }
   return [
     nodes('Meta', [{ id: 'content', version: c.version }]),
     nodes(
       'Hole',
-      c.holes.map((h) => ({ id: h.id, number: h.number, name: h.name, place: h.place, par: h.par, lon: h.lon, lat: h.lat, season: h.season, elevation: h.elevation })),
+      c.holes.map((h) => ({
+        id: h.id,
+        number: h.number,
+        name: h.name,
+        place: h.place,
+        par: h.par,
+        lon: h.lon,
+        lat: h.lat,
+        season: h.season,
+        elevation: h.elevation,
+      })),
     ),
     nodes(
       'Zone',
-      zones.map((z) => ({ id: z.id, hole: z.hole, kind: z.kind, name: z.name, x: z.x, z: z.z, toPin: z.pin, worth: z.j })),
+      zones.map((z) => ({
+        id: z.id,
+        hole: z.hole,
+        kind: z.kind,
+        name: z.name,
+        x: z.x,
+        z: z.z,
+        toPin: z.pin,
+        worth: z.j,
+      })),
     ),
     nodes('Club', c.clubs),
     nodes(
@@ -77,7 +104,9 @@ export function parkSteps(atlas: Atlas): Step[] {
       'SEEN_AT',
       'Feature',
       'Hole',
-      c.features.flatMap((f) => f.seen.map((s) => ({ a: f.id, b: s.hole, p: s.at ? { x: s.at[0], z: s.at[1], r: s.r ?? 30 } : {} }))),
+      c.features.flatMap((f) =>
+        f.seen.map((s) => ({ a: f.id, b: s.hole, p: s.at ? { x: s.at[0], z: s.at[1], r: s.r ?? 30 } : {} })),
+      ),
     ),
     ...[...byType].map(([type, rows]) => edges(type, 'Feature', 'Feature', rows)),
     edges(
@@ -102,7 +131,11 @@ export function parkSteps(atlas: Atlas): Step[] {
       'HABIT',
       'Feature',
       'Reason',
-      c.habits.map((h, rank) => ({ a: h.species, b: h.reason, p: { rank, seasons: h.seasons, holes: h.holes, lands: h.lands, rut: h.rut } })),
+      c.habits.map((h, rank) => ({
+        a: h.species,
+        b: h.reason,
+        p: { rank, seasons: h.seasons, holes: h.holes, lands: h.lands, rut: h.rut },
+      })),
     ),
     edges(
       'RANGES',
@@ -136,7 +169,9 @@ export function parkSteps(atlas: Atlas): Step[] {
         'ROAD',
         from,
         to,
-        c.roads.filter(([a, b]) => isHole(a) === (from === 'Hole') && isHole(b) === (to === 'Hole')).map(([a, b, miles]) => ({ a, b, p: { miles } })),
+        c.roads
+          .filter(([a, b]) => isHole(a) === (from === 'Hole') && isHole(b) === (to === 'Hole'))
+          .map(([a, b, miles]) => ({ a, b, p: { miles } })),
       ),
     ),
   ].filter((s) => (s.params as { rows: unknown[] }).rows.length);
@@ -146,12 +181,32 @@ export function holeSteps(h: HoleContent, clubs: { id: string }[]): Step[] {
   const zone = (i: number) => `${h.id}/${h.zones[i]![0]}`;
   const plays = [];
   for (let i = 0; i < h.plays.length; i += 7) {
-    const [a, b, club, carry, w, risk, by] = h.plays.slice(i, i + 7) as [number, number, number, number, number, number, number];
-    plays.push({ a: zone(a), b: zone(b), club: clubs[club]!.id, carry, w: w / 1000, risk: risk / 1000, by: h.closers.filter((_, k) => by & (1 << k)) });
+    const [a, b, club, carry, w, risk, by] = h.plays.slice(i, i + 7) as [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+    ];
+    plays.push({
+      a: zone(a),
+      b: zone(b),
+      club: clubs[club]!.id,
+      carry,
+      w: w / 1000,
+      risk: risk / 1000,
+      by: h.closers.filter((_, k) => by & (1 << k)),
+    });
   }
   const near = [];
   for (let i = 0; i < h.near.length; i += 2) near.push([zone(h.near[i]!), zone(h.near[i + 1]!)]);
-  return [step('mapPlays', { rows: plays }), step('mapNear', { rows: near }), step('mapDone', { hole: h.id })];
+  return [
+    step('mapPlays', { rows: plays }),
+    step('mapNear', { rows: near }),
+    step('mapDone', { hole: h.id }),
+  ];
 }
 
 export interface Save {
@@ -160,7 +215,14 @@ export interface Save {
   content: string;
   saved: string;
   nodes: [label: string, props: Record<string, unknown>][];
-  rels: [type: string, fromLabel: string, from: string, toLabel: string, to: string, props: Record<string, unknown>][];
+  rels: [
+    type: string,
+    fromLabel: string,
+    from: string,
+    toLabel: string,
+    to: string,
+    props: Record<string, unknown>,
+  ][];
 }
 
 export async function writeSave(db: Db, version: string, saved: string): Promise<Save> {
@@ -168,10 +230,18 @@ export async function writeSave(db: Db, version: string, saved: string): Promise
   const r: { t: string; al: string; a: string; bl: string; b: string; p: Record<string, unknown> }[] = [];
   for (const cypher of SAVE_NODES) n.push(...(await db.query<(typeof n)[number]>({ q: 'save', cypher })));
   for (const cypher of SAVE_EDGES) r.push(...(await db.query<(typeof r)[number]>({ q: 'save', cypher })));
-  return { game: 'grand-loop', format: 1, content: version, saved, nodes: n.map((x) => [x.l, x.p]), rels: r.map((x) => [x.t, x.al, x.a, x.bl, x.b, x.p]) };
+  return {
+    game: 'grand-loop',
+    format: 1,
+    content: version,
+    saved,
+    nodes: n.map((x) => [x.l, x.p]),
+    rels: r.map((x) => [x.t, x.al, x.a, x.bl, x.b, x.p]),
+  };
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** A save file comes from outside: names are checked against fixed lists because they become part of statements. */
 export function parseSave(json: string): Save | null {
@@ -181,13 +251,30 @@ export function parseSave(json: string): Save | null {
   } catch {
     return null;
   }
-  if (!isObject(v) || v['game'] !== 'grand-loop' || v['format'] !== 1 || !Array.isArray(v['nodes']) || !Array.isArray(v['rels'])) return null;
+  if (
+    !isObject(v) ||
+    v['game'] !== 'grand-loop' ||
+    v['format'] !== 1 ||
+    !Array.isArray(v['nodes']) ||
+    !Array.isArray(v['rels'])
+  )
+    return null;
   const labels: readonly string[] = LABELS;
   const own: readonly string[] = SAVE_LABELS;
   const types: readonly string[] = SAVE_RELS;
-  const nodesOk = v['nodes'].every((n) => Array.isArray(n) && own.includes(n[0] as string) && isObject(n[1]) && typeof n[1]['id'] === 'string');
+  const nodesOk = v['nodes'].every(
+    (n) =>
+      Array.isArray(n) && own.includes(n[0] as string) && isObject(n[1]) && typeof n[1]['id'] === 'string',
+  );
   const relsOk = v['rels'].every(
-    (r) => Array.isArray(r) && types.includes(r[0] as string) && labels.includes(r[1] as string) && typeof r[2] === 'string' && labels.includes(r[3] as string) && typeof r[4] === 'string' && isObject(r[5]),
+    (r) =>
+      Array.isArray(r) &&
+      types.includes(r[0] as string) &&
+      labels.includes(r[1] as string) &&
+      typeof r[2] === 'string' &&
+      labels.includes(r[3] as string) &&
+      typeof r[4] === 'string' &&
+      isObject(r[5]),
   );
   return nodesOk && relsOk ? (v as unknown as Save) : null;
 }
@@ -218,12 +305,23 @@ export function saveSteps(save: Save, atlas: Atlas): Step[] {
   const rels = save.rels.map((r): Save['rels'][number] => {
     if ((r[0] !== 'FROM' && r[0] !== 'TO') || atlas.zone(r[4])) return r;
     const s = shots.get(r[2]);
-    const z = s && atlas.zoneAt(s['hole'] as string, (r[0] === 'FROM' ? s['x'] : s['ex']) as number, (r[0] === 'FROM' ? s['z'] : s['ez']) as number);
+    const z =
+      s &&
+      atlas.zoneAt(
+        s['hole'] as string,
+        (r[0] === 'FROM' ? s['x'] : s['ex']) as number,
+        (r[0] === 'FROM' ? s['z'] : s['ez']) as number,
+      );
     return z ? [r[0], r[1], r[2], r[3], z.id, r[5]] : r;
   });
   // A herd whose ground has gone stays at home, where the content put it.
   const at = rels.filter((r) => r[0] === 'AT' && atlas.herds.has(r[2]) && atlas.ground(r[4]));
-  if (at.length) out.push({ q: 'load herds', cypher: 'MATCH (h:Herd)-[r:AT]->() WHERE h.id IN $ids DELETE r', params: { ids: at.map((r) => r[2]) } });
+  if (at.length)
+    out.push({
+      q: 'load herds',
+      cypher: 'MATCH (h:Herd)-[r:AT]->() WHERE h.id IN $ids DELETE r',
+      params: { ids: at.map((r) => r[2]) },
+    });
   const keep = [...rels.filter((r) => r[0] !== 'AT'), ...at];
   for (const [, rows] of group(keep, (r) => `${r[0]}|${r[1]}|${r[3]}`)) {
     const [type, from, , to] = rows[0]!;

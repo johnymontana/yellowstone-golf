@@ -6,7 +6,17 @@ import { random } from './wildlife-herd.ts';
 export const TILE = { short: 0.42, wool: 0.78 };
 
 /** Lay one hair: `h` keeps the highest, so strands overlap like shingles. u runs with the hair. */
-function strand(h: Float32Array, n: number, u: number, v: number, len: number, turn: number, bend: number, base: number, wide: number): void {
+function strand(
+  h: Float32Array,
+  n: number,
+  u: number,
+  v: number,
+  len: number,
+  turn: number,
+  bend: number,
+  base: number,
+  wide: number,
+): void {
   const steps = Math.ceil(len);
   let a = turn;
   for (let i = 0; i <= steps; i++) {
@@ -20,7 +30,7 @@ function strand(h: Float32Array, n: number, u: number, v: number, len: number, t
     for (let k = -Math.ceil(w); k <= Math.ceil(w); k++) {
       const x = ((Math.round(u) % n) + n) % n;
       const z = ((Math.round(v + k) % n) + n) % n;
-      const q = y - (k * k) / (w * w + 0.3) * 0.28;
+      const q = y - ((k * k) / (w * w + 0.3)) * 0.28;
       if (q > h[z * n + x]!) h[z * n + x] = q;
     }
   }
@@ -59,8 +69,20 @@ export function coatTexture(n: number, anisotropy: number): THREE.DataArrayTextu
     const u = r() * n;
     const v = r() * n;
     // Neighbouring hairs lie together.
-    const lay = Math.sin((u / n) * 6.2832 * 2 + Math.sin((v / n) * 6.2832) * 2) * 0.12 + Math.sin((v / n) * 6.2832 * 3) * 0.1;
-    strand(h, n, u, v, px * (0.02 + 0.022 * r()), lay + g() * 0.22, g() * 0.3, r() * 0.5, Math.max(0.6, px * 0.0009));
+    const lay =
+      Math.sin((u / n) * 6.2832 * 2 + Math.sin((v / n) * 6.2832) * 2) * 0.12 +
+      Math.sin((v / n) * 6.2832 * 3) * 0.1;
+    strand(
+      h,
+      n,
+      u,
+      v,
+      px * (0.02 + 0.022 * r()),
+      lay + g() * 0.22,
+      g() * 0.3,
+      r() * 0.5,
+      Math.max(0.6, px * 0.0009),
+    );
   }
   pack(h, n, 0.42, out, 0);
   h = new Float32Array(n * n);
@@ -76,7 +98,17 @@ export function coatTexture(n: number, anisotropy: number): THREE.DataArrayTextu
     const side = Math.PI / 2 + turn;
     for (let k = 0; k < 6; k++) {
       const q = (k / 5 - 0.5) * 2;
-      strand(h, n, u + Math.cos(side) * q * wide, v + Math.sin(side) * q * wide, len * (1 - 0.3 * Math.abs(q) + g() * 0.1), turn - q * 0.12, bend + g() * 0.3, base + 0.35 * (1 - q * q), Math.max(0.7, wide * 0.3));
+      strand(
+        h,
+        n,
+        u + Math.cos(side) * q * wide,
+        v + Math.sin(side) * q * wide,
+        len * (1 - 0.3 * Math.abs(q) + g() * 0.1),
+        turn - q * 0.12,
+        bend + g() * 0.3,
+        base + 0.35 * (1 - q * q),
+        Math.max(0.7, wide * 0.3),
+      );
     }
   }
   pack(h, n, 0.55, out, n * n * 4);

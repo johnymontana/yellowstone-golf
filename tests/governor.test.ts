@@ -16,7 +16,12 @@ interface Device {
 /** The loop of Game.start() on a screen that shows a frame only at its own beat. */
 function run(d: Device) {
   const g = new Governor();
-  const seen = { scales: [] as [number, number][], slow: [] as number[], drawn: 0, at: (t: number) => seen.scales.filter((s) => s[0] <= t).at(-1)?.[1] ?? 1 };
+  const seen = {
+    scales: [] as [number, number][],
+    slow: [] as number[],
+    drawn: 0,
+    at: (t: number) => seen.scales.filter((s) => s[0] <= t).at(-1)?.[1] ?? 1,
+  };
   let t = 0;
   g.onScale = (s) => seen.scales.push([t / 1000, s]);
   g.onSlow = () => seen.slow.push(t / 1000);

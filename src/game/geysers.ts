@@ -32,13 +32,56 @@ const HOUR = 3600;
 const HABITS: Record<string, Habit> = {
   'old-faithful': { every: 90 * MIN, spread: 9 * MIN, lasts: [90, 300], preplay: 6 * MIN, window: 10 * MIN },
   daisy: { every: 165 * MIN, spread: 14 * MIN, lasts: [190, 230], preplay: 8 * MIN, window: 30 * MIN },
-  riverside: { every: 6.5 * HOUR, spread: 14 * MIN, lasts: [18 * MIN, 21 * MIN], preplay: 40 * MIN, window: 30 * MIN },
-  grand: { every: 6.5 * HOUR, spread: 28 * MIN, lasts: [8 * MIN, 12 * MIN], preplay: 10 * MIN, window: 60 * MIN },
-  castle: { every: 13.5 * HOUR, spread: 22 * MIN, lasts: [15 * MIN, 20 * MIN], preplay: 12 * MIN, window: 45 * MIN },
-  beehive: { every: 28 * HOUR, spread: 5 * HOUR, lasts: [4 * MIN, 5 * MIN], preplay: 0, after: { id: 'beehives-indicator', lead: 14 * MIN }, window: null },
-  'great-fountain': { every: 12 * HOUR, spread: HOUR, lasts: [45 * MIN, 60 * MIN], preplay: 70 * MIN, window: 2 * HOUR },
-  'lone-star': { every: 3 * HOUR, spread: 5 * MIN, lasts: [28 * MIN, 32 * MIN], preplay: 25 * MIN, window: 15 * MIN },
-  steamboat: { every: 20 * 24 * HOUR, spread: 8 * 24 * HOUR, lasts: [5 * MIN, 30 * MIN], preplay: 20 * MIN, window: null },
+  riverside: {
+    every: 6.5 * HOUR,
+    spread: 14 * MIN,
+    lasts: [18 * MIN, 21 * MIN],
+    preplay: 40 * MIN,
+    window: 30 * MIN,
+  },
+  grand: {
+    every: 6.5 * HOUR,
+    spread: 28 * MIN,
+    lasts: [8 * MIN, 12 * MIN],
+    preplay: 10 * MIN,
+    window: 60 * MIN,
+  },
+  castle: {
+    every: 13.5 * HOUR,
+    spread: 22 * MIN,
+    lasts: [15 * MIN, 20 * MIN],
+    preplay: 12 * MIN,
+    window: 45 * MIN,
+  },
+  beehive: {
+    every: 28 * HOUR,
+    spread: 5 * HOUR,
+    lasts: [4 * MIN, 5 * MIN],
+    preplay: 0,
+    after: { id: 'beehives-indicator', lead: 14 * MIN },
+    window: null,
+  },
+  'great-fountain': {
+    every: 12 * HOUR,
+    spread: HOUR,
+    lasts: [45 * MIN, 60 * MIN],
+    preplay: 70 * MIN,
+    window: 2 * HOUR,
+  },
+  'lone-star': {
+    every: 3 * HOUR,
+    spread: 5 * MIN,
+    lasts: [28 * MIN, 32 * MIN],
+    preplay: 25 * MIN,
+    window: 15 * MIN,
+  },
+  steamboat: {
+    every: 20 * 24 * HOUR,
+    spread: 8 * 24 * HOUR,
+    lasts: [5 * MIN, 30 * MIN],
+    preplay: 20 * MIN,
+    window: null,
+  },
   'white-dome': { every: 30 * MIN, spread: 12 * MIN, lasts: [120, 180], preplay: 60, window: null },
   echinus: { every: 60 * HOUR, spread: 20 * HOUR, lasts: [4 * MIN, 6 * MIN], preplay: 5 * MIN, window: null },
   constant: { every: 30 * MIN, spread: 14 * MIN, lasts: [5, 12], preplay: 5, window: null },
@@ -54,13 +97,26 @@ const HABITS: Record<string, Habit> = {
 };
 /** Any other vent: small ones often, tall ones hardly ever. */
 const PLAIN: Habit = { every: 22 * MIN, spread: 7 * MIN, lasts: [60, 150], preplay: 40, window: null };
-const RARE: Habit = { every: 30 * HOUR, spread: 9 * HOUR, lasts: [2 * MIN, 5 * MIN], preplay: 2 * MIN, window: null };
+const RARE: Habit = {
+  every: 30 * HOUR,
+  spread: 9 * HOUR,
+  lasts: [2 * MIN, 5 * MIN],
+  preplay: 2 * MIN,
+  window: null,
+};
 
 /** Vents that keep days between eruptions keep them here too: nobody is told to wait for one. */
 const SELDOM = 72 * HOUR;
 
-const slug = (s: string) => s.toLowerCase().replace(/['\u2019]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').replace(/-geyser$/, '');
-export const habitOf = (g: Pick<GeyserDef, 'id' | 'name'> & { height?: number }): Habit => HABITS[slug(g.id)] ?? HABITS[slug(g.name)] ?? ((g.height ?? 0) > 12 ? RARE : PLAIN);
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/['\u2019]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .replace(/-geyser$/, '');
+export const habitOf = (g: Pick<GeyserDef, 'id' | 'name'> & { height?: number }): Habit =>
+  HABITS[slug(g.id)] ?? HABITS[slug(g.name)] ?? ((g.height ?? 0) > 12 ? RARE : PLAIN);
 
 export interface Eruption {
   start: number;
@@ -104,7 +160,11 @@ export class GeyserClock {
       const r = rng(seed ^ hash(def.id));
       const often = habit.every <= HOUR;
       const planned = habit.window !== null || often;
-      const lead = planned ? Math.min(habit.every, 28 * MIN) * (0.12 + 0.88 * r()) : r() < (habit.every < SELDOM ? 0.35 : 0) ? (6 + 30 * r()) * MIN : habit.every * r();
+      const lead = planned
+        ? Math.min(habit.every, 28 * MIN) * (0.12 + 0.88 * r())
+        : r() < (habit.every < SELDOM ? 0.35 : 0)
+          ? (6 + 30 * r()) * MIN
+          : habit.every * r();
       const v: Vent = { def, habit, r, list: [], state: 'quiet' };
       v.list.push(this.one(v, now + lead));
       this.vents.push(v);
@@ -220,7 +280,9 @@ export class GeyserClock {
     };
     const big = this.vents.find((v) => this.sign(v.def.id, t));
     if (big) return turn(big);
-    const busy = this.vents.filter((v) => v.habit.every < SELDOM ? this.at(v, t).start - v.habit.preplay < t : this.at(v, t).start <= t);
+    const busy = this.vents.filter((v) =>
+      v.habit.every < SELDOM ? this.at(v, t).start - v.habit.preplay < t : this.at(v, t).start <= t,
+    );
     const tall = busy.sort((a, b) => b.def.height - a.def.height)[0];
     return tall ? turn(tall) : this.next(t);
   }
@@ -232,7 +294,8 @@ export class GeyserClock {
     const e = this.at(v, t);
     const w = v.habit.window ?? (v.habit.every <= HOUR ? v.habit.spread * 1.2 : null);
     const running = v.habit.after && this.find(v.habit.after.id);
-    if (running && this.at(running, t).start <= t) return { next: this.at(running, t).start + v.habit.after!.lead, window: 6 * MIN, name: v.def.name };
+    if (running && this.at(running, t).start <= t)
+      return { next: this.at(running, t).start + v.habit.after!.lead, window: 6 * MIN, name: v.def.name };
     if (w === null) return null;
     // The prediction is off by a steady amount for each eruption.
     const off = (rng(hash(`${id}${Math.round(e.start)}`))() - 0.5) * w;
@@ -244,7 +307,13 @@ const minutes = (s: number) => Math.max(1, Math.round(s / 60));
 const longer = (s: number) => (s < 90 * 60 ? `${minutes(s)} min` : `${Math.round(s / 3600)} h`);
 
 /** One line for the geyser strip. The graph's words win when it has some. */
-export function notice(clock: GeyserClock, id: string, name: string, t: number, graph: Forecast | null): string {
+export function notice(
+  clock: GeyserClock,
+  id: string,
+  name: string,
+  t: number,
+  graph: Forecast | null,
+): string {
   if (clock.power(id, t) > 0 || clock.erupting(t).some((g) => g.id === id)) return `${name} is erupting`;
   const sign = clock.sign(id, t);
   if (sign) return graph?.signs[0]?.text ?? `${sign} is running. ${name} should follow`;

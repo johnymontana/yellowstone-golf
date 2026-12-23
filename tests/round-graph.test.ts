@@ -14,14 +14,25 @@ vi.mock('../src/game/modules.ts', async (real) => (await import('./headless-modu
 vi.setConfig({ testTimeout: 40_000 });
 
 const wasm = readFileSync(new URL('../node_modules/@relate/relate-wasm/relate_bg.wasm', import.meta.url));
-const content = JSON.parse(readFileSync(new URL('../public/graph/content.json', import.meta.url), 'utf8')) as Content;
-const setup = (mode: RoundSetup['mode'], holes: string[], seed = 5): RoundSetup => ({ mode, holes, tee: 'white', difficulty: 'standard', seed });
+const content = JSON.parse(
+  readFileSync(new URL('../public/graph/content.json', import.meta.url), 'utf8'),
+) as Content;
+const setup = (mode: RoundSetup['mode'], holes: string[], seed = 5): RoundSetup => ({
+  mode,
+  holes,
+  tee: 'white',
+  difficulty: 'standard',
+  seed,
+});
 
 const online: (() => void)[] = [];
 beforeEach(() => {
   freshDevice();
   online.length = 0;
-  vi.stubGlobal('addEventListener', (type: string, f: () => void) => void (type === 'online' && online.push(f)));
+  vi.stubGlobal(
+    'addEventListener',
+    (type: string, f: () => void) => void (type === 'online' && online.push(f)),
+  );
 });
 
 /** The real graph, whose content arrives when the test says so. */
@@ -42,7 +53,8 @@ const ask = async (p: Park, q: string) => {
   expect(a.error).toBeNull();
   return a.rows;
 };
-const strokes = (p: Park) => ask(p, 'MATCH (r:Round)-[:HAS_SHOT]->(s:Shot) RETURN s.hole AS hole, s.k AS k ORDER BY s.seq');
+const strokes = (p: Park) =>
+  ask(p, 'MATCH (r:Round)-[:HAS_SHOT]->(s:Shot) RETURN s.hole AS hole, s.k AS k ORDER BY s.seq');
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 /** To the card, a few strokes and then into the pocket. */
@@ -52,17 +64,34 @@ function playHole(v: Visit, n = 2): void {
   if (v.game.stage === 'aim') v.game.pickUp();
 }
 /** What the graph should know of the strokes on a hole. */
-const told = (v: Visit, hole: string) => Array.from({ length: v.hits[hole]! }, (_, i) => ({ hole, k: i + 1 }));
+const told = (v: Visit, hole: string) =>
+  Array.from({ length: v.hits[hole]! }, (_, i) => ({ hole, k: i + 1 }));
 
 /** A graph that writes down what it is told. */
 function scribe(o: Partial<GraphApi> = {}): { told: unknown[][]; api: GraphApi } {
   const told: unknown[][] = [];
-  const say = <T>(name: string, answer: T) => (...a: unknown[]) => (told.push([name, ...a]), Promise.resolve(answer));
+  const say =
+    <T>(name: string, answer: T) =>
+    (...a: unknown[]) => (told.push([name, ...a]), Promise.resolve(answer));
   const api = {
-    ready: true, storage: 'memory', tab: 'mine', boot: async () => true,
-    startRound: say('startRound', 'r1'), arrive: say('arrive', { known: true, herds: [], forecasts: [], traces: [] }), eruption: say('eruption', undefined), see: say('see', []),
-    shot: say('shot', { id: 's', found: [], herdsMoved: [] }), finishHole: say('finishHole', undefined), finishRound: say('finishRound', null),
-    advise: async () => null, lines: async () => [], roads: async () => [], why: async () => [], journal: async () => [], best: async () => null, ...o,
+    ready: true,
+    storage: 'memory',
+    tab: 'mine',
+    boot: async () => true,
+    startRound: say('startRound', 'r1'),
+    arrive: say('arrive', { known: true, herds: [], forecasts: [], traces: [] }),
+    eruption: say('eruption', undefined),
+    see: say('see', []),
+    shot: say('shot', { id: 's', found: [], herdsMoved: [] }),
+    finishHole: say('finishHole', undefined),
+    finishRound: say('finishRound', null),
+    advise: async () => null,
+    lines: async () => [],
+    roads: async () => [],
+    why: async () => [],
+    journal: async () => [],
+    best: async () => null,
+    ...o,
   } as unknown as GraphApi;
   graphs.make = () => api;
   return { told, api };
@@ -84,8 +113,12 @@ describe('a graph that comes late', () => {
     expect(v.game.graphState).toBe('ready');
     expect(park.trouble).toBeNull();
     expect(await strokes(park)).toEqual(told(v, 'norris'));
-    expect(await ask(park, 'MATCH (r:Round) RETURN r.done AS done, r.mode AS mode')).toEqual([{ done: true, mode: 'hole' }]);
-    expect(await ask(park, 'MATCH (:Round)-[:HAS_CARD]->(c:Card) RETURN c.hole AS hole')).toEqual([{ hole: 'norris' }]);
+    expect(await ask(park, 'MATCH (r:Round) RETURN r.done AS done, r.mode AS mode')).toEqual([
+      { done: true, mode: 'hole' },
+    ]);
+    expect(await ask(park, 'MATCH (:Round)-[:HAS_CARD]->(c:Card) RETURN c.hole AS hole')).toEqual([
+      { hole: 'norris' },
+    ]);
   });
 
   it('counts the strokes of every hole on their own, and goes on with the round in play', async () => {
@@ -153,7 +186,13 @@ describe('the diary', () => {
     for (let i = 0; i < 700; i++) await d.graph.eruption('steamboat', 'norris', i, 'began');
     await d.graph.finishHole('norris', 4, 2);
     const s = scribe();
-    expect(await d.into(s.api, () => {}, () => {})).toBe(true);
+    expect(
+      await d.into(
+        s.api,
+        () => {},
+        () => {},
+      ),
+    ).toBe(true);
     expect(s.told).toHaveLength(600);
     expect([s.told[0]![0], s.told[1]![0], s.told.at(-1)![0]]).toEqual(['startRound', 'arrive', 'finishHole']);
   });
@@ -167,12 +206,29 @@ describe('the diary', () => {
     await d.graph.finishHole('midway', 5, 2);
     const bad = scribe();
     const last = bad.api.arrive.bind(bad.api);
-    bad.api.arrive = (h, c) => ((bad.api as { ready: boolean }).ready = h !== 'midway', last(h, c));
-    expect(await d.into(bad.api, () => {}, () => {})).toBe(false);
+    bad.api.arrive = (h, c) => (((bad.api as { ready: boolean }).ready = h !== 'midway'), last(h, c));
+    expect(
+      await d.into(
+        bad.api,
+        () => {},
+        () => {},
+      ),
+    ).toBe(false);
     const good = scribe();
     // From the store, as after a reload.
-    expect(await new Diary(1).into(good.api, () => {}, () => {})).toBe(true);
-    expect(good.told.map((t) => t.slice(0, 2))).toEqual([['startRound', setup('loop', ['norris', 'midway'])], ['arrive', 'norris'], ['arrive', 'midway'], ['finishHole', 'midway']]);
+    expect(
+      await new Diary(1).into(
+        good.api,
+        () => {},
+        () => {},
+      ),
+    ).toBe(true);
+    expect(good.told.map((t) => t.slice(0, 2))).toEqual([
+      ['startRound', setup('loop', ['norris', 'midway'])],
+      ['arrive', 'norris'],
+      ['arrive', 'midway'],
+      ['finishHole', 'midway'],
+    ]);
     expect(good.told[0]![2]).toBe(true);
   });
 });
@@ -200,7 +256,10 @@ describe('a graph that fails', () => {
     vi.useFakeTimers();
     try {
       let asked = 0;
-      graphs.make = () => (asked++, parkOf(content, wasm, { content: () => Promise.reject(new Error('offline')) }));
+      graphs.make = () => (
+        asked++,
+        parkOf(content, wasm, { content: () => Promise.reject(new Error('offline')) })
+      );
       await v.game.bootGraph();
       await vi.advanceTimersByTimeAsync(9_000);
       expect(asked).toBe(1);
@@ -296,7 +355,17 @@ describe('which round the graph is told of', () => {
 });
 
 describe('the herds', () => {
-  const herd = (id: string): HerdState => ({ id, species: 'bison', name: 'Bison', count: 3, hole: 'norris', at: [0, 0], radius: 10, keep: 25, moved: null });
+  const herd = (id: string): HerdState => ({
+    id,
+    species: 'bison',
+    name: 'Bison',
+    count: 3,
+    hole: 'norris',
+    at: [0, 0],
+    radius: 10,
+    keep: 25,
+    moved: null,
+  });
 
   it('are those of the graph as soon as it knows the hole, even when there are none', async () => {
     const v = await visit('norris');
@@ -318,7 +387,10 @@ describe('the herds', () => {
   it('do not appear in front of a player who is aiming: they wait for the walk', async () => {
     let answer = (_: HerdState[]) => {};
     const v = await visit('norris');
-    scribe({ arrive: () => new Promise((r) => (answer = (herds) => r({ known: true, herds, forecasts: [], traces: [] }))) });
+    scribe({
+      arrive: () =>
+        new Promise((r) => (answer = (herds) => r({ known: true, herds, forecasts: [], traces: [] }))),
+    });
     await v.game.bootGraph();
     await v.game.begin(setup('hole', ['norris']));
     v.settle();

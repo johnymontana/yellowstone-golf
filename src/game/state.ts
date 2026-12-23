@@ -80,10 +80,17 @@ export const teeFor = (h: Pick<HoleCard, 'yards'>, want: TeeId): TeeId => {
   if (have.includes(want)) return want;
   const i = order.indexOf(want);
   // The nearest set of tees that this hole has, shorter first.
-  return have.sort((a, b) => Math.abs(order.indexOf(a) - i + 0.1) - Math.abs(order.indexOf(b) - i + 0.1))[0] ?? want;
+  return (
+    have.sort((a, b) => Math.abs(order.indexOf(a) - i + 0.1) - Math.abs(order.indexOf(b) - i + 0.1))[0] ??
+    want
+  );
 };
 
-export function startRound(setup: RoundSetup, pars: Record<string, number>, condition: ConditionId | null = null): Round {
+export function startRound(
+  setup: RoundSetup,
+  pars: Record<string, number>,
+  condition: ConditionId | null = null,
+): Round {
   if (!setup.holes.length) throw new Error('a round needs a hole');
   return {
     v: 1,
@@ -92,7 +99,17 @@ export function startRound(setup: RoundSetup, pars: Record<string, number>, cond
     condition,
     index: 0,
     phase: 'arrive',
-    scores: setup.holes.map((hole) => ({ hole, par: pars[hole] ?? 4, strokes: 0, penalties: 0, putts: 0, fairway: null, green: false, done: false, pickedUp: false })),
+    scores: setup.holes.map((hole) => ({
+      hole,
+      par: pars[hole] ?? 4,
+      strokes: 0,
+      penalties: 0,
+      putts: 0,
+      fairway: null,
+      green: false,
+      done: false,
+      pickedUp: false,
+    })),
     ball: [0, 0, 0],
     surface: Surface.tee,
     putting: false,
@@ -108,7 +125,8 @@ export const strokeNo = (r: Round): number => current(r).strokes + (r.phase === 
 const need = (r: Round, ...ok: Phase[]) => {
   if (!ok.includes(r.phase)) throw new Error(`not possible while ${r.phase}`);
 };
-const score = (r: Round, patch: Partial<HoleScore>): HoleScore[] => r.scores.map((s, i) => (i === r.index ? { ...s, ...patch } : s));
+const score = (r: Round, patch: Partial<HoleScore>): HoleScore[] =>
+  r.scores.map((s, i) => (i === r.index ? { ...s, ...patch } : s));
 
 export function teeUp(r: Round, tee: V3): Round {
   need(r, 'arrive');
@@ -123,7 +141,13 @@ export function address(r: Round): Round {
 export function strike(r: Round, putt: boolean): Round {
   need(r, 'address');
   const s = current(r);
-  return { ...r, phase: 'flight', ruling: null, putting: putt, scores: score(r, { strokes: s.strokes + 1, putts: s.putts + (putt ? 1 : 0) }) };
+  return {
+    ...r,
+    phase: 'flight',
+    ruling: null,
+    putting: putt,
+    scores: score(r, { strokes: s.strokes + 1, putts: s.putts + (putt ? 1 : 0) }),
+  };
 }
 
 export interface Outcome {
@@ -140,22 +164,45 @@ export function settle(r: Round, o: Outcome): Round {
   const penalty = o.holed ? 0 : (o.ruling?.strokes ?? 0);
   const strokes = s.strokes + penalty;
   const patch: Partial<HoleScore> = { strokes, penalties: s.penalties + penalty };
-  if (s.strokes === 1 && s.par > 3) patch.fairway = !o.ruling && (o.endSurface === Surface.fairway || o.endSurface === Surface.green || o.endSurface === Surface.fringe);
+  if (s.strokes === 1 && s.par > 3)
+    patch.fairway =
+      !o.ruling &&
+      (o.endSurface === Surface.fairway || o.endSurface === Surface.green || o.endSurface === Surface.fringe);
   const onGreen = o.holed || (o.endSurface === Surface.green && !o.ruling);
   if (onGreen && strokes - s.putts <= s.par - 2) patch.green = true;
-  if (o.holed) return { ...r, phase: 'holed', ball: o.end, ruling: null, scores: score(r, { ...patch, done: true }) };
+  if (o.holed)
+    return { ...r, phase: 'holed', ball: o.end, ruling: null, scores: score(r, { ...patch, done: true }) };
   const ball = o.ruling?.drop ?? o.end;
   const surface = o.ruling?.surface ?? o.endSurface;
   if (strokes >= s.par + PICK_UP) {
-    return { ...r, phase: 'holed', ball, surface, ruling: o.ruling, scores: score(r, { ...patch, strokes: s.par + PICK_UP, done: true, pickedUp: true }) };
+    return {
+      ...r,
+      phase: 'holed',
+      ball,
+      surface,
+      ruling: o.ruling,
+      scores: score(r, { ...patch, strokes: s.par + PICK_UP, done: true, pickedUp: true }),
+    };
   }
-  return { ...r, phase: 'address', ball, surface, putting: surface === Surface.green, ruling: o.ruling, scores: score(r, patch) };
+  return {
+    ...r,
+    phase: 'address',
+    ball,
+    surface,
+    putting: surface === Surface.green,
+    ruling: o.ruling,
+    scores: score(r, patch),
+  };
 }
 
 /** The player gives up on the hole. */
 export function pickUp(r: Round): Round {
   need(r, 'arrive', 'address');
-  return { ...r, phase: 'holed', scores: score(r, { strokes: current(r).par + PICK_UP, done: true, pickedUp: true }) };
+  return {
+    ...r,
+    phase: 'holed',
+    scores: score(r, { strokes: current(r).par + PICK_UP, done: true, pickedUp: true }),
+  };
 }
 
 /** Unplayable lie by choice: one stroke, drop where the rules allow. */
@@ -164,7 +211,14 @@ export function takeDrop(r: Round, ruling: Ruling): Round {
   const s = current(r);
   const strokes = s.strokes + ruling.strokes;
   if (strokes >= s.par + PICK_UP) return pickUp(r);
-  return { ...r, ball: ruling.drop, surface: ruling.surface, putting: false, ruling, scores: score(r, { strokes, penalties: s.penalties + ruling.strokes }) };
+  return {
+    ...r,
+    ball: ruling.drop,
+    surface: ruling.surface,
+    putting: false,
+    ruling,
+    scores: score(r, { strokes, penalties: s.penalties + ruling.strokes }),
+  };
 }
 
 export function nextHole(r: Round): Round {
@@ -182,7 +236,11 @@ export function eased(r: Round, was: Difficulty, now: Difficulty): Round {
   if (was === now) return r;
   const s = current(r);
   const used = [s.eased ?? was, now].sort((a, b) => EASY.indexOf(a) - EASY.indexOf(b));
-  return { ...r, setup: { ...r.setup, difficulty: now }, scores: s.done || !s.strokes ? r.scores : score(r, { eased: used[0]! }) };
+  return {
+    ...r,
+    setup: { ...r.setup, difficulty: now },
+    scores: s.done || !s.strokes ? r.scores : score(r, { eased: used[0]! }),
+  };
 }
 
 /** On the Grand Loop the player chooses where the road goes next. */
@@ -215,7 +273,16 @@ export interface Totals {
 }
 
 export function totals(scores: HoleScore[]): Totals {
-  const t: Totals = { strokes: 0, par: 0, toPar: 0, putts: 0, penalties: 0, holes: 0, fairways: [0, 0], greens: 0 };
+  const t: Totals = {
+    strokes: 0,
+    par: 0,
+    toPar: 0,
+    putts: 0,
+    penalties: 0,
+    holes: 0,
+    fairways: [0, 0],
+    greens: 0,
+  };
   for (const s of scores) {
     if (!s.done) continue;
     t.holes++;
@@ -234,7 +301,15 @@ export function totals(scores: HoleScore[]): Totals {
 export function scoreName(s: Pick<HoleScore, 'strokes' | 'par' | 'pickedUp'>): string {
   if (s.pickedUp) return 'Picked up';
   if (s.strokes === 1) return 'Hole in one';
-  const names: Record<number, string> = { [-3]: 'Albatross', [-2]: 'Eagle', [-1]: 'Birdie', 0: 'Par', 1: 'Bogey', 2: 'Double bogey', 3: 'Triple bogey' };
+  const names: Record<number, string> = {
+    [-3]: 'Albatross',
+    [-2]: 'Eagle',
+    [-1]: 'Birdie',
+    0: 'Par',
+    1: 'Bogey',
+    2: 'Double bogey',
+    3: 'Triple bogey',
+  };
   const d = s.strokes - s.par;
   return names[d] ?? `${d} over par`;
 }
@@ -242,7 +317,8 @@ export function scoreName(s: Pick<HoleScore, 'strokes' | 'par' | 'pickedUp'>): s
 /** Minus sign, not hyphen. */
 export const toParText = (n: number): string => (n === 0 ? 'E' : n > 0 ? `+${n}` : `\u2212${-n}`);
 /** The same for a sentence. */
-export const toParWords = (n: number): string => (n === 0 ? 'level par' : `${Math.abs(n)} ${n > 0 ? 'over' : 'under'} par`);
+export const toParWords = (n: number): string =>
+  n === 0 ? 'level par' : `${Math.abs(n)} ${n > 0 ? 'over' : 'under'} par`;
 
 /* The daily Expedition */
 
@@ -261,14 +337,65 @@ export interface Condition {
 }
 
 export const CONDITIONS: Condition[] = [
-  { id: 'south-wind', name: 'Wind from the south', text: 'A warm wind up the valley, stronger than usual. Holes that play north shorten.', windFrom: 190, windScale: 1.7, warmth: 4, stimp: 10, wet: 0.2 },
-  { id: 'cold-front', name: 'Cold front', text: 'Gusts from the north-west and cold, thick air. Take one more club.', windFrom: 315, windScale: 2, warmth: -12, stimp: 9.5, wet: 0.35 },
-  { id: 'rut', name: 'Elk rut', text: 'Bulls are bugling, and on some holes the elk stand close to the line. Cool mornings, and a lighter wind than usual.', windScale: 0.8, warmth: -4, stimp: 10, wet: 0.25 },
-  { id: 'after-rain', name: 'After rain', text: 'Soft ground. The ball stops where it lands, and putts are slow.', windScale: 0.7, warmth: -3, stimp: 8.5, wet: 0.75 },
-  { id: 'dry-spell', name: 'Dry spell', text: 'Three weeks without rain. The ball runs a long way, and the greens are quick.', windScale: 1, warmth: 6, stimp: 11.5, wet: 0 },
-  { id: 'still', name: 'Cold and still', text: 'No wind to read. Steam stands straight up, and cold air costs you a few yards.', windScale: 0.15, warmth: -9, stimp: 10, wet: 0.3 },
+  {
+    id: 'south-wind',
+    name: 'Wind from the south',
+    text: 'A warm wind up the valley, stronger than usual. Holes that play north shorten.',
+    windFrom: 190,
+    windScale: 1.7,
+    warmth: 4,
+    stimp: 10,
+    wet: 0.2,
+  },
+  {
+    id: 'cold-front',
+    name: 'Cold front',
+    text: 'Gusts from the north-west and cold, thick air. Take one more club.',
+    windFrom: 315,
+    windScale: 2,
+    warmth: -12,
+    stimp: 9.5,
+    wet: 0.35,
+  },
+  {
+    id: 'rut',
+    name: 'Elk rut',
+    text: 'Bulls are bugling, and on some holes the elk stand close to the line. Cool mornings, and a lighter wind than usual.',
+    windScale: 0.8,
+    warmth: -4,
+    stimp: 10,
+    wet: 0.25,
+  },
+  {
+    id: 'after-rain',
+    name: 'After rain',
+    text: 'Soft ground. The ball stops where it lands, and putts are slow.',
+    windScale: 0.7,
+    warmth: -3,
+    stimp: 8.5,
+    wet: 0.75,
+  },
+  {
+    id: 'dry-spell',
+    name: 'Dry spell',
+    text: 'Three weeks without rain. The ball runs a long way, and the greens are quick.',
+    windScale: 1,
+    warmth: 6,
+    stimp: 11.5,
+    wet: 0,
+  },
+  {
+    id: 'still',
+    name: 'Cold and still',
+    text: 'No wind to read. Steam stands straight up, and cold air costs you a few yards.',
+    windScale: 0.15,
+    warmth: -9,
+    stimp: 10,
+    wet: 0.3,
+  },
 ];
-export const conditionOf = (id: ConditionId | null): Condition | null => CONDITIONS.find((c) => c.id === id) ?? null;
+export const conditionOf = (id: ConditionId | null): Condition | null =>
+  CONDITIONS.find((c) => c.id === id) ?? null;
 
 export interface Expedition {
   day: string;
@@ -278,7 +405,8 @@ export interface Expedition {
 }
 
 /** Calendar day where the player is, as YYYY-MM-DD. */
-export const dayOf = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const dayOf = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /**
  * Three holes in a row along the loop road, in one direction, with one condition: the same for everyone on that day, and
@@ -298,7 +426,8 @@ export function expedition(day: string, holes: Pick<HoleCard, 'id' | 'number'>[]
 
 /** Where on the ring a day's `n` holes begin. Each day goes on from the last one by at least `n`, all the way round at most. */
 function stage(day: string, ring: number, n: number): number {
-  const days = Math.abs(Math.round((Date.parse(`${day}T00:00:00Z`) - Date.UTC(2026, 0, 1)) / 86_400_000)) || 0;
+  const days =
+    Math.abs(Math.round((Date.parse(`${day}T00:00:00Z`) - Date.UTC(2026, 0, 1)) / 86_400_000)) || 0;
   const r = rng(hash('grand-loop/stages'));
   const [least, most] = [n, Math.max(n, ring - n)];
   let at = Math.floor(r() * ring);
@@ -321,10 +450,26 @@ export function parseRound(json: string | null, known: Set<string>): Round | nul
   if (!json) return null;
   try {
     const r = JSON.parse(json) as Round;
-    const ok = r.v === 1 && SAVED.has(r.phase) && Array.isArray(r.scores) && r.scores.length === r.setup.holes.length && r.scores[r.index] && r.setup.holes.every((h) => known.has(h)) && r.ball.length === 3 && r.ball.every(Number.isFinite);
+    const ok =
+      r.v === 1 &&
+      SAVED.has(r.phase) &&
+      Array.isArray(r.scores) &&
+      r.scores.length === r.setup.holes.length &&
+      r.scores[r.index] &&
+      r.setup.holes.every((h) => known.has(h)) &&
+      r.ball.length === 3 &&
+      r.ball.every(Number.isFinite);
     if (!ok) return null;
     // A ball in the air when the tab closed: play that stroke again.
-    if (r.phase === 'flight') return { ...r, phase: 'address', scores: score(r, { strokes: Math.max(0, current(r).strokes - 1), putts: Math.max(0, current(r).putts - (r.putting ? 1 : 0)) }) };
+    if (r.phase === 'flight')
+      return {
+        ...r,
+        phase: 'address',
+        scores: score(r, {
+          strokes: Math.max(0, current(r).strokes - 1),
+          putts: Math.max(0, current(r).putts - (r.putting ? 1 : 0)),
+        }),
+      };
     return r;
   } catch {
     return null;

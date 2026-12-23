@@ -6,7 +6,8 @@ import type { SurfaceId } from '../course/surfaces.ts';
 
 export type V3 = [x: number, y: number, z: number];
 
-export type ClubId = 'dr' | '3w' | '5w' | '4h' | '4i' | '5i' | '6i' | '7i' | '8i' | '9i' | 'pw' | 'gw' | 'sw' | 'lw' | 'pt';
+export type ClubId =
+  'dr' | '3w' | '5w' | '4h' | '4i' | '5i' | '6i' | '7i' | '8i' | '9i' | 'pw' | 'gw' | 'sw' | 'lw' | 'pt';
 export type ShotType = 'full' | 'knockdown' | 'stinger' | 'pitch' | 'chip' | 'flop' | 'splash' | 'putt';
 export type Difficulty = 'casual' | 'standard' | 'pro' | 'sim';
 
@@ -116,7 +117,22 @@ export interface Env {
   wet: number;
 }
 
-export type ShotEventKind = 'bounce' | 'trunk' | 'canopy' | 'splash' | 'scald' | 'sand' | 'hard' | 'flagstick' | 'lip' | 'herd' | 'geyser' | 'building' | 'holed' | 'rest' | 'out';
+export type ShotEventKind =
+  | 'bounce'
+  | 'trunk'
+  | 'canopy'
+  | 'splash'
+  | 'scald'
+  | 'sand'
+  | 'hard'
+  | 'flagstick'
+  | 'lip'
+  | 'herd'
+  | 'geyser'
+  | 'building'
+  | 'holed'
+  | 'rest'
+  | 'out';
 
 export interface ShotEvent {
   t: number;

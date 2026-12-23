@@ -12,7 +12,10 @@ it('lets putts drop as well with the flag in as without it', async () => {
   const pin: V3 = [x, hole.ground.height(x, z), z];
   const play = (flag: boolean) => {
     const sim = new Sim(hole, pin, 'standard');
-    sim.set({ wind: { from: 250, speed: 2, gust: 3, seed: 1 }, tempC: 14, stimp: 10, wet: 0.3 }, { herds: [], geysers: [], flag });
+    sim.set(
+      { wind: { from: 250, speed: 2, gust: 3, seed: 1 }, tempC: 14, stimp: 10, wet: 0.3 },
+      { herds: [], geysers: [], flag },
+    );
     let [holed, stick] = [0, 0];
     for (const d of [3.5, 5, 8])
       for (let a = 0; a < 6.2; a += 0.785) {
@@ -20,7 +23,13 @@ it('lets putts drop as well with the flag in as without it', async () => {
         const ball: V3 = [bx, hole.ground.height(bx, bz), bz];
         const p = new Planner(sim, ball, 'standard', (aim) => sim.lie(ball, aim, 1, null, false));
         if (!p.read) continue;
-        const r = sim.shoot({ ...p.plan, aimDeg: p.read.aimDeg }, { power: p.plan.power, pathDeg: 0, faceDeg: 0, strikeQ: 1, tempo: 0 }, ball, p.lie, 1);
+        const r = sim.shoot(
+          { ...p.plan, aimDeg: p.read.aimDeg },
+          { power: p.plan.power, pathDeg: 0, faceDeg: 0, strikeQ: 1, tempo: 0 },
+          ball,
+          p.lie,
+          1,
+        );
         if (r.holed) holed++;
         if (r.events.some((e) => e.kind === 'flagstick')) stick++;
       }

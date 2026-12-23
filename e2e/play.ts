@@ -12,7 +12,9 @@ export interface Session {
  * otherwise spend the whole test drawing. Tests move the world with `step`.
  */
 export async function load(page: Page): Promise<void> {
-  await page.addInitScript(() => Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }));
+  await page.addInitScript(() =>
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }),
+  );
   await page.goto('./');
   await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60_000 });
   await page.evaluate(() => {
@@ -28,21 +30,26 @@ export async function open(page: Page, settings: Record<string, unknown> = {}): 
     if (m.type() === 'error') errors.push(m.text());
   });
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.addInitScript((s) => {
-    if (!localStorage.getItem('grand-loop/settings')) localStorage.setItem('grand-loop/settings', s);
-  }, JSON.stringify({ quality: 'low', ...settings }));
+  await page.addInitScript(
+    (s) => {
+      if (!localStorage.getItem('grand-loop/settings')) localStorage.setItem('grand-loop/settings', s);
+    },
+    JSON.stringify({ quality: 'low', ...settings }),
+  );
   await load(page);
   await expect(page.getByRole('heading', { name: 'Grand Loop' })).toBeVisible();
   return { page, errors };
 }
 
-export const step = (page: Page, ms: number): Promise<void> => page.evaluate((m) => window.__game.advance(m), ms);
+export const step = (page: Page, ms: number): Promise<void> =>
+  page.evaluate((m) => window.__game.advance(m), ms);
 export const stage = (page: Page): Promise<string> => page.evaluate(() => window.__game.game.stage);
 
-/** From the title to the first tee. */
-export async function teeOff(page: Page): Promise<void> {
+/** From the title to the first tee, or to the tee of the hole with this name. */
+export async function teeOff(page: Page, hole?: string): Promise<void> {
   await page.getByRole('button', { name: /^One hole/ }).click();
-  await page.locator('.hole-index button').first().click();
+  const list = page.locator('.hole-index button');
+  await (hole ? list.filter({ hasText: hole }) : list.first()).click();
   await page.getByRole('button', { name: /^Play / }).click();
   await expect.poll(() => stage(page), { timeout: 40_000 }).toBe('intro');
   await page.getByRole('button', { name: 'Skip' }).click();
@@ -70,13 +77,23 @@ export async function flick(page: Page, touch: boolean, x: number, y: number, pu
   const send = (kind: 'down' | 'move' | 'up', Y: number) => {
     sent.push(
       touch
-        ? c.send('Input.dispatchTouchEvent', { type: ({ down: 'touchStart', move: 'touchMove', up: 'touchEnd' } as const)[kind], touchPoints: kind === 'up' ? [] : [{ x, y: Y, id: 1 }] })
-        : c.send('Input.dispatchMouseEvent', { type: ({ down: 'mousePressed', move: 'mouseMoved', up: 'mouseReleased' } as const)[kind], x, y: Y, button: 'left', buttons: kind === 'up' ? 0 : 1, clickCount: 1 }),
+        ? c.send('Input.dispatchTouchEvent', {
+            type: ({ down: 'touchStart', move: 'touchMove', up: 'touchEnd' } as const)[kind],
+            touchPoints: kind === 'up' ? [] : [{ x, y: Y, id: 1 }],
+          })
+        : c.send('Input.dispatchMouseEvent', {
+            type: ({ down: 'mousePressed', move: 'mouseMoved', up: 'mouseReleased' } as const)[kind],
+            x,
+            y: Y,
+            button: 'left',
+            buttons: kind === 'up' ? 0 : 1,
+            clickCount: 1,
+          }),
     );
   };
   const move = async (from: number, to: number, ms: number) => {
     const t = Date.now();
-    for (let k = 0; k < 1; ) {
+    for (let k = 0; k < 1;) {
       k = Math.min(1, (Date.now() - t) / ms);
       send('move', from + (to - from) * k);
       await wait(12);

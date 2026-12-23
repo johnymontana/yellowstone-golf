@@ -36,7 +36,14 @@ export function under(want: Tier, now = Date.now()): Tier {
 export function tooMuch(tier: Tier, now = Date.now()): void {
   const t = lower(tier);
   // With nothing lower to go to there is nothing to tell either.
-  write('ceiling', JSON.stringify({ tier: t ?? tier, at: now, told: t ? false : (ceiling(now)?.told ?? true) } satisfies Ceiling));
+  write(
+    'ceiling',
+    JSON.stringify({
+      tier: t ?? tier,
+      at: now,
+      told: t ? false : (ceiling(now)?.told ?? true),
+    } satisfies Ceiling),
+  );
 }
 
 /** The player chose a quality: their word counts. */

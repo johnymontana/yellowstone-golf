@@ -82,7 +82,11 @@ export class Client implements Db {
   private readonly bus: BroadcastChannel | null;
   private readonly o: ClientOptions;
   /** Used by `prepare`, which must not wait for the recovery it is part of. */
-  private readonly direct: Db = { query: (s) => this.queryNow(s), tx: (s) => this.txNow(s), ask: (s) => this.askNow(s) };
+  private readonly direct: Db = {
+    query: (s) => this.queryNow(s),
+    tx: (s) => this.txNow(s),
+    ask: (s) => this.askNow(s),
+  };
 
   constructor(o: ClientOptions) {
     this.o = o;
@@ -294,7 +298,10 @@ export class Client implements Db {
       w = new Worker(workerUrl, { type: 'module', name: 'graph' });
     } catch {
       // A frame without an origin of its own may start a worker only from a text it brings along. As a blob, a module does not start there.
-      w = new Worker(`data:text/javascript,${encodeURIComponent(`import ${JSON.stringify(new URL(workerUrl, location.href).href)};`)}`, { type: 'module', name: 'graph' });
+      w = new Worker(
+        `data:text/javascript,${encodeURIComponent(`import ${JSON.stringify(new URL(workerUrl, location.href).href)};`)}`,
+        { type: 'module', name: 'graph' },
+      );
     }
     // A worker that cannot start, or that died, answers nobody. Dropped at once, the next request gets a new one.
     const dead = (why: string) => {

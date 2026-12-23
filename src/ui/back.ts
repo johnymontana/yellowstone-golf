@@ -40,7 +40,8 @@ export class BackGesture {
 
   private state(): { at: number; length: number } {
     try {
-      const s = (this.page.history.state as Record<string, unknown> | null)?.[MARK] as { at?: unknown; length?: unknown } | undefined;
+      const s = (this.page.history.state as Record<string, unknown> | null)?.[MARK] as
+        { at?: unknown; length?: unknown } | undefined;
       return { at: Number(s?.at) || 0, length: Number(s?.length) || 0 };
     } catch {
       return { at: 0, length: 0 };
@@ -61,7 +62,13 @@ export class BackGesture {
     try {
       while (this.at < DEEP) {
         const at = this.at + 1;
-        this.page.history.pushState({ ...(this.page.history.state as object | null), [MARK]: { at, length: Math.min(50, this.page.history.length + 1) } }, '');
+        this.page.history.pushState(
+          {
+            ...(this.page.history.state as object | null),
+            [MARK]: { at, length: Math.min(50, this.page.history.length + 1) },
+          },
+          '',
+        );
         this.at = at;
         this.length = this.page.history.length;
       }

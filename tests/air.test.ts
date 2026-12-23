@@ -11,7 +11,10 @@ const CELL = 2;
 const around = (heat: Float32Array, x: number, z: number, r: number): number => {
   const n = Math.sqrt(heat.length);
   let sum = 0;
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (Math.hypot((i + 0.5 - n / 2) * CELL - x, (j + 0.5 - n / 2) * CELL - z) < r) sum += heat[j * n + i]! * CELL * CELL;
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++)
+      if (Math.hypot((i + 0.5 - n / 2) * CELL - x, (j + 0.5 - n / 2) * CELL - z) < r)
+        sum += heat[j * n + i]! * CELL * CELL;
   return sum;
 };
 
@@ -51,7 +54,9 @@ describe('steam', () => {
   it('keeps the maps of heat and height sound on every hole', async () => {
     for (const id of await holeIds()) {
       const { heat, tall } = sources(await Hole.load(id, diskFetcher));
-      for (let i = 0; i < heat.length; i++) if (!(heat[i]! >= 0 && heat[i]! < 60 && tall[i]! > 0.2 && tall[i]! < 2)) throw new Error(`${id}: ${heat[i]} ${tall[i]}`);
+      for (let i = 0; i < heat.length; i++)
+        if (!(heat[i]! >= 0 && heat[i]! < 60 && tall[i]! > 0.2 && tall[i]! < 2))
+          throw new Error(`${id}: ${heat[i]} ${tall[i]}`);
     }
   });
 
@@ -102,15 +107,24 @@ describe('live shadows', () => {
     const post = new THREE.Vector3(12.34, 2300.5, -56.7);
     /** Where the point falls within its texel. */
     const within = (x: number, z: number): [number, number] => {
-      const p = post.clone().sub(snap(new THREE.Vector3(x, 2300, z), sun, step)).applyMatrix4(eye);
+      const p = post
+        .clone()
+        .sub(snap(new THREE.Vector3(x, 2300, z), sun, step))
+        .applyMatrix4(eye);
       return [p.x / step, p.y / step].map((v) => v - Math.floor(v + 1e-6)) as [number, number];
     };
     const [u, v] = within(0, 0);
-    for (const [x, z] of [[0.013, 0], [3.77, -1.2], [-41.2, 87.03]] as const) {
+    for (const [x, z] of [
+      [0.013, 0],
+      [3.77, -1.2],
+      [-41.2, 87.03],
+    ] as const) {
       const [a, b] = within(x, z);
       expect(a).toBeCloseTo(u, 3);
       expect(b).toBeCloseTo(v, 3);
-      expect(snap(new THREE.Vector3(x, 2300, z), sun, step).distanceTo(new THREE.Vector3(x, 2300, z))).toBeLessThan(step);
+      expect(
+        snap(new THREE.Vector3(x, 2300, z), sun, step).distanceTo(new THREE.Vector3(x, 2300, z)),
+      ).toBeLessThan(step);
     }
   });
 

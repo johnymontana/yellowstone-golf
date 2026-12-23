@@ -7,7 +7,14 @@ import { attach } from './shared.ts';
 import type { P3 } from './course-parts.ts';
 
 /** Hoist corners of the flags in the model's frame, printed by the Blender script. */
-const STAFFS: readonly P3[] = [[-1.64, 32.03, -20.86], [3.51, 30.83, -22.01], [8.66, 30.83, -23.16], [13.81, 30.83, -24.31], [18.97, 30.83, -25.47], [24.12, 32.03, -26.62]];
+const STAFFS: readonly P3[] = [
+  [-1.64, 32.03, -20.86],
+  [3.51, 30.83, -22.01],
+  [8.66, 30.83, -23.16],
+  [13.81, 30.83, -24.31],
+  [18.97, 30.83, -25.47],
+  [24.12, 32.03, -26.62],
+];
 /** Middle of the porch in the model's frame, and how far the ground there lies above the model's zero. */
 const PORCH = [7.1, -44.5, 0.6] as const;
 
@@ -73,15 +80,20 @@ function flags(): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
   g.setAttribute('aCloth', new THREE.Float32BufferAttribute(cloth, 4));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
-  const m = attach(new THREE.MeshStandardMaterial({ map: flagSheet(), roughness: 0.85, side: THREE.DoubleSide }), {
-    baked: false,
-    key: 'innflag',
-    patch: (s) => {
-      s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 aCloth; uniform float uTime; uniform vec3 uWind;')
-        .replace(
-          '#include <beginnormal_vertex>',
-          /* glsl */ `
+  const m = attach(
+    new THREE.MeshStandardMaterial({ map: flagSheet(), roughness: 0.85, side: THREE.DoubleSide }),
+    {
+      baked: false,
+      key: 'innflag',
+      patch: (s) => {
+        s.vertexShader = s.vertexShader
+          .replace(
+            '#include <common>',
+            '#include <common>\nattribute vec4 aCloth; uniform float uTime; uniform vec3 uWind;',
+          )
+          .replace(
+            '#include <beginnormal_vertex>',
+            /* glsl */ `
           float fSpeed = length(uWind.xz);
           vec2 fAlong = fSpeed > 0.05 ? uWind.xz / fSpeed : vec2(1.0, 0.0);
           float fly = clamp(fSpeed / 5.0, 0.12, 0.96);
@@ -94,22 +106,33 @@ function flags(): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
           vec3 fDir = normalize(vec3(fAlong.x * fly, fly - 1.0, fAlong.y * fly));
           vec3 fSide = vec3(-fAlong.y, 0.0, fAlong.x);
           vec3 objectNormal = normalize(fSide - fDir * dSide);`,
-        )
-        .replace('#include <begin_vertex>', 'vec3 transformed = position + fDir * aCloth.x + fSide * side + vec3(0.0, aCloth.y, 0.0);');
-      s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb *= texture2D(map, vMapUv).rgb;').replace(
-        '#include <aomap_fragment>',
-        `#include <aomap_fragment>
+          )
+          .replace(
+            '#include <begin_vertex>',
+            'vec3 transformed = position + fDir * aCloth.x + fSide * side + vec3(0.0, aCloth.y, 0.0);',
+          );
+        s.fragmentShader = s.fragmentShader
+          .replace('#include <map_fragment>', 'diffuseColor.rgb *= texture2D(map, vMapUv).rgb;')
+          .replace(
+            '#include <aomap_fragment>',
+            `#include <aomap_fragment>
          reflectedLight.directDiffuse += diffuseColor.rgb * diffuseColor.rgb * uSunColor * max(-dot(normal, (viewMatrix * vec4(uSunDir, 0.0)).xyz), 0.0) * 0.3;`,
-      );
+          );
+      },
     },
-  });
+  );
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
   return mesh;
 }
 
 /** The model is north-up around the middle of the footprint's bounding box. */
-export function placeInn(model: GLTF, hole: Hole, poly: XZ[], mats: Record<string, THREE.Material>): { group: THREE.Group; dispose(): void } {
+export function placeInn(
+  model: GLTF,
+  hole: Hole,
+  poly: XZ[],
+  mats: Record<string, THREE.Material>,
+): { group: THREE.Group; dispose(): void } {
   const xs = poly.map((p) => p[0]);
   const zs = poly.map((p) => p[1]);
   const x = (Math.min(...xs) + Math.max(...xs)) / 2;

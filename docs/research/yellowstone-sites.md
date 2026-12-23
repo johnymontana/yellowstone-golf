@@ -4,6 +4,8 @@ Machine-readable twin: `yellowstone-sites.json` (same data, plus profiles, featu
 
 > A work of fiction. Golf is not permitted in Yellowstone National Park, and leaving the boardwalk or hitting objects into canyons or thermal features is dangerous and illegal. Not affiliated with or endorsed by the National Park Service or any Tribe.
 
+> This file and its twin contain information from [GeyserTimes](https://geysertimes.org) and [OpenStreetMap](https://www.openstreetmap.org/copyright), which is made available here under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/): positions and logged intervals of geysers, and the lines of roads, paths and water.
+
 ## 1. Decision
 
 Nine holes, par 35, 3,545 yd from gold. Clockwise round the Grand Loop, starting at Midway and ending at Old Faithful, 7 miles from the first tee, so the route closes. Three par 3s, four par 4s, two par 5s. No two holes ask the same question.

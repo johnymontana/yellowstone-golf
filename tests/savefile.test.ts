@@ -6,7 +6,9 @@ import { keys, read, write } from '../src/game/store.ts';
 import type { GraphApi } from '../src/graph/types.ts';
 
 /** A graph that holds one text and takes only its own kind back. */
-const graph = (text = '{"game":"grand-loop","format":1,"nodes":[],"rels":[]}'): GraphApi & { held: string } => {
+const graph = (
+  text = '{"game":"grand-loop","format":1,"nodes":[],"rels":[]}',
+): GraphApi & { held: string } => {
   const g = {
     ...noGraph,
     ready: true,
@@ -57,8 +59,23 @@ describe('a saved copy', () => {
 
   it('is refused as a whole when any part is wrong', async () => {
     setBest('norris', 'blue', 'standard', 3);
-    const with_ = (records: unknown, game = 'grand-loop') => JSON.stringify({ game, format: 1, nodes: [], rels: [], records });
-    for (const bad of ['', 'x', '[]', 'null', '{}', with_({ 'best/norris': '2' }, 'other'), with_([]), with_('no'), with_({ 'best/norris': 2 }), with_({ 'best/norris': '"two"' }), with_({ explored: '5' }), with_({ expeditions: '["a"]' }), with_({ rhythm: '{}' })]) {
+    const with_ = (records: unknown, game = 'grand-loop') =>
+      JSON.stringify({ game, format: 1, nodes: [], rels: [], records });
+    for (const bad of [
+      '',
+      'x',
+      '[]',
+      'null',
+      '{}',
+      with_({ 'best/norris': '2' }, 'other'),
+      with_([]),
+      with_('no'),
+      with_({ 'best/norris': 2 }),
+      with_({ 'best/norris': '"two"' }),
+      with_({ explored: '5' }),
+      with_({ expeditions: '["a"]' }),
+      with_({ rhythm: '{}' }),
+    ]) {
       const g = graph('kept');
       expect(await loadCopy(g, bad), bad).toBe(false);
       expect(g.held, bad).toBe('kept');
@@ -72,7 +89,8 @@ describe('a saved copy', () => {
 });
 
 describe('a record out of reach', () => {
-  const at = (g: Partial<GraphApi>, graphState: 'loading' | 'ready' | 'failed' = 'ready') => shut({ graph: { ...noGraph, ...g } as GraphApi, graphState });
+  const at = (g: Partial<GraphApi>, graphState: 'loading' | 'ready' | 'failed' = 'ready') =>
+    shut({ graph: { ...noGraph, ...g } as GraphApi, graphState });
   it('is told apart: still loading, failed, or in another tab', () => {
     expect(at({ ready: true })).toBeNull();
     expect(at({ ready: true, tab: 'held' })).toBe('tab');

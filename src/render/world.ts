@@ -62,7 +62,13 @@ export class World {
   private constructor(canvas: HTMLCanvasElement, q: Quality, detail: Detail, noise: Uint8Array<ArrayBuffer>) {
     this.quality = q;
     this.detail = detail;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: false,
+      powerPreference: 'high-performance',
+      stencil: false,
+      depth: false,
+    });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.info.autoReset = false;
@@ -95,7 +101,9 @@ export class World {
     this.sky.apply(this.renderer, this.scene, hole.json.sun, pin[2], mood, hole.json.number);
     // The eye adapts, but not fully: noon stays brighter than morning.
     const c = shared.uSunColor.value;
-    const day = (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) * Math.max(Math.sin((hole.json.sun.altitude * Math.PI) / 180), 0.02);
+    const day =
+      (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) *
+      Math.max(Math.sin((hole.json.sun.altitude * Math.PI) / 180), 0.02);
     this.day = 0.62 * mood.exposure * Math.pow(DAY_REF / day, 0.3);
     this.eye = 0;
     this.post.exposure = this.day;
@@ -132,10 +140,13 @@ export class World {
     // A shader depends on what it draws into.
     r.setRenderTarget(this.post.target);
     const made = [r.compile(a?.object ?? this.scene, this.camera, this.scene)];
-    for (const x of a ? [a] : this.actors) for (const s of x.apart ?? []) made.push(r.compile(s, this.camera));
+    for (const x of a ? [a] : this.actors)
+      for (const s of x.apart ?? []) made.push(r.compile(s, this.camera));
     r.setRenderTarget(was);
     // Not compileAsync: it never ends when a material is disposed of in the meantime.
-    const busy = (m: THREE.Material) => (r.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram?.isReady() === false;
+    const busy = (m: THREE.Material) =>
+      (r.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram?.isReady() ===
+      false;
     for (const m of made.flatMap((x) => [...x])) while (busy(m)) await new Promise((f) => setTimeout(f, 10));
   }
 

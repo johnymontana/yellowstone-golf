@@ -27,7 +27,11 @@ vec3 skyMean() {
 }
 `;
 
-function multiply(vertex: string, fragment: string, uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial {
+function multiply(
+  vertex: string,
+  fragment: string,
+  uniforms: Record<string, THREE.IUniform>,
+): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: { ...shared, ...uniforms },
     vertexShader: vertex,
@@ -62,7 +66,14 @@ export class HerdShade {
     // The lower the sun, the flatter the picture it has of the herd.
     const low = shared.uSunDir.value.y;
     const tall = low < 0.3 ? 4 : low < 0.62 ? 2 : 1;
-    this.target = new THREE.WebGLRenderTarget(width, width / tall, { depthBuffer: false, samples, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat });
+    this.target = new THREE.WebGLRenderTarget(width, width / tall, {
+      depthBuffer: false,
+      samples,
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat,
+    });
     const g = new THREE.PlaneGeometry(1, 1, POSTS, POSTS);
     this.pos = g.getAttribute('position') as THREE.BufferAttribute;
     this.nor = g.getAttribute('normal') as THREE.BufferAttribute;
@@ -97,11 +108,19 @@ export class HerdShade {
   }
 
   /** Take the picture of `scene` and lay it on the ground around (x, z). `reach` = radius that holds every animal. */
-  update(r: THREE.WebGLRenderer, scene: THREE.Scene, x: number, z: number, reach: number, tall: number): void {
+  update(
+    r: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    x: number,
+    z: number,
+    reach: number,
+    tall: number,
+  ): void {
     const d = shared.uSunDir.value;
     const throwLen = Math.min((tall * Math.hypot(d.x, d.z)) / Math.max(d.y, 0.05), 24);
     const side = Math.ceil((reach + throwLen + 2) / 6) * 12;
-    if (Math.abs(x - this.cx) > 4 || Math.abs(z - this.cz) > 4 || side !== this.side || Number.isNaN(this.cx)) this.drape(Math.round(x / 2) * 2, Math.round(z / 2) * 2, side);
+    if (Math.abs(x - this.cx) > 4 || Math.abs(z - this.cz) > 4 || side !== this.side || Number.isNaN(this.cx))
+      this.drape(Math.round(x / 2) * 2, Math.round(z / 2) * 2, side);
     const c = this.camera;
     const half = side / 2;
     const y = this.ground(this.cx, this.cz);
@@ -183,10 +202,17 @@ export class Underfoot {
 
   constructor(most: number) {
     const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1]), 3));
+    g.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1]), 3),
+    );
     g.setIndex([0, 2, 1, 0, 3, 2]);
-    this.at = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage);
-    this.tilt = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    this.at = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(
+      THREE.DynamicDrawUsage,
+    );
+    this.tilt = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(
+      THREE.DynamicDrawUsage,
+    );
     g.setAttribute('aAt', this.at);
     g.setAttribute('aTilt', this.tilt);
     this.mesh = new THREE.Mesh(
@@ -223,7 +249,16 @@ export class Underfoot {
   }
 
   /** Length and width are half sizes along and across the animal; gx, gz the slope there. */
-  push(x: number, y: number, z: number, psi: number, length: number, width: number, gx: number, gz: number): void {
+  push(
+    x: number,
+    y: number,
+    z: number,
+    psi: number,
+    length: number,
+    width: number,
+    gx: number,
+    gz: number,
+  ): void {
     this.at.setXYZW(this.n, x, y, z, psi);
     this.tilt.setXYZW(this.n++, length, width, gx, gz);
   }

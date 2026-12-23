@@ -29,7 +29,8 @@ function world() {
       add: (a: { object: unknown }) => log.push(`add ${name(a)}`),
       sharpen: async () => void log.push('ground'),
       prepare: async (a?: { object: unknown }) => void log.push(a ? `compile ${name(a)}` : 'compile all'),
-      rehearse: (only?: { object: unknown }[]) => log.push(only ? `rehearse ${only.map(name)}` : 'rehearse all'),
+      rehearse: (only?: { object: unknown }[]) =>
+        log.push(only ? `rehearse ${only.map(name)}` : 'rehearse all'),
     } as unknown as World,
   };
 }

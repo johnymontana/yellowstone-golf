@@ -21,7 +21,18 @@ export interface Settings {
   meterPace: 1 | 1.5 | 2.2;
 }
 
-export const DEFAULTS: Settings = { difficulty: 'standard', swing: 'flick', lefty: false, golfer: 'a', units: 'yards', volume: 0.8, quality: 'auto', still: null, large: false, meterPace: 1 };
+export const DEFAULTS: Settings = {
+  difficulty: 'standard',
+  swing: 'flick',
+  lefty: false,
+  golfer: 'a',
+  units: 'yards',
+  volume: 0.8,
+  quality: 'auto',
+  still: null,
+  large: false,
+  meterPace: 1,
+};
 
 export function loadSettings(): Settings {
   const s = { ...DEFAULTS, ...readJson<Partial<Settings>>('settings', {}) };
@@ -40,5 +51,6 @@ export function loadSettings(): Settings {
 
 export const saveSettings = (s: Settings): void => write('settings', JSON.stringify(s));
 
-export const systemStill = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const systemStill = (): boolean =>
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const isStill = (s: Settings): boolean => s.still ?? systemStill();

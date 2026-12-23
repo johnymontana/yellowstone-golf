@@ -5,10 +5,18 @@ import type { Screens } from './screens.ts';
 
 let used = false;
 if (typeof addEventListener === 'function')
-  addEventListener('keydown', (e) => {
-    // The keyboard on the glass sends events too, into a text field.
-    if (e.isTrusted && !(e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) used = true;
-  }, { capture: true });
+  addEventListener(
+    'keydown',
+    (e) => {
+      // The keyboard on the glass sends events too, into a text field.
+      if (
+        e.isTrusted &&
+        !(e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))
+      )
+        used = true;
+    },
+    { capture: true },
+  );
 
 /** A mouse stands on a table beside a keyboard; a phone has neither. */
 export const hasKeys = (): boolean => used || matchMedia('(any-pointer: fine)').matches;
@@ -39,8 +47,25 @@ export const keyList = (s: Pick<Settings, 'swing'>): [keys: string[], does: stri
 ];
 
 export const keyTable = (s: Pick<Settings, 'swing'>): HTMLElement =>
-  h('dl', { class: 'keys' }, keyList(s).map(([k, does]) => h('div', null, h('dt', null, k.map((x) => (x === '\u2013' ? x : h('kbd', null, x)))), h('dd', null, does))));
+  h(
+    'dl',
+    { class: 'keys' },
+    keyList(s).map(([k, does]) =>
+      h(
+        'div',
+        null,
+        h(
+          'dt',
+          null,
+          k.map((x) => (x === '\u2013' ? x : h('kbd', null, x))),
+        ),
+        h('dd', null, does),
+      ),
+    ),
+  );
 
 export function openKeys(screens: Screens, s: Pick<Settings, 'swing'>): void {
-  screens.open({ title: 'Keys', cls: 'sheet-slip' }, () => ({ el: h('div', { class: 'page' }, keyTable(s)) }));
+  screens.open({ title: 'Keys', cls: 'sheet-slip' }, () => ({
+    el: h('div', { class: 'page' }, keyTable(s)),
+  }));
 }

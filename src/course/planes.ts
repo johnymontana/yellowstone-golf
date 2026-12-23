@@ -9,7 +9,11 @@ export async function gunzip(buf: ArrayBuffer): Promise<Uint8Array<ArrayBuffer>>
 }
 
 /** `count` planes of n*n bytes, each row delta coded. */
-export async function planes8(buf: ArrayBuffer, n: number, count: number): Promise<Uint8Array<ArrayBuffer>[]> {
+export async function planes8(
+  buf: ArrayBuffer,
+  n: number,
+  count: number,
+): Promise<Uint8Array<ArrayBuffer>[]> {
   const b = await gunzip(buf);
   if (b.length !== n * n * count) throw new Error(`planes8: ${b.length} bytes, expected ${count} x ${n}^2`);
   for (let r = 0; r < b.length; r += n) for (let i = r + 1; i < r + n; i++) b[i] = b[i]! + b[i - 1]!;

@@ -30,10 +30,51 @@ export interface Species {
 }
 
 export const SPECIES: Record<string, Species> = {
-  bison: { kinds: [{ name: 'cow', share: 0.5 }, { name: 'bull', share: 0.28, min: 1 }, { name: 'calf', share: 0.22, young: true }], gap: 3.4, steep: 0.38, graze: 0.6, rest: 0.26, spread: 0.5 },
-  elk: { kinds: [{ name: 'cow', share: 0.86 }, { name: 'bull', share: 0.14, min: 1 }], gap: 2.9, steep: 0.45, graze: 0.58, rest: 0.24, spread: 0.6 },
-  pronghorn: { kinds: [{ name: 'doe', share: 0.68 }, { name: 'buck', share: 0.32, min: 1 }], gap: 2.6, steep: 0.4, graze: 0.6, rest: 0.2, spread: 0.7 },
-  bighorn: { kinds: [{ name: 'ewe', share: 0.6 }, { name: 'ram', share: 0.4, min: 1 }], gap: 2.0, steep: 1.0, graze: 0.45, rest: 0.35, spread: 1.1 },
+  bison: {
+    kinds: [
+      { name: 'cow', share: 0.5 },
+      { name: 'bull', share: 0.28, min: 1 },
+      { name: 'calf', share: 0.22, young: true },
+    ],
+    gap: 3.4,
+    steep: 0.38,
+    graze: 0.6,
+    rest: 0.26,
+    spread: 0.5,
+  },
+  elk: {
+    kinds: [
+      { name: 'cow', share: 0.86 },
+      { name: 'bull', share: 0.14, min: 1 },
+    ],
+    gap: 2.9,
+    steep: 0.45,
+    graze: 0.58,
+    rest: 0.24,
+    spread: 0.6,
+  },
+  pronghorn: {
+    kinds: [
+      { name: 'doe', share: 0.68 },
+      { name: 'buck', share: 0.32, min: 1 },
+    ],
+    gap: 2.6,
+    steep: 0.4,
+    graze: 0.6,
+    rest: 0.2,
+    spread: 0.7,
+  },
+  bighorn: {
+    kinds: [
+      { name: 'ewe', share: 0.6 },
+      { name: 'ram', share: 0.4, min: 1 },
+    ],
+    gap: 2.0,
+    steep: 1.0,
+    graze: 0.45,
+    rest: 0.35,
+    spread: 1.1,
+  },
 };
 
 /** Small repeatable generator, one per herd. */
@@ -58,9 +99,24 @@ export interface Site {
 }
 
 const GRAZING: Partial<Record<number, number>> = {
-  [Surface.meadow]: 1, [Surface.rough]: 0.9, [Surface.sage]: 0.75, [Surface.firstCut]: 0.5, [Surface.fairway]: 0.45, [Surface.forest]: 0.3, [Surface.rock]: 0.12, [Surface.scree]: 0.12, [Surface.gravel]: 0.05,
+  [Surface.meadow]: 1,
+  [Surface.rough]: 0.9,
+  [Surface.sage]: 0.75,
+  [Surface.firstCut]: 0.5,
+  [Surface.fairway]: 0.45,
+  [Surface.forest]: 0.3,
+  [Surface.rock]: 0.12,
+  [Surface.scree]: 0.12,
+  [Surface.gravel]: 0.05,
 };
-const CLOSED: ReadonlySet<number> = new Set([Surface.hotwater, Surface.mat, Surface.boardwalk, Surface.green, Surface.sand, Surface.tee]);
+const CLOSED: ReadonlySet<number> = new Set([
+  Surface.hotwater,
+  Surface.mat,
+  Surface.boardwalk,
+  Surface.green,
+  Surface.sand,
+  Surface.tee,
+]);
 
 export function site(hole: Hole): Site {
   const g = hole.ground;
@@ -80,7 +136,13 @@ export function site(hole: Hole): Site {
       if (!wet(x, z)) return y;
       // The land model ends at the water's surface. Wading depth, shelving from the bank.
       let deep = 0;
-      for (const [a, b] of [[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]] as const) if (wet(x + a, z + b)) deep += 0.13;
+      for (const [a, b] of [
+        [1.5, 0],
+        [-1.5, 0],
+        [0, 1.5],
+        [0, -1.5],
+      ] as const)
+        if (wet(x + a, z + b)) deep += 0.13;
       return y - deep;
     },
     worth: (x, z, steep) => {
@@ -88,14 +150,23 @@ export function site(hole: Hole): Site {
       const s = hole.surfaceAt(x, z);
       const w = GRAZING[s] ?? 0;
       if (!w || slope(x, z) > steep) return 0;
-      if (hole.distance('green', x, z) > -7 || hole.distance('tee', x, z) > -5 || hole.distance('sand', x, z) > -1.5) return 0;
+      if (
+        hole.distance('green', x, z) > -7 ||
+        hole.distance('tee', x, z) > -5 ||
+        hole.distance('sand', x, z) > -1.5
+      )
+        return 0;
       for (let a = 0; a < 6; a++) {
         const c = GRAZING[hole.surfaceAt(x + 1.8 * Math.cos(a), z + 1.8 * Math.sin(a))];
         if (!c) return 0;
       }
       return tree(x, z, 2.4) ? 0 : w;
     },
-    open: (x, z, steep) => g.contains(x, z, 4) && !CLOSED.has(hole.surfaceAt(x, z)) && slope(x, z) < steep * 1.5 && !tree(x, z, 1.3),
+    open: (x, z, steep) =>
+      g.contains(x, z, 4) &&
+      !CLOSED.has(hole.surfaceAt(x, z)) &&
+      slope(x, z) < steep * 1.5 &&
+      !tree(x, z, 1.3),
   };
 }
 
@@ -133,7 +204,15 @@ export class Animal {
 }
 
 /** Spots for n animals around a point: loose knots with room between, on ground they would choose. */
-export function spots(n: number, at: XZ, radius: number, gap: number, steep: number, s: Site, rnd: () => number): XZ[] {
+export function spots(
+  n: number,
+  at: XZ,
+  radius: number,
+  gap: number,
+  steep: number,
+  s: Site,
+  rnd: () => number,
+): XZ[] {
   const out: XZ[] = [];
   const knots: XZ[] = [];
   const good = (x: number, z: number, d: number) => {
@@ -147,7 +226,11 @@ export function spots(n: number, at: XZ, radius: number, gap: number, steep: num
     const a = rnd() * 6.2832;
     const x = at[0] + r * Math.cos(a);
     const z = at[1] + r * Math.sin(a);
-    if (s.worth(x, z, steep) > rnd() * 0.8 && knots.every((k) => Math.hypot(k[0] - x, k[1] - z) > (radius * 1.1) / Math.sqrt(m))) knots.push([x, z]);
+    if (
+      s.worth(x, z, steep) > rnd() * 0.8 &&
+      knots.every((k) => Math.hypot(k[0] - x, k[1] - z) > (radius * 1.1) / Math.sqrt(m))
+    )
+      knots.push([x, z]);
     if (i % 60 === 59 && !knots.length) knots.push([x, z]);
   }
   for (let i = 0; i < n * 160 && out.length < n; i++) {
@@ -193,7 +276,9 @@ export class Herd {
     this.site = s;
     const rnd = (this.rnd = random(id));
     this.way = rnd() * 6.2832;
-    const kinds = spec.kinds.flatMap((k, i) => Array.from({ length: Math.max(count > 2 ? (k.min ?? 0) : 0, Math.round(count * k.share)) }, () => i));
+    const kinds = spec.kinds.flatMap((k, i) =>
+      Array.from({ length: Math.max(count > 2 ? (k.min ?? 0) : 0, Math.round(count * k.share)) }, () => i),
+    );
     // Shares are rounded; the first kind takes up the difference.
     while (kinds.length < count) kinds.unshift(0);
     while (kinds.length > count) kinds.splice(kinds.indexOf(0) < 0 ? 0 : kinds.indexOf(0), 1);
@@ -210,7 +295,17 @@ export class Herd {
       const a = new Animal(b, kind, !!spec.kinds[kind]!.young, p, rnd(), rnd());
       this.animals.push(a);
       const r = rnd();
-      this.start(a, r < spec.graze ? 'graze' : r < spec.graze + spec.rest ? 'rest' : r < spec.graze + spec.rest + 0.09 ? 'stand' : 'look', rnd());
+      this.start(
+        a,
+        r < spec.graze
+          ? 'graze'
+          : r < spec.graze + spec.rest
+            ? 'rest'
+            : r < spec.graze + spec.rest + 0.09
+              ? 'stand'
+              : 'look',
+        rnd(),
+      );
       b.assume(a.doing === 'graze' ? 1 : 0, a.doing === 'rest' ? 1 : 0, s.y);
     };
     place.forEach((p, i) => add(grown[i]!, p, this.face(rnd)));
@@ -221,7 +316,10 @@ export class Herd {
         const a = rnd() * 6.2832;
         const r = pick(rnd, 1.7, 2.8);
         const p: XZ = [m[0] + r * Math.cos(a), m[1] + r * Math.sin(a)];
-        if (s.worth(p[0], p[1], spec.steep) && this.animals.every((q) => Math.hypot(q.home[0] - p[0], q.home[1] - p[1]) > 1.6)) {
+        if (
+          s.worth(p[0], p[1], spec.steep) &&
+          this.animals.every((q) => Math.hypot(q.home[0] - p[0], q.home[1] - p[1]) > 1.6)
+        ) {
           add(k, p, this.face(rnd));
           break;
         }
@@ -238,7 +336,15 @@ export class Herd {
     const r = this.rnd;
     a.doing = d;
     a.goal = null;
-    a.left = part * (d === 'rest' ? pick(r, 50, 160) : d === 'graze' ? pick(r, 14, 50) : d === 'look' ? pick(r, 3, 8) : pick(r, 8, 24));
+    a.left =
+      part *
+      (d === 'rest'
+        ? pick(r, 50, 160)
+        : d === 'graze'
+          ? pick(r, 14, 50)
+          : d === 'look'
+            ? pick(r, 3, 8)
+            : pick(r, 8, 24));
     const w = a.want;
     w.speed = 0;
     w.graze = d === 'graze' ? 1 : 0;
@@ -266,7 +372,9 @@ export class Herd {
     const order = [...this.animals].sort((a, b) => along([b.body.x, b.body.z]) - along([a.body.x, a.body.z]));
     order.forEach((a, i) => {
       a.home = next[i] ?? [to[0] + pick(r, -4, 4), to[1] + pick(r, -4, 4)];
-      a.wait = from ? Math.min(2.2, Math.hypot(a.body.x - from[0], a.body.z - from[1]) * 0.02) + r() * 0.7 : r() * 2;
+      a.wait = from
+        ? Math.min(2.2, Math.hypot(a.body.x - from[0], a.body.z - from[1]) * 0.02) + r() * 0.7
+        : r() * 2;
       a.stuck = 0;
     });
   }
@@ -320,7 +428,12 @@ export class Herd {
         a.course = this.steer(a, facing(dx, dz), d, 0.12);
       }
       w.psi = a.course;
-      w.speed = STYLES[this.species]!.walk * (this.alarm ? 1.22 : 1) * Math.min(1, 0.35 + d * 0.12) * (0.94 + 0.12 * a.shade) * (Math.abs(wrap(w.psi - b.psi)) > 1.2 ? 0.25 : 1);
+      w.speed =
+        STYLES[this.species]!.walk *
+        (this.alarm ? 1.22 : 1) *
+        Math.min(1, 0.35 + d * 0.12) *
+        (0.94 + 0.12 * a.shade) *
+        (Math.abs(wrap(w.psi - b.psi)) > 1.2 ? 0.25 : 1);
       w.look = 0;
       w.alert = this.calm < 12 ? 0.6 : 0.15;
       return;
@@ -346,7 +459,9 @@ export class Herd {
         const l = pick(r, 0.8, 2.2);
         const p: XZ = [b.x + Math.cos(t) * l, b.z - Math.sin(t) * l];
         const out = Math.hypot(p[0] - this.at[0], p[1] - this.at[1]) > this.radius;
-        const near = this.animals.some((o) => o !== a && Math.hypot(o.body.x - p[0], o.body.z - p[1]) < this.spec.gap * 0.62);
+        const near = this.animals.some(
+          (o) => o !== a && Math.hypot(o.body.x - p[0], o.body.z - p[1]) < this.spec.gap * 0.62,
+        );
         if (!out && !near && this.site.worth(p[0], p[1], this.spec.steep) > 0) a.goal = p;
         else {
           a.stuck = -2;

@@ -46,7 +46,9 @@ export function snap(at: THREE.Vector3, sun: THREE.Vector3, step: number): THREE
   const x = new THREE.Vector3(0, 1, 0).cross(sun).normalize();
   const y = new THREE.Vector3().crossVectors(sun, x);
   const [u, v] = [at.dot(x), at.dot(y)];
-  return at.addScaledVector(x, Math.round(u / step) * step - u).addScaledVector(y, Math.round(v / step) * step - v);
+  return at
+    .addScaledVector(x, Math.round(u / step) * step - u)
+    .addScaledVector(y, Math.round(v / step) * step - v);
 }
 
 /** Solar irradiance above the air, in the renderer's arbitrary units. */
@@ -295,7 +297,12 @@ export class Atmosphere {
       new THREE.PlaneGeometry(2, 2),
       new THREE.ShaderMaterial({
         depthWrite: false,
-        uniforms: { uMap: { value: this.target.texture }, uHigh: { value: this.high.texture }, uSunDir: shared.uSunDir, uSunColor: shared.uSunColor },
+        uniforms: {
+          uMap: { value: this.target.texture },
+          uHigh: { value: this.high.texture },
+          uSunDir: shared.uSunDir,
+          uSunColor: shared.uSunColor,
+        },
         vertexShader: /* glsl */ `varying vec3 vDir; void main() {
           vec4 v = inverse(projectionMatrix) * vec4(position.xy, -1.0, 1.0);
           vDir = (v.xyz / v.w) * mat3(viewMatrix); gl_Position = vec4(position.xy, 1.0, 1.0); }`,
@@ -328,7 +335,14 @@ export class Atmosphere {
   }
 
   /** Bake the sky for a sun position and mood, light the scene with it. */
-  apply(r: THREE.WebGLRenderer, scene: THREE.Scene, sun: { azimuth: number; altitude: number }, elevation: number, mood: Mood, seed: number): void {
+  apply(
+    r: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    sun: { azimuth: number; altitude: number },
+    elevation: number,
+    mood: Mood,
+    seed: number,
+  ): void {
     const az = THREE.MathUtils.degToRad(sun.azimuth);
     const al = THREE.MathUtils.degToRad(sun.altitude);
     shared.uSunDir.value.set(Math.sin(az) * Math.cos(al), Math.sin(al), -Math.cos(az) * Math.cos(al));
@@ -336,7 +350,11 @@ export class Atmosphere {
     shared.uSunColor.value.copy(T).multiplyScalar(SUN);
     this.sunLight.color.copy(T);
     this.sunLight.intensity = SUN;
-    shared.uHaze.value.set(0.9e-5 + 0.5e-5 * mood.haze, 1.6e-5 + 0.55e-5 * mood.haze, 3.4e-5 + 0.65e-5 * mood.haze);
+    shared.uHaze.value.set(
+      0.9e-5 + 0.5e-5 * mood.haze,
+      1.6e-5 + 0.55e-5 * mood.haze,
+      3.4e-5 + 0.65e-5 * mood.haze,
+    );
     shared.uHazeBase.value = elevation;
     shared.uMist.value = mood.mist;
     this.exposure = mood.exposure;
@@ -346,7 +364,10 @@ export class Atmosphere {
     u.uCover!.value = mood.cover;
     u.uCirrus!.value = mood.cirrus;
     u.uSeed!.value = (seed * 0.137) % 1;
-    (u.uGround!.value as THREE.Color).copy(T).multiplyScalar((SUN * Math.sin(al) * 0.17) / Math.PI).addScalar(0.05);
+    (u.uGround!.value as THREE.Color)
+      .copy(T)
+      .multiplyScalar((SUN * Math.sin(al) * 0.17) / Math.PI)
+      .addScalar(0.05);
     const prev = r.getRenderTarget();
     const tone = r.toneMapping;
     r.toneMapping = THREE.NoToneMapping;

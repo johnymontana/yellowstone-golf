@@ -1,23 +1,46 @@
 import { describe, expect, it } from 'vitest';
 import { rng } from '../src/game/random.ts';
-import { ASSIST, Meter, PullFlick, RHYTHM, evaluatePutt, evaluateSwing, learnRhythm, meterSwing, oneTap, pullLength, strikeWords, type Sample } from '../src/game/swing.ts';
+import {
+  ASSIST,
+  Meter,
+  PullFlick,
+  RHYTHM,
+  evaluatePutt,
+  evaluateSwing,
+  learnRhythm,
+  meterSwing,
+  oneTap,
+  pullLength,
+  strikeWords,
+  type Sample,
+} from '../src/game/swing.ts';
 
 const L = 219;
 const d = ASSIST.standard;
 
 /** [x, y, t] triples in the form a phone reports them: about 60 Hz back and 120 Hz down, uneven gaps. */
-const rec = (s: string): Sample[] => s.trim().split(/\s+/).map((p) => { const [x, y, t] = p.split(',').map(Number); return { x: x!, y: y!, t: t! }; });
+const rec = (s: string): Sample[] =>
+  s
+    .trim()
+    .split(/\s+/)
+    .map((p) => {
+      const [x, y, t] = p.split(',').map(Number);
+      return { x: x!, y: y!, t: t! };
+    });
 
 // Thumb traces on a 390 x 844 screen, full swing. The thumb arcs a little to the right on the way back.
-const FAST = rec(`201,585,0 201,586,16 201,588,33 201.3,593,50 201.7,600,66 202,609,83 202.3,620,100 203,632,116 203.3,645,133 204,659,150 204.3,672,166
+const FAST =
+  rec(`201,585,0 201,586,16 201,588,33 201.3,593,50 201.7,600,66 202,609,83 202.3,620,100 203,632,116 203.3,645,133 204,659,150 204.3,672,166
  205,686,183 205.3,699,200 205.7,711,216 206,723,233 206.3,734,250 206.7,744,266 207,753,283 207,761,300 207.3,769,316 207.3,775,333 207.7,781,350 207.7,786,366
  208,790,383 208,794,400 208,797,416 208,799,433 208,801,450 208,802,466 208,803,483 208,803.7,500 208,804,560 208,803,640 207.7,800,648 207.3,794,656 207,785,665
  206.7,773,673 206,759,681 205.3,743,690 204.7,725,698 204,705,706 203.7,685,715 203.3,664,723 203,643,731 202.7,622,740 202.3,602,748 202,583,756 202,565,765`);
-const tail = (pts: Sample[], k: number) => pts.map((p) => ({ ...p, t: p.t <= 640 ? p.t : 640 + (p.t - 640) * k }));
+const tail = (pts: Sample[], k: number) =>
+  pts.map((p) => ({ ...p, t: p.t <= 640 ? p.t : 640 + (p.t - 640) * k }));
 // This thumb came through in 100 ms. At 1.6 times that it keeps the starting rhythm.
 const GOOD = tail(FAST, 1.6);
 const QUICK = tail(FAST, 0.8);
-const shift = (pts: Sample[], from: number, dx: number) => pts.map((p) => (p.t < from ? p : { ...p, x: p.x + (dx * (p.t - from)) / 185 }));
+const shift = (pts: Sample[], from: number, dx: number) =>
+  pts.map((p) => (p.t < from ? p : { ...p, x: p.x + (dx * (p.t - from)) / 185 }));
 
 describe('pull and flick', () => {
   it('reads a clean full swing as full power, straight, well struck', () => {
@@ -32,7 +55,9 @@ describe('pull and flick', () => {
   });
 
   it('does not charge for waiting at the top, even when the screen sent nothing meanwhile', () => {
-    const wait = GOOD.map((p) => (p.t > 560 ? { ...p, t: p.t + 900 } : p)).filter((p) => p.y !== 803 || p.t < 560);
+    const wait = GOOD.map((p) => (p.t > 560 ? { ...p, t: p.t + 900 } : p)).filter(
+      (p) => p.y !== 803 || p.t < 560,
+    );
     expect(evaluateSwing(wait, L, d)!.downMs).toBeLessThan(185);
   });
 
@@ -97,14 +122,36 @@ describe('pull and flick', () => {
   });
 
   it('calls it off for a short pull, a lift without a flick, and a slow return', () => {
-    expect(evaluateSwing(GOOD.map((p) => ({ ...p, y: 585 + (p.y - 585) * 0.1 })), L, d)).toBeNull();
-    expect(evaluateSwing(GOOD.filter((p) => p.t <= 560), L, d)).toBeNull();
-    expect(evaluateSwing(GOOD.map((p) => (p.t > 640 ? { ...p, t: 640 + (p.t - 640) * 8 } : p)), L, d)).toBeNull();
+    expect(
+      evaluateSwing(
+        GOOD.map((p) => ({ ...p, y: 585 + (p.y - 585) * 0.1 })),
+        L,
+        d,
+      ),
+    ).toBeNull();
+    expect(
+      evaluateSwing(
+        GOOD.filter((p) => p.t <= 560),
+        L,
+        d,
+      ),
+    ).toBeNull();
+    expect(
+      evaluateSwing(
+        GOOD.map((p) => (p.t > 640 ? { ...p, t: 640 + (p.t - 640) * 8 } : p)),
+        L,
+        d,
+      ),
+    ).toBeNull();
     expect(evaluateSwing([], L, d)).toBeNull();
   });
 
   it('accepts a flick that leaves the glass just before the ball', () => {
-    const s = evaluateSwing(GOOD.filter((p) => p.t <= 786), L, d)!;
+    const s = evaluateSwing(
+      GOOD.filter((p) => p.t <= 786),
+      L,
+      d,
+    )!;
     expect(s.power).toBe(1);
     expect(s.downMs).toBeLessThan(180);
   });
@@ -112,7 +159,8 @@ describe('pull and flick', () => {
   it('learns the rhythm of a quick thumb, so the same swing stops costing distance', () => {
     let rhythm = RHYTHM;
     const first = evaluateSwing(QUICK, L, d, 1, false, rhythm)!;
-    for (let i = 0; i < 12; i++) rhythm = learnRhythm(rhythm, evaluateSwing(QUICK, L, d, 1, false, rhythm)!.rawTempo, i);
+    for (let i = 0; i < 12; i++)
+      rhythm = learnRhythm(rhythm, evaluateSwing(QUICK, L, d, 1, false, rhythm)!.rawTempo, i);
     const last = evaluateSwing(QUICK, L, d, 1, false, rhythm)!;
     expect(first.strikeQ).toBeLessThan(0.93);
     expect(last.strikeQ).toBeGreaterThan(0.99);
@@ -123,7 +171,8 @@ describe('pull and flick', () => {
     const slow = Math.log(600 / 220);
     const next = (n: number, start: number, raw: number) => Math.abs(learnRhythm(start, raw, n) - start);
     // Half a second and more on the way down, or a twitch: no thumb swings like that twice.
-    for (const n of [0, 1, 5]) for (const raw of [slow, 1.4, -2]) expect(next(n, RHYTHM, raw)).toBeLessThan(0.02);
+    for (const n of [0, 1, 5])
+      for (const raw of [slow, 1.4, -2]) expect(next(n, RHYTHM, raw)).toBeLessThan(0.02);
     // The first swing of all moves the mark by less than what still counts as perfect.
     expect(next(0, RHYTHM, 0.4)).toBeLessThan(ASSIST.casual.tempoPerfect);
     const after = learnRhythm(RHYTHM, slow, 0);
@@ -152,7 +201,13 @@ describe('putting', () => {
     const s = evaluatePutt(half, L, ASSIST.pro)!;
     expect(s.power).toBeCloseTo(0.5, 2);
     expect(s.tempo).toBe(0);
-    expect(evaluatePutt(half.map((p) => ({ ...p, t: p.t * 1.6 })), L, ASSIST.pro)!.power).toBeCloseTo(0.5, 2);
+    expect(
+      evaluatePutt(
+        half.map((p) => ({ ...p, t: p.t * 1.6 })),
+        L,
+        ASSIST.pro,
+      )!.power,
+    ).toBeCloseTo(0.5, 2);
   });
   it('turns a sideways miss into direction', () => {
     expect(evaluatePutt(shift(GOOD, 640, 10), L, ASSIST.sim)!.faceDeg).toBeGreaterThan(1.8);

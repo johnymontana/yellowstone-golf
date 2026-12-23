@@ -10,7 +10,13 @@ import { type Device, freshDevice, visit } from './headless.ts';
 vi.mock('../src/game/modules.ts', async (real) => (await import('./headless-modules.ts')).modules(real));
 vi.setConfig({ testTimeout: 60_000 });
 
-const setup = (mode: Mode, holes: string[], seed = 5): RoundSetup => ({ mode, holes, tee: 'white', difficulty: 'standard', seed });
+const setup = (mode: Mode, holes: string[], seed = 5): RoundSetup => ({
+  mode,
+  holes,
+  tee: 'white',
+  difficulty: 'standard',
+  seed,
+});
 let device: Device;
 beforeEach(() => {
   device = freshDevice();
@@ -150,7 +156,10 @@ describe('saved rounds', () => {
     putAside(S.startRound(setup('hole', ['norris']), {}), 7);
     expect(savedRounds(known).map((r) => r.setup.mode)).toEqual(['hole', 'expedition']);
     putAside(S.address(old), 9);
-    expect(savedRounds(known).map((r) => [r.setup.mode, r.phase])).toEqual([['expedition', 'address'], ['hole', 'arrive']]);
+    expect(savedRounds(known).map((r) => [r.setup.mode, r.phase])).toEqual([
+      ['expedition', 'address'],
+      ['hole', 'arrive'],
+    ]);
     expect(device.getItem('grand-loop/round')).toBeNull();
     putAside({ ...old, phase: 'finished' });
     expect(savedRounds(known).map((r) => r.setup.mode)).toEqual(['hole']);
@@ -233,7 +242,9 @@ describe('leaving and changing at the wrong moment', () => {
 
   it('tries a hole that would not load once more, or goes back to the one that is there', async () => {
     let down = false;
-    const v = await visit('norris', (p) => (down && p.startsWith('holes/west-thumb') ? Promise.reject(new Error('offline')) : diskFetcher(p)));
+    const v = await visit('norris', (p) =>
+      down && p.startsWith('holes/west-thumb') ? Promise.reject(new Error('offline')) : diskFetcher(p),
+    );
     await v.game.begin(setup('loop', ['norris', 'west-thumb']));
     v.settle();
     v.game.pickUp();

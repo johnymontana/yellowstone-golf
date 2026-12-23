@@ -11,7 +11,10 @@ class Tab {
   readonly history: History;
 
   constructor(before = 1) {
-    this.entries = [...Array.from({ length: before }, () => ({ state: null, ours: false })), { state: null, ours: true }];
+    this.entries = [
+      ...Array.from({ length: before }, () => ({ state: null, ours: false })),
+      { state: null, ours: true },
+    ];
     this.at = before;
     const tab = this;
     this.history = {
@@ -50,7 +53,13 @@ describe('the Back gesture', () => {
 
   function page(tab: Tab) {
     const open: string[] = [];
-    const g = new BackGesture({ can: () => open.length > 0, back: () => (open.at(-1) === 'hole' ? open.push('menu') : open.at(-1) === 'card' ? 0 : open.pop()) }, tab as unknown as Window);
+    const g = new BackGesture(
+      {
+        can: () => open.length > 0,
+        back: () => (open.at(-1) === 'hole' ? open.push('menu') : open.at(-1) === 'card' ? 0 : open.pop()),
+      },
+      tab as unknown as Window,
+    );
     return {
       open,
       show: (s: string) => (open.push(s), g.sync()),

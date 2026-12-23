@@ -10,5 +10,17 @@
     "author": "U.S. Geological Survey, Yellowstone Volcano Observatory",
     "license": "Public domain (US government work)",
     "url": "https://www.usgs.gov/observatories/yvo/news/complex-plumbing-systems-steamboat-geyser-and-cistern-spring"
+  },
+  {
+    "what": "Lengths of road between the holes: © OpenStreetMap contributors",
+    "author": "OpenStreetMap",
+    "license": "ODbL 1.0",
+    "url": "https://www.openstreetmap.org/copyright"
+  },
+  {
+    "what": "Places of some geysers. Contains information from GeyserTimes, which is made available here under the Open Database License (ODbL)",
+    "author": "GeyserTimes",
+    "license": "ODbL 1.0",
+    "url": "https://geysertimes.org"
   }
 ]

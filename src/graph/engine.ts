@@ -27,7 +27,11 @@ export class Engine {
   run(s: Step, readOnly = false): Raw {
     if (!this.db) throw new GraphError('the store is not open');
     const t = performance.now();
-    const json = this.db.execute(s.cypher, s.params === undefined ? null : JSON.stringify(s.params), readOnly ? { readOnly: true } : null);
+    const json = this.db.execute(
+      s.cypher,
+      s.params === undefined ? null : JSON.stringify(s.params),
+      readOnly ? { readOnly: true } : null,
+    );
     return { json, ms: performance.now() - t };
   }
 

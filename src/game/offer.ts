@@ -62,7 +62,9 @@ export function standing(r: Round, cards: Map<string, HoleCard>): string {
 export type ExpeditionLog = Record<string, string>;
 export const expeditionLog = (): ExpeditionLog => {
   const log = readJson<unknown>('expeditions', {});
-  return log && typeof log === 'object' ? Object.fromEntries(Object.entries(log).filter(([, v]) => typeof v === 'string')) : {};
+  return log && typeof log === 'object'
+    ? Object.fromEntries(Object.entries(log).filter(([, v]) => typeof v === 'string'))
+    : {};
 };
 
 /** The day before, by the calendar and not by 24 hours: clocks change. */
@@ -81,4 +83,3 @@ export function daysRunning(day: string, log: ExpeditionLog): number {
   while (log[before(day, n + (log[day] ? 0 : 1))]) n++;
   return n;
 }
-

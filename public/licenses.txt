@@ -1,8 +1,10 @@
-Grand Loop: licences of the software inside the game
+Grand Loop: licences of the software inside the game, and terms of its open data
 
 1. three.js (MIT)
 2. meshoptimizer, the decoder for models (MIT)
 3. Relate, the embedded graph database: @relate/relate-wasm 1.7.0 (Apache License 2.0)
+4. Two short pieces of shader code (MIT)
+5. Map data from OpenStreetMap and GeyserTimes (Open Database License 1.0)
 
 The typefaces National Park, Noto Sans and Source Serif 4 are under the SIL Open Font License.
 Their texts are beside them: fonts/nationalpark-OFL.txt, fonts/notosans-OFL.txt and
@@ -66,7 +68,10 @@ SOFTWARE.
 ------------------------------------------------------------------------------
 3. Relate, @relate/relate-wasm 1.7.0
 https://www.npmjs.com/package/@relate/relate-wasm
-Used as published, not changed. The package names the Apache License, Version 2.0.
+Used as published, not changed. The package names the Apache License, Version 2.0. It carries
+no licence text of its own and no NOTICE file; neither has the source of release 1.7.0 a NOTICE.
+
+Copyright 2026 Neo4j, Inc.
 ------------------------------------------------------------------------------
 
                                  Apache License
@@ -245,3 +250,59 @@ Used as published, not changed. The package names the Apache License, Version 2.
       of your accepting any such warranty or additional liability.
 
    END OF TERMS AND CONDITIONS
+
+------------------------------------------------------------------------------
+4. Shader code
+The film curve (src/render/post.ts) is fitted by Benjamin Wrensch to AgX by Troy Sobotka:
+https://iolite-engine.com/blog_posts/minimal_agx_implementation
+The hash behind grain and noise (terrain, plants, geysers) is "Hash without Sine" by David Hoskins:
+https://www.shadertoy.com/view/4djSRW
+------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2024 Missing Deadlines (Benjamin Wrensch)
+Copyright (c) 2014 David Hoskins
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+------------------------------------------------------------------------------
+5. Map data
+------------------------------------------------------------------------------
+
+Contains information from OpenStreetMap, © OpenStreetMap contributors, which is made available
+here under the Open Database License (ODbL).
+    https://www.openstreetmap.org/copyright
+Contains information from GeyserTimes, which is made available here under the Open Database
+License (ODbL).
+    https://geysertimes.org
+The licence:
+    https://opendatacommons.org/licenses/odbl/1-0/
+
+Springs, streams, boardwalks, roads and buildings in holes/*/hole.json, the names in
+holes/*/map.json, the lengths of road between holes in graph/content.json, and a part of the water,
+boards, roads and springs in the grids holes/*/surface.bin, cover.bin and light.bin come from
+OpenStreetMap. The places of some geysers in graph/content.json come from GeyserTimes. These parts
+of the files are under the Open Database License: whoever publishes them, or a database made from
+them, has to name the sources and offer the data under the same licence. The pictures drawn from
+the data (the hole maps and the ground) carry the credit alone. The rest of the land comes from
+works of the United States government in the public domain; the Credits of the game list them.
+
+The names are those of the source, https://github.com/johnymontana/yellowstone-golf, folder public/.
+A published build may keep the same files under data/ and with a longer name.

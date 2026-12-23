@@ -46,7 +46,11 @@ def texture_shade(z, cell, alpha=0.67, contrast=0.4):
 
 
 def aerial(v, zrel, flat, k=1.375, d=0.95):
-    """Contrast that rises with height. After B. Jenny and T. Patterson, 2020 (doi:10.5281/zenodo.3947033), MIT licence."""
+    """Contrast that rises with height. After B. Jenny and T. Patterson, 2020 (doi:10.5281/zenodo.3947033).
+
+    MIT License, Copyright (c) 2020 Bernhard Jenny, Monash University, Melbourne, Australia. The text of the licence
+    is in docs/assets.md.
+    """
     delta = d * flat
     w = 1 - np.clip(zrel, 0, 1) ** k
     return w * (delta + (flat - delta) / flat * v) + (1 - w) * v

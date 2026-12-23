@@ -10,14 +10,38 @@ import { httpFetcher, type Hole } from '../course/hole.ts';
 import type { Heightfield } from '../course/heightfield.ts';
 import { planes8 } from '../course/planes.ts';
 import { TreeKind } from '../course/trees.ts';
-import { bytes, Chunks, cutoutTexture, plantDepth, plantGeometry, plantMaterial, rawTexture, STRIDE, Swarm, textureTarget } from './flora.ts';
+import {
+  bytes,
+  Chunks,
+  cutoutTexture,
+  plantDepth,
+  plantGeometry,
+  plantMaterial,
+  rawTexture,
+  STRIDE,
+  Swarm,
+  textureTarget,
+} from './flora.ts';
 import { loadModel } from './models.ts';
 import type { Tier } from './quality.ts';
 import { shared } from './shared.ts';
 import type { Actor, World } from './world.ts';
 
 /** Order of the models; the index is what impostors and instances carry. */
-const MODELS = ['lodgepole_0', 'lodgepole_1', 'lodgepole_2', 'spruce_0', 'spruce_1', 'spruce_2', 'snag_0', 'snag_1', 'snag_2', 'young_0', 'young_1', 'young_2'] as const;
+const MODELS = [
+  'lodgepole_0',
+  'lodgepole_1',
+  'lodgepole_2',
+  'spruce_0',
+  'spruce_1',
+  'spruce_2',
+  'snag_0',
+  'snag_1',
+  'snag_2',
+  'young_0',
+  'young_1',
+  'young_2',
+] as const;
 const CHUNK = 32;
 const RING_CHUNK = 256;
 /** Share of a distance over which two levels of detail are mixed. */
@@ -247,7 +271,14 @@ class Impostors {
   readonly uniforms: Record<string, THREE.IUniform>;
   readonly quad = new THREE.PlaneGeometry(2, 2);
 
-  constructor(r: THREE.WebGLRenderer, models: Model[], branch: THREE.Texture, branchN: THREE.Texture, f: FarSpec, anisotropy: number) {
+  constructor(
+    r: THREE.WebGLRenderer,
+    models: Model[],
+    branch: THREE.Texture,
+    branchN: THREE.Texture,
+    f: FarSpec,
+    anisotropy: number,
+  ) {
     const down = Math.ceil(models.length / f.across);
     const W = f.across * f.views * f.w;
     const H = down * f.rows.length * f.h;
@@ -264,7 +295,11 @@ class Impostors {
       }
       const mid = top / 2;
       let half = 0;
-      for (const e of f.rows) half = Math.max(half, mid * Math.cos((e * Math.PI) / 180) + reach * 0.8 * Math.sin((e * Math.PI) / 180));
+      for (const e of f.rows)
+        half = Math.max(
+          half,
+          mid * Math.cos((e * Math.PI) / 180) + reach * 0.8 * Math.sin((e * Math.PI) / 180),
+        );
       return new THREE.Vector4(reach * 1.03, half * 1.02, mid, m.height);
     });
     const angle = f.rows.map((e) => (e * Math.PI) / 180);
@@ -280,9 +315,20 @@ class Impostors {
     this.shoot(r, models, boxes, branch, branchN, f);
   }
 
-  private shoot(r: THREE.WebGLRenderer, models: Model[], boxes: THREE.Vector4[], branch: THREE.Texture, branchN: THREE.Texture, f: FarSpec): void {
+  private shoot(
+    r: THREE.WebGLRenderer,
+    models: Model[],
+    boxes: THREE.Vector4[],
+    branch: THREE.Texture,
+    branchN: THREE.Texture,
+    f: FarSpec,
+  ): void {
     const SS = 3;
-    const strip = new THREE.WebGLRenderTarget(f.views * f.w * SS, f.h * SS, { count: 2, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    const strip = new THREE.WebGLRenderTarget(f.views * f.w * SS, f.h * SS, {
+      count: 2,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+    });
     const paint = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
       side: THREE.DoubleSide,
@@ -323,7 +369,13 @@ class Impostors {
     const mesh = new THREE.Mesh(models[0]!.lods[0], paint);
     mesh.frustumCulled = false;
     scene.add(mesh);
-    const saved = { target: r.getRenderTarget(), auto: r.autoClear, shadows: r.shadowMap.enabled, color: r.getClearColor(new THREE.Color()).clone(), alpha: r.getClearAlpha() };
+    const saved = {
+      target: r.getRenderTarget(),
+      auto: r.autoClear,
+      shadows: r.shadowMap.enabled,
+      color: r.getClearColor(new THREE.Color()).clone(),
+      alpha: r.getClearAlpha(),
+    };
     r.shadowMap.enabled = false;
     r.autoClear = false;
     r.setClearColor(0, 0);
@@ -349,7 +401,11 @@ class Impostors {
         r.clear();
         for (let k = 0; k < f.views; k++) {
           const a = (k / f.views) * Math.PI * 2;
-          cam.position.set(Math.cos(a) * Math.cos(e) * 100, b.z + Math.sin(e) * 100, Math.sin(a) * Math.cos(e) * 100);
+          cam.position.set(
+            Math.cos(a) * Math.cos(e) * 100,
+            b.z + Math.sin(e) * 100,
+            Math.sin(a) * Math.cos(e) * 100,
+          );
           cam.lookAt(0, b.z, 0);
           cam.updateMatrixWorld();
           strip.viewport.set(k * f.w * SS, 0, f.w * SS, f.h * SS);
@@ -361,7 +417,12 @@ class Impostors {
           const s = j ? 2 : 1;
           shrink.uniforms.uMap!.value = strip.textures[j];
           shrink.uniforms.uPx!.value.set((s / strip.width) * 1, (s / strip.height) * 1);
-          t.viewport.set(((i % f.across) * f.views * f.w) / s, ((Math.floor(i / f.across) * f.rows.length + row) * f.h) / s, (f.views * f.w) / s, f.h / s);
+          t.viewport.set(
+            ((i % f.across) * f.views * f.w) / s,
+            ((Math.floor(i / f.across) * f.rows.length + row) * f.h) / s,
+            (f.views * f.w) / s,
+            f.h / s,
+          );
           t.texture.generateMipmaps = last;
           r.setRenderTarget(t);
           quad.render(r);
@@ -391,9 +452,11 @@ class Impostors {
 export function pickModel(kind: number, h: number, r: number, crowd: number, rnd: number): number {
   const slim = r / Math.max(h, 1);
   if (kind === TreeKind.snag) return h < 8 ? 8 : rnd < 0.42 ? 6 : rnd < 0.86 ? 7 : 8;
-  if (kind === TreeKind.spruce) return slim < 0.11 ? 3 : slim > 0.2 ? (rnd < 0.6 ? 4 : 5) : 3 + Math.floor(rnd * 2.999);
+  if (kind === TreeKind.spruce)
+    return slim < 0.11 ? 3 : slim > 0.2 ? (rnd < 0.6 ? 4 : 5) : 3 + Math.floor(rnd * 2.999);
   // Lodgepoles below about 11 m are the dense young stands that followed the fires of 1988.
-  if (kind === TreeKind.young || h < 9.5 + rnd * 3) return h < 3.8 ? 10 : h > 7 ? (rnd < 0.7 ? 11 : 9) : rnd < 0.45 ? 9 : rnd < 0.75 ? 10 : 11;
+  if (kind === TreeKind.young || h < 9.5 + rnd * 3)
+    return h < 3.8 ? 10 : h > 7 ? (rnd < 0.7 ? 11 : 9) : rnd < 0.45 ? 9 : rnd < 0.75 ? 10 : 11;
   return crowd > 5 ? (rnd < 0.7 ? 0 : 1) : crowd > 2 ? (rnd < 0.7 ? 1 : 0) : rnd < 0.65 ? 2 : 1;
 }
 
@@ -410,7 +473,8 @@ class Canopy {
     this.half = hole.n / 2;
     this.top = new Float32Array(n * n);
     const g = hole.ground;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) this.top[j * n + i] = g.post(i * c + 1, j * c + 1);
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) this.top[j * n + i] = g.post(i * c + 1, j * c + 1);
     const t = hole.trees;
     for (let k = 0; k < t.count; k++) {
       const x = t.x[k]!;
@@ -421,7 +485,8 @@ class Canopy {
       const i1 = Math.min(Math.floor((x + r + this.half) / c), n - 1);
       const j0 = Math.max(Math.floor((z - r + this.half) / c), 0);
       const j1 = Math.min(Math.floor((z + r + this.half) / c), n - 1);
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (this.top[j * n + i]! < y) this.top[j * n + i] = y;
+      for (let j = j0; j <= j1; j++)
+        for (let i = i0; i <= i1; i++) if (this.top[j * n + i]! < y) this.top[j * n + i] = y;
     }
   }
 
@@ -489,7 +554,14 @@ class Forest implements ForestActor {
   private readonly dMid: number;
   private readonly dFar: number;
 
-  constructor(w: World, models: Model[], targets: THREE.WebGLRenderTarget[], ring: Heightfield, canopy: Uint8Array, light: Uint8Array) {
+  constructor(
+    w: World,
+    models: Model[],
+    targets: THREE.WebGLRenderTarget[],
+    ring: Heightfield,
+    canopy: Uint8Array,
+    light: Uint8Array,
+  ) {
     const q = w.quality;
     const hole = w.hole!;
     this.models = models;
@@ -499,11 +571,22 @@ class Forest implements ForestActor {
     this.dFar = q.treeFar;
     const spec = FAR[q.tier];
     const [branch, branchN] = targets as [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget];
-    this.far4 = new Impostors(w.renderer, models, branch.texture, branchN.texture, spec, Math.min(q.anisotropy, 4));
+    this.far4 = new Impostors(
+      w.renderer,
+      models,
+      branch.texture,
+      branchN.texture,
+      spec,
+      Math.min(q.anisotropy, 4),
+    );
     this.far4.uniforms.uMid!.value.set(this.dMid * (1 - BAND), this.dMid * BAND);
     this.textureBytes = bytes(branch) + bytes(branchN) + bytes(this.far4.color) + bytes(this.far4.normal);
 
-    const uniforms = { uBranch: { value: branch.texture }, uBranchN: { value: branchN.texture }, uBranchSize: { value: branch.width } };
+    const uniforms = {
+      uBranch: { value: branch.texture },
+      uBranchN: { value: branchN.texture },
+      uBranchSize: { value: branch.width },
+    };
     const msaa = q.msaa > 0;
     const keep = <T extends THREE.Material>(m: T) => (this.materials.push(m), m);
     const mesh = (lod: number) =>
@@ -513,7 +596,9 @@ class Forest implements ForestActor {
           uniforms,
           vertexHead: MESH_HEAD + TREE_TINT,
           vertex: MESH_VERTEX + MESH_LIGHT,
-          fragmentHead: (q.tier !== 'low' && lod === 0 ? '#define PLANT_NORMALS\n' : '') + MESH_FRAGMENT_HEAD.replace(/uniform vec4 uSee.*\n/, ''),
+          fragmentHead:
+            (q.tier !== 'low' && lod === 0 ? '#define PLANT_NORMALS\n' : '') +
+            MESH_FRAGMENT_HEAD.replace(/uniform vec4 uSee.*\n/, ''),
           fragment: MESH_FRAGMENT,
           alphaTest: 0.42,
           msaa,
@@ -532,7 +617,9 @@ class Forest implements ForestActor {
     );
     const cap = q.tier === 'high' ? 256 : 96;
     const mats = [mesh(0), mesh(1)];
-    this.near = mats.map((mat, l) => models.map((m) => this.add(new Swarm(m.lods[l]!, mat, l ? cap * 3 : cap), true)));
+    this.near = mats.map((mat, l) =>
+      models.map((m) => this.add(new Swarm(m.lods[l]!, mat, l ? cap * 3 : cap), true)),
+    );
     this.casters = models.map((m) => this.add(new Swarm(m.lods[1], mats[1]!, cap), false).shadowOnly(depth));
 
     const farMat = (isRing: boolean) =>
@@ -554,8 +641,14 @@ class Forest implements ForestActor {
     const covered = this.surround(hole, ring, canopy, light, q.ringTrees);
     this.ringChunks = covered.chunks;
     this.clumps = covered.data;
-    this.far = this.add(new Swarm(this.far4.quad, farMat(false), Math.max(this.trees.length / STRIDE, 1)), false);
-    this.ring = this.add(new Swarm(clumpGeometry(5), farMat(true), Math.max(this.clumps.length / STRIDE, 1)), false);
+    this.far = this.add(
+      new Swarm(this.far4.quad, farMat(false), Math.max(this.trees.length / STRIDE, 1)),
+      false,
+    );
+    this.ring = this.add(
+      new Swarm(clumpGeometry(5), farMat(true), Math.max(this.clumps.length / STRIDE, 1)),
+      false,
+    );
   }
 
   private add(s: Swarm, receive: boolean): Swarm {
@@ -574,7 +667,12 @@ class Forest implements ForestActor {
       // On a slope the downhill side of the foot must still reach the ground.
       y[i] = h - Math.hypot(gx, gz) * 0.12;
     }
-    const chunks = new Chunks(t.count, CHUNK, (i) => [t.x[i]!, t.z[i]!], (i) => [y[i]! - 1, y[i]! + t.height[i]! + 1, 2.5]);
+    const chunks = new Chunks(
+      t.count,
+      CHUNK,
+      (i) => [t.x[i]!, t.z[i]!],
+      (i) => [y[i]! - 1, y[i]! + t.height[i]! + 1, 2.5],
+    );
     const data = new Float32Array(t.count * STRIDE);
     const canopy = new Canopy(hole);
     const s = shared.uSunDir.value;
@@ -618,7 +716,13 @@ class Forest implements ForestActor {
   }
 
   /** Spread groups of trees over the wooded parts of the ring, and over corners the tree list left out. */
-  private surround(hole: Hole, ring: Heightfield, canopy: Uint8Array, light: Uint8Array, budget: number): { chunks: Chunks; data: Float32Array } {
+  private surround(
+    hole: Hole,
+    ring: Heightfield,
+    canopy: Uint8Array,
+    light: Uint8Array,
+    budget: number,
+  ): { chunks: Chunks; data: Float32Array } {
     const n = 512;
     const cell = ring.size / n;
     const half = ring.size / 2;
@@ -634,14 +738,21 @@ class Forest implements ForestActor {
         const z = (j + 0.5) * cell - half;
         const out = Math.max(Math.abs(x), Math.abs(z));
         if (out < inner) {
-          if (out < inner * 0.55 || c < 0.4 || hole.distance('fairway', x, z) > -7.5 || hole.plane(hole.cover[0]!, x, z) < 110 || hole.plane(hole.light[2]!, x, z) > 20) continue;
+          if (
+            out < inner * 0.55 ||
+            c < 0.4 ||
+            hole.distance('fairway', x, z) > -7.5 ||
+            hole.plane(hole.cover[0]!, x, z) < 110 ||
+            hole.plane(hole.light[2]!, x, z) > 20
+          )
+            continue;
           let any = false;
           t.near(x, z, 13, () => void (any = true));
           if (any) continue;
         }
         // Dense where single trees can be told apart, thinner where ridges stack up behind each other.
         const d = Math.max(out - inner, 0);
-        want[j * n + i] = c * (1 / (1 + (d / 520) ** 1.6) + 0.10);
+        want[j * n + i] = c * (1 / (1 + (d / 520) ** 1.6) + 0.1);
         sum += want[j * n + i]!;
       }
     }
@@ -661,15 +772,22 @@ class Forest implements ForestActor {
       x[i] = ((c % n) + 0.2 + 0.6 * hash(c, 1.5)) * cell - half;
       z[i] = (Math.floor(c / n) + 0.2 + 0.6 * hash(c, 2.5)) * cell - half;
     });
-    const ground = (i: number) => (Math.max(Math.abs(x[i]!), Math.abs(z[i]!)) < inner - 1 ? hole.ground : ring).sample(x[i]!, z[i]!);
+    const ground = (i: number) =>
+      (Math.max(Math.abs(x[i]!), Math.abs(z[i]!)) < inner - 1 ? hole.ground : ring).sample(x[i]!, z[i]!);
     const y = Float32Array.from(x, (_, i) => ground(i)[0]);
-    const chunks = new Chunks(at.length, RING_CHUNK, (i) => [x[i]!, z[i]!], (i) => [y[i]! - 6, y[i]! + 30, 10]);
+    const chunks = new Chunks(
+      at.length,
+      RING_CHUNK,
+      (i) => [x[i]!, z[i]!],
+      (i) => [y[i]! - 6, y[i]! + 30, 10],
+    );
     const data = new Float32Array(at.length * STRIDE);
     chunks.order.forEach((i, o) => {
       const c = at[i]!;
       const [h0, gx, gz] = ground(i);
       // Stand age changes from slope to slope; sizes and kinds come from the trees that were measured.
-      const patch = Math.floor(x[i]! / 190 + 3 * hash(Math.floor(z[i]! / 230), 7)) * 57 + Math.floor(z[i]! / 210);
+      const patch =
+        Math.floor(x[i]! / 190 + 3 * hash(Math.floor(z[i]! / 230), 7)) * 57 + Math.floor(z[i]! / 210);
       let pick = -1;
       let h = 11;
       let kind: number = TreeKind.lodgepole;
@@ -677,7 +795,12 @@ class Forest implements ForestActor {
         for (let k = 0; k < 4; k++) {
           const p = Math.floor(hash(patch + k * 0.37, i * 0.713 + k) * t.count);
           // Lean toward one age within a patch.
-          if (pick < 0 || Math.abs(t.height[p]! - (6 + 14 * hash(patch, 3))) < Math.abs(t.height[pick]! - (6 + 14 * hash(patch, 3)))) pick = p;
+          if (
+            pick < 0 ||
+            Math.abs(t.height[p]! - (6 + 14 * hash(patch, 3))) <
+              Math.abs(t.height[pick]! - (6 + 14 * hash(patch, 3)))
+          )
+            pick = p;
         }
         h = Math.max(t.height[pick]!, 5);
         kind = t.kind[pick]!;
@@ -697,7 +820,11 @@ class Forest implements ForestActor {
       data[f + 6] = gx;
       data[f + 7] = gz;
       // In a closed stand the lower crown sits in shade; where hills block the sun, all of it does.
-      data[f + 8] = THREE.MathUtils.lerp(1.3, 0.1 + 0.42 * (canopy[c]! / 255), THREE.MathUtils.smoothstep(sun, 0.05, 0.6));
+      data[f + 8] = THREE.MathUtils.lerp(
+        1.3,
+        0.1 + 0.42 * (canopy[c]! / 255),
+        THREE.MathUtils.smoothstep(sun, 0.05, 0.6),
+      );
       data[f + 9] = 0.45;
       data[f + 10] = h;
       data[f + 11] = model;
@@ -758,7 +885,12 @@ class Forest implements ForestActor {
           if (d > n1 && (see === 1 || d >= this.dNear)) {
             const s = near[1]![model]!;
             // Negative: exactly the pixels that the near mesh leaves out.
-            const f = d < this.dNear ? Math.min((d - this.dNear) / (this.dNear * BAND), -1e-3) : d > m1 ? 1 - (d - m1) / (this.dMid * BAND) : 1;
+            const f =
+              d < this.dNear
+                ? Math.min((d - this.dNear) / (this.dNear * BAND), -1e-3)
+                : d > m1
+                  ? 1 - (d - m1) / (this.dMid * BAND)
+                  : 1;
             s.data[s.push(trees, i) + 6] = Math.min(f, see);
           }
         }
@@ -817,7 +949,8 @@ class Forest implements ForestActor {
         const z = this.trees[o + 2]! - at.z;
         const a = x * dx + z * dz;
         const p = Math.abs(x * dz - z * dx);
-        if (p > radius + 3 || a < -radius - 3 || a > radius + Math.min(this.trees[o + 10]! * run, 150)) continue;
+        if (p > radius + 3 || a < -radius - 3 || a > radius + Math.min(this.trees[o + 10]! * run, 150))
+          continue;
         this.casters[this.trees[o + 11]!]!.push(this.trees, i);
       }
     }
@@ -837,7 +970,12 @@ function clumpGeometry(n: number): THREE.BufferGeometry {
   const slot: number[] = [];
   const idx: number[] = [];
   for (let k = 0; k < n; k++) {
-    for (const [x, y] of [[-1, 1], [1, 1], [-1, -1], [1, -1]] as const) {
+    for (const [x, y] of [
+      [-1, 1],
+      [1, 1],
+      [-1, -1],
+      [1, -1],
+    ] as const) {
       pos.push(x, y, 0);
       slot.push(k);
     }
@@ -858,7 +996,14 @@ export async function create(w: World): Promise<ForestActor> {
   const { ring4, ringLight } = w.land!;
   const [models, branch, normals, canopy] = await Promise.all([
     loadModels(),
-    cutoutTexture(w.renderer, 'flora-branches-color', 'flora-branches-alpha', size, q.anisotropy, THREE.RepeatWrapping),
+    cutoutTexture(
+      w.renderer,
+      'flora-branches-color',
+      'flora-branches-alpha',
+      size,
+      q.anisotropy,
+      THREE.RepeatWrapping,
+    ),
     rawTexture('flora-branches-normal', false),
     httpFetcher(`${at}canopy4.bin`).then((b) => planes8(b, 512, 1)),
   ]);
@@ -874,7 +1019,8 @@ function copy(r: THREE.WebGLRenderer, from: THREE.Texture, to: THREE.WebGLRender
     new THREE.ShaderMaterial({
       uniforms: { uMap: { value: from } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: 'varying vec2 vUv; uniform sampler2D uMap; void main() { gl_FragColor = texture2D(uMap, vUv); }',
+      fragmentShader:
+        'varying vec2 vUv; uniform sampler2D uMap; void main() { gl_FragColor = texture2D(uMap, vUv); }',
       depthTest: false,
       depthWrite: false,
     }),

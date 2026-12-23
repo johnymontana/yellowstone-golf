@@ -31,7 +31,13 @@ self.onmessage = (ev: MessageEvent<Req>) => {
       post({ id: m.id, ok: true, result: await handle(m) });
     } catch (e) {
       const err = e instanceof Error ? e : new Error(String(e));
-      post({ id: m.id, ok: false, message: err.message, trap: isWasmTrap(err), locked: err.name === 'RelateLocked' || /storage locked/.test(err.message) });
+      post({
+        id: m.id,
+        ok: false,
+        message: err.message,
+        trap: isWasmTrap(err),
+        locked: err.name === 'RelateLocked' || /storage locked/.test(err.message),
+      });
     }
   });
 };

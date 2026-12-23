@@ -7,7 +7,15 @@ import type { XZ } from '../course/types.ts';
 import type { HerdState } from '../graph/types.ts';
 import type { Tier } from './quality.ts';
 import type { WildlifeActor } from './types.ts';
-import { animalDepth, animalMaterial, loadLooks, Pack, ROW, type CoatUniforms, type Look } from './wildlife-body.ts';
+import {
+  animalDepth,
+  animalMaterial,
+  loadLooks,
+  Pack,
+  ROW,
+  type CoatUniforms,
+  type Look,
+} from './wildlife-body.ts';
 import { coatTexture } from './wildlife-coat.ts';
 import { HerdShade, silhouette, Underfoot } from './wildlife-ground.ts';
 import { Herd, site, SPECIES, type Site } from './wildlife-herd.ts';
@@ -71,7 +79,10 @@ export async function create(w: World): Promise<Herds> {
   const group = new THREE.Group();
   group.name = 'wildlife';
   const pose = new THREE.DataTexture(new Float32Array(ROW * 4), ROW, 1, THREE.RGBAFormat, THREE.FloatType);
-  const u: CoatUniforms = { uPose: { value: pose }, uCoat: { value: coatTexture(plan.coat, Math.min(4, w.quality.anisotropy)) } };
+  const u: CoatUniforms = {
+    uPose: { value: pose },
+    uCoat: { value: coatTexture(plan.coat, Math.min(4, w.quality.anisotropy)) },
+  };
   const material = animalMaterial(u);
   const depth = animalDepth(u);
   const outline = silhouette(u);
@@ -88,7 +99,11 @@ export async function create(w: World): Promise<Herds> {
   const look = (species: string) => {
     let p = looks.get(species);
     if (!p) {
-      p = loadLooks(species, SPECIES[species]!.kinds.map((k) => k.name), plan.hair);
+      p = loadLooks(
+        species,
+        SPECIES[species]!.kinds.map((k) => k.name),
+        plan.hair,
+      );
       // A model that will not load leaves its herd out; the round goes on.
       p = p.catch((e: unknown) => (console.warn(`No ${species}:`, e), []));
       looks.set(species, p);
@@ -111,7 +126,13 @@ export async function create(w: World): Promise<Herds> {
     packs = [];
     const total = members.reduce((n, m) => n + m.herd.animals.length, 0);
     u.uPose.value.dispose();
-    const t = new THREE.DataTexture(new Float32Array(ROW * 4 * Math.max(1, total)), ROW, Math.max(1, total), THREE.RGBAFormat, THREE.FloatType);
+    const t = new THREE.DataTexture(
+      new Float32Array(ROW * 4 * Math.max(1, total)),
+      ROW,
+      Math.max(1, total),
+      THREE.RGBAFormat,
+      THREE.FloatType,
+    );
     t.minFilter = t.magFilter = THREE.NearestFilter;
     t.needsUpdate = true;
     u.uPose.value = t;
@@ -123,7 +144,9 @@ export async function create(w: World): Promise<Herds> {
       const s = m.herd.species;
       let p = shared2.get(s);
       if (!p) {
-        const most = members.filter((x) => x.herd.species === s).reduce((n, x) => n + x.herd.animals.length, 0);
+        const most = members
+          .filter((x) => x.herd.species === s)
+          .reduce((n, x) => n + x.herd.animals.length, 0);
         p = m.looks.map((l) =>
           l.lod.map((g, i) => {
             const k = new Pack(g, material, most);
@@ -184,10 +207,28 @@ export async function create(w: World): Promise<Herds> {
       reseed(h.id.length * 7919 + Math.round(h.at[0] * 31 + h.at[1] * 17));
       const l = await look(h.species);
       if (!l.length) continue;
-      const herd = new Herd(h.id, h.species, h.count, h.at, h.radius, l.map((k) => k.rig), land);
+      const herd = new Herd(
+        h.id,
+        h.species,
+        h.count,
+        h.at,
+        h.radius,
+        l.map((k) => k.rig),
+        land,
+      );
       const shade = new HerdShade(plan.shade, plan.samples, land.y);
       group.add(shade.mesh);
-      keep.push({ herd, slot: 0, looks: l, packs: [], scene: new THREE.Scene(), outlines: [], shade, level: new Uint8Array(herd.animals.length), fresh: new Uint8Array(herd.animals.length) });
+      keep.push({
+        herd,
+        slot: 0,
+        looks: l,
+        packs: [],
+        scene: new THREE.Scene(),
+        outlines: [],
+        shade,
+        level: new Uint8Array(herd.animals.length),
+        fresh: new Uint8Array(herd.animals.length),
+      });
     }
     // While the shaders of those that leave are still there.
     void w.prepare(actor);
@@ -266,15 +307,29 @@ export async function create(w: World): Promise<Herds> {
           const px = (h * scale) / d;
           m.fresh[i] = 1;
           // Far ones are posed every other frame.
-          if (px > 40 || (frame + i) % 2 === 0 || frame < 4) b.pose(data.data, (m.slot + i) * ROW * 4, land.y);
+          if (px > 40 || (frame + i) % 2 === 0 || frame < 4)
+            b.pose(data.data, (m.slot + i) * ROW * 4, land.y);
           seen.push({ m, i, px });
           const [, gx, gz] = hole.ground.sample(b.x, b.z);
           const lie = b.lie;
-          feet!.push(b.x + Math.cos(b.psi) * h * 0.05, b.y, b.z - Math.sin(b.psi) * h * 0.05, b.psi, h * 1.02, h * (0.42 + lie * 0.1), gx, gz);
+          feet!.push(
+            b.x + Math.cos(b.psi) * h * 0.05,
+            b.y,
+            b.z - Math.sin(b.psi) * h * 0.05,
+            b.psi,
+            h * 1.02,
+            h * (0.42 + lie * 0.1),
+            gx,
+            gz,
+          );
         });
         m.shade.mesh.visible = inView;
         // Those out of view are still in the shadow picture.
-        if (inView) m.herd.animals.forEach((a, i) => !m.fresh[i] && (frame + i) % 4 === 0 && a.body.pose(data.data, (m.slot + i) * ROW * 4, land.y));
+        if (inView)
+          m.herd.animals.forEach(
+            (a, i) =>
+              !m.fresh[i] && (frame + i) % 4 === 0 && a.body.pose(data.data, (m.slot + i) * ROW * 4, land.y),
+          );
         if (inView && (frame % plan.every === 0 || frame < 4)) {
           const cx = (x0 + x1) / 2;
           const cz = (z0 + z1) / 2;
@@ -289,7 +344,12 @@ export async function create(w: World): Promise<Herds> {
         const p = s.m.packs[a.kind]!;
         // A little slack, so an animal at the limit does not flicker between two levels.
         const slack = s.m.level[s.i]!;
-        const l = s.px > plan.near * (slack === 1 ? 0.88 : 1) && near < plan.most ? 0 : s.px > plan.mid * (slack === 2 || slack === 1 ? 0.88 : 1) ? 1 : 2;
+        const l =
+          s.px > plan.near * (slack === 1 ? 0.88 : 1) && near < plan.most
+            ? 0
+            : s.px > plan.mid * (slack === 2 || slack === 1 ? 0.88 : 1)
+              ? 1
+              : 2;
         if (l === 0) near++;
         s.m.level[s.i] = l + 1;
         p[l]!.push(s.m.slot + s.i);
@@ -319,7 +379,17 @@ export async function create(w: World): Promise<Herds> {
   const due: { m: Member; x: number; z: number; reach: number; tall: number }[] = [];
 
   // The hole's usual herds stand there at once; the game sends the real ones when the graph has spoken.
-  const usual = (hole.json.wildlife ?? []).map((h, i): HerdState => ({ id: `${hole.json.id}/${h.species}-${i}`, species: h.species, name: h.species, count: h.count, hole: hole.json.id, at: h.at, radius: h.radius, keep: 23, moved: null }));
+  const usual = (hole.json.wildlife ?? []).map((h, i): HerdState => ({
+    id: `${hole.json.id}/${h.species}-${i}`,
+    species: h.species,
+    name: h.species,
+    count: h.count,
+    hole: hole.json.id,
+    at: h.at,
+    radius: h.radius,
+    keep: 23,
+    moved: null,
+  }));
   asked = usual;
   await settle(usual);
   return actor;

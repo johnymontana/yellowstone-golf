@@ -112,7 +112,11 @@ const dist = (a: XZ, b: XZ) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const same = (a: XZ | null, b: XZ | null) => a === b || (!!a && !!b && a[0] === b[0] && a[1] === b[1]);
 
 /** Where the green's inset stands in a corner: upper left, lower left, lower right, right under the buttons. */
-export function insetBox(w: number, h: number, corner: number): { x: number; y: number; s: number; foot: number } {
+export function insetBox(
+  w: number,
+  h: number,
+  corner: number,
+): { x: number; y: number; s: number; foot: number } {
   const s = Math.round(w > 900 ? Math.min(232, h * 0.3) : Math.min(128, w * 0.33, h * 0.3));
   const foot = 22;
   return {
@@ -133,7 +137,11 @@ export function wholeHole(
   const { w, h } = view;
   const pts: XZ[] = [...Object.values(j.tees).map((t) => t.at), ...j.path, ...j.green];
   for (const p of [ball, pin]) if (p) pts.push(p);
-  return view.fit(pts, w > 700 ? [44, 90, 44, 90] : [Math.min(54, h * 0.09), 62, Math.min(56, h * 0.092), 62], 7);
+  return view.fit(
+    pts,
+    w > 700 ? [44, 90, 44, 90] : [Math.min(54, h * 0.09), 62, Math.min(56, h * 0.092), 62],
+    7,
+  );
 }
 
 /**
@@ -159,7 +167,8 @@ export function holeReach(
   return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
 }
 
-export const leastZoom = (view: Pick<MapView, 'w' | 'h'>, size: number) => Math.min(view.w, view.h) / (size * 1.02);
+export const leastZoom = (view: Pick<MapView, 'w' | 'h'>, size: number) =>
+  Math.min(view.w, view.h) / (size * 1.02);
 
 /** The corner where the inset hides least of the hole. A covered tee, ball or flag is worse than any piece of fairway. */
 export function insetCorner(

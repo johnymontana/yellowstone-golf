@@ -93,7 +93,15 @@ export class Builder {
   }
 
   /** Counter-clockwise from the outside. uv: one pair per corner. Shade: one value, or one per corner. */
-  quad(a: P3, b: P3, c: P3, d: P3, uv: readonly [number, number][], shade: number | readonly [number, number, number, number] = 1, tint: P3 = [1, 1, 1]): void {
+  quad(
+    a: P3,
+    b: P3,
+    c: P3,
+    d: P3,
+    uv: readonly [number, number][],
+    shade: number | readonly [number, number, number, number] = 1,
+    tint: P3 = [1, 1, 1],
+  ): void {
     A.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     B.set(d[0] - a[0], d[1] - a[1], d[2] - a[2]);
     C.crossVectors(A, B);
@@ -140,13 +148,52 @@ export class Builder {
     const p = (q: P3, s: number, y: number): P3 => [q[0] + sx * s, q[1] + y, q[2] + sz * s];
     const v0 = stripV(k, 0);
     const v1 = stripV(k, 1);
-    const uv = (x: number, y: number): [number, number][] => [[u0, x], [u1, x], [u1, y], [u0, y]];
+    const uv = (x: number, y: number): [number, number][] => [
+      [u0, x],
+      [u1, x],
+      [u1, y],
+      [u0, y],
+    ];
     this.quad(p(a, 1, 0), p(b, 1, 0), p(b, -1, 0), p(a, -1, 0), uv(v0, v1), shade);
-    this.quad(p(a, 1, -h), p(b, 1, -h), p(b, 1, 0), p(a, 1, 0), uv(v1, v0), [shade * 0.72, shade * 0.72, shade, shade]);
-    this.quad(p(b, -1, -h), p(a, -1, -h), p(a, -1, 0), p(b, -1, 0), [[u1, v1], [u0, v1], [u0, v0], [u1, v0]], [shade * 0.72, shade * 0.72, shade, shade]);
-    this.quad(p(b, 1, -h), p(a, 1, -h), p(a, -1, -h), p(b, -1, -h), [[u1, v0], [u0, v0], [u0, v1], [u1, v1]], shade * 0.5);
+    this.quad(p(a, 1, -h), p(b, 1, -h), p(b, 1, 0), p(a, 1, 0), uv(v1, v0), [
+      shade * 0.72,
+      shade * 0.72,
+      shade,
+      shade,
+    ]);
+    this.quad(
+      p(b, -1, -h),
+      p(a, -1, -h),
+      p(a, -1, 0),
+      p(b, -1, 0),
+      [
+        [u1, v1],
+        [u0, v1],
+        [u0, v0],
+        [u1, v0],
+      ],
+      [shade * 0.72, shade * 0.72, shade, shade],
+    );
+    this.quad(
+      p(b, 1, -h),
+      p(a, 1, -h),
+      p(a, -1, -h),
+      p(b, -1, -h),
+      [
+        [u1, v0],
+        [u0, v0],
+        [u0, v1],
+        [u1, v1],
+      ],
+      shade * 0.5,
+    );
     if (!ends) return;
-    const e: [number, number][] = [[0.13, 0.99], [0.24, 0.99], [0.24, 0.885], [0.13, 0.885]];
+    const e: [number, number][] = [
+      [0.13, 0.99],
+      [0.24, 0.99],
+      [0.24, 0.885],
+      [0.13, 0.885],
+    ];
     this.quad(p(a, -1, -h), p(a, 1, -h), p(a, 1, 0), p(a, -1, 0), e, shade * 0.9);
     this.quad(p(b, 1, -h), p(b, -1, -h), p(b, -1, 0), p(b, 1, 0), e, shade * 0.9);
   }
@@ -154,17 +201,50 @@ export class Builder {
   /** An upright squared post standing at p with its top at p.y; `ax` is a unit horizontal direction. */
   post(p: P3, ax: readonly [number, number], w: number, h: number, k: number, shade = 1): void {
     const a = w / 2;
-    const c = (i: number, j: number, y: number): P3 => [p[0] + (ax[0] * i - ax[1] * j) * a, p[1] + y, p[2] + (ax[1] * i + ax[0] * j) * a];
-    const s: [number, number][] = [[1, -1], [1, 1], [-1, 1], [-1, -1]];
+    const c = (i: number, j: number, y: number): P3 => [
+      p[0] + (ax[0] * i - ax[1] * j) * a,
+      p[1] + y,
+      p[2] + (ax[1] * i + ax[0] * j) * a,
+    ];
+    const s: [number, number][] = [
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+      [-1, -1],
+    ];
     const u = Math.abs(p[0] * 3.7 + p[2] * 1.3) % 1;
     for (let i = 0; i < 4; i++) {
       const [x0, z0] = s[i]!;
       const [x1, z1] = s[(i + 1) % 4]!;
       const v0 = stripV(k, 0.1);
       const v1 = stripV(k, 0.9);
-      this.quad(c(x1, z1, -h), c(x0, z0, -h), c(x0, z0, 0), c(x1, z1, 0), [[u, v0], [u, v1], [u + h / 2, v1], [u + h / 2, v0]], [shade * 0.55, shade * 0.55, shade, shade]);
+      this.quad(
+        c(x1, z1, -h),
+        c(x0, z0, -h),
+        c(x0, z0, 0),
+        c(x1, z1, 0),
+        [
+          [u, v0],
+          [u, v1],
+          [u + h / 2, v1],
+          [u + h / 2, v0],
+        ],
+        [shade * 0.55, shade * 0.55, shade, shade],
+      );
     }
-    this.quad(c(-1, -1, 0), c(-1, 1, 0), c(1, 1, 0), c(1, -1, 0), [[0.13, 0.885], [0.24, 0.885], [0.24, 0.99], [0.13, 0.99]], shade);
+    this.quad(
+      c(-1, -1, 0),
+      c(-1, 1, 0),
+      c(1, 1, 0),
+      c(1, -1, 0),
+      [
+        [0.13, 0.885],
+        [0.24, 0.885],
+        [0.24, 0.99],
+        [0.13, 0.99],
+      ],
+      shade,
+    );
   }
 
   /** Copy a part in with a transform and a tint. */
@@ -178,7 +258,11 @@ export class Builder {
     for (let i = 0; i < p.count; i++) {
       A.fromBufferAttribute(p, i).applyMatrix4(m);
       B.fromBufferAttribute(n, i).applyMatrix3(nm).normalize();
-      this.vert([A.x, A.y, A.z], [B.x, B.y, B.z], t.getX(i), t.getY(i), [tint[0] * (c?.getX(i) ?? 1), tint[1] * (c?.getY(i) ?? 1), tint[2] * (c?.getZ(i) ?? 1)]);
+      this.vert([A.x, A.y, A.z], [B.x, B.y, B.z], t.getX(i), t.getY(i), [
+        tint[0] * (c?.getX(i) ?? 1),
+        tint[1] * (c?.getY(i) ?? 1),
+        tint[2] * (c?.getZ(i) ?? 1),
+      ]);
     }
     const x = g.getIndex()!;
     for (let i = 0; i < x.count; i++) this.idx.push(base + x.getX(i));

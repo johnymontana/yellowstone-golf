@@ -37,15 +37,19 @@ export class Screens {
   constructor(host: HTMLElement, under: HTMLElement[]) {
     this.host = host;
     this.under = under;
-    document.addEventListener('keydown', (e) => {
-      const top = this.top;
-      if (!top) return;
-      if (e.key === 'Escape' && !top.options.fixed) {
-        e.preventDefault();
-        e.stopPropagation();
-        this.dismiss();
-      } else if (e.key === 'Tab') this.trap(e, top.root);
-    }, true);
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        const top = this.top;
+        if (!top) return;
+        if (e.key === 'Escape' && !top.options.fixed) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.dismiss();
+        } else if (e.key === 'Tab') this.trap(e, top.root);
+      },
+      true,
+    );
     // A phone that is turned: the sheet may leave a part of the scene free now, or cover all of it.
     addEventListener('resize', () => this.stack.length && this.changed());
   }
@@ -61,11 +65,24 @@ export class Screens {
   open(options: SheetOptions, make: (sheet: { back: () => void }) => Screen): void {
     const id = uid('t');
     const screen = make({ back: () => this.back() });
-    const head = h('header', { class: 'band' },
+    const head = h(
+      'header',
+      { class: 'band' },
       h('h2', { id, tabindex: '-1' }, options.title),
       options.side ? h('p', { class: 'band-side' }, options.side) : null,
-      options.fixed ? null : iconButton('close', 'Close', () => this.back(), 'band-close'));
-    const root = h('section', { class: `sheet ${options.full ? 'sheet-full' : ''} ${options.cls ?? ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': id }, head, screen.el);
+      options.fixed ? null : iconButton('close', 'Close', () => this.back(), 'band-close'),
+    );
+    const root = h(
+      'section',
+      {
+        class: `sheet ${options.full ? 'sheet-full' : ''} ${options.cls ?? ''}`,
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-labelledby': id,
+      },
+      head,
+      screen.el,
+    );
     const below = this.top;
     if (below) below.root.inert = true;
     for (const u of this.under) u.inert = true;
@@ -73,7 +90,8 @@ export class Screens {
     this.host.append(root);
     screen.shown?.();
     root.querySelector<HTMLElement>('[autofocus]')?.focus({ preventScroll: true });
-    if (!root.contains(document.activeElement)) root.querySelector<HTMLElement>('h2')!.focus({ preventScroll: true });
+    if (!root.contains(document.activeElement))
+      root.querySelector<HTMLElement>('h2')!.focus({ preventScroll: true });
     this.changed();
   }
 
@@ -101,11 +119,21 @@ export class Screens {
   }
 
   private changed(): void {
-    this.onChange(this.stack.length > 0, this.stack.some((s) => s.options.full || (s.root.clientWidth >= innerWidth - 2 && s.root.clientHeight >= innerHeight - 2)));
+    this.onChange(
+      this.stack.length > 0,
+      this.stack.some(
+        (s) =>
+          s.options.full || (s.root.clientWidth >= innerWidth - 2 && s.root.clientHeight >= innerHeight - 2),
+      ),
+    );
   }
 
   private trap(e: KeyboardEvent, root: HTMLElement): void {
-    const all = [...root.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex="0"]')].filter((x) => x.offsetParent !== null);
+    const all = [
+      ...root.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex="0"]',
+      ),
+    ].filter((x) => x.offsetParent !== null);
     if (!all.length) return;
     const first = all[0]!;
     const last = all[all.length - 1]!;

@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { again } from '../course/hole.ts';
+import { loadBy } from '../course/files.ts';
 import { attach } from './shared.ts';
 
 /** Vertex side: call plantSky() once, fill vPlant, and set vPN to the world normal. */
@@ -130,10 +130,16 @@ export function plantMaterial(o: PlantOptions): THREE.MeshLambertMaterial {
       Object.assign(s.uniforms, o.uniforms);
       s.vertexShader = s.vertexShader
         .replace('#include <common>', `#include <common>\n${PLANT_VERTEX}\n${o.vertexHead}`)
-        .replace('#include <beginnormal_vertex>', `vec3 plantP; vec3 plantN;\n${o.vertex}\nvPN = plantN; vCloud = plantCloud(plantP.xz);\nvec3 objectNormal = plantN;`)
+        .replace(
+          '#include <beginnormal_vertex>',
+          `vec3 plantP; vec3 plantN;\n${o.vertex}\nvPN = plantN; vCloud = plantCloud(plantP.xz);\nvec3 objectNormal = plantN;`,
+        )
         .replace('#include <begin_vertex>', 'vec3 transformed = plantP;');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${o.sheen ? '#define PLANT_SHEEN\n' : ''}${PLANT_FRAGMENT}\n${o.fragmentHead}`)
+        .replace(
+          '#include <clipping_planes_pars_fragment>',
+          `#include <clipping_planes_pars_fragment>\n${o.sheen ? '#define PLANT_SHEEN\n' : ''}${PLANT_FRAGMENT}\n${o.fragmentHead}`,
+        )
         .replace(
           '#include <map_fragment>',
           `vec3 plantNormal = normalize(vPN);
@@ -143,7 +149,10 @@ export function plantMaterial(o: PlantOptions): THREE.MeshLambertMaterial {
         )
         .replace('#include <normal_fragment_begin>', 'vec3 normal = plantNormal;')
         .replace('#include <normal_fragment_maps>', '')
-        .replace('#include <lights_fragment_begin>', `${o.live ? LIVE : ''} reflectedLight.directDiffuse = plantLight(diffuseColor.rgb, plantNormal, plantOpen, plantSun, vPlant.z, plantLeaf);`)
+        .replace(
+          '#include <lights_fragment_begin>',
+          `${o.live ? LIVE : ''} reflectedLight.directDiffuse = plantLight(diffuseColor.rgb, plantNormal, plantOpen, plantSun, vPlant.z, plantLeaf);`,
+        )
         .replace('#include <lights_fragment_maps>', '')
         .replace('#include <lights_fragment_end>', '')
         .replace('#include <aomap_fragment>', '');
@@ -152,15 +161,22 @@ export function plantMaterial(o: PlantOptions): THREE.MeshLambertMaterial {
 }
 
 /** Depth-only twin of a plant material for the shadow map. */
-export function plantDepth(o: Pick<PlantOptions, 'key' | 'uniforms' | 'vertexHead' | 'vertex'> & { cut: string; cutHead: string }): THREE.MeshDepthMaterial {
+export function plantDepth(
+  o: Pick<PlantOptions, 'key' | 'uniforms' | 'vertexHead' | 'vertex'> & { cut: string; cutHead: string },
+): THREE.MeshDepthMaterial {
   const m = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
   const u = o.uniforms;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${PLANT_VERTEX}\n${o.vertexHead}`)
-      .replace('#include <begin_vertex>', `vec3 plantP; vec3 plantN;\n${o.vertex}\nvec3 transformed = plantP;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${o.cutHead}`).replace('#include <map_fragment>', o.cut);
+      .replace(
+        '#include <begin_vertex>',
+        `vec3 plantP; vec3 plantN;\n${o.vertex}\nvec3 transformed = plantP;`,
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\n${o.cutHead}`)
+      .replace('#include <map_fragment>', o.cut);
   };
   m.customProgramCacheKey = () => `gl:depth:${o.key}`;
   return m;
@@ -190,7 +206,9 @@ export class Swarm {
   private bind(): void {
     this.buffer = new THREE.InstancedInterleavedBuffer(this.data, STRIDE);
     this.buffer.setUsage(THREE.DynamicDrawUsage);
-    ['aA', 'aB', 'aC'].forEach((k, i) => this.geometry.setAttribute(k, new THREE.InterleavedBufferAttribute(this.buffer, 4, i * 4)));
+    ['aA', 'aB', 'aC'].forEach((k, i) =>
+      this.geometry.setAttribute(k, new THREE.InterleavedBufferAttribute(this.buffer, 4, i * 4)),
+    );
   }
 
   private room(n: number): void {
@@ -251,7 +269,12 @@ export class Chunks {
   /** Plant indices in chunk order. */
   readonly order: Uint32Array;
 
-  constructor(n: number, size: number, at: (i: number) => [x: number, z: number], span: (i: number) => [lo: number, hi: number, r: number]) {
+  constructor(
+    n: number,
+    size: number,
+    at: (i: number) => [x: number, z: number],
+    span: (i: number) => [lo: number, hi: number, r: number],
+  ) {
     const cells = new Map<number, number[]>();
     for (let i = 0; i < n; i++) {
       const [x, z] = at(i);
@@ -317,11 +340,12 @@ export function textureTarget(w: number, h: number, anisotropy: number, count = 
   });
 }
 
-export const bytes = (t: THREE.WebGLRenderTarget) => Math.round(((t.width * t.height * 4 * 4) / 3) * t.textures.length);
+export const bytes = (t: THREE.WebGLRenderTarget) =>
+  Math.round(((t.width * t.height * 4 * 4) / 3) * t.textures.length);
 
 const loader = new THREE.TextureLoader();
 export async function rawTexture(name: string, srgb: boolean): Promise<THREE.Texture> {
-  const t = await again(() => loader.loadAsync(new URL(`textures/${name}.webp`, document.baseURI).href));
+  const t = await loadBy(`textures/${name}.webp`, (url) => loader.loadAsync(url));
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -332,7 +356,14 @@ export async function rawTexture(name: string, srgb: boolean): Promise<THREE.Tex
  * Colour and alpha travel as two opaque images, because browsers may drop the colour under transparent pixels.
  * They are joined on the GPU; colour is stored as its square root, which every phone can render to and filter.
  */
-export async function cutoutTexture(r: THREE.WebGLRenderer, color: string, alpha: string, size: number, anisotropy: number, wrap: THREE.Wrapping): Promise<THREE.WebGLRenderTarget> {
+export async function cutoutTexture(
+  r: THREE.WebGLRenderer,
+  color: string,
+  alpha: string,
+  size: number,
+  anisotropy: number,
+  wrap: THREE.Wrapping,
+): Promise<THREE.WebGLRenderTarget> {
   const [c, a] = await Promise.all([rawTexture(color, true), rawTexture(alpha, false)]);
   const t = textureTarget(size, size, anisotropy);
   t.texture.wrapT = wrap;

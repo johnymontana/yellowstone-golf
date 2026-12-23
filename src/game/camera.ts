@@ -159,7 +159,13 @@ export class CameraRig {
       const e = at(Math.min(len + 10, s + high * 4.2));
       // Off a bluff the lens glides down instead of dropping with the ground.
       const glide = lerp(this.ground(tee[0], tee[2]) + 9, this.pin.y + 15, u);
-      cam.push(new THREE.Vector3(c[0], Math.max(this.ground(...c) + lerp(9, high, Math.sin(u * Math.PI)), glide), c[1]));
+      cam.push(
+        new THREE.Vector3(
+          c[0],
+          Math.max(this.ground(...c) + lerp(9, high, Math.sin(u * Math.PI)), glide),
+          c[1],
+        ),
+      );
       eye.push(new THREE.Vector3(e[0], this.ground(...e) + 2, e[1]));
     }
     // Come round the green so that its shape reads, and end with the sight of the hole behind it.
@@ -168,7 +174,10 @@ export class CameraRig {
     const sight: XZ | null = falls ? [falls[0], falls[1]] : this.subject();
     const to = sight ? ((heading([this.pin.x, this.pin.z], sight) - h1 + 540) % 360) - 180 : 180;
     const round = Math.abs(to) < 110 ? clamp(to, -80, 80) : -58;
-    for (const [part, r, up] of [[0.45, 50, 14], [1, 40, 9]] as const) {
+    for (const [part, r, up] of [
+      [0.45, 50, 14],
+      [1, 40, 9],
+    ] as const) {
       const d = along(h1 + round * part);
       const c: XZ = [this.pin.x - d[0] * r, this.pin.z - d[1] * r];
       cam.push(new THREE.Vector3(c[0], Math.max(this.ground(...c), this.pin.y - 2) + up, c[1]));
@@ -237,7 +246,8 @@ export class CameraRig {
     let top = -Infinity;
     const T = this.hole.trees;
     T.near(x, z, r + 4, (i) => {
-      if (Math.hypot(T.x[i]! - x, T.z[i]! - z) < r + T.radius[i]!) top = Math.max(top, this.ground(T.x[i]!, T.z[i]!) + T.height[i]!);
+      if (Math.hypot(T.x[i]! - x, T.z[i]! - z) < r + T.radius[i]!)
+        top = Math.max(top, this.ground(T.x[i]!, T.z[i]!) + T.height[i]!);
     });
     return top;
   }
@@ -270,7 +280,13 @@ export class CameraRig {
       p.x += ((dx || 1) / len) * (deep + 0.05);
       p.z += (dz / len) * (deep + 0.05);
     }
-    const g = Math.max(this.ground(p.x, p.z), this.ground(p.x + 0.4, p.z), this.ground(p.x - 0.4, p.z), this.ground(p.x, p.z + 0.4), this.ground(p.x, p.z - 0.4));
+    const g = Math.max(
+      this.ground(p.x, p.z),
+      this.ground(p.x + 0.4, p.z),
+      this.ground(p.x - 0.4, p.z),
+      this.ground(p.x, p.z + 0.4),
+      this.ground(p.x, p.z - 0.4),
+    );
     p.y = Math.max(p.y, g + clear);
     return p;
   }
@@ -324,13 +340,18 @@ export class CameraRig {
       const c = Math.min(this.rise(to, y, reach, dist, up, 0.7), least * 4, CRANE);
       // From too high the player at the foot of the picture and the goal at the head of it no longer fit into one.
       const back = dist + c * BACK;
-      const span = Math.atan2(up + c, back) - Math.atan2(up + c + this.ball.y - y, back + Math.hypot(to[0] - this.ball.x, to[1] - this.ball.z));
+      const span =
+        Math.atan2(up + c, back) -
+        Math.atan2(up + c + this.ball.y - y, back + Math.hypot(to[0] - this.ball.x, to[1] - this.ball.z));
       return least > c || span > 27 * DEG ? 0 : c;
     };
     const ahead: XZ = [this.ball.x + d[0] * far, this.ball.z + d[1] * far];
     const wide = Math.atan(Math.tan((this.fov * DEG) / 2) * this.camera.aspect);
     const off = Math.abs(Math.atan2(px * -d[1] + pz * d[0], px * d[0] + pz * d[1]));
-    return Math.max(see(ahead, this.ground(...ahead) + 0.5, Math.min(70, far * 0.6)), see([this.pin.x, this.pin.z], this.pin.y + 1.9, Infinity) * smooth(wide, wide * 0.8, off));
+    return Math.max(
+      see(ahead, this.ground(...ahead) + 0.5, Math.min(70, far * 0.6)),
+      see([this.pin.x, this.pin.z], this.pin.y + 1.9, Infinity) * smooth(wide, wide * 0.8, off),
+    );
   }
 
   private aimAddress(): void {
@@ -363,9 +384,14 @@ export class CameraRig {
     };
     const falls = j.falls?.map((f): XZ => [f.top[0], f.top[1]]).find(near);
     if (falls) return falls;
-    const known = [...j.springs, ...(j.geysers ?? [])].find((s) => s.name && FAMOUS.test(s.name) && near(s.at));
+    const known = [...j.springs, ...(j.geysers ?? [])].find(
+      (s) => s.name && FAMOUS.test(s.name) && near(s.at),
+    );
     if (known) return known.at;
-    const area = (q: XZ[]) => Math.abs(q.reduce((n, p, i) => n + p[0] * q[(i + 1) % q.length]![1] - p[1] * q[(i + 1) % q.length]![0], 0)) / 2;
+    const area = (q: XZ[]) =>
+      Math.abs(
+        q.reduce((n, p, i) => n + p[0] * q[(i + 1) % q.length]![1] - p[1] * q[(i + 1) % q.length]![0], 0),
+      ) / 2;
     const pools = j.springs.filter((s) => s.poly && near(s.at)).sort((a, b) => area(b.poly!) - area(a.poly!));
     if (pools[0] && area(pools[0].poly!) > 250) return pools[0].at;
     return j.geysers?.find((g) => near(g.at))?.at ?? pools[0]?.at ?? null;
@@ -385,7 +411,11 @@ export class CameraRig {
     const { h, dist, reach } = this.scene;
     const d = along(h + (this.still ? 0 : Math.sin(this.t * 0.021) * 17));
     goal.set(this.pin.x - d[0] * dist, 0, this.pin.z - d[1] * dist);
-    goal.y = Math.max(this.ground(goal.x, goal.z) + 13, this.pin.y + 19, this.canopyTop(goal.x, goal.z, 5) + 4);
+    goal.y = Math.max(
+      this.ground(goal.x, goal.z) + 13,
+      this.pin.y + 19,
+      this.canopyTop(goal.x, goal.z, 5) + 4,
+    );
     const a = along(h);
     look.set(this.pin.x + a[0] * reach, this.pin.y + (this.portrait ? 4 : 1), this.pin.z + a[1] * reach);
     this.fov = this.portrait ? 74 : 46;
@@ -406,7 +436,14 @@ export class CameraRig {
     const up = this.apex * this.tall * smooth(0, 0.5, u) * smooth(1.05, 0.55, q);
     const x = from[0] + this.dir.x * s - this.dir.z * off;
     const z = from[2] + this.dir.z * s + this.dir.x * off;
-    return out.set(x, Math.max(lerp(from[1] + 1.8, this.land.y + clamp(near * 0.42, 2.2, 5.5), q) + up, this.ground(x, z) + 1.5), z);
+    return out.set(
+      x,
+      Math.max(
+        lerp(from[1] + 1.8, this.land.y + clamp(near * 0.42, 2.2, 5.5), q) + up,
+        this.ground(x, z) + 1.5,
+      ),
+      z,
+    );
   }
 
   /** What stands between two points: 0 nothing, 1 a tree, 3 the ground. */
@@ -419,7 +456,8 @@ export class CameraRig {
       if (this.ground(p.x, p.z) > p.y) return 3;
       T.near(p.x, p.z, 5, (k) => {
         const up = (p.y - this.ground(T.x[k]!, T.z[k]!)) / T.height[k]!;
-        if (up > 0.18 && up < 1 && Math.hypot(T.x[k]! - p.x, T.z[k]! - p.z) < T.radius[k]! * (1.1 - up)) tree = 1;
+        if (up > 0.18 && up < 1 && Math.hypot(T.x[k]! - p.x, T.z[k]! - p.z) < T.radius[k]! * (1.1 - up))
+          tree = 1;
       });
     }
     return tree;
@@ -428,7 +466,12 @@ export class CameraRig {
   /** The side and the height from which the ball is hidden least on its way. */
   private stance(track: Float32Array): void {
     let least = Infinity;
-    for (const [side, tall] of [[1, 0.85], [-1, 0.85], [1, 1.6], [-1, 1.6]] as const) {
+    for (const [side, tall] of [
+      [1, 0.85],
+      [-1, 0.85],
+      [1, 1.6],
+      [-1, 1.6],
+    ] as const) {
       const was = [this.side, this.tall] as const;
       this.side = this.lefty ? -side : side;
       this.tall = tall;
@@ -436,7 +479,10 @@ export class CameraRig {
       for (let k = 1; k <= 10; k++) {
         const t = (this.landT * k) / 10;
         const o = Math.min(track.length / 4 - 1, Math.round(t * 120)) * 4;
-        hidden += this.between(this.constrain(this.beside(t, goal)), tmp.set(track[o + 1]!, track[o + 2]!, track[o + 3]!));
+        hidden += this.between(
+          this.constrain(this.beside(t, goal)),
+          tmp.set(track[o + 1]!, track[o + 2]!, track[o + 3]!),
+        );
       }
       if (hidden < least) least = hidden;
       else [this.side, this.tall] = was;
@@ -469,7 +515,10 @@ export class CameraRig {
       const pz = ez * down + this.land.z * (1 - down);
       const lx = px - this.dir.x * near - this.dir.z * near * 0.28 * side;
       const lz = pz - this.dir.z * near + this.dir.x * near * 0.28 * side;
-      goal.lerp(_v.set(lx, Math.max(this.ground(lx, lz), this.ground(px, pz)) + clamp(near * 0.42, 2.2, 5.5), lz), down);
+      goal.lerp(
+        _v.set(lx, Math.max(this.ground(lx, lz), this.ground(px, pz)) + clamp(near * 0.42, 2.2, 5.5), lz),
+        down,
+      );
       look.lerp(b, down);
     }
     this.fov = lerp(this.portrait ? 60 : 46, this.portrait ? 54 : 40, down);
@@ -498,7 +547,8 @@ export class CameraRig {
     const ball = Math.atan2(t[o + 2]! - p.y, Math.hypot(bx, bz) || 1);
     const room = this.camera.fov * DEG * 0.24;
     const want = clamp(clamp(pitch, ball - room, ball + room), -1.45, 1.45);
-    if (to !== yaw || want !== pitch) at.set(p.x + Math.sin(to) * flat, p.y + Math.tan(want) * flat, p.z + Math.cos(to) * flat);
+    if (to !== yaw || want !== pitch)
+      at.set(p.x + Math.sin(to) * flat, p.y + Math.tan(want) * flat, p.z + Math.cos(to) * flat);
   }
 
   /** Behind a putt; closes in on the hole when the ball gets there. */
@@ -516,7 +566,11 @@ export class CameraRig {
     const near = total < 1.8;
     const back = near ? 4.2 + total : 1.9;
     const side = (near ? 3 : 1.1) * s;
-    const c = _v.set(this.pin.x - this.dir.x * back - this.dir.z * side, 0, this.pin.z - this.dir.z * back + this.dir.x * side);
+    const c = _v.set(
+      this.pin.x - this.dir.x * back - this.dir.z * side,
+      0,
+      this.pin.z - this.dir.z * back + this.dir.x * side,
+    );
     c.y = this.ground(c.x, c.z) + (near ? 1.2 : 0.95);
     goal.lerpVectors(this.from, c, k);
     look.copy(b).lerp(this.pin, 0.35 + 0.35 * k);
@@ -585,7 +639,12 @@ export class CameraRig {
     this.camera.position.copy(this.constrain(tmp.copy(this.pos.x), 0.3));
     const open = this.mode === 'vista' || this.mode === 'cup';
     // On a phone held sideways the controls lie along one side of the player.
-    const beside = this.camera.aspect > 1.9 && (this.mode === 'address' || this.mode === 'putt') ? (this.lefty ? 0.36 : 0.64) : 0.5;
+    const beside =
+      this.camera.aspect > 1.9 && (this.mode === 'address' || this.mode === 'putt')
+        ? this.lefty
+          ? 0.36
+          : 0.64
+        : 0.5;
     const k = this.cutNow ? 1 : 1 - Math.exp(-dt / 0.35);
     this.sit += ((open ? this.middle : 0.5) - this.sit) * k;
     this.stand += ((open ? this.across : beside) - this.stand) * k;
@@ -614,7 +673,15 @@ export class CameraRig {
     tmp.set(nx, ny, 0.5).unproject(this.camera).sub(this.camera.position).normalize();
     const c = this.camera.position;
     const far = 900;
-    const k = this.hole.ground.raycast(c.x, c.y, c.z, c.x + tmp.x * far, c.y + tmp.y * far, c.z + tmp.z * far, 2);
+    const k = this.hole.ground.raycast(
+      c.x,
+      c.y,
+      c.z,
+      c.x + tmp.x * far,
+      c.y + tmp.y * far,
+      c.z + tmp.z * far,
+      2,
+    );
     return k < 0 ? null : [c.x + tmp.x * far * k, c.z + tmp.z * far * k];
   }
 }

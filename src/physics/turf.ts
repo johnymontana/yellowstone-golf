@@ -20,12 +20,28 @@ export interface Turf {
   bumpy: number;
 }
 
-const row = (plough: number, e0: number, vs: number, ei: number, mu: number, q: number, roll: number, bumpy: number): Turf =>
-  ({ plough, e0, vs, ei, mu, q, roll, bumpy });
+const row = (
+  plough: number,
+  e0: number,
+  vs: number,
+  ei: number,
+  mu: number,
+  q: number,
+  roll: number,
+  bumpy: number,
+): Turf => ({ plough, e0, vs, ei, mu, q, roll, bumpy });
 
 /** Dry, usual and soaked. */
-const GREEN = [row(0.032, 0.49, 13, 0.145, 0.21, 0.3, 0, 0.7), row(0.036, 0.46, 11.7, 0.12, 0.2, 0.3, 0, 0.7), row(0.05, 0.5, 7.5, 0.09, 0.35, 0.8, 0, 0.7)] as const;
-const FAIRWAY = [row(0.0245, 0.67, 15.8, 0.17, 0.2, 0.3, 0.095, 1.5), row(0.029, 0.61, 15, 0.18, 0.19, 0.3, 0.11, 1.5), row(0.045, 0.53, 11, 0.15, 0.4, 0.6, 0.14, 1.5)] as const;
+const GREEN = [
+  row(0.032, 0.49, 13, 0.145, 0.21, 0.3, 0, 0.7),
+  row(0.036, 0.46, 11.7, 0.12, 0.2, 0.3, 0, 0.7),
+  row(0.05, 0.5, 7.5, 0.09, 0.35, 0.8, 0, 0.7),
+] as const;
+const FAIRWAY = [
+  row(0.0245, 0.67, 15.8, 0.17, 0.2, 0.3, 0.095, 1.5),
+  row(0.029, 0.61, 15, 0.18, 0.19, 0.3, 0.11, 1.5),
+  row(0.045, 0.53, 11, 0.15, 0.4, 0.6, 0.14, 1.5),
+] as const;
 /** Env.wet of the middle column. */
 export const USUAL_WET = 0.4;
 
@@ -48,10 +64,19 @@ const OTHER: Record<number, Turf> = {
   [Surface.hotwater]: row(0.055, 0.08, 3, 0, 0.7, 1, 0.9, 0),
 };
 /** Soil that rain softens. */
-const SOFTENS = new Set<number>([Surface.firstCut, Surface.rough, Surface.meadow, Surface.sage, Surface.forest, Surface.sand]);
+const SOFTENS = new Set<number>([
+  Surface.firstCut,
+  Surface.rough,
+  Surface.meadow,
+  Surface.sage,
+  Surface.forest,
+  Surface.sand,
+]);
 
 const mix = (a: Turf, b: Turf, k: number): Turf =>
-  Object.fromEntries(Object.keys(a).map((n) => [n, a[n as keyof Turf] * (1 - k) + b[n as keyof Turf] * k])) as unknown as Turf;
+  Object.fromEntries(
+    Object.keys(a).map((n) => [n, a[n as keyof Turf] * (1 - k) + b[n as keyof Turf] * k]),
+  ) as unknown as Turf;
 
 const between = (t: readonly [Turf, Turf, Turf], wet: number): Turf =>
   wet <= USUAL_WET ? mix(t[0], t[1], wet / USUAL_WET) : mix(t[1], t[2], (wet - USUAL_WET) / (1 - USUAL_WET));
@@ -75,7 +100,13 @@ export function turfTable(stimp: number, wetness: number): Turf[] {
   t[Surface.fringe] = { ...fairway, roll: (fairway.roll + greenRoll(stimp)) / 2, bumpy: 1 };
   for (const [id, r] of Object.entries(OTHER)) {
     const k = SOFTENS.has(+id) ? wet - USUAL_WET : 0;
-    t[+id] = { ...r, plough: r.plough * (1 + 0.4 * k), e0: r.e0 * (1 - 0.4 * k), ei: r.ei * (1 - 0.4 * k), roll: r.roll * (1 + 0.35 * k) };
+    t[+id] = {
+      ...r,
+      plough: r.plough * (1 + 0.4 * k),
+      e0: r.e0 * (1 - 0.4 * k),
+      ei: r.ei * (1 - 0.4 * k),
+      roll: r.roll * (1 + 0.35 * k),
+    };
   }
   if (cache.size > 16) cache.clear();
   cache.set(key, t);
@@ -84,4 +115,9 @@ export function turfTable(stimp: number, wetness: number): Turf[] {
 
 /** Surfaces a ball knocks on rather than thuds into. */
 export const isHard = (s: SurfaceId): boolean =>
-  s === Surface.rock || s === Surface.paved || s === Surface.boardwalk || s === Surface.gravel || s === Surface.scree || s === Surface.sinter;
+  s === Surface.rock ||
+  s === Surface.paved ||
+  s === Surface.boardwalk ||
+  s === Surface.gravel ||
+  s === Surface.scree ||
+  s === Surface.sinter;

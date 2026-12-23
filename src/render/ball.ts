@@ -21,11 +21,18 @@ const HZ = 120;
 
 const PHI = (1 + Math.sqrt(5)) / 2;
 /** One dimple of each of the five free orbits, spread by repulsion; the other 332 follow by symmetry. */
-const SEEDS: readonly V3[] = [[0.6986, 0.582, 0.4162], [-0.7111, 0.2596, -0.6533], [0.7215, 0.4232, 0.5481], [0.7868, 0.5716, 0.2329], [0.3467, 0.936, 0.0603]];
+const SEEDS: readonly V3[] = [
+  [0.6986, 0.582, 0.4162],
+  [-0.7111, 0.2596, -0.6533],
+  [0.7215, 0.4232, 0.5481],
+  [0.7868, 0.5716, 0.2329],
+  [0.3467, 0.936, 0.0603],
+];
 
 /** Unit vectors of all dimples: 12 corners, 20 face centres and five orbits of 60. */
 export function dimples(): V3[] {
-  const turn = (ax: V3, a: number) => new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(...ax).normalize(), a);
+  const turn = (ax: V3, a: number) =>
+    new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(...ax).normalize(), a);
   const make = [turn([0, 1, PHI], (Math.PI * 2) / 5), turn([1, 1, 1], (Math.PI * 2) / 3)];
   const group = [new THREE.Matrix4()];
   for (let i = 0; i < group.length; i++) {
@@ -40,7 +47,8 @@ export function dimples(): V3[] {
     const p = new THREE.Vector3(...s).normalize();
     for (const g of group) {
       const q = p.clone().applyMatrix4(g);
-      if (!out.some((o) => Math.abs(o[0] - q.x) + Math.abs(o[1] - q.y) + Math.abs(o[2] - q.z) < 1e-3)) out.push([q.x, q.y, q.z]);
+      if (!out.some((o) => Math.abs(o[0] - q.x) + Math.abs(o[1] - q.y) + Math.abs(o[2] - q.z) < 1e-3))
+        out.push([q.x, q.y, q.z]);
     }
   }
   return out;
@@ -80,7 +88,11 @@ function skin(n: number): THREE.CubeTexture {
     const fx = u - i;
     const fy = v - j;
     const o = (j * W + i) * 4;
-    return ((a[o]! * (1 - fx) + a[o + 4]! * fx) * (1 - fy) + (a[o + W * 4]! * (1 - fx) + a[o + W * 4 + 4]! * fx) * fy) / 255;
+    return (
+      ((a[o]! * (1 - fx) + a[o + 4]! * fx) * (1 - fy) +
+        (a[o + W * 4]! * (1 - fx) + a[o + W * 4 + 4]! * fx) * fy) /
+      255
+    );
   };
   const faces: THREE.DataTexture[] = [];
   for (let f = 0; f < 6; f++) {
@@ -108,7 +120,8 @@ function skin(n: number): THREE.CubeTexture {
         const a = Math.acos(Math.min(best, 1)) / reach;
         // A shallow bowl with a rounded rim: the slope grows to the edge, then turns back to the land.
         const rim = Math.min(Math.max((1.04 - a) / 0.16, 0), 1);
-        const m = (steep * a * rim * rim * (3 - 2 * rim)) / Math.max(Math.sin(Math.acos(Math.min(best, 1))), 1e-4);
+        const m =
+          (steep * a * rim * rim * (3 - 2 * rim)) / Math.max(Math.sin(Math.acos(Math.min(best, 1))), 1e-4);
         let nx = x + (flat[k]! - x * best) * m;
         let ny = y + (flat[k + 1]! - y * best) * m;
         let nz = z + (flat[k + 2]! - z * best) * m;
@@ -120,7 +133,9 @@ function skin(n: number): THREE.CubeTexture {
         let paint = z > 0.5 ? ink(front, x, y) : z < -0.5 ? ink(back, x, y) : 1;
         const u = (x * 0.71 + y * 0.62 - z * 0.33) * 9;
         const v = (x * -0.2 + y * 0.55 + z * 0.8) * 60;
-        const mark = Math.exp(-((x - 0.62) ** 2 + (y - 0.55) ** 2 + (z + 0.56) ** 2) * 26) * (0.5 + 0.5 * Math.sin(v + Math.sin(u * 3) * 2));
+        const mark =
+          Math.exp(-((x - 0.62) ** 2 + (y - 0.55) ** 2 + (z + 0.56) ** 2) * 26) *
+          (0.5 + 0.5 * Math.sin(v + Math.sin(u * 3) * 2));
         paint *= 1 - 0.3 * mark - (a < 1 ? 0.025 : 0);
         px[o] = 127.5 + nx * 127;
         px[o + 1] = 127.5 + ny * 127;
@@ -155,14 +170,21 @@ const own = {
 
 function ballMaterial(rich: boolean): THREE.MeshStandardMaterial {
   const base = { color: 0xe9e8e1, roughness: 0.42 };
-  const m = rich ? new THREE.MeshPhysicalMaterial({ ...base, clearcoat: 0.75, clearcoatRoughness: 0.13 }) : new THREE.MeshStandardMaterial({ ...base, roughness: 0.3 });
+  const m = rich
+    ? new THREE.MeshPhysicalMaterial({ ...base, clearcoat: 0.75, clearcoatRoughness: 0.13 })
+    : new THREE.MeshStandardMaterial({ ...base, roughness: 0.3 });
   return attach(m, {
     key: 'ball',
     patch: (s) => {
       Object.assign(s.uniforms, own);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSkin;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkin = position;');
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vSkin;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkin = position;');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vSkin; uniform samplerCube uSkin; uniform float uLow, uSmear, uDot; uniform mat3 normalMatrix;\nvec4 skinT; vec3 skinN; float skinL;')
+        .replace(
+          '#include <common>',
+          '#include <common>\nvarying vec3 vSkin; uniform samplerCube uSkin; uniform float uLow, uSmear, uDot; uniform mat3 normalMatrix;\nvec4 skinT; vec3 skinN; float skinL;',
+        )
         .replace(
           '#include <map_fragment>',
           `skinT = texture(uSkin, vSkin);
@@ -172,9 +194,18 @@ function ballMaterial(rich: boolean): THREE.MeshStandardMaterial {
            diffuseColor.rgb *= mix(mix(vec3(0.03, 0.04, 0.07), vec3(1.0), skinT.a), vec3(0.94), uSmear);`,
         )
         // Dimples too small to see still spread the highlight.
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = min(roughnessFactor + (1.0 - skinL) * 2.0, 0.8);')
-        .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(normalMatrix * skinN); vec3 nonPerturbedNormal = normal;')
-        .replace('#include <clearcoat_normal_fragment_begin>', '#ifdef USE_CLEARCOAT\nvec3 clearcoatNormal = normal;\n#endif')
+        .replace(
+          '#include <roughnessmap_fragment>',
+          '#include <roughnessmap_fragment>\nroughnessFactor = min(roughnessFactor + (1.0 - skinL) * 2.0, 0.8);',
+        )
+        .replace(
+          '#include <normal_fragment_begin>',
+          'vec3 normal = normalize(normalMatrix * skinN); vec3 nonPerturbedNormal = normal;',
+        )
+        .replace(
+          '#include <clearcoat_normal_fragment_begin>',
+          '#ifdef USE_CLEARCOAT\nvec3 clearcoatNormal = normal;\n#endif',
+        )
         .replace(
           '#include <aomap_fragment>',
           `#include <aomap_fragment>
@@ -201,14 +232,26 @@ const NEARER = `{ float far = length(mvPosition.xyz);
 /** Lit like white paper, then turned into the share of light that the ball leaves on the ground. */
 function shadeMaterial(): THREE.MeshLambertMaterial {
   return attach(
-    new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
+    new THREE.MeshLambertMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.ZeroFactor,
+      blendDst: THREE.SrcColorFactor,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -4,
+    }),
     {
       key: 'ballshade',
       patch: (s) => {
         Object.assign(s.uniforms, { uFrom: shadeAt.from, uSize: shadeAt.size });
         s.vertexShader = s.vertexShader
           .replace('#include <common>', '#include <common>\nvarying vec3 vFrom; uniform vec3 uFrom;')
-          .replace('#include <project_vertex>', '#include <project_vertex>\nvFrom = mat3(modelMatrix) * position + uFrom;\n' + NEARER);
+          .replace(
+            '#include <project_vertex>',
+            '#include <project_vertex>\nvFrom = mat3(modelMatrix) * position + uFrom;\n' + NEARER,
+          );
         s.fragmentShader = s.fragmentShader
           .replace('#include <common>', '#include <common>\nvarying vec3 vFrom; uniform float uSize;')
           .replace(
@@ -238,7 +281,13 @@ function shadeMaterial(): THREE.MeshLambertMaterial {
 const shadeAt = { from: { value: new THREE.Vector3() }, size: { value: RADIUS } };
 
 const TRACE = 320;
-const premultiplied = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
+const premultiplied = {
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.CustomBlending,
+  blendSrc: THREE.OneFactor,
+  blendDst: THREE.OneMinusSrcAlphaFactor,
+} as const;
 
 /**
  * How strongly the line shows at a point of the flight. The lens follows the ball, so the line comes from below it
@@ -267,13 +316,20 @@ class Tracer {
     this.dir = new THREE.BufferAttribute(new Float32Array(n * 3), 3);
     this.at = new THREE.BufferAttribute(new Float32Array(n * 2), 2);
     const idx: number[] = [];
-    for (let i = 0; i < TRACE - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
+    for (let i = 0; i < TRACE - 1; i++)
+      idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
     g.setAttribute('position', this.pos);
     g.setAttribute('aDir', this.dir);
     g.setAttribute('aAt', this.at);
     g.setIndex(idx);
     const m = new THREE.ShaderMaterial({
-      uniforms: { ...shared, uHead: { value: new THREE.Vector4() }, uView: { value: new THREE.Vector3(1280, 720, 1) }, uEye: { value: new THREE.Vector2(1, 2) }, uShow: { value: 0 } },
+      uniforms: {
+        ...shared,
+        uHead: { value: new THREE.Vector4() },
+        uView: { value: new THREE.Vector3(1280, 720, 1) },
+        uEye: { value: new THREE.Vector2(1, 2) },
+        uShow: { value: 0 },
+      },
       vertexShader: /* glsl */ `
         ${STRENGTH}
         attribute vec3 aDir; attribute vec2 aAt;
@@ -408,12 +464,29 @@ export function sample(track: Float32Array, t: number, out: THREE.Vector3): THRE
   const s = n > 1 ? f - i : 0;
   const a = i * 4;
   const b = Math.min(i + 1, n - 1) * 4;
-  return out.set(track[a + 1]! + (track[b + 1]! - track[a + 1]!) * s, track[a + 2]! + (track[b + 2]! - track[a + 2]!) * s, track[a + 3]! + (track[b + 3]! - track[a + 3]!) * s);
+  return out.set(
+    track[a + 1]! + (track[b + 1]! - track[a + 1]!) * s,
+    track[a + 2]! + (track[b + 2]! - track[a + 2]!) * s,
+    track[a + 3]! + (track[b + 3]! - track[a + 3]!) * s,
+  );
 }
 
 function pegGeometry(): THREE.BufferGeometry {
-  const p: [number, number][] = [[0.0002, -0.03], [0.0021, -0.02], [0.0022, 0.012], [0.0026, 0.017], [0.0052, 0.0225], [0.0056, 0.0238], [0.005, 0.0242], [0.003, 0.023], [0.0002, 0.0225]];
-  return new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), 14);
+  const p: [number, number][] = [
+    [0.0002, -0.03],
+    [0.0021, -0.02],
+    [0.0022, 0.012],
+    [0.0026, 0.017],
+    [0.0052, 0.0225],
+    [0.0056, 0.0238],
+    [0.005, 0.0242],
+    [0.003, 0.023],
+    [0.0002, 0.0225],
+  ];
+  return new THREE.LatheGeometry(
+    p.map(([x, y]) => new THREE.Vector2(x, y)),
+    14,
+  );
 }
 
 export async function create(w: World): Promise<BallActor> {
@@ -434,7 +507,10 @@ export async function create(w: World): Promise<BallActor> {
   shade.receiveShadow = true;
   shade.frustumCulled = false;
   shade.renderOrder = 3;
-  const peg = new THREE.Mesh(pegGeometry(), attach(new THREE.MeshStandardMaterial({ color: 0xc99a62, roughness: 0.6 }), { key: 'peg' }));
+  const peg = new THREE.Mesh(
+    pegGeometry(),
+    attach(new THREE.MeshStandardMaterial({ color: 0xc99a62, roughness: 0.6 }), { key: 'peg' }),
+  );
   peg.receiveShadow = true;
   peg.visible = false;
   const tracer = new Tracer();
@@ -499,7 +575,9 @@ export async function create(w: World): Promise<BallActor> {
     peg.position.set(p[0], g, p[2]);
     // Stamp up and facing back, the line toward the flag.
     const yaw = Math.atan2(-x, -z);
-    mesh.quaternion.setFromAxisAngle(e1.set(0, 1, 0), yaw + Math.PI + 0.25).multiply(q.setFromAxisAngle(e1.set(1, 0, 0), -0.75));
+    mesh.quaternion
+      .setFromAxisAngle(e1.set(0, 1, 0), yaw + Math.PI + 0.25)
+      .multiply(q.setFromAxisAngle(e1.set(1, 0, 0), -0.75));
     own.uSmear.value = 0;
   };
 

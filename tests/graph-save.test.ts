@@ -14,10 +14,18 @@ import { parkOf, play, record } from '../tools/graph/golfer.ts';
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
 const wasm = readFileSync(new URL('../node_modules/@relate/relate-wasm/relate_bg.wasm', import.meta.url));
-const content = JSON.parse(readFileSync(new URL('../public/graph/content.json', import.meta.url), 'utf8')) as Content;
+const content = JSON.parse(
+  readFileSync(new URL('../public/graph/content.json', import.meta.url), 'utf8'),
+) as Content;
 const atlas = new Atlas(content);
 const holes = content.holes.map((h) => h.id).slice(0, 3);
-const setup = (seed: number): RoundSetup => ({ mode: 'loop', holes, tee: 'white', difficulty: 'standard', seed });
+const setup = (seed: number): RoundSetup => ({
+  mode: 'loop',
+  holes,
+  tee: 'white',
+  difficulty: 'standard',
+  seed,
+});
 const time = () => {
   let t = Date.parse('2026-06-01T15:00:00Z');
   return () => new Date((t += 40));
@@ -35,7 +43,8 @@ async function round(park: Park, seed: number): Promise<void> {
 const facts = async (park: Park) => ({
   journal: (await park.journal()).map(({ id, state, links, foundAt }) => ({ id, state, links, foundAt })),
   best: await Promise.all(holes.map((h) => park.best(h))),
-  shots: (await park.cypher('MATCH (:Round)-[:HAS_SHOT]->(s:Shot)-[:FROM]->(z:Zone) RETURN count(s) AS n')).rows[0]!['n'],
+  shots: (await park.cypher('MATCH (:Round)-[:HAS_SHOT]->(s:Shot)-[:FROM]->(z:Zone) RETURN count(s) AS n'))
+    .rows[0]!['n'],
   next: (await park.cypher('MATCH (:Shot)-[r:NEXT]->(:Shot) RETURN count(r) AS n')).rows[0]!['n'],
 });
 
@@ -61,7 +70,10 @@ describe('the save', () => {
     await park.boot();
     await round(park, 5);
     const before = await facts(park);
-    const good = JSON.parse(await park.exportSave()) as { nodes: [string, Record<string, unknown>][]; rels: unknown[][] };
+    const good = JSON.parse(await park.exportSave()) as {
+      nodes: [string, Record<string, unknown>][];
+      rels: unknown[][];
+    };
     const bad = [
       '',
       'null',
@@ -91,7 +103,7 @@ describe('the save', () => {
     expect(park.trouble).toBeNull();
   });
 
-  it('survives without the engine\'s own storage: the copy is read at the next start', async () => {
+  it("survives without the engine's own storage: the copy is read at the next start", async () => {
     const store = memoryStore();
     const a = parkOf(content, wasm, { now: time(), store });
     await a.boot();
@@ -105,7 +117,11 @@ describe('the save', () => {
 
   it('puts a damaged copy aside and lets the player go on', async () => {
     const kept: Record<string, string> = {};
-    const store = { ...memoryStore(), read: async () => broken, write: async (j: string, k = 'latest') => ((kept[k] = j), true) };
+    const store = {
+      ...memoryStore(),
+      read: async () => broken,
+      write: async (j: string, k = 'latest') => ((kept[k] = j), true),
+    };
     const a = parkOf(content, wasm, { now: time() });
     await a.boot();
     await round(a, 5);
@@ -126,7 +142,8 @@ describe('the save', () => {
     const c = structuredClone(content);
     c.version = 'later';
     // Every zone has a new name, one feature and one hole are gone.
-    for (const h of c.holes) h.zones = h.zones.map((z) => (z[0] === 'cup' ? z : ([`new-${z[0]}`, ...z.slice(1)] as typeof z)));
+    for (const h of c.holes)
+      h.zones = h.zones.map((z) => (z[0] === 'cup' ? z : ([`new-${z[0]}`, ...z.slice(1)] as typeof z)));
     const b = parkOf(c, wasm, { now: time(), store });
     expect(await b.boot()).toBe(true);
     expect(b.trouble).toBeNull();
@@ -140,7 +157,8 @@ describe('a crash', () => {
   it('in a store that lives only in memory brings back everything written since the last save', async () => {
     let db!: Local & { prepare: (db: Db) => Promise<void> };
     const park = new Park({
-      connect: (h) => (db = Object.assign(new Local(wasm, h), { prepare: (d: Db) => h.prepare(d, 'memory') })),
+      connect: (h) =>
+        (db = Object.assign(new Local(wasm, h), { prepare: (d: Db) => h.prepare(d, 'memory') })),
       content: async () => content,
       store: memoryStore(),
       now: time(),
@@ -152,7 +170,18 @@ describe('a crash', () => {
     await park.arrive(holes[0]!, 0);
     const z = atlas.zones.get(holes[0]!)![0]!;
     const pin = content.holes[0]!.pins[0]!;
-    await park.shot(record({ hole: holes[0]!, stroke: 1, club: '7i', from: [z.x, z.z], to: [z.x + 20, z.z], surface: Surface.tee, endSurface: Surface.rough, pin }));
+    await park.shot(
+      record({
+        hole: holes[0]!,
+        stroke: 1,
+        club: '7i',
+        from: [z.x, z.z],
+        to: [z.x + 20, z.z],
+        surface: Surface.tee,
+        endSurface: Surface.rough,
+        pin,
+      }),
+    );
     const before = await facts(park);
     await db.engine.open('', 'memory', 2500);
     await db.prepare(db);
@@ -173,7 +202,19 @@ describe('a long career', () => {
     for (let r = 0; r < 32; r++) {
       await park.startRound(setup(r));
       await park.arrive(hole, 0);
-      for (let k = 1; k <= 40; k++) await park.shot(record({ hole, stroke: k, club: '9i', from: [z.x, z.z], to: [z.x + 100, z.z + k], surface: Surface.fairway, endSurface: Surface.fairway, pin }));
+      for (let k = 1; k <= 40; k++)
+        await park.shot(
+          record({
+            hole,
+            stroke: k,
+            club: '9i',
+            from: [z.x, z.z],
+            to: [z.x + 100, z.z + k],
+            surface: Surface.fairway,
+            endSurface: Surface.fairway,
+            pin,
+          }),
+        );
       await park.finishHole(hole, 40, 0);
       await park.finishRound();
     }
@@ -208,15 +249,40 @@ describe('the longest drive', () => {
       await park.startRound(setup(seed));
       await park.arrive(hole, 0);
       // Other strokes first: one that led to a find is kept for telling.
-      for (let k = 1; k < more; k++) await park.shot(record({ hole, stroke: k, club: '9i', from: [z.x, z.z], to: [z.x + 100, z.z + (k % 50)], surface: Surface.fairway, endSurface: Surface.fairway, pin }));
-      await park.shot(record({ hole, stroke: more, club: 'dr', from: [z.x, z.z], to: [z.x, z.z + far], surface: Surface.tee, endSurface: Surface.fairway, pin }));
+      for (let k = 1; k < more; k++)
+        await park.shot(
+          record({
+            hole,
+            stroke: k,
+            club: '9i',
+            from: [z.x, z.z],
+            to: [z.x + 100, z.z + (k % 50)],
+            surface: Surface.fairway,
+            endSurface: Surface.fairway,
+            pin,
+          }),
+        );
+      await park.shot(
+        record({
+          hole,
+          stroke: more,
+          club: 'dr',
+          from: [z.x, z.z],
+          to: [z.x, z.z + far],
+          surface: Surface.tee,
+          endSurface: Surface.fairway,
+          pin,
+        }),
+      );
       await park.finishHole(hole, more, 0);
       return (await park.finishRound())!.firsts.join('. ');
     };
     await round(370, 400);
     await round(300, 400);
     await round(310, 400);
-    expect((await park.cypher('MATCH (s:Shot) WHERE s.total > 360 RETURN count(s) AS n')).rows[0]!['n']).toBe(0);
+    expect((await park.cypher('MATCH (s:Shot) WHERE s.total > 360 RETURN count(s) AS n')).rows[0]!['n']).toBe(
+      0,
+    );
     expect(await round(340, 1)).not.toMatch(/longest/);
     const b = parkOf(content, wasm, { now: time() });
     await b.boot();

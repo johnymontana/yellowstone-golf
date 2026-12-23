@@ -29,7 +29,14 @@ export class SwingView {
     // Space swings too, but nobody without a keyboard needs to read about it.
     this.how = `Pull down, then flick up${matchMedia('(hover: hover) and (pointer: fine)').matches ? ', or press Space three times' : ''}`;
     const mark = (part: string) => h('span', { class: `lesson-${part}`, 'aria-hidden': 'true' });
-    this.lesson = h('div', { class: 'lesson', hidden: true }, mark('ring'), mark('line'), mark('dot'), h('p', { class: 'lesson-text' }, this.how));
+    this.lesson = h(
+      'div',
+      { class: 'lesson', hidden: true },
+      mark('ring'),
+      mark('line'),
+      mark('dot'),
+      h('p', { class: 'lesson-text' }, this.how),
+    );
     this.el = h('div', { class: 'swing' }, this.svg, this.lesson, this.word);
   }
 
@@ -49,25 +56,67 @@ export class SwingView {
     const out = gx < ax ? -1 : 1;
     const y = (p: number) => ay + p * L;
     const g = svg('g', { class: 'gauge' });
-    g.append(svg('rect', { x: gx - W / 2 - 1.5, y: y(0) - 1.5, width: W + 3, height: L * 1.08 + 3, class: 'g-back' }));
-    for (let i = 0; i < 4; i++) g.append(svg('rect', { x: gx - W / 2, y: y(i / 4), width: W, height: L / 4, class: i % 2 ? 'g-dark' : 'g-light' }));
+    g.append(
+      svg('rect', {
+        x: gx - W / 2 - 1.5,
+        y: y(0) - 1.5,
+        width: W + 3,
+        height: L * 1.08 + 3,
+        class: 'g-back',
+      }),
+    );
+    for (let i = 0; i < 4; i++)
+      g.append(
+        svg('rect', {
+          x: gx - W / 2,
+          y: y(i / 4),
+          width: W,
+          height: L / 4,
+          class: i % 2 ? 'g-dark' : 'g-light',
+        }),
+      );
     g.append(svg('rect', { x: gx - W / 2, y: y(1), width: W, height: L * 0.08, class: 'g-over' }));
-    this.fill = svg('rect', { x: gx - W / 2 - out * (W / 2 + 5) - 2, y: y(0), width: 4, height: 0, class: 'g-fill' });
+    this.fill = svg('rect', {
+      x: gx - W / 2 - out * (W / 2 + 5) - 2,
+      y: y(0),
+      width: 4,
+      height: 0,
+      class: 'g-fill',
+    });
     g.append(this.fill);
     for (const m of scale.marks) {
       if (scale.target !== null && Math.abs(m.at - scale.target) * L < 15) continue;
-      g.append(svg('text', { x: gx + out * 12, y: y(m.at) + 4.5, 'text-anchor': out < 0 ? 'end' : 'start', class: 'g-label' }, m.label));
+      g.append(
+        svg(
+          'text',
+          { x: gx + out * 12, y: y(m.at) + 4.5, 'text-anchor': out < 0 ? 'end' : 'start', class: 'g-label' },
+          m.label,
+        ),
+      );
     }
     if (scale.target !== null) {
       const ty = y(scale.target);
-      this.tick = svg('g', { class: 'g-target' },
+      this.tick = svg(
+        'g',
+        { class: 'g-target' },
         svg('path', { d: `M${gx + out * 8} ${ty}H${ax - out * 14}`, class: 'g-target-line' }),
-        svg('text', { x: gx + out * 12, y: ty + 5, 'text-anchor': out < 0 ? 'end' : 'start', class: 'g-target-label' }, scale.targetLabel));
+        svg(
+          'text',
+          { x: gx + out * 12, y: ty + 5, 'text-anchor': out < 0 ? 'end' : 'start', class: 'g-target-label' },
+          scale.targetLabel,
+        ),
+      );
       g.append(this.tick);
     } else this.tick = null;
     this.level = svg('path', { d: '', class: 'g-level' });
     this.thumb = svg('circle', { r: 5, cx: ax, cy: ay, class: 'g-thumb' });
-    s.append(g, svg('path', { d: `M${ax - 58} ${ay}H${ax - RING}M${ax + RING} ${ay}H${ax + 58}`, class: 'g-cross' }), svg('circle', { cx: ax, cy: ay, r: RING, class: 'g-ring' }), this.level, this.thumb);
+    s.append(
+      g,
+      svg('path', { d: `M${ax - 58} ${ay}H${ax - RING}M${ax + RING} ${ay}H${ax + 58}`, class: 'g-cross' }),
+      svg('circle', { cx: ax, cy: ay, r: RING, class: 'g-ring' }),
+      this.level,
+      this.thumb,
+    );
     this.level.dataset.x = `${gx - W} ${gx + W}`;
     s.classList.add('is-on');
     this.word.textContent = '';
@@ -120,14 +169,32 @@ export class SwingView {
     s.setAttribute('viewBox', `0 0 ${innerWidth} ${innerHeight}`);
     s.replaceChildren();
     const g = svg('g', { class: 'gauge' });
-    g.append(svg('rect', { x: X(-0.09) - 1.5, y: y - 1.5, width: len * 1.17 + 3, height: 15, class: 'g-back' }));
+    g.append(
+      svg('rect', { x: X(-0.09) - 1.5, y: y - 1.5, width: len * 1.17 + 3, height: 15, class: 'g-back' }),
+    );
     g.append(svg('rect', { x: X(-0.09), y, width: len * 0.09, height: 12, class: 'g-over' }));
-    for (let i = 0; i < 4; i++) g.append(svg('rect', { x: X(i / 4), y, width: len / 4, height: 12, class: i % 2 ? 'g-dark' : 'g-light' }));
+    for (let i = 0; i < 4; i++)
+      g.append(
+        svg('rect', { x: X(i / 4), y, width: len / 4, height: 12, class: i % 2 ? 'g-dark' : 'g-light' }),
+      );
     g.append(svg('rect', { x: X(1), y, width: len * 0.08, height: 12, class: 'g-over' }));
     // Brackets, not only colour, show where to strike.
-    g.append(svg('path', { d: `M${X(-good)} ${y - 5}V${y - 10}H${X(good)}V${y - 5}`, class: 'g-cross' }), svg('path', { d: `M${X(-perfect)} ${y - 4}H${X(perfect)}`, class: 'g-perfect' }));
-    for (const m of scale.marks) if (scale.target === null || Math.abs(m.at - scale.target) * len > 24) g.append(svg('text', { x: X(m.at), y: y + 31, 'text-anchor': 'middle', class: 'g-label' }, m.label));
-    if (scale.target !== null) g.append(svg('path', { d: `M${X(scale.target)} ${y - 9}V${y + 16}`, class: 'g-target-line' }), svg('text', { x: X(scale.target), y: y - 14, 'text-anchor': 'middle', class: 'g-target-label' }, scale.targetLabel));
+    g.append(
+      svg('path', { d: `M${X(-good)} ${y - 5}V${y - 10}H${X(good)}V${y - 5}`, class: 'g-cross' }),
+      svg('path', { d: `M${X(-perfect)} ${y - 4}H${X(perfect)}`, class: 'g-perfect' }),
+    );
+    for (const m of scale.marks)
+      if (scale.target === null || Math.abs(m.at - scale.target) * len > 24)
+        g.append(svg('text', { x: X(m.at), y: y + 31, 'text-anchor': 'middle', class: 'g-label' }, m.label));
+    if (scale.target !== null)
+      g.append(
+        svg('path', { d: `M${X(scale.target)} ${y - 9}V${y + 16}`, class: 'g-target-line' }),
+        svg(
+          'text',
+          { x: X(scale.target), y: y - 14, 'text-anchor': 'middle', class: 'g-target-label' },
+          scale.targetLabel,
+        ),
+      );
     this.level = svg('path', { d: '', class: 'g-needle' });
     this.level.dataset.m = `${x0} ${len} ${y}`;
     s.append(g, this.level);
@@ -135,7 +202,11 @@ export class SwingView {
   }
 
   needle(p: number): void {
-    const [x0, len, y] = (this.level?.dataset.m ?? '0 0 0').split(' ').map(Number) as [number, number, number];
+    const [x0, len, y] = (this.level?.dataset.m ?? '0 0 0').split(' ').map(Number) as [
+      number,
+      number,
+      number,
+    ];
     const x = x0 + Math.max(-0.09, p) * len;
     this.level?.setAttribute('d', `M${x} ${y - 7}V${y + 19}`);
   }

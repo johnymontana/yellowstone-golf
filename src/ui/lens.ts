@@ -63,15 +63,34 @@ class Web {
       deg.set(p, (deg.get(p) ?? 0) + 1);
       deg.set(q, (deg.get(q) ?? 0) + 1);
     }
-    const kept = s.nodes.filter((n) => stand.get(n.id) === n.id).sort((p, q) => Number(q.id === centre) - Number(p.id === centre) || Number(p.label === 'Zone') - Number(q.label === 'Zone') || (deg.get(q.id) ?? 0) - (deg.get(p.id) ?? 0)).slice(0, 34);
+    const kept = s.nodes
+      .filter((n) => stand.get(n.id) === n.id)
+      .sort(
+        (p, q) =>
+          Number(q.id === centre) - Number(p.id === centre) ||
+          Number(p.label === 'Zone') - Number(q.label === 'Zone') ||
+          (deg.get(q.id) ?? 0) - (deg.get(p.id) ?? 0),
+      )
+      .slice(0, 34);
     this.nodes = kept.map((n, i) => {
       const o = old.get(n.id);
       const a = i * 2.4;
       const count = many.get(n.id)!;
-      return { ...n, name: `${(n.name || n.label).replace(/^./, (c) => c.toUpperCase())}${count > 1 ? ` (${count})` : ''}`, x: o?.x ?? Math.cos(a) * (30 + i * 6) + r(), y: o?.y ?? Math.sin(a) * (30 + i * 6), vx: 0, vy: 0, deg: deg.get(n.id) ?? 0, w: 0 };
+      return {
+        ...n,
+        name: `${(n.name || n.label).replace(/^./, (c) => c.toUpperCase())}${count > 1 ? ` (${count})` : ''}`,
+        x: o?.x ?? Math.cos(a) * (30 + i * 6) + r(),
+        y: o?.y ?? Math.sin(a) * (30 + i * 6),
+        vx: 0,
+        vy: 0,
+        deg: deg.get(n.id) ?? 0,
+        w: 0,
+      };
     });
     const by = new Map(this.nodes.map((n) => [n.id, n]));
-    this.edges = [...links.values()].flatMap(([p, q, type]) => (by.has(p) && by.has(q) ? [{ a: by.get(p)!, b: by.get(q)!, type }] : []));
+    this.edges = [...links.values()].flatMap(([p, q, type]) =>
+      by.has(p) && by.has(q) ? [{ a: by.get(p)!, b: by.get(q)!, type }] : [],
+    );
     this.centre = centre && by.has(centre) ? centre : (this.nodes[0]?.id ?? null);
     this.heat = 1;
     // Most of the settling happens unseen; the rest is worth watching.
@@ -131,18 +150,42 @@ class Web {
 }
 
 const EXAMPLES: [string, string][] = [
-  ['Which vents are linked?', 'MATCH (a:Feature)-[r]->(b:Feature)\nWHERE a.kind = \'geyser\'\nRETURN a.name AS from, type(r) AS link, b.name AS to\nLIMIT 25'],
-  ['My longest shots', 'MATCH (s:Shot)\nRETURN s.club AS club, round(s.carry / 0.9144) AS yards\nORDER BY s.carry DESC LIMIT 10'],
-  ['What led to what?', 'MATCH (a)-[:CAUSED_BY]->(b)\nRETURN labels(a)[0] AS what, labels(b)[0] AS because\nLIMIT 25'],
-  ['Everything, counted', 'MATCH (n)\nRETURN labels(n)[0] AS kind, count(*) AS how_many\nORDER BY how_many DESC'],
+  [
+    'Which vents are linked?',
+    "MATCH (a:Feature)-[r]->(b:Feature)\nWHERE a.kind = 'geyser'\nRETURN a.name AS from, type(r) AS link, b.name AS to\nLIMIT 25",
+  ],
+  [
+    'My longest shots',
+    'MATCH (s:Shot)\nRETURN s.club AS club, round(s.carry / 0.9144) AS yards\nORDER BY s.carry DESC LIMIT 10',
+  ],
+  [
+    'What led to what?',
+    'MATCH (a)-[:CAUSED_BY]->(b)\nRETURN labels(a)[0] AS what, labels(b)[0] AS because\nLIMIT 25',
+  ],
+  [
+    'Everything, counted',
+    'MATCH (n)\nRETURN labels(n)[0] AS kind, count(*) AS how_many\nORDER BY how_many DESC',
+  ],
 ];
 
-const show = (v: unknown): string => (v === null || v === undefined ? '' : typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : typeof v === 'object' ? JSON.stringify(v) : String(v));
+const show = (v: unknown): string =>
+  v === null || v === undefined
+    ? ''
+    : typeof v === 'number'
+      ? String(Math.round(v * 1000) / 1000)
+      : typeof v === 'object'
+        ? JSON.stringify(v)
+        : String(v);
 
 export function openLens(screens: Screens, game: Game, start: Ref | null): void {
   screens.open({ title: 'Look underneath', side: 'The graph', full: true, cls: 'sheet-lens' }, () => {
     const web = new Web();
-    const canvas = h('canvas', { class: 'web', role: 'img', 'aria-label': 'Links around what you are looking at', tabindex: '0' });
+    const canvas = h('canvas', {
+      class: 'web',
+      role: 'img',
+      'aria-label': 'Links around what you are looking at',
+      tabindex: '0',
+    });
     const about = h('div', { class: 'web-about', role: 'status' }, 'Drag to move. Tap a name to follow it.');
     const g = canvas.getContext('2d')!;
     let raf = 0;
@@ -174,7 +217,10 @@ export function openLens(screens: Screens, game: Game, start: Ref | null): void 
       g.textBaseline = 'middle';
       const names: [number, number, number, number, string][] = [];
       for (const e of web.edges) {
-        const ax = X(e.a), ay = Y(e.a), bx = X(e.b), by = Y(e.b);
+        const ax = X(e.a),
+          ay = Y(e.a),
+          bx = X(e.b),
+          by = Y(e.b);
         g.beginPath();
         g.moveTo(ax, ay);
         g.lineTo(bx, by);
@@ -191,7 +237,8 @@ export function openLens(screens: Screens, game: Game, start: Ref | null): void 
       }
       const taken: [number, number, number, number][] = [];
       for (const n of web.nodes) {
-        const x = X(n), y = Y(n);
+        const x = X(n),
+          y = Y(n);
         const main = n.id === web.centre;
         const hot = HOT.test(`${n.label} ${show(n.props.kind)}`);
         g.beginPath();
@@ -205,7 +252,8 @@ export function openLens(screens: Screens, game: Game, start: Ref | null): void 
       }
       // Names in order of importance; one that would sit on another waits until there is room.
       for (const n of web.nodes) {
-        const x = X(n), y = Y(n);
+        const x = X(n),
+          y = Y(n);
         const main = n.id === web.centre;
         const wild = n.label === 'Feature' || n.label === 'Entry';
         g.font = `${wild ? 'italic ' : ''}${main ? 700 : 600} ${main ? 15 : 12}px "Noto Sans", sans-serif`;
@@ -213,9 +261,24 @@ export function openLens(screens: Screens, game: Game, start: Ref | null): void 
         n.w = g.measureText(label).width;
         const tall = main ? 15 : 12;
         const side = n.w / 2 + (main ? 13 : 10);
-        const spot = [[x, y + tall + 4], [x, y - tall - 2], [x + side, y], [x - side, y]].find(([p, t]) => {
-          const b = [p! - n.w / 2 - 3, t! - tall / 2 - 1, p! + n.w / 2 + 3, t! + tall / 2 + 1] as [number, number, number, number];
-          if (b[0] < 2 || b[2] > w - 2 || taken.some((q) => q[0] < b[2] && q[2] > b[0] && q[1] < b[3] && q[3] > b[1])) return false;
+        const spot = [
+          [x, y + tall + 4],
+          [x, y - tall - 2],
+          [x + side, y],
+          [x - side, y],
+        ].find(([p, t]) => {
+          const b = [p! - n.w / 2 - 3, t! - tall / 2 - 1, p! + n.w / 2 + 3, t! + tall / 2 + 1] as [
+            number,
+            number,
+            number,
+            number,
+          ];
+          if (
+            b[0] < 2 ||
+            b[2] > w - 2 ||
+            taken.some((q) => q[0] < b[2] && q[2] > b[0] && q[1] < b[3] && q[3] > b[1])
+          )
+            return false;
           taken.push(b);
           return true;
         });
@@ -253,12 +316,18 @@ export function openLens(screens: Screens, game: Game, start: Ref | null): void 
     };
 
     const list = h('ul', { class: 'hidden-text' });
-    const around = (ref: Ref) => game.graph.neighbourhood(ref, ref.label === 'Hole' ? 1 : 2).catch(() => ({ nodes: [], edges: [] }) as GraphSlice);
+    const around = (ref: Ref) =>
+      game.graph
+        .neighbourhood(ref, ref.label === 'Hole' ? 1 : 2)
+        .catch(() => ({ nodes: [], edges: [] }) as GraphSlice);
     /** What has nothing linked to it is no way in: then the last stroke, or else the hole. */
     const go = async (first: Ref) => {
       let ref = first;
       let s = await around(ref);
-      for (const other of [game.lastShotRef, game.hole && ({ label: 'Hole', id: game.hole.json.id } as const)]) {
+      for (const other of [
+        game.lastShotRef,
+        game.hole && ({ label: 'Hole', id: game.hole.json.id } as const),
+      ]) {
         if (!open) return;
         if (s.nodes.length > 1 || !other) continue;
         ref = other;
@@ -266,7 +335,14 @@ export function openLens(screens: Screens, game: Game, start: Ref | null): void 
       }
       if (!open) return;
       if (!s.nodes.length) {
-        put(about, game.graph.ready ? 'Nothing is linked to this yet.' : game.graphState === 'failed' ? 'The graph could not be loaded.' : 'The graph is still loading. Try again in a moment.');
+        put(
+          about,
+          game.graph.ready
+            ? 'Nothing is linked to this yet.'
+            : game.graphState === 'failed'
+              ? 'The graph could not be loaded.'
+              : 'The graph is still loading. Try again in a moment.',
+        );
         return;
       }
       const c = s.nodes.find((n) => n.id === ref.id || String(n.props.id) === ref.id) ?? s.nodes[0]!;
@@ -277,13 +353,33 @@ export function openLens(screens: Screens, game: Game, start: Ref | null): void 
       ({ zoom, ox, oy } = web.fit(canvas.clientWidth, canvas.clientHeight));
       draw();
       tell(c.id);
-      list.replaceChildren(...web.edges.map((e) => h('li', null, `${e.a.name} ${words(e.type)} ${e.b.name}`)));
+      list.replaceChildren(
+        ...web.edges.map((e) => h('li', null, `${e.a.name} ${words(e.type)} ${e.b.name}`)),
+      );
     };
     const tell = (id: string) => {
       const n = web.nodes.find((x) => x.id === id);
       if (!n) return;
-      const facts = Object.entries(n.props).filter(([k, v]) => !/^(id|name|seq|at|round|x|z|ex|ez|lat|lon|mapped)$/.test(k) && v !== null && v !== '' && typeof v !== 'object').slice(0, 5);
-      about.replaceChildren(h('strong', null, n.name), h('span', null, [words(n.label), ...facts.map(([k, v]) => `${words(k.replace(/([A-Z])/g, ' $1'))} ${show(v).slice(0, 60)}`)].join(', ')));
+      const facts = Object.entries(n.props)
+        .filter(
+          ([k, v]) =>
+            !/^(id|name|seq|at|round|x|z|ex|ez|lat|lon|mapped)$/.test(k) &&
+            v !== null &&
+            v !== '' &&
+            typeof v !== 'object',
+        )
+        .slice(0, 5);
+      about.replaceChildren(
+        h('strong', null, n.name),
+        h(
+          'span',
+          null,
+          [
+            words(n.label),
+            ...facts.map(([k, v]) => `${words(k.replace(/([A-Z])/g, ' $1'))} ${show(v).slice(0, 60)}`),
+          ].join(', '),
+        ),
+      );
     };
 
     // One finger drags, a tap follows a node, wheel and pinch zoom.
@@ -325,7 +421,10 @@ export function openLens(screens: Screens, game: Game, start: Ref | null): void 
       let best: Node | null = null;
       let d = 34 / zoom;
       for (const n of web.nodes) {
-        const q = Math.min(Math.hypot(n.x - mx, n.y - my), Math.abs(n.y + 15 / zoom - my) < 11 / zoom && Math.abs(n.x - mx) < n.w / 2 / zoom ? 2 : Infinity);
+        const q = Math.min(
+          Math.hypot(n.x - mx, n.y - my),
+          Math.abs(n.y + 15 / zoom - my) < 11 / zoom && Math.abs(n.x - mx) < n.w / 2 / zoom ? 2 : Infinity,
+        );
         if (q < d) {
           d = q;
           best = n;
@@ -333,26 +432,67 @@ export function openLens(screens: Screens, game: Game, start: Ref | null): void 
       }
       if (best) void go({ label: best.label as Ref['label'], id: String(best.props.id ?? best.id) });
     });
-    canvas.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      moved = true;
-      zoom = Math.min(3, Math.max(0.3, zoom * Math.exp(-e.deltaY * 0.0012)));
-      draw();
-    }, { passive: false });
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        moved = true;
+        zoom = Math.min(3, Math.max(0.3, zoom * Math.exp(-e.deltaY * 0.0012)));
+        draw();
+      },
+      { passive: false },
+    );
 
-    const box = h('textarea', { rows: 4, spellcheck: false, autocapitalize: 'off', autocomplete: 'off', 'aria-label': 'Cypher query' });
+    const box = h('textarea', {
+      rows: 4,
+      spellcheck: false,
+      autocapitalize: 'off',
+      autocomplete: 'off',
+      'aria-label': 'Cypher query',
+    });
     box.value = EXAMPLES[0]![1];
     const out = h('div', { class: 'rows', 'aria-live': 'polite' });
     const run = async () => {
       put(out, 'Asking');
-      const r = await game.graph.cypher(box.value).catch((e: unknown) => ({ columns: [], rows: [], error: String(e), ms: 0 }));
+      const r = await game.graph
+        .cypher(box.value)
+        .catch((e: unknown) => ({ columns: [], rows: [], error: String(e), ms: 0 }));
       if (r.error) {
         out.replaceChildren(h('p', { class: 'error' }, r.error));
         return;
       }
       out.replaceChildren(
-        h('p', { class: 'quiet' }, `${r.rows.length} ${r.rows.length === 1 ? 'row' : 'rows'} in ${r.ms.toFixed(1)} ms, on this device`),
-        r.rows.length ? h('table', null, h('thead', null, h('tr', null, r.columns.map((c) => h('th', { scope: 'col' }, c)))), h('tbody', null, r.rows.slice(0, 60).map((row) => h('tr', null, r.columns.map((c) => h('td', null, show(row[c]))))))) : '',
+        h(
+          'p',
+          { class: 'quiet' },
+          `${r.rows.length} ${r.rows.length === 1 ? 'row' : 'rows'} in ${r.ms.toFixed(1)} ms, on this device`,
+        ),
+        r.rows.length
+          ? h(
+              'table',
+              null,
+              h(
+                'thead',
+                null,
+                h(
+                  'tr',
+                  null,
+                  r.columns.map((c) => h('th', { scope: 'col' }, c)),
+                ),
+              ),
+              h(
+                'tbody',
+                null,
+                r.rows.slice(0, 60).map((row) =>
+                  h(
+                    'tr',
+                    null,
+                    r.columns.map((c) => h('td', null, show(row[c]))),
+                  ),
+                ),
+              ),
+            )
+          : '',
       );
     };
     box.addEventListener('keydown', (e) => {
@@ -360,15 +500,45 @@ export function openLens(screens: Screens, game: Game, start: Ref | null): void 
     });
     const resize = new ResizeObserver(draw);
     return {
-      el: h('div', { class: 'page lens' },
+      el: h(
+        'div',
+        { class: 'page lens' },
         h('div', { class: 'web-box' }, canvas, about, list),
-        h('div', { class: 'ask' },
-          h('p', { class: 'reading' }, 'The game keeps what happens as a graph: things, and named links between them. Ask it anything. Questions can only read.'),
-          h('div', { class: 'examples' }, EXAMPLES.map(([t, q]) => button(t, () => { box.value = q; void run(); }, 'text-button'))),
-          box, h('div', { class: 'actions' }, button('Ask', () => void run(), 'button')), out)),
+        h(
+          'div',
+          { class: 'ask' },
+          h(
+            'p',
+            { class: 'reading' },
+            'The game keeps what happens as a graph: things, and named links between them. Ask it anything. Questions can only read.',
+          ),
+          h(
+            'div',
+            { class: 'examples' },
+            EXAMPLES.map(([t, q]) =>
+              button(
+                t,
+                () => {
+                  box.value = q;
+                  void run();
+                },
+                'text-button',
+              ),
+            ),
+          ),
+          box,
+          h(
+            'div',
+            { class: 'actions' },
+            button('Ask', () => void run(), 'button'),
+          ),
+          out,
+        ),
+      ),
       shown: () => {
         resize.observe(canvas);
-        if (!web.nodes.length) void go(start ?? game.lastShotRef ?? { label: 'Hole', id: game.hole?.json.id ?? '' });
+        if (!web.nodes.length)
+          void go(start ?? game.lastShotRef ?? { label: 'Hole', id: game.hole?.json.id ?? '' });
         raf ||= requestAnimationFrame(loop);
       },
       close: () => {

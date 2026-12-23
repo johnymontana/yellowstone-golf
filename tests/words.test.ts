@@ -10,7 +10,8 @@ describe('the list of keys', () => {
   it('names every key the game listens to, and no other letter', () => {
     const NAME: Record<string, string> = { ' ': 'space', escape: 'esc' };
     const heard = new Set<string>();
-    for (const p of ['src/game/input.ts', 'src/ui/app.ts']) for (const m of file(p).matchAll(/\bk === '([^']+)'/g)) heard.add(NAME[m[1]!] ?? m[1]!);
+    for (const p of ['src/game/input.ts', 'src/ui/app.ts'])
+      for (const m of file(p).matchAll(/\bk === '([^']+)'/g)) heard.add(NAME[m[1]!] ?? m[1]!);
     for (const k of 'adws') heard.add(k);
     expect(heard.size).toBeGreaterThan(14);
     for (const k of heard) expect(listed, k).toContain(k);
@@ -34,7 +35,9 @@ describe('what the game says about the park', () => {
   });
   it('the words about a hole hold from every tee', () => {
     for (const c of JSON.parse(file('public/holes/index.json')) as { id: string; blurb: string }[]) {
-      expect(c.blurb, c.id).toBe((JSON.parse(file(`tools/geo/holes/${c.id}.json`)) as { blurb: string }).blurb);
+      expect(c.blurb, c.id).toBe(
+        (JSON.parse(file(`tools/geo/holes/${c.id}.json`)) as { blurb: string }).blurb,
+      );
       if (c.id === 'midway') expect(c.blurb).not.toMatch(/\d/);
     }
   });
@@ -42,7 +45,14 @@ describe('what the game says about the park', () => {
     // Read out on the spot: a frame may not be allowed to open a page.
     expect(file('src/ui/credits.ts')).toContain("fetch('./licenses.txt')");
     const t = file('public/licenses.txt');
-    for (const w of ['three.js authors', 'Arseny Kapoulkine', 'Apache License', 'END OF TERMS AND CONDITIONS']) expect(t).toContain(w);
-    for (const [, p] of t.matchAll(/\b(fonts\/\S+\.txt)/g)) expect(existsSync(new URL(`../public/${p}`, import.meta.url)), p).toBe(true);
+    for (const w of [
+      'three.js authors',
+      'Arseny Kapoulkine',
+      'Apache License',
+      'END OF TERMS AND CONDITIONS',
+    ])
+      expect(t).toContain(w);
+    for (const [, p] of t.matchAll(/\b(fonts\/\S+\.txt)/g))
+      expect(existsSync(new URL(`../public/${p}`, import.meta.url)), p).toBe(true);
   });
 });

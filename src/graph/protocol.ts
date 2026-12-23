@@ -19,7 +19,9 @@ export interface Raw {
   json: string;
   ms: number;
 }
-export type Res = { id: number; ok: true; result: unknown } | { id: number; ok: false; message: string; trap: boolean; locked: boolean };
+export type Res =
+  | { id: number; ok: true; result: unknown }
+  | { id: number; ok: false; message: string; trap: boolean; locked: boolean };
 
 export interface Envelope<T> {
   columns: string[];

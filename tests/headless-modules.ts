@@ -10,5 +10,8 @@ export const modules = async (real: () => Promise<unknown>) => ({
   report: () => {},
   sceneModule: async () => null,
   soundModule: async () => null,
-  graphModule: async () => ({ createGraph: (o: { onChange: () => void }) => Object.assign(graphs.make!(o.onChange), { setUnits: () => {} }) }),
+  graphModule: async () => ({
+    createGraph: (o: { onChange: () => void }) =>
+      Object.assign(graphs.make!(o.onChange), { setUnits: () => {} }),
+  }),
 });

@@ -5,8 +5,26 @@ import { Surface, type SurfaceId } from '../src/course/surfaces.ts';
 import { TreeSet } from '../src/course/trees.ts';
 import type { HoleJson } from '../src/course/types.ts';
 import {
-  airFor, carryOf, club, CLUBS, evaluateMeter, evaluatePutt, evaluateSwing, expectedStrokes, fixtures, launchFor, lieAt, makeWind, oneTap, perfect, planTo,
-  playsLike, puttLine, RADIUS, relief, seeded, simulate, spread, steady, unplayable, type Sample,
+  airFor,
+  carryOf,
+  club,
+  CLUBS,
+  expectedStrokes,
+  fixtures,
+  launchFor,
+  lieAt,
+  makeWind,
+  perfect,
+  planTo,
+  playsLike,
+  puttLine,
+  RADIUS,
+  relief,
+  seeded,
+  simulate,
+  spread,
+  steady,
+  unplayable,
 } from '../src/physics/index.ts';
 import { greenRoll } from '../src/physics/turf.ts';
 import type { ClubId, Env, Lie, Obstacle, ShotPlan, ShotType, V3 } from '../src/physics/types.ts';
@@ -19,7 +37,12 @@ type Ground = (x: number, z: number) => number;
 type Tree = { x: number; z: number; h: number; r: number; kind: number };
 
 /** A made-up hole: one surface all over, or by position; any ground; a few trees. */
-function site(surface: SurfaceId | ((x: number, z: number) => SurfaceId), ground: Ground = () => 100, trees: Tree[] = [], size = 1024): Hole {
+function site(
+  surface: SurfaceId | ((x: number, z: number) => SurfaceId),
+  ground: Ground = () => 100,
+  trees: Tree[] = [],
+  size = 1024,
+): Hole {
   const n = size + 1;
   const d = new Float32Array(n * n);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) d[j * n + i] = ground(i - size / 2, j - size / 2);
@@ -30,26 +53,78 @@ function site(surface: SurfaceId | ((x: number, z: number) => SurfaceId), ground
     v.setInt16(i * 8 + 2, t.z * 50, true);
     raw.set([t.h * 5, t.r * 50, t.kind, 0], i * 8 + 4);
   });
-  const json = { id: 'site', size, pins: [[0, 0, ground(0, 0)]], tees: {}, buildings: [] } as unknown as HoleJson;
+  const json = {
+    id: 'site',
+    size,
+    pins: [[0, 0, ground(0, 0)]],
+    tees: {},
+    buildings: [],
+  } as unknown as HoleJson;
   const blank = new Uint8Array(size * size);
-  const hole = new Hole(json, new Heightfield(d, n, size), new TreeSet(raw, size), [blank, blank, blank, blank], [], [], blank);
+  const hole = new Hole(
+    json,
+    new Heightfield(d, n, size),
+    new TreeSet(raw, size),
+    [blank, blank, blank, blank],
+    [],
+    [],
+    blank,
+  );
   hole.surfaceAt = typeof surface === 'function' ? surface : () => surface;
   return hole;
 }
 
 const SEA = { ...airFor(0, 25, 0.5), ball: 1 };
-const still = (o: Partial<Env> = {}): Env => ({ air: SEA, wind: () => [0, 0, 0], obstacles: [], stimp: 10, wet: 0.4, ...o });
-const plan = (id: ClubId, o: Partial<ShotPlan> = {}): ShotPlan => ({ club: id, type: id === 'pt' ? 'putt' : 'full', aimDeg: 0, power: 1, shape: 0, height: 0, ...o });
-const FLAT: Lie = { surface: Surface.fairway, quality: 'clean', up: 0, side: 0, speed: 1, launch: 0, spin: 1, error: 1, blocked: false, label: '' };
+const still = (o: Partial<Env> = {}): Env => ({
+  air: SEA,
+  wind: () => [0, 0, 0],
+  obstacles: [],
+  stimp: 10,
+  wet: 0.4,
+  ...o,
+});
+const plan = (id: ClubId, o: Partial<ShotPlan> = {}): ShotPlan => ({
+  club: id,
+  type: id === 'pt' ? 'putt' : 'full',
+  aimDeg: 0,
+  power: 1,
+  shape: 0,
+  height: 0,
+  ...o,
+});
+const FLAT: Lie = {
+  surface: Surface.fairway,
+  quality: 'clean',
+  up: 0,
+  side: 0,
+  speed: 1,
+  launch: 0,
+  spin: 1,
+  error: 1,
+  blocked: false,
+  label: '',
+};
 const turf = site(Surface.fairway);
 const green = site(Surface.green);
-const hit = (hole: Hole, env: Env, p: ShotPlan, from: V3 = [0, 100, 300], opts = {}, lie = FLAT) => simulate(hole, env, from, launchFor(p, lie, perfect(p)), opts);
+const hit = (hole: Hole, env: Env, p: ShotPlan, from: V3 = [0, 100, 300], opts = {}, lie = FLAT) =>
+  simulate(hole, env, from, launchFor(p, lie, perfect(p)), opts);
 
 describe('flight against the reference model (research 2.4, 3.1, 3.2)', () => {
   const table: [ClubId, carry: number, apex: number, land: number, run: number][] = [
-    ['dr', 272.2, 33.2, 39.5, 22.9], ['3w', 246.1, 31.1, 42.7, 17], ['5w', 231.0, 32.0, 45.5, 13], ['4h', 220.6, 31.0, 45.3, 13],
-    ['4i', 203.6, 29.0, 45.1, 13], ['5i', 193.4, 29.6, 46.5, 11], ['6i', 182.6, 31.8, 49.0, 8], ['7i', 169.1, 32.0, 50.1, 6],
-    ['8i', 159.3, 32.0, 50.8, 5], ['9i', 148.2, 31.5, 51.4, 4], ['pw', 134.7, 31.7, 52.9, 3], ['gw', 122, 29, 52, 3], ['sw', 109, 27, 52, 3], ['lw', 89, 22, 51, 3],
+    ['dr', 272.2, 33.2, 39.5, 22.9],
+    ['3w', 246.1, 31.1, 42.7, 17],
+    ['5w', 231.0, 32.0, 45.5, 13],
+    ['4h', 220.6, 31.0, 45.3, 13],
+    ['4i', 203.6, 29.0, 45.1, 13],
+    ['5i', 193.4, 29.6, 46.5, 11],
+    ['6i', 182.6, 31.8, 49.0, 8],
+    ['7i', 169.1, 32.0, 50.1, 6],
+    ['8i', 159.3, 32.0, 50.8, 5],
+    ['9i', 148.2, 31.5, 51.4, 4],
+    ['pw', 134.7, 31.7, 52.9, 3],
+    ['gw', 122, 29, 52, 3],
+    ['sw', 109, 27, 52, 3],
+    ['lw', 89, 22, 51, 3],
   ];
   it.each(table)('%s carries %d yd', (id, carry, apex, land, run) => {
     const r = hit(turf, still(), plan(id));
@@ -68,16 +143,28 @@ describe('flight against the reference model (research 2.4, 3.1, 3.2)', () => {
     expect(Math.abs(r.carry / YD / 291.7 - 1)).toBeLessThan(0.01);
     expect(r.landDeg).toBeCloseTo(32, 0);
     expect((r.total - r.carry) / YD).toBeGreaterThan(33);
-    for (const [id, carry] of [['5i', 207], ['7i', 181], ['pw', 142]] as const) expect(Math.abs(carryOf(id, air) / YD / carry - 1), id).toBeLessThan(0.01);
+    for (const [id, carry] of [
+      ['5i', 207],
+      ['7i', 181],
+      ['pw', 142],
+    ] as const)
+      expect(Math.abs(carryOf(id, air) / YD / carry - 1), id).toBeLessThan(0.01);
     // A cold ball is a slow ball.
     expect(airFor(2240, 0).ball).toBeLessThan(0.99);
   });
 
   it('answers to wind as the table says', () => {
     const air = airFor(7350 * FT, (70 - 32) / 1.8);
-    const blow = (from: number, mph: number, id: ClubId) => hit(turf, still({ air, wind: makeWind({ from, speed: mph * MPH, gust: 0 }) }), plan(id));
+    const blow = (from: number, mph: number, id: ClubId) =>
+      hit(turf, still({ air, wind: makeWind({ from, speed: mph * MPH, gust: 0 }) }), plan(id));
     const rows: [number, ClubId, head: number, tail: number, cross: number][] = [
-      [5, 'dr', 287, 295, 7], [10, 'dr', 281, 298, 13], [20, 'dr', 266, 301, 26], [10, '6i', 185, 201, 13], [20, '6i', 166, 201, 26], [10, 'pw', 132, 148, 11], [20, 'pw', 115, 150, 22],
+      [5, 'dr', 287, 295, 7],
+      [10, 'dr', 281, 298, 13],
+      [20, 'dr', 266, 301, 26],
+      [10, '6i', 185, 201, 13],
+      [20, '6i', 166, 201, 26],
+      [10, 'pw', 132, 148, 11],
+      [20, 'pw', 115, 150, 22],
     ];
     for (const [mph, id, head, tail, cross] of rows) {
       expect(Math.abs(blow(0, mph, id).carry / YD - head), `${id} head ${mph}`).toBeLessThan(2);
@@ -99,7 +186,9 @@ describe('flight against the reference model (research 2.4, 3.1, 3.2)', () => {
     for (const id of ['dr', '5i', 'pw'] as const) {
       for (const shape of [-2, -1, 1, 2] as const) {
         const r = hit(turf, still({ air: airFor(2240, 15) }), plan(id, { shape }));
-        const bow = Math.max(...Array.from({ length: r.track.length / 4 }, (_, i) => r.track[i * 4 + 1]! * -Math.sign(shape)));
+        const bow = Math.max(
+          ...Array.from({ length: r.track.length / 4 }, (_, i) => r.track[i * 4 + 1]! * -Math.sign(shape)),
+        );
         expect(Math.abs(r.events[0]!.at[0]), `${id} ${shape} lands on line`).toBeLessThan(1.5);
         expect(bow, `${id} ${shape} bows the other way first`).toBeGreaterThan(0.3 * Math.abs(shape));
       }
@@ -128,7 +217,8 @@ describe('flight against the reference model (research 2.4, 3.1, 3.2)', () => {
 
   it('is weaker near the ground and in the lee of trees', () => {
     const trees: Tree[] = [];
-    for (let x = -60; x <= -20; x += 5) for (let z = -60; z <= 60; z += 5) trees.push({ x, z, h: 20, r: 2.5, kind: 0 });
+    for (let x = -60; x <= -20; x += 5)
+      for (let z = -60; z <= 60; z += 5) trees.push({ x, z, h: 20, r: 2.5, kind: 0 });
     const w = makeWind({ from: 270, speed: 8, gust: 0 }).over(site(Surface.meadow, () => 100, trees));
     const at = (x: number, up: number) => w(x, 100 + up, 0, 0)[0];
     expect(at(300, 10)).toBeCloseTo(8, 1);
@@ -142,10 +232,18 @@ describe('flight against the reference model (research 2.4, 3.1, 3.2)', () => {
 describe('bounce and roll (research 5)', () => {
   /** A ball arriving at `v` m/s, `deg` below the horizontal. Yards from the pitch mark. */
   const arrive = (hole: Hole, wet: number, v: number, deg: number, spin: number) => {
-    const r = simulate(hole, still({ wet }), [0, 100 + RADIUS + 0.001, 300], { speed: v, launchDeg: -deg, azDeg: 0, spinRpm: spin, axisDeg: 0 });
+    const r = simulate(hole, still({ wet }), [0, 100 + RADIUS + 0.001, 300], {
+      speed: v,
+      launchDeg: -deg,
+      azDeg: 0,
+      spinRpm: spin,
+      axisDeg: 0,
+    });
     return -(r.end[2] - r.events[0]!.at[2]) / YD;
   };
-  it.each<[string, Hole, wet: number, v: number, deg: number, spin: number, yards: number, tolerance: number]>([
+  it.each<
+    [string, Hole, wet: number, v: number, deg: number, spin: number, yards: number, tolerance: number]
+  >([
     ['fairway, driver', turf, 0.4, 28.6, 36, 2250, 27.5, 2],
     ['soaked fairway, driver', turf, 1, 28.6, 36, 2250, 6.6, 1],
     ['dry fairway at 30 degrees', turf, 0, 30.5, 30, 2500, 52, 4],
@@ -173,18 +271,37 @@ describe('bounce and roll (research 5)', () => {
 
   it('rests one radius above the ground, on a slope too steep to hold it rolls down', () => {
     const slope = site(Surface.fairway, (x) => 200 - 0.3 * x);
-    const r = simulate(slope, still(), [0, 0, 0], { speed: 0.1, launchDeg: 0, azDeg: 90, spinRpm: 0, axisDeg: 0 });
+    const r = simulate(slope, still(), [0, 0, 0], {
+      speed: 0.1,
+      launchDeg: 0,
+      azDeg: 90,
+      spinRpm: 0,
+      axisDeg: 0,
+    });
     expect(r.end[0]).toBeGreaterThan(20);
     expect(r.duration).toBeLessThan(60);
     const hold = site(Surface.meadow, (x) => 200 - 0.3 * x);
-    const q = simulate(hold, still(), [0, 0, 0], { speed: 0.5, launchDeg: 0, azDeg: 90, spinRpm: 0, axisDeg: 0 });
+    const q = simulate(hold, still(), [0, 0, 0], {
+      speed: 0.5,
+      launchDeg: 0,
+      azDeg: 90,
+      spinRpm: 0,
+      axisDeg: 0,
+    });
     expect(q.end[0]).toBeLessThan(0.5);
     expect(q.end[1]).toBeCloseTo(hold.ground.height(q.end[0], q.end[2]) + RADIUS, 6);
   });
 });
 
 describe('putting (research 6)', () => {
-  const putt = (hole: Hole, stimp: number, d: number, o: Partial<ShotPlan> = {}, from: V3 = [0, 100, 0], opts = {}) =>
+  const putt = (
+    hole: Hole,
+    stimp: number,
+    d: number,
+    o: Partial<ShotPlan> = {},
+    from: V3 = [0, 100, 0],
+    opts = {},
+  ) =>
     hit(hole, still({ stimp }), plan('pt', { power: 1, puttRange: d, ...o }), from, { putt: true, ...opts });
 
   it.each([8, 10, 12, 13])('rolls the length it was given at stimp %d', (stimp) => {
@@ -198,18 +315,37 @@ describe('putting (research 6)', () => {
 
   it('a stimpmeter reads the stimp', () => {
     // Released rolling at 1.83 m/s.
-    const r = simulate(green, still({ stimp: 10 }), [0, 0, 0], { speed: 1.83, launchDeg: 0, azDeg: 0, spinRpm: (-1.83 / RADIUS) * (30 / Math.PI), axisDeg: 0 });
+    const r = simulate(green, still({ stimp: 10 }), [0, 0, 0], {
+      speed: 1.83,
+      launchDeg: 0,
+      azDeg: 0,
+      spinRpm: (-1.83 / RADIUS) * (30 / Math.PI),
+      axisDeg: 0,
+    });
     expect(r.total / FT).toBeCloseTo(10, 0);
   });
 
   it('breaks as the table says', () => {
-    for (const [stimp, pct, cm] of [[8, 2, 22], [10, 1, 13], [10, 2, 27], [10, 3, 42], [12, 2, 33], [12, 4, 71]] as const) {
+    for (const [stimp, pct, cm] of [
+      [8, 2, 22],
+      [10, 1, 13],
+      [10, 2, 27],
+      [10, 3, 42],
+      [12, 2, 33],
+      [12, 4, 71],
+    ] as const) {
       const hole = site(Surface.green, (x) => 100 + (x * pct) / 100);
       const read = puttLine(hole, still({ stimp }), [0, 100, 3], [0, 100, 0])!;
       const aim = Math.tan((read.aimDeg * Math.PI) / 180) * 300;
       // Aim up the hill, which is to the right.
       expect(Math.abs(aim - cm), `stimp ${stimp}, ${pct}%`).toBeLessThan(0.09 * cm + 1);
-      const r = hit(hole, still({ stimp }), plan('pt', { aimDeg: read.aimDeg, power: read.power, puttRange: read.puttRange }), [0, 100, 3], { putt: true, pin: [0, 100, 0] });
+      const r = hit(
+        hole,
+        still({ stimp }),
+        plan('pt', { aimDeg: read.aimDeg, power: read.power, puttRange: read.puttRange }),
+        [0, 100, 3],
+        { putt: true, pin: [0, 100, 0] },
+      );
       expect(r.holed).toBe(true);
       expect(read.points.length).toBeGreaterThan(10);
       const last = read.points[read.points.length - 1]!;
@@ -226,8 +362,20 @@ describe('putting (research 6)', () => {
 
   it('the hole catches slow balls and centred ones', () => {
     const at = (off: number, v: number, obstacles: Obstacle[] = []) =>
-      simulate(green, still({ obstacles }), [off, 0, 0.0545], { speed: v, launchDeg: 0, azDeg: 0, spinRpm: (-v / RADIUS) * (30 / Math.PI), axisDeg: 0 }, { pin: [0, 100, 0] });
-    for (const [cm, most] of [[0, 1.63], [1, 1.57], [2, 1.41], [3, 1.13], [4, 0.74]] as const) {
+      simulate(
+        green,
+        still({ obstacles }),
+        [off, 0, 0.0545],
+        { speed: v, launchDeg: 0, azDeg: 0, spinRpm: (-v / RADIUS) * (30 / Math.PI), axisDeg: 0 },
+        { pin: [0, 100, 0] },
+      );
+    for (const [cm, most] of [
+      [0, 1.63],
+      [1, 1.57],
+      [2, 1.41],
+      [3, 1.13],
+      [4, 0.74],
+    ] as const) {
       expect(at(cm / 100, most * 0.96).holed, `${cm} cm`).toBe(true);
       const r = at(cm / 100, most * 1.08);
       expect(r.holed, `${cm} cm`).toBe(false);
@@ -246,7 +394,13 @@ describe('putting (research 6)', () => {
 
   it('mercy widens the catch, maxTime stops the clock', () => {
     const roll = (v: number, o: object) =>
-      simulate(green, still(), [0, 0, 0.0545], { speed: v, launchDeg: 0, azDeg: 0, spinRpm: (-v / RADIUS) * (30 / Math.PI), axisDeg: 0 }, { pin: [0, 100, 0], ...o });
+      simulate(
+        green,
+        still(),
+        [0, 0, 0.0545],
+        { speed: v, launchDeg: 0, azDeg: 0, spinRpm: (-v / RADIUS) * (30 / Math.PI), axisDeg: 0 },
+        { pin: [0, 100, 0], ...o },
+      );
     expect(roll(1.75, {}).holed).toBe(false);
     expect(roll(1.75, { mercy: 1.15 }).holed).toBe(true);
     const cut = hit(turf, still(), plan('dr'), [0, 100, 300], { maxTime: 9 });
@@ -255,7 +409,13 @@ describe('putting (research 6)', () => {
   });
 
   it('a wedge that drops from the sky into the hole stays there', () => {
-    const r = simulate(green, still(), [0, 104, 0], { speed: 0.01, launchDeg: 0, azDeg: 0, spinRpm: 0, axisDeg: 0 }, { pin: [0, 100, 0] });
+    const r = simulate(
+      green,
+      still(),
+      [0, 104, 0],
+      { speed: 0.01, launchDeg: 0, azDeg: 0, spinRpm: 0, axisDeg: 0 },
+      { pin: [0, 100, 0] },
+    );
     expect(r.holed).toBe(true);
     expect(r.next).toEqual(r.end);
   });
@@ -264,7 +424,13 @@ describe('putting (research 6)', () => {
 describe('things in the way (research 8.4)', () => {
   const wood = (kind: number, h = 20, r = 2) => site(Surface.forest, () => 100, [{ x: 0, z: 0, h, r, kind }]);
   const past = (hole: Hole, y: number, x: number, seed?: number, v = 40) =>
-    simulate(hole, still(), [x, y, 6], { speed: v, launchDeg: 0, azDeg: 0, spinRpm: 0, axisDeg: 0 }, seed === undefined ? {} : { seed });
+    simulate(
+      hole,
+      still(),
+      [x, y, 6],
+      { speed: v, launchDeg: 0, azDeg: 0, spinRpm: 0, axisDeg: 0 },
+      seed === undefined ? {} : { seed },
+    );
 
   it('a trunk sends the ball back', () => {
     for (let seed = 0; seed < 40; seed++) {
@@ -277,13 +443,18 @@ describe('things in the way (research 8.4)', () => {
     expect(past(wood(0), 102, 0.5, 1).events[0]!.kind).toBe('bounce');
   });
 
-  it.each([[0, 0.12], [1, 0.35], [2, 0.04]])('crowns of kind %d touch about as many balls as they should', (kind, kappa) => {
+  it.each([
+    [0, 0.12],
+    [1, 0.35],
+    [2, 0.04],
+  ])('crowns of kind %d touch about as many balls as they should', (kind, kappa) => {
     // A tall tree with a wide crown, crossed off the trunk near the bottom of the crown.
     const hole = wood(kind, 30, 4);
     const y = 100 + 30 * (kind === 0 ? 0.47 : kind === 1 ? 0.15 : 0.38);
     let touched = 0;
     const n = 600;
-    for (let seed = 0; seed < n; seed++) if (past(hole, y, 1.2, seed, 60).events[0]!.kind === 'canopy') touched++;
+    for (let seed = 0; seed < n; seed++)
+      if (past(hole, y, 1.2, seed, 60).events[0]!.kind === 'canopy') touched++;
     const chord = 7.2;
     const expected = 1 - Math.exp(-kappa * chord);
     expect(Math.abs(touched / n - expected)).toBeLessThan(0.1);
@@ -294,39 +465,71 @@ describe('things in the way (research 8.4)', () => {
     expect(past(wood(1, 25, 4), 106, 1.2).events[0]!.kind).toBe('canopy');
   });
 
-  it.each([false, true])('walls and roofs keep the ball out, whichever way round they are drawn (%s)', (other) => {
-    const poly: [number, number][] = [[-8, -5], [8, -5], [8, 5], [-8, 5], [-8, -5]];
-    if (other) poly.reverse();
-    const house: Obstacle = { id: 'inn', kind: 'building', at: [0, 100, 0], radius: 9.5, height: 6, poly };
-    const env = still({ obstacles: [house] });
-    const within = (p: V3) => Math.abs(p[0]) < 8 && Math.abs(p[2]) < 5;
-    const r = seeded(4);
-    let struck = 0;
-    for (let i = 0; i < 400; i++) {
-      const a = r() * 360;
-      const from: V3 = [-Math.sin((a * Math.PI) / 180) * 30, 100, Math.cos((a * Math.PI) / 180) * 30];
-      const s = simulate(turf, env, from, { speed: 8 + 25 * r(), launchDeg: 70 * r(), azDeg: a + 20 * (r() - 0.5), spinRpm: 3000, axisDeg: 0 }, { seed: i });
-      if (s.events.some((e) => e.kind === 'building')) struck++;
-      expect(within(s.end), `${i} ${s.end}`).toBe(false);
-      for (let o = 0; o < s.track.length; o += 4) {
-        const p: V3 = [s.track[o + 1]!, s.track[o + 2]!, s.track[o + 3]!];
-        if (p[1] < 105.9) expect(within([p[0] * 1.002, 0, p[2] * 1.002]), `${i} at ${p}`).toBe(false);
+  it.each([false, true])(
+    'walls and roofs keep the ball out, whichever way round they are drawn (%s)',
+    (other) => {
+      const poly: [number, number][] = [
+        [-8, -5],
+        [8, -5],
+        [8, 5],
+        [-8, 5],
+        [-8, -5],
+      ];
+      if (other) poly.reverse();
+      const house: Obstacle = { id: 'inn', kind: 'building', at: [0, 100, 0], radius: 9.5, height: 6, poly };
+      const env = still({ obstacles: [house] });
+      const within = (p: V3) => Math.abs(p[0]) < 8 && Math.abs(p[2]) < 5;
+      const r = seeded(4);
+      let struck = 0;
+      for (let i = 0; i < 400; i++) {
+        const a = r() * 360;
+        const from: V3 = [-Math.sin((a * Math.PI) / 180) * 30, 100, Math.cos((a * Math.PI) / 180) * 30];
+        const s = simulate(
+          turf,
+          env,
+          from,
+          {
+            speed: 8 + 25 * r(),
+            launchDeg: 70 * r(),
+            azDeg: a + 20 * (r() - 0.5),
+            spinRpm: 3000,
+            axisDeg: 0,
+          },
+          { seed: i },
+        );
+        if (s.events.some((e) => e.kind === 'building')) struck++;
+        expect(within(s.end), `${i} ${s.end}`).toBe(false);
+        for (let o = 0; o < s.track.length; o += 4) {
+          const p: V3 = [s.track[o + 1]!, s.track[o + 2]!, s.track[o + 3]!];
+          if (p[1] < 105.9) expect(within([p[0] * 1.002, 0, p[2] * 1.002]), `${i} at ${p}`).toBe(false);
+        }
       }
-    }
-    expect(struck).toBeGreaterThan(200);
-  });
+      expect(struck).toBeGreaterThan(200);
+    },
+  );
 
   it('a ball that rolls down against a wall or a trunk leans on it without trembling', () => {
     const slope: Ground = (x) => 200 - 0.2 * x;
-    const poly: [number, number][] = [[10, -20], [20, -20], [20, 20], [10, 20]];
+    const poly: [number, number][] = [
+      [10, -20],
+      [20, -20],
+      [20, 20],
+      [10, 20],
+    ];
     const house: Obstacle = { id: 'inn', kind: 'building', at: [15, 198, 0], radius: 23, height: 8, poly };
     const roll = { speed: 2, launchDeg: 0, azDeg: 90, spinRpm: 0, axisDeg: 0 };
     const walled = simulate(site(Surface.fairway, slope), still({ obstacles: [house] }), [0, 0, 0], roll);
-    const treed = simulate(site(Surface.fairway, slope, [{ x: 10, z: 0, h: 25, r: 2, kind: 0 }]), still(), [0, 0, 0], roll);
+    const treed = simulate(
+      site(Surface.fairway, slope, [{ x: 10, z: 0, h: 25, r: 2, kind: 0 }]),
+      still(),
+      [0, 0, 0],
+      roll,
+    );
     for (const r of [walled, treed]) {
       const t = r.track;
       let turns = 0;
-      for (let o = Math.max(8, t.length - 480); o < t.length; o += 4) if ((t[o + 1]! - t[o - 3]!) * (t[o - 3]! - t[o - 7]!) < 0) turns++;
+      for (let o = Math.max(8, t.length - 480); o < t.length; o += 4)
+        if ((t[o + 1]! - t[o - 3]!) * (t[o - 3]! - t[o - 7]!) < 0) turns++;
       expect(r.end[0]).toBeGreaterThan(9.5);
       expect(r.end[0]).toBeLessThan(10);
       expect(turns).toBeLessThan(4);
@@ -334,7 +537,9 @@ describe('things in the way (research 8.4)', () => {
   });
 
   it('an eruption throws the ball up and aside', () => {
-    const env = still({ obstacles: [{ id: 'beehive', kind: 'geyser', at: [0, 100, 0], radius: 1.5, height: 45 }] });
+    const env = still({
+      obstacles: [{ id: 'beehive', kind: 'geyser', at: [0, 100, 0], radius: 1.5, height: 45 }],
+    });
     const l = { speed: 25, launchDeg: 25, azDeg: 0, spinRpm: 5000, axisDeg: 0 };
     const calm = simulate(turf, still(), [0, 100, 12], l);
     const r = simulate(turf, env, [0, 100, 12], l, { seed: 2 });
@@ -346,18 +551,36 @@ describe('things in the way (research 8.4)', () => {
   it('a ball among bison costs a stroke and is dropped well away; a ball near them is moved free', () => {
     const herd: Obstacle = { id: 'bison-1', kind: 'herd', at: [0, 100, 0], radius: 15, height: 1.8 };
     const env = still({ obstacles: [herd] });
-    const r = simulate(site(Surface.meadow), env, [0, 100, 100], { speed: 41, launchDeg: 45, azDeg: 0, spinRpm: 6000, axisDeg: 0 }, { seed: 1 });
+    const r = simulate(
+      site(Surface.meadow),
+      env,
+      [0, 100, 100],
+      { speed: 41, launchDeg: 45, azDeg: 0, spinRpm: 6000, axisDeg: 0 },
+      { seed: 1 },
+    );
     expect(r.events.some((e) => e.kind === 'herd' && e.ref === 'bison-1')).toBe(true);
     expect(r.penalty).toBe('wildlife');
     expect(Math.hypot(r.next[0], r.next[2])).toBeGreaterThanOrEqual(38);
-    const near = simulate(site(Surface.meadow), env, [0, 100, 48], { speed: 14, launchDeg: 45, azDeg: 0, spinRpm: 6000, axisDeg: 0 }, { seed: 1 });
+    const near = simulate(
+      site(Surface.meadow),
+      env,
+      [0, 100, 48],
+      { speed: 14, launchDeg: 45, azDeg: 0, spinRpm: 6000, axisDeg: 0 },
+      { seed: 1 },
+    );
     expect(Math.hypot(near.end[0], near.end[2])).toBeLessThan(38);
     expect(near.penalty).toBeNull();
     expect(Math.hypot(near.next[0], near.next[2])).toBeGreaterThanOrEqual(38);
     expect(relief(site(Surface.meadow), env, near).free).toBe(true);
     // Bears need 91 metres.
     const bear = still({ obstacles: [{ ...herd, id: 'grizzly-1', radius: 4 }] });
-    const far = simulate(site(Surface.meadow), bear, [0, 100, 100], { speed: 14, launchDeg: 45, azDeg: 0, spinRpm: 6000, axisDeg: 0 }, { seed: 1 });
+    const far = simulate(
+      site(Surface.meadow),
+      bear,
+      [0, 100, 100],
+      { speed: 14, launchDeg: 45, azDeg: 0, spinRpm: 6000, axisDeg: 0 },
+      { seed: 1 },
+    );
     expect(Math.hypot(far.next[0], far.next[2])).toBeGreaterThanOrEqual(95);
   });
 });
@@ -378,7 +601,13 @@ describe('rules (design 3)', () => {
   });
 
   it('hot ground: a stroke, and the nearest safe place no nearer the hole', () => {
-    const basin = site((x, z) => (Math.hypot(x - 5, z - 60) < 25 ? (Math.hypot(x - 5, z - 60) < 8 ? Surface.hotwater : Surface.sinter) : Surface.fairway));
+    const basin = site((x, z) =>
+      Math.hypot(x - 5, z - 60) < 25
+        ? Math.hypot(x - 5, z - 60) < 8
+          ? Surface.hotwater
+          : Surface.sinter
+        : Surface.fairway,
+    );
     const pool = hit(basin, env, plan('sw', { power: 0.86 }), [0, 100, 150]);
     expect(pool.events[pool.events.length - 1]!.kind).toBe('scald');
     const crust = hit(basin, env, plan('sw', { power: 1, type: 'pitch', aimDeg: 3 }), [0, 100, 130]);
@@ -398,7 +627,13 @@ describe('rules (design 3)', () => {
 
   it('boardwalk, road and walls: free relief', () => {
     const walk = site((x) => (Math.abs(x) < 1.5 ? Surface.boardwalk : Surface.meadow));
-    const r = simulate(walk, env, [0, 100, 60], { speed: 0.2, launchDeg: 1, azDeg: 0, spinRpm: 0, axisDeg: 0 });
+    const r = simulate(walk, env, [0, 100, 60], {
+      speed: 0.2,
+      launchDeg: 1,
+      azDeg: 0,
+      spinRpm: 0,
+      axisDeg: 0,
+    });
     expect(r.penalty).toBeNull();
     expect(Math.abs(r.next[0])).toBeGreaterThan(1.5);
     expect(Math.hypot(r.next[0] - r.end[0], r.next[2] - r.end[2])).toBeLessThan(3);
@@ -432,9 +667,14 @@ describe('lies and launch (research 7, 9.4)', () => {
     const cliff = site(Surface.rock, (x) => 500 - 0.6 * x);
     expect(lieAt(cliff, 0, 0, 90, () => 0.5).blocked).toBe(true);
     const tree = site(Surface.forest, () => 100, [{ x: 0, z: -0.4, h: 25, r: 2, kind: 1 }]);
-    expect(lieAt(tree, 0, 0, 0, () => 0.1)).toMatchObject({ blocked: true, label: 'Forest floor, on pine needles, a trunk in the way' });
+    expect(lieAt(tree, 0, 0, 0, () => 0.1)).toMatchObject({
+      blocked: true,
+      label: 'Forest floor, on pine needles, a trunk in the way',
+    });
     expect(lieAt(tree, 0, 0, 180, () => 0.1)).toMatchObject({ blocked: false });
-    const seen = new Set(Array.from({ length: 20 }, (_, i) => lieAt(site(Surface.rough), 0, 0, 0, () => i / 20).quality));
+    const seen = new Set(
+      Array.from({ length: 20 }, (_, i) => lieAt(site(Surface.rough), 0, 0, 0, () => i / 20).quality),
+    );
     expect([...seen].sort()).toEqual(['down', 'flier', 'sitting']);
   });
 
@@ -470,11 +710,14 @@ describe('lies and launch (research 7, 9.4)', () => {
     expect(of('sw', 'chip')).toBeLessThan(20);
     expect(of('7i', 'knockdown')).toBeLessThan(of('7i', 'full'));
     expect(hit(turf, still(), plan('sw', { type: 'flop' })).landDeg).toBeGreaterThan(50);
-    expect(hit(turf, still(), plan('4i', { type: 'stinger' })).apex).toBeLessThan(0.6 * hit(turf, still(), plan('4i')).apex);
+    expect(hit(turf, still(), plan('4i', { type: 'stinger' })).apex).toBeLessThan(
+      0.6 * hit(turf, still(), plan('4i')).apex,
+    );
   });
 
   it('half power carries about half as far', () => {
-    const k = (power: number) => hit(turf, still(), plan('7i', { power })).carry / hit(turf, still(), plan('7i')).carry;
+    const k = (power: number) =>
+      hit(turf, still(), plan('7i', { power })).carry / hit(turf, still(), plan('7i')).carry;
     expect(Math.abs(k(0.5) - 0.55)).toBeLessThan(0.05);
     expect(Math.abs(k(0.7) - 0.76)).toBeLessThan(0.05);
   });
@@ -483,11 +726,23 @@ describe('lies and launch (research 7, 9.4)', () => {
 describe('planning', () => {
   const env = still({ air: airFor(2240, 15), wind: makeWind({ from: 200, speed: 5, gust: 0 }) });
   it('finds club, power and aim that finish at the target', () => {
-    for (const [d, a] of [[6, 10], [20, 80], [45, 130], [80, 200], [110, 300], [150, 0], [190, 60], [230, 250]] as const) {
+    for (const [d, a] of [
+      [6, 10],
+      [20, 80],
+      [45, 130],
+      [80, 200],
+      [110, 300],
+      [150, 0],
+      [190, 60],
+      [230, 250],
+    ] as const) {
       const target: [number, number] = [d * Math.sin(a), -d * Math.cos(a)];
       const p = planTo(turf, env, [0, 100, 0], target, FLAT);
       const r = hit(turf, env, p, [0, 100, 0]);
-      expect(Math.hypot(r.end[0] - target[0], r.end[2] - target[1]), `${d} m with ${p.club} ${p.type}`).toBeLessThan(0.02 * d + 0.5);
+      expect(
+        Math.hypot(r.end[0] - target[0], r.end[2] - target[1]),
+        `${d} m with ${p.club} ${p.type}`,
+      ).toBeLessThan(0.02 * d + 0.5);
       expect(p.club).not.toBe('dr');
     }
     // The player's own club is kept.
@@ -508,12 +763,23 @@ describe('planning', () => {
     expect(up).toBeGreaterThan(160);
     expect(up).toBeLessThan(175);
     expect(playsLike(hill(-1), calm, from(hill(-1)), pin(hill(-1)))).toBeLessThan(140);
-    expect(playsLike(turf, { ...calm, wind: makeWind({ from: 0, speed: 6, gust: 0 }) }, [0, 100, 75], [0, 100, -75])).toBeGreaterThan(155);
+    expect(
+      playsLike(
+        turf,
+        { ...calm, wind: makeWind({ from: 0, speed: 6, gust: 0 }) },
+        [0, 100, 75],
+        [0, 100, -75],
+      ),
+    ).toBeGreaterThan(155);
   });
 
   it('spread widens with difficulty, with a bad lie and with the length of the club', () => {
-    const wide = (['casual', 'standard', 'pro', 'sim'] as const).map((d) => (Math.atan(spread('dr', FLAT, d).across / carryOf('dr', env.air)) * 180) / Math.PI);
-    [1, 1.9, 2.8, 3.5].forEach((deg, i) => expect(Math.abs(wide[i]! / deg - 1), `level ${i}`).toBeLessThan(0.25));
+    const wide = (['casual', 'standard', 'pro', 'sim'] as const).map(
+      (d) => (Math.atan(spread('dr', FLAT, d).across / carryOf('dr', env.air)) * 180) / Math.PI,
+    );
+    [1, 1.9, 2.8, 3.5].forEach((deg, i) =>
+      expect(Math.abs(wide[i]! / deg - 1), `level ${i}`).toBeLessThan(0.25),
+    );
     const seven = spread('7i', FLAT, 'standard');
     expect(seven.across).toBeLessThan(spread('dr', FLAT, 'standard').across);
     expect(spread('7i', { ...FLAT, error: 1.4 }, 'standard').across).toBeGreaterThan(1.3 * seven.across);
@@ -532,57 +798,6 @@ describe('planning', () => {
         last = expectedStrokes(d, s);
       }
     }
-  });
-});
-
-describe('swing (research 9.2, 9.3)', () => {
-  const L = 200;
-  /** Straight pull of `pull` px in 620 ms, then a flick in `down` ms that crosses the line `dx` px to the side. */
-  const pull = (px: number, down = 208, dx = 0, hz = 120): Sample[] => {
-    const pts: Sample[] = [{ x: 100, y: 500, t: 0 }];
-    for (let t = 1000 / hz; t < 624; t += 1000 / hz) pts.push({ x: 100, y: 500 + (px * t) / 624, t });
-    pts.push({ x: 100, y: 500 + px, t: 624 });
-    for (let t = 1000 / hz; t < down * 1.15; t += 1000 / hz) pts.push({ x: 100 + (dx * t) / down, y: 500 + px * (1 - t / down), t: 624 + t });
-    return pts;
-  };
-  it('a clean swing is perfect at every level', () => {
-    for (const d of ['casual', 'standard', 'pro', 'sim'] as const) {
-      const s = evaluateSwing(pull(L), L, d)!;
-      expect(s.power).toBeCloseTo(1, 5);
-      expect(s.strikeQ).toBe(1);
-      expect(s.pathDeg).toBeCloseTo(0, 6);
-      expect(s.faceDeg).toBeCloseTo(0, 6);
-      expect(Math.abs(s.tempo)).toBeLessThan(0.08);
-    }
-  });
-  it('reads power, tempo and direction; frame rate does not matter', () => {
-    expect(evaluateSwing(pull(100), L, 'pro')!.power).toBeCloseTo(0.5, 5);
-    expect(evaluateSwing(pull(102), L, 'standard', 0.5)!.power).toBe(0.5);
-    expect(evaluateSwing(pull(230), L, 'sim')!).toMatchObject({ power: 1.08 });
-    expect(evaluateSwing(pull(230), L, 'sim')!.strikeQ).toBeCloseTo(0.92, 2);
-    const quick = evaluateSwing(pull(L, 110), L, 'sim')!;
-    expect(quick.tempo).toBeLessThan(-0.4);
-    expect(quick.faceDeg).toBeLessThan(0);
-    expect(evaluateSwing(pull(L, 110), L, 'sim', 1, false)!.faceDeg).toBeGreaterThan(0);
-    expect(quick.strikeQ).toBeLessThan(0.95);
-    const a = evaluateSwing(pull(L, 208, 14, 120), L, 'sim')!;
-    const b = evaluateSwing(pull(L, 208, 14, 60), L, 'sim')!;
-    expect(a.faceDeg).toBeGreaterThan(2);
-    expect(Math.abs(a.faceDeg - b.faceDeg)).toBeLessThan(0.3);
-    expect(evaluateSwing(pull(15), L, 'sim')).toBeNull();
-    expect(evaluateSwing(pull(L).slice(0, 70), L, 'sim')).toBeNull();
-  });
-  it('putts, meter and one tap', () => {
-    const p = evaluatePutt(pull(120, 300, 6), L, 'sim')!;
-    expect(p.power).toBeCloseTo(0.6, 5);
-    expect(p.faceDeg).toBeCloseTo(1.35, 1);
-    expect(p.strikeQ).toBe(1);
-    expect(evaluateMeter(0.98, 20, 'standard')).toMatchObject({ power: 1, faceDeg: 0, strikeQ: 1 });
-    expect(evaluateMeter(0.8, 120, 'sim', 0.8).faceDeg).toBeGreaterThan(4);
-    expect(evaluateMeter(0.8, -120, 'sim', 0.8).faceDeg).toBeLessThan(-4);
-    const s = oneTap(0.7, seeded(1));
-    expect(s.power).toBeCloseTo(0.7, 1);
-    expect(s.strikeQ).toBeGreaterThan(0.9);
   });
 });
 

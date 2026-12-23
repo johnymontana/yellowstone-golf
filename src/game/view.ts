@@ -29,7 +29,11 @@ export interface HudState {
   rise: string;
   lie: string;
   blocked: boolean;
-  wind: Quantity & { /** Where it blows to, degrees clockwise from the line of play. */ turn: number; words: string; calm: boolean };
+  wind: Quantity & {
+    /** Where it blows to, degrees clockwise from the line of play. */ turn: number;
+    words: string;
+    calm: boolean;
+  };
   club: { id: ClubId; name: string; short: string; reach: string };
   type: { id: ShotType; label: string };
   types: { id: ShotType; label: string }[];

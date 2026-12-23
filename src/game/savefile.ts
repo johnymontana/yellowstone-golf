@@ -25,7 +25,8 @@ export async function makeCopy(graph: GraphApi): Promise<string> {
   return json ? JSON.stringify({ ...(JSON.parse(json) as object), records: packRecords() }) : '';
 }
 
-const plain = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const plain = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** What each record holds. The game reads them without asking again. */
 function sound(records: unknown): records is Record<string, string> {

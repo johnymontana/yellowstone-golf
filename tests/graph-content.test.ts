@@ -8,13 +8,16 @@ import { askEngine, check } from '../tools/graph/check.ts';
 
 vi.setConfig({ testTimeout: 120_000 });
 const wasm = readFileSync(new URL('../node_modules/@relate/relate-wasm/relate_bg.wasm', import.meta.url));
-const content = JSON.parse(readFileSync(new URL('../public/graph/content.json', import.meta.url), 'utf8')) as Content;
+const content = JSON.parse(
+  readFileSync(new URL('../public/graph/content.json', import.meta.url), 'utf8'),
+) as Content;
 
 describe('the content', () => {
   it('has no problems in the file', () => expect(check(content)).toEqual([]));
   it('has no problems in the engine', async () => expect(await askEngine(content, wasm)).toEqual([]));
 
-  it('stays small enough to load beside a hole', () => expect(JSON.stringify(content).length).toBeLessThan(600_000));
+  it('stays small enough to load beside a hole', () =>
+    expect(JSON.stringify(content).length).toBeLessThan(600_000));
 
   it('would be refused with a mistake in it', () => {
     const broken = (f: (c: Content) => void) => {
@@ -23,11 +26,16 @@ describe('the content', () => {
       return check(c).join('\n');
     };
     expect(broken((c) => delete c.links.find((l) => l.source !== 'game')!.url)).toMatch(/needs a source/);
-    expect(broken((c) => (c.features[0]!.source[1] = 'https://example.com/facts'))).toMatch(/no source, or one we do not accept/);
-    expect(broken((c) => (c.features[0]!.source[1] = 'https://nps.gov.example.com/'))).toMatch(/no source, or one we do not accept/);
+    expect(broken((c) => (c.features[0]!.source[1] = 'https://example.com/facts'))).toMatch(
+      /no source, or one we do not accept/,
+    );
+    expect(broken((c) => (c.features[0]!.source[1] = 'https://nps.gov.example.com/'))).toMatch(
+      /no source, or one we do not accept/,
+    );
     expect(broken((c) => (c.links = c.links.slice(0, 5)))).toMatch(/no clue leads to it/);
     expect(broken((c) => c.features.push(c.features[0]!))).toMatch(/appears twice/);
     expect(broken((c) => Object.assign(c.herds[0]!, { leader: 'b7' }))).toMatch(/unexpected property leader/);
+    expect(broken((c) => Object.assign(c.herds[0]!, { species: 'wolf' }))).toMatch(/at least 91 metres/);
     expect(broken((c) => (c.roads = c.roads.slice(0, 2)))).toMatch(/no road to/);
     expect(
       broken((c) => {
@@ -43,7 +51,11 @@ describe('places', () => {
   const atlas = new Atlas(content);
   it('every zone holds its own middle', () => {
     for (const [hole, zones] of atlas.zones)
-      for (const z of zones) if (z.kind !== 'cup') expect(Math.hypot(atlas.zoneAt(hole, z.x, z.z)!.x - z.x, atlas.zoneAt(hole, z.x, z.z)!.z - z.z)).toBeLessThan(6);
+      for (const z of zones)
+        if (z.kind !== 'cup')
+          expect(
+            Math.hypot(atlas.zoneAt(hole, z.x, z.z)!.x - z.x, atlas.zoneAt(hole, z.x, z.z)!.z - z.z),
+          ).toBeLessThan(6);
   });
   it('gives a zone anywhere on the hole, and none on a hole that does not exist', () => {
     expect(atlas.zoneAt(content.holes[0]!.id, 900, -900)).toBeTruthy();
@@ -62,7 +74,11 @@ describe('numbers', () => {
     expect(fallGain(-20, 40)).toBeLessThan(0);
   });
   it('a driver is for tees', () => {
-    expect([Surface.tee, Surface.fairway, Surface.forest].map((s) => canHit('dr', s))).toEqual([true, false, false]);
+    expect([Surface.tee, Surface.fairway, Surface.forest].map((s) => canHit('dr', s))).toEqual([
+      true,
+      false,
+      false,
+    ]);
     expect(canHit('5w', Surface.sage)).toBe(false);
   });
   it('speaks yards, or metres when asked', () => {
@@ -72,11 +88,30 @@ describe('numbers', () => {
     speak('yards');
   });
   it('counts strokes the way people do, and puts animals on, in or at a place', () => {
-    expect([0.42, 0.97, 1.04, 1.26].map(strokeWords)).toEqual(['0.4 of a stroke', 'one stroke', 'one stroke', '1.3 strokes']);
-    expect(['the left side of the fairway', 'the middle of the fairway', 'the meadow on the right', 'the sagebrush east of the green'].map(standing)).toEqual(['on the left side of the fairway', 'in the middle of the fairway', 'in the meadow on the right', 'in the sagebrush east of the green']);
+    expect([0.42, 0.97, 1.04, 1.26].map(strokeWords)).toEqual([
+      '0.4 of a stroke',
+      'one stroke',
+      'one stroke',
+      '1.3 strokes',
+    ]);
+    expect(
+      [
+        'the left side of the fairway',
+        'the middle of the fairway',
+        'the meadow on the right',
+        'the sagebrush east of the green',
+      ].map(standing),
+    ).toEqual([
+      'on the left side of the fairway',
+      'in the middle of the fairway',
+      'in the meadow on the right',
+      'in the sagebrush east of the green',
+    ]);
   });
   it('says where a stroke goes, also when the place has no name of its own', () => {
-    expect(['the left side of the fairway', 'a fairway bunker', 'well short of the green'].map(goal)).toEqual(['the left side of the fairway', 'a fairway bunker', 'a spot well short of the green']);
+    expect(['the left side of the fairway', 'a fairway bunker', 'well short of the green'].map(goal)).toEqual(
+      ['the left side of the fairway', 'a fairway bunker', 'a spot well short of the green'],
+    );
   });
   it('names days the way people do', () => {
     const now = new Date(2026, 5, 10, 9);

@@ -78,7 +78,14 @@ export class TerrainLayer {
             if (h > hi) hi = h;
           }
         }
-        this.chunks.push({ x, z, box: new THREE.Box3(new THREE.Vector3(x, lo - 1, z), new THREE.Vector3(x + o.chunk, hi + 1, z + o.chunk)) });
+        this.chunks.push({
+          x,
+          z,
+          box: new THREE.Box3(
+            new THREE.Vector3(x, lo - 1, z),
+            new THREE.Vector3(x + o.chunk, hi + 1, z + o.chunk),
+          ),
+        });
       }
     }
     for (const l of o.lods) {
@@ -122,7 +129,13 @@ export class TerrainLayer {
 }
 
 export function heightTexture(f: Heightfield): THREE.DataTexture {
-  const t = new THREE.DataTexture(f.data as Float32Array<ArrayBuffer>, f.n, f.n, THREE.RedFormat, THREE.FloatType);
+  const t = new THREE.DataTexture(
+    f.data as Float32Array<ArrayBuffer>,
+    f.n,
+    f.n,
+    THREE.RedFormat,
+    THREE.FloatType,
+  );
   t.needsUpdate = true;
   return t;
 }
@@ -175,13 +188,13 @@ export interface GroundTextures {
 
 /** Linear albedo of each cut, for turf at 2,000 m in September: olive, not emerald. Grass blades take the same tones. */
 export const TURF = {
-  green: [0.102, 0.140, 0.056],
-  fairway: [0.088, 0.120, 0.048],
+  green: [0.102, 0.14, 0.056],
+  fairway: [0.088, 0.12, 0.048],
   /** What fairway and tee turn to where they are thirsty. */
   fairwayDry: [0.128, 0.124, 0.067],
   firstCut: [0.072, 0.092, 0.041],
   rough: [0.068, 0.083, 0.037],
-  roughDry: [0.108, 0.100, 0.054],
+  roughDry: [0.108, 0.1, 0.054],
 } as const;
 /** What the day of the year ("07-20") does to the turf: in early summer it is greener and less thirsty than the tones above. */
 export function season(date: string): { tint: [number, number, number]; thirst: number } {
@@ -579,7 +592,9 @@ const SLICES = { low: [2, 1.2], medium: [3, 1.12], high: [5, 1.02] } as const;
 function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean, distant: boolean, tier: Tier) {
   return (s: THREE.WebGLProgramParametersWithUniforms) => {
     Object.assign(s.uniforms, uniforms);
-    const def = hole ? `#define HOLE\n#define SLICES ${SLICES[tier][0]}\n#define SLICE_GAIN ${SLICES[tier][1].toFixed(3)}\n` : '';
+    const def = hole
+      ? `#define HOLE\n#define SLICES ${SLICES[tier][0]}\n#define SLICE_GAIN ${SLICES[tier][1].toFixed(3)}\n`
+      : '';
     s.vertexShader = s.vertexShader
       .replace('#include <common>', VERTEX_HEAD)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
@@ -612,18 +627,18 @@ function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean, d
         .replace(
           '#include <normal_fragment_maps>',
           `${
-             hole
-               ? `vec2 dn = (na.rg * 2.0 - 1.0) * near * mix(1.0, 0.35, max(green, teeM)) * (1.0 - waterM);
+            hole
+              ? `vec2 dn = (na.rg * 2.0 - 1.0) * near * mix(1.0, 0.35, max(green, teeM)) * (1.0 - waterM);
                   // Raked sand.
                   dn += rake * 0.24 * cos(ruts) * vec2(0.84, 0.54);
                   vec3 wnrm = normalize(groundN + vec3(dn.x, 0.0, dn.y) + cliffN * near * 1.2 + cragN);
                   wnrm = normalize(mix(wnrm, vec3(inward.x, 0.45, inward.y), lip * sandM * 0.8));
                   float thermalNear = thermal;`
-               : `// The photo is sharper than the 10 m survey: read small relief from its brightness.
+              : `// The photo is sharper than the 10 m survey: read small relief from its brightness.
                   float lum = dot(photo, vec3(0.333));
                   vec2 rel = vec2(dFdx(lum), dFdy(lum));
                   vec3 wnrm = normalize(groundN + vec3(grain - 0.5, 0.0, fbm(vXZ / (uField.y / 700.0) + 9.0) - 0.5) * 0.35);`
-           }
+          }
            normal = normalize((viewMatrix * vec4(wnrm, 0.0)).xyz);`,
         )
         .replace('#include <opaque_fragment>', `${WATER_OUT}\n#include <opaque_fragment>`);
@@ -693,7 +708,13 @@ export class Terrain {
     const pins = hole.json.pins[0]!;
     const tee = Object.values(hole.json.tees)[0]!;
     const play = ((heading(tee.at, [pins[0], pins[1]]) + 0) * Math.PI) / 180;
-    const make = (field: Heightfield, photo: THREE.Texture, skirt: number, extra: Record<string, THREE.IUniform>, kind: 'hole' | 'ring' | 'far') =>
+    const make = (
+      field: Heightfield,
+      photo: THREE.Texture,
+      skirt: number,
+      extra: Record<string, THREE.IUniform>,
+      kind: 'hole' | 'ring' | 'far',
+    ) =>
       attach(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), {
         key: `${kind}:${q.tier}`,
         patch: patchTerrain(
@@ -711,7 +732,12 @@ export class Terrain {
         ),
       });
     const cover = keep(planesTexture(hole.cover, n));
-    const masks = keep(planesTexture(['fairway', 'green', 'sand', 'tee'].map((k) => hole.masks[k as 'fairway']), n));
+    const masks = keep(
+      planesTexture(
+        ['fairway', 'green', 'sand', 'tee'].map((k) => hole.masks[k as 'fairway']),
+        n,
+      ),
+    );
     masks.anisotropy = q.anisotropy;
     const ringLight = keep(planesTexture(a.ringLight, Math.sqrt(a.ringLight[0]!.length)));
     const ringWater = keep(planesTexture(a.ringWater, Math.sqrt(a.ringWater[0]!.length)));
@@ -719,7 +745,11 @@ export class Terrain {
     const grade = { value: new THREE.Vector4(0.92, 1.18, 1.12, 1) };
     // Satellite pixels are darker and flatter than the aerial photo: lift them to match.
     const space = { value: new THREE.Vector4(1.0, 1.12, 1.0, 1) };
-    const which = (x: number, y: number, z: number) => ({ uRingLight: { value: ringLight }, uRingWater: { value: ringWater }, uRing: { value: new THREE.Vector3(x, y, z) } });
+    const which = (x: number, y: number, z: number) => ({
+      uRingLight: { value: ringLight },
+      uRingWater: { value: ringWater },
+      uRing: { value: new THREE.Vector3(x, y, z) },
+    });
     this.layers = [
       new TerrainLayer({
         field: hole.ground,
@@ -732,17 +762,23 @@ export class Terrain {
           { cells: 32, reach: 260 },
           { cells: 16, reach: 9e9 },
         ],
-        material: make(hole.ground, a.photo, 6, {
-          uGrade: grade,
-          uMasks: { value: masks },
-          uCover: { value: cover },
-          uDetail: { value: a.detail.color },
-          uDetailN: { value: a.detail.normal },
-          uMow: { value: new THREE.Vector3(Math.sin(play), -Math.cos(play), 5.5) },
-          uTurfTone: { value: new THREE.Vector3(...now.tint) },
-          uThirst: { value: now.thirst },
-          uSand: { value: new THREE.Color(...SAND[hole.json.sand ?? 'pale']) },
-        }, 'hole'),
+        material: make(
+          hole.ground,
+          a.photo,
+          6,
+          {
+            uGrade: grade,
+            uMasks: { value: masks },
+            uCover: { value: cover },
+            uDetail: { value: a.detail.color },
+            uDetailN: { value: a.detail.normal },
+            uMow: { value: new THREE.Vector3(Math.sin(play), -Math.cos(play), 5.5) },
+            uTurfTone: { value: new THREE.Vector3(...now.tint) },
+            uThirst: { value: now.thirst },
+            uSand: { value: new THREE.Color(...SAND[hole.json.sand ?? 'pale']) },
+          },
+          'hole',
+        ),
       }),
       new TerrainLayer({
         field: a.ring4.field,
@@ -793,7 +829,9 @@ export class Terrain {
   }
 
   update(cam: THREE.PerspectiveCamera, q: Quality): void {
-    this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    this.frustum.setFromProjectionMatrix(
+      this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
+    );
     for (const l of this.layers) l.update(cam, this.frustum, q.terrainDetail);
   }
 

@@ -452,7 +452,9 @@ class Park implements ParkMap {
   private clear(cam: Camera, stops: readonly Pt[] = []): Camera {
     if (!this.sheet) return cam;
     const rest = this.holes.map((m) => m.at).filter((p) => !stops.includes(p));
-    return clearView(this.view, cam, stops, rest, this.markR() + 4, this.furniture(), (c) => this.view.clampTo(c));
+    return clearView(this.view, cam, stops, rest, this.markR() + 4, this.furniture(), (c) =>
+      this.view.clampTo(c),
+    );
   }
 
   /** What lies fixed over the map: the buttons, the switch, the scale bar with its arrow. */
@@ -528,7 +530,9 @@ class Park implements ParkMap {
     }
     const key = `${from}>${to}`;
     if (this.route?.key !== key) {
-      const stops = [from, ...(typeof to === 'string' ? [to] : to)].map((id) => this.holes.find((m) => m.hole!.id === id)?.at).filter((p) => p !== undefined);
+      const stops = [from, ...(typeof to === 'string' ? [to] : to)]
+        .map((id) => this.holes.find((m) => m.hole!.id === id)?.at)
+        .filter((p) => p !== undefined);
       if (stops.length < 2) return;
       this.route = { key, pts: stops.slice(1).flatMap((b, i) => this.byRoad(stops[i]!, b)), progress };
       const [t, r, d, l] = this.pad();

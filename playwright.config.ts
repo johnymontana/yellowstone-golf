@@ -11,7 +11,12 @@ export default defineConfig({
   reporter: 'list',
   outputDir: 'node_modules/.cache/e2e',
   use: { baseURL: `http://localhost:${PORT}/`, trace: 'retain-on-failure' },
-  webServer: { command: `npx vite build --logLevel error && npx vite preview --port ${PORT} --strictPort`, url: `http://localhost:${PORT}/`, reuseExistingServer: true, timeout: 180_000 },
+  webServer: {
+    command: `npx vite build --logLevel error && npx vite preview --port ${PORT} --strictPort`,
+    url: `http://localhost:${PORT}/`,
+    reuseExistingServer: true,
+    timeout: 180_000,
+  },
   projects: [
     { name: 'phone', use: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } },
     { name: 'desktop', use: { viewport: { width: 1280, height: 800 } } },

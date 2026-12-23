@@ -8,9 +8,28 @@ export type ZoneKind = 'tee' | 'fairway' | 'rough' | 'trees' | 'sand' | 'fringe'
 export const ZONE_KINDS: ZoneKind[] = ['tee', 'fairway', 'rough', 'trees', 'sand', 'fringe', 'green', 'cup'];
 
 /** [id without the hole, kind, surface, x, z, elevation, radius, expected strokes x100, metres to the pin, name] */
-export type ZoneRow = [id: string, kind: number, surface: number, x: number, z: number, y: number, r: number, j100: number, pin: number, name: string];
+export type ZoneRow = [
+  id: string,
+  kind: number,
+  surface: number,
+  x: number,
+  z: number,
+  y: number,
+  r: number,
+  j100: number,
+  pin: number,
+  name: string,
+];
 /** [from, to, club, carry m, cost x1000, chance of trouble x1000, closers as bits] */
-export type PlayRow = [from: number, to: number, club: number, carry: number, w1000: number, risk1000: number, by: number];
+export type PlayRow = [
+  from: number,
+  to: number,
+  club: number,
+  carry: number,
+  w1000: number,
+  risk1000: number,
+  by: number,
+];
 
 export interface HoleContent {
   id: string;
@@ -42,7 +61,16 @@ export interface HoleContent {
    * [id without the hole, x, z, radius, name, what grows there, 1 if a herd there closes a line shown from the usual
    * tee, metres from these lines]
    */
-  grounds: [id: string, x: number, z: number, radius: number, name: string, land: Land, shuts: 0 | 1, off: number][];
+  grounds: [
+    id: string,
+    x: number,
+    z: number,
+    radius: number,
+    name: string,
+    land: Land,
+    shuts: 0 | 1,
+    off: number,
+  ][];
 }
 export type Land = 'grass' | 'sage' | 'warm' | 'trees';
 
@@ -189,7 +217,19 @@ export class Atlas {
     this.content = content;
     for (const h of content.holes) {
       this.holes.set(h.id, h);
-      const zs = h.zones.map(([id, k, s, x, z, y, r, j, pin, name]): Zone => ({ id: `${h.id}/${id}`, hole: h.id, kind: ZONE_KINDS[k]!, surface: s as SurfaceId, x, z, y, r, j: j / 100, pin, name }));
+      const zs = h.zones.map(([id, k, s, x, z, y, r, j, pin, name]): Zone => ({
+        id: `${h.id}/${id}`,
+        hole: h.id,
+        kind: ZONE_KINDS[k]!,
+        surface: s as SurfaceId,
+        x,
+        z,
+        y,
+        r,
+        j: j / 100,
+        pin,
+        name,
+      }));
       this.zones.set(h.id, zs);
       for (const z of zs) this.byId.set(z.id, z);
     }
@@ -225,7 +265,9 @@ export class Atlas {
     return best;
   }
 
-  ground(id: string): { id: string; hole: string; x: number; z: number; radius: number; name: string; land: Land } | null {
+  ground(
+    id: string,
+  ): { id: string; hole: string; x: number; z: number; radius: number; name: string; land: Land } | null {
     const [hole, g] = id.split('/');
     const r = this.holes.get(hole!)?.grounds.find((q) => q[0] === g);
     return r ? { id, hole: hole!, x: r[1], z: r[2], radius: r[3], name: r[4], land: r[5] } : null;
@@ -235,15 +277,25 @@ export class Atlas {
    * What a player who has been at these spots comes across next: things standing close by, the ground underfoot,
    * and then, with `lead`, what a clue has taught them to look for.
    */
-  notice(hole: string, spots: { x: number; z: number; surface: SurfaceId }[], known: ReadonlySet<string>, most: number, lead: boolean): { id: string; how: How }[] {
+  notice(
+    hole: string,
+    spots: { x: number; z: number; surface: SurfaceId }[],
+    known: ReadonlySet<string>,
+    most: number,
+    lead: boolean,
+  ): { id: string; how: How }[] {
     const out: { id: string; how: How; rank: number }[] = [];
     for (const f of this.features.values()) {
       const here = f.seen.find((s) => s.hole === hole);
       if (!here || known.has(f.id)) continue;
-      const near = here.at ? Math.min(...spots.map((s) => Math.hypot(here.at![0] - s.x, here.at![1] - s.z))) / (here.r ?? 60) : Infinity;
+      const near = here.at
+        ? Math.min(...spots.map((s) => Math.hypot(here.at![0] - s.x, here.at![1] - s.z))) / (here.r ?? 60)
+        : Infinity;
       if (near <= 1) out.push({ id: f.id, how: 'near', rank: (f.starter ? 0 : 1) + near });
-      else if (f.on && spots.some((s) => f.on!.includes(s.surface))) out.push({ id: f.id, how: 'ball', rank: 3 });
-      else if (lead && this.links.get(f.id)!.some((l) => known.has(l.from === f.id ? l.to : l.from))) out.push({ id: f.id, how: 'looked', rank: 4 });
+      else if (f.on && spots.some((s) => f.on!.includes(s.surface)))
+        out.push({ id: f.id, how: 'ball', rank: 3 });
+      else if (lead && this.links.get(f.id)!.some((l) => known.has(l.from === f.id ? l.to : l.from)))
+        out.push({ id: f.id, how: 'looked', rank: 4 });
     }
     out.sort((a, b) => a.rank - b.rank);
     const looked = out.findIndex((o) => o.how === 'looked');

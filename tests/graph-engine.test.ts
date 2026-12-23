@@ -13,17 +13,38 @@ import { record } from '../tools/graph/golfer.ts';
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
 const wasm = readFileSync(new URL('../node_modules/@relate/relate-wasm/relate_bg.wasm', import.meta.url));
-const content = JSON.parse(readFileSync(new URL('../public/graph/content.json', import.meta.url), 'utf8')) as Content;
+const content = JSON.parse(
+  readFileSync(new URL('../public/graph/content.json', import.meta.url), 'utf8'),
+) as Content;
 const atlas = new Atlas(content);
 const hole = content.holes[0]!.id;
 const pin = content.holes[0]!.pins[0]!;
 const tee = atlas.zones.get(hole)![0]!;
 const setup: RoundSetup = { mode: 'hole', holes: [hole], tee: 'white', difficulty: 'standard', seed: 5 };
-const swing = (park: Park, stroke: number) => park.shot(record({ hole, stroke, club: '7i', from: [tee.x, tee.z], to: [tee.x + stroke, tee.z + 40], surface: Surface.tee, endSurface: Surface.rough, pin }));
+const swing = (park: Park, stroke: number) =>
+  park.shot(
+    record({
+      hole,
+      stroke,
+      club: '7i',
+      from: [tee.x, tee.z],
+      to: [tee.x + stroke, tee.z + 40],
+      surface: Surface.tee,
+      endSurface: Surface.rough,
+      pin,
+    }),
+  );
 const shots = async (park: Park) => (await park.cypher('MATCH (s:Shot) RETURN count(s) AS n')).rows[0]?.['n'];
 
 /** The device the workers below run on: its disk outlives them. */
-const device = { disk: null as Engine | null, room: true, refuses: false, starts: true, workers: 0, alive: 0 };
+const device = {
+  disk: null as Engine | null,
+  room: true,
+  refuses: false,
+  starts: true,
+  workers: 0,
+  alive: 0,
+};
 const REFUSAL = 'storage error: uncertain WAL outcome after safe LSN 23 / timestamp 24; close and reopen';
 
 /** worker.ts on the same engine, with a disk that can run full and a script that can fail to load. */
@@ -67,7 +88,8 @@ class Bench {
     }
     if (m.op === 'close' || m.op === 'mem') return 0;
     const onDisk = this.engine === device.disk;
-    if (onDisk && !device.room && (m.op === 'tx' || /CREATE|SET|MERGE|DELETE|checkpoint/.test(m.step.cypher))) device.refuses = true;
+    if (onDisk && !device.room && (m.op === 'tx' || /CREATE|SET|MERGE|DELETE|checkpoint/.test(m.step.cypher)))
+      device.refuses = true;
     if (onDisk && device.refuses) {
       if (m.op === 'tx') throw new Error(REFUSAL);
       return { json: JSON.stringify({ columns: [], rows: [], stats: {}, error: REFUSAL }), ms: 0 };
@@ -78,9 +100,15 @@ class Bench {
 
 function browserPark(o: Partial<ParkOptions> = {}): Park {
   vi.stubGlobal('Worker', Bench);
-  return new Park({ connect: (h) => new Client({ name: 'test', statementTimeoutMs: 2500, hangMs: 12_000, ...h }), content: async () => content, store: memoryStore(), ...o });
+  return new Park({
+    connect: (h) => new Client({ name: 'test', statementTimeoutMs: 2500, hangMs: 12_000, ...h }),
+    content: async () => content,
+    store: memoryStore(),
+    ...o,
+  });
 }
-const fresh = () => Object.assign(device, { disk: null, room: true, refuses: false, starts: true, workers: 0, alive: 0 });
+const fresh = () =>
+  Object.assign(device, { disk: null, room: true, refuses: false, starts: true, workers: 0, alive: 0 });
 afterEach(() => vi.unstubAllGlobals());
 
 describe('a full device', () => {
@@ -181,8 +209,20 @@ describe('an engine that does not start', () => {
   it('starts where the browser throws at the very names of its storage', async () => {
     fresh();
     const real = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
-    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, get: () => { throw new Error('denied'); } });
-    vi.stubGlobal('BroadcastChannel', class { constructor() { throw new Error('denied'); } });
+    Object.defineProperty(globalThis, 'indexedDB', {
+      configurable: true,
+      get: () => {
+        throw new Error('denied');
+      },
+    });
+    vi.stubGlobal(
+      'BroadcastChannel',
+      class {
+        constructor() {
+          throw new Error('denied');
+        }
+      },
+    );
     try {
       const park = browserPark({ store: browserStore });
       expect(await browserStore.read()).toBeNull();

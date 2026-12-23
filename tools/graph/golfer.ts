@@ -13,11 +13,27 @@ import { memoryStore } from '../../src/graph/store.ts';
 import type { ShotRecord } from '../../src/graph/types.ts';
 import type { ClubId, Lie, Penalty, ShotResult, V3 } from '../../src/physics/types.ts';
 
-export const lie = (surface: SurfaceId): Lie => ({ surface, quality: 'clean', up: 0, side: 0, speed: 1, launch: 0, spin: 1, error: 1, blocked: false, label: '' });
+export const lie = (surface: SurfaceId): Lie => ({
+  surface,
+  quality: 'clean',
+  up: 0,
+  side: 0,
+  speed: 1,
+  launch: 0,
+  spin: 1,
+  error: 1,
+  blocked: false,
+  label: '',
+});
 
 /** The whole game side of the graph on the engine in this process. */
 export function parkOf(content: Content, wasm: InitInput, o: Partial<ParkOptions> = {}): Park {
-  return new Park({ connect: (h) => new Local(wasm, h), content: async () => content, store: memoryStore(), ...o });
+  return new Park({
+    connect: (h) => new Local(wasm, h),
+    content: async () => content,
+    store: memoryStore(),
+    ...o,
+  });
 }
 
 export interface Stroke {
@@ -47,17 +63,45 @@ export function record(s: Stroke): ShotRecord {
   const at = (p: XZ): V3 => [p[0], 0, p[1]];
   const putt = s.club === 'pt';
   const result: ShotResult = {
-    track: new Float32Array([0, ...at(s.from), 1, ...at(s.to)]), duration: 1, events: [], start: at(s.from), end: at(s.to), endSurface: s.endSurface,
-    carry: putt ? NaN : (s.carry ?? total * 0.94), total, side: ((s.to[1] - s.from[1]) * ax - (s.to[0] - s.from[0]) * az) / a, apex: 20, landDeg: 45, holed: s.holed ?? false, penalty: s.penalty ?? null, next: at(s.next ?? s.to),
+    track: new Float32Array([0, ...at(s.from), 1, ...at(s.to)]),
+    duration: 1,
+    events: [],
+    start: at(s.from),
+    end: at(s.to),
+    endSurface: s.endSurface,
+    carry: putt ? NaN : (s.carry ?? total * 0.94),
+    total,
+    side: ((s.to[1] - s.from[1]) * ax - (s.to[0] - s.from[0]) * az) / a,
+    apex: 20,
+    landDeg: 45,
+    holed: s.holed ?? false,
+    penalty: s.penalty ?? null,
+    next: at(s.next ?? s.to),
   };
   return {
-    hole: s.hole, stroke: s.stroke, club: s.club, type: putt ? 'putt' : 'full', lie: lie(s.surface), from: at(s.from), target, toPin: Math.hypot(s.pin[0] - s.from[0], s.pin[1] - s.from[1]),
-    swing: { power: s.power ?? 1, pathDeg: 0, faceDeg: 0, strikeQ: 1, tempo: 0 }, wind: { speed: 2, from: 240 }, result, clock: s.clock ?? s.stroke * 60,
+    hole: s.hole,
+    stroke: s.stroke,
+    club: s.club,
+    type: putt ? 'putt' : 'full',
+    lie: lie(s.surface),
+    from: at(s.from),
+    target,
+    toPin: Math.hypot(s.pin[0] - s.from[0], s.pin[1] - s.from[1]),
+    swing: { power: s.power ?? 1, pathDeg: 0, faceDeg: 0, strikeQ: 1, tempo: 0 },
+    wind: { speed: 2, from: 240 },
+    result,
+    clock: s.clock ?? s.stroke * 60,
   };
 }
 
 /** Plays a hole to the end; `each` sees every stroke before it is sent. Returns strokes and putts. */
-export async function play(park: Park, atlas: Atlas, hole: string, seed: number, each: (s: Stroke) => void | Promise<void> = () => {}): Promise<{ strokes: number; putts: number; shots: Awaited<ReturnType<Park['shot']>>[] }> {
+export async function play(
+  park: Park,
+  atlas: Atlas,
+  hole: string,
+  seed: number,
+  each: (s: Stroke) => void | Promise<void> = () => {},
+): Promise<{ strokes: number; putts: number; shots: Awaited<ReturnType<Park['shot']>>[] }> {
   const h = atlas.holes.get(hole)!;
   const zones = atlas.zones.get(hole)!;
   const r = rng(seed);
@@ -79,15 +123,38 @@ export async function play(park: Park, atlas: Atlas, hole: string, seed: number,
     if (here.kind === 'green' || here.kind === 'cup' || left < 5) {
       const holed = out.putts >= 2 || r() < Math.min(0.97, 1.4 / Math.max(1, left - 0.5));
       const short = r() * 0.24 - 0.08;
-      s = { hole, stroke: out.strokes, club: 'pt', from: at, to: holed ? pin : [pin[0] + (at[0] - pin[0]) * short, pin[1] + (at[1] - pin[1]) * short], surface: Surface.green, endSurface: Surface.green, pin, target: pin, holed };
+      s = {
+        hole,
+        stroke: out.strokes,
+        club: 'pt',
+        from: at,
+        to: holed ? pin : [pin[0] + (at[0] - pin[0]) * short, pin[1] + (at[1] - pin[1]) * short],
+        surface: Surface.green,
+        endSurface: Surface.green,
+        pin,
+        target: pin,
+        holed,
+      };
       out.putts++;
     } else {
-      const way = ways.get(zones.indexOf(here))!.sort((a, b) => a.w - b.w)[Math.floor(r() * r() * 3)] ?? ways.get(zones.indexOf(here))![0]!;
+      const way =
+        ways.get(zones.indexOf(here))!.sort((a, b) => a.w - b.w)[Math.floor(r() * r() * 3)] ??
+        ways.get(zones.indexOf(here))![0]!;
       const goal = zones[way.to]!;
       const spread = Math.hypot(goal.x - at[0], goal.z - at[1]) * 0.05;
       const to: XZ = [goal.x + (r() + r() - 1) * spread, goal.z + (r() + r() - 1) * spread];
       const end = atlas.zoneAt(hole, to[0], to[1])!;
-      s = { hole, stroke: out.strokes, club: atlas.content.clubs[way.club]!.id as ClubId, from: at, to, surface, endSurface: end.surface, pin, target: goal.kind === 'cup' ? pin : [goal.x, goal.z] };
+      s = {
+        hole,
+        stroke: out.strokes,
+        club: atlas.content.clubs[way.club]!.id as ClubId,
+        from: at,
+        to,
+        surface,
+        endSurface: end.surface,
+        pin,
+        target: goal.kind === 'cup' ? pin : [goal.x, goal.z],
+      };
     }
     await each(s);
     out.shots.push(await park.shot(record(s)));

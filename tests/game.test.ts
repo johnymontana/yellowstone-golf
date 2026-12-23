@@ -9,11 +9,30 @@ import { kept, keys, read, restore, write } from '../src/game/store.ts';
 import { comingUp, plain } from '../src/ui/recap.ts';
 import { diskFetcher } from './helpers.ts';
 
-const setup = { mode: 'loop' as const, holes: ['a', 'b', 'c'], tee: 'blue' as const, difficulty: 'standard' as const, seed: 7 };
+const setup = {
+  mode: 'loop' as const,
+  holes: ['a', 'b', 'c'],
+  tee: 'blue' as const,
+  difficulty: 'standard' as const,
+  seed: 7,
+};
 const fresh = () => S.startRound(setup, { a: 4, b: 3, c: 5 });
-const rest = (surface: number, o: Partial<S.Outcome> = {}): S.Outcome => ({ holed: false, end: [1, 2, 3], endSurface: surface as S.Outcome['endSurface'], ruling: null, ...o });
+const rest = (surface: number, o: Partial<S.Outcome> = {}): S.Outcome => ({
+  holed: false,
+  end: [1, 2, 3],
+  endSurface: surface as S.Outcome['endSurface'],
+  ruling: null,
+  ...o,
+});
 const play = (r: S.Round, putt: boolean, o: S.Outcome) => S.settle(S.strike(r, putt), o);
-const penalty = (drop: V3 = [0, 0, 0]) => ({ kind: 'water' as const, strokes: 1 as const, title: '', text: '', drop, surface: Surface.meadow });
+const penalty = (drop: V3 = [0, 0, 0]) => ({
+  kind: 'water' as const,
+  strokes: 1 as const,
+  title: '',
+  text: '',
+  drop,
+  surface: Surface.meadow,
+});
 
 describe('stroke play', () => {
   it('scores a par with fairway, green in regulation and two putts', () => {
@@ -26,7 +45,14 @@ describe('stroke play', () => {
     r = play(r, true, rest(Surface.green));
     r = play(r, true, rest(Surface.green, { holed: true }));
     expect(r.phase).toBe('holed');
-    expect(r.scores[0]).toMatchObject({ strokes: 4, putts: 2, penalties: 0, fairway: true, green: true, done: true });
+    expect(r.scores[0]).toMatchObject({
+      strokes: 4,
+      putts: 2,
+      penalties: 0,
+      fairway: true,
+      green: true,
+      done: true,
+    });
     expect(S.scoreName(r.scores[0]!)).toBe('Par');
   });
 
@@ -84,7 +110,16 @@ describe('stroke play', () => {
 
   it('names scores', () => {
     const n = (strokes: number, par: number) => S.scoreName({ strokes, par, pickedUp: false });
-    expect([n(1, 3), n(2, 5), n(3, 5), n(3, 4), n(5, 4), n(6, 4), n(7, 4), n(8, 4)]).toEqual(['Hole in one', 'Albatross', 'Eagle', 'Birdie', 'Bogey', 'Double bogey', 'Triple bogey', '4 over par']);
+    expect([n(1, 3), n(2, 5), n(3, 5), n(3, 4), n(5, 4), n(6, 4), n(7, 4), n(8, 4)]).toEqual([
+      'Hole in one',
+      'Albatross',
+      'Eagle',
+      'Birdie',
+      'Bogey',
+      'Double bogey',
+      'Triple bogey',
+      '4 over par',
+    ]);
     expect([S.toParText(0), S.toParText(3), S.toParText(-2)]).toEqual(['E', '+3', '\u22122']);
   });
 });
@@ -136,8 +171,11 @@ describe('the store', () => {
   const device = () => {
     const kept = new Map<string, string>();
     return {
-      kept, full: false,
-      get length() { return kept.size; },
+      kept,
+      full: false,
+      get length() {
+        return kept.size;
+      },
       key: (i: number) => [...kept.keys()][i] ?? null,
       getItem: (k: string) => kept.get(k) ?? null,
       setItem(k: string, v: string) {
@@ -183,12 +221,25 @@ describe('the store', () => {
 });
 
 describe('the recap without the graph', () => {
-  const scores = (...list: [strokes: number, pickedUp?: boolean][]): S.HoleScore[] => list.map(([strokes, pickedUp = false], i) => ({ ...S.startRound(setup, {}).scores[0]!, hole: 'abc'[i]!, par: 4, strokes, putts: 2, done: true, pickedUp }));
+  const scores = (...list: [strokes: number, pickedUp?: boolean][]): S.HoleScore[] =>
+    list.map(([strokes, pickedUp = false], i) => ({
+      ...S.startRound(setup, {}).scores[0]!,
+      hole: 'abc'[i]!,
+      par: 4,
+      strokes,
+      putts: 2,
+      done: true,
+      pickedUp,
+    }));
   const name = (id: string) => id.toUpperCase();
   it('does not praise a hole that was not finished', () => {
     expect(plain(scores([9, true]), name)).toEqual(['You picked up at A.']);
     expect(plain(scores([9, true], [9, true]), name)).toEqual(['You picked up on every hole.']);
-    expect(plain(scores([9, true], [4]), name)).toEqual(['Par at B was the best of it.', 'A took the most: you picked up.', '4 putts in 2 holes.']);
+    expect(plain(scores([9, true], [4]), name)).toEqual([
+      'Par at B was the best of it.',
+      'A took the most: you picked up.',
+      '4 putts in 2 holes.',
+    ]);
     expect(plain(scores([5]), name)).toEqual(['Bogey at A.']);
     expect(plain([], name)).toEqual([]);
   });
@@ -196,7 +247,9 @@ describe('the recap without the graph', () => {
     const cards = await loadCards(diskFetcher);
     const now = new Date(2026, 8, 30, 23, 30);
     const next = S.expedition('2026-10-01', cards);
-    expect(comingUp('2026-09-30', cards, now)).toBe(`Tomorrow: ${next.condition.name.toLowerCase()}, starting at ${cards.find((c) => c.id === next.holes[0])!.name}.`);
+    expect(comingUp('2026-09-30', cards, now)).toBe(
+      `Tomorrow: ${next.condition.name.toLowerCase()}, starting at ${cards.find((c) => c.id === next.holes[0])!.name}.`,
+    );
     expect(comingUp('2026-09-29', cards, now)).toMatch(/^Today's Expedition: /);
   });
 });
@@ -221,7 +274,10 @@ describe('expedition', () => {
     let old: string[] = [];
     for (let d = 0; d < 800; d++) {
       const e = S.expedition(new Date(Date.UTC(2025, 6, 1 + d)).toISOString().slice(0, 10), holes);
-      expect(e.holes.filter((h) => old.includes(h)), e.day).toEqual([]);
+      expect(
+        e.holes.filter((h) => old.includes(h)),
+        e.day,
+      ).toEqual([]);
       old = e.holes;
       starts.add(e.holes[0]!);
     }
@@ -240,10 +296,27 @@ describe('expedition', () => {
 });
 
 describe('rulings', () => {
-  const herd = (id: string, x: number): HerdState => ({ id, species: 'bison', name: 'The Hayden herd', count: 12, hole: 'a', at: [x, 100], radius: 15, keep: 23, moved: null });
+  const herd = (id: string, x: number): HerdState => ({
+    id,
+    species: 'bison',
+    name: 'The Hayden herd',
+    count: 12,
+    hole: 'a',
+    at: [x, 100],
+    radius: 15,
+    keep: 23,
+    moved: null,
+  });
   const herds = [herd('far', 400), herd('near', 100)];
-  const found = (o: Partial<Found>): Found => ({ penalty: null, strokes: 0, free: false, next: [50, 100, 60], ...o });
-  const on = (o: Partial<Found>, end: V3 = [130, 100, 100], surface: number = Surface.meadow) => rule(found(o), end, surface as typeof Surface.meadow, herds, () => Surface.meadow);
+  const found = (o: Partial<Found>): Found => ({
+    penalty: null,
+    strokes: 0,
+    free: false,
+    next: [50, 100, 60],
+    ...o,
+  });
+  const on = (o: Partial<Found>, end: V3 = [130, 100, 100], surface: number = Surface.meadow) =>
+    rule(found(o), end, surface as typeof Surface.meadow, herds, () => Surface.meadow);
 
   it('a ball over the edge is not fetched', () => {
     const r = on({ penalty: 'unplayable', strokes: 1, edge: true })!;
@@ -251,7 +324,6 @@ describe('rulings', () => {
     expect(r.title).toBe('Over the edge');
     expect(r.strokes).toBe(1);
   });
-
 
   it('leaves a clean lie alone', () => expect(on({})).toBeNull());
   it('charges for water, thermal ground and landing among animals, and drops where the simulation says', () => {

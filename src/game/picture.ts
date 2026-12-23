@@ -13,7 +13,12 @@ export interface PictureLost {
   reload(): void;
 }
 
-export function watchPicture(canvas: EventTarget, page: EventTarget & { readonly hidden: boolean }, on: PictureLost, patience = PATIENCE): void {
+export function watchPicture(
+  canvas: EventTarget,
+  page: EventTarget & { readonly hidden: boolean },
+  on: PictureLost,
+  patience = PATIENCE,
+): void {
   let state: 'fine' | 'lost' | 'back' = 'fine';
   let ask = false;
   let timer: ReturnType<typeof setTimeout> | undefined;

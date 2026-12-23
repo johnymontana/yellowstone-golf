@@ -65,7 +65,13 @@ class Line {
     g.setAttribute('aAt', this.at);
     g.setIndex(idx);
     const m = new THREE.ShaderMaterial({
-      uniforms: { ...shared, ...own, uLine: { value: new THREE.Vector4(o.width, o.dash, o.fill, o.alpha) }, uShow: { value: 0 }, uEdge: { value: o.edge } },
+      uniforms: {
+        ...shared,
+        ...own,
+        uLine: { value: new THREE.Vector4(o.width, o.dash, o.fill, o.alpha) },
+        uShow: { value: 0 },
+        uEdge: { value: o.edge },
+      },
       vertexShader: /* glsl */ `
         attribute vec3 aDir; attribute vec3 aAt;
         uniform vec4 uLine;
@@ -313,8 +319,21 @@ class Mark {
   private pin = false;
 
   constructor() {
-    const material = (uniforms: Record<string, THREE.IUniform>, frag: string, vert: string, depthTest = true) =>
-      new THREE.ShaderMaterial({ uniforms: { ...shared, ...own, uShow: { value: 0 }, ...uniforms }, vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, depthTest, side: THREE.DoubleSide });
+    const material = (
+      uniforms: Record<string, THREE.IUniform>,
+      frag: string,
+      vert: string,
+      depthTest = true,
+    ) =>
+      new THREE.ShaderMaterial({
+        uniforms: { ...shared, ...own, uShow: { value: 0 }, ...uniforms },
+        vertexShader: vert,
+        fragmentShader: frag,
+        transparent: true,
+        depthWrite: false,
+        depthTest,
+        side: THREE.DoubleSide,
+      });
     const lying = (shape: string) =>
       new THREE.Mesh(
         new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
@@ -410,7 +429,9 @@ class Mark {
     this.pin = !this.putt && Math.hypot(at[0] - cup.at.x, at[1] - cup.at.z) < AT_PIN;
     if (!from) return;
     this.dir.set(at[0] - from[0], 0, at[1] - from[2]);
-    this.flat.quaternion.copy(this.ground.quaternion).multiply(this.turn.setFromAxisAngle(this.up, Math.atan2(-this.dir.x, -this.dir.z)));
+    this.flat.quaternion
+      .copy(this.ground.quaternion)
+      .multiply(this.turn.setFromAxisAngle(this.up, Math.atan2(-this.dir.x, -this.dir.z)));
     this.dir.addScaledVector(this.n, -this.dir.dot(this.n)).normalize();
   }
 
@@ -425,7 +446,11 @@ class Mark {
     if (this.putt) {
       const wide = Math.max(0.05, 9 * px);
       // From the player's height a thing lying at that distance is a line, so it is drawn longer. Its far tip is as far as the hole.
-      const low = Math.max(((eye.x - at.x) * this.n.x + (eye.y - at.y) * this.n.y + (eye.z - at.z) * this.n.z) / Math.max(dist, 0.1), 0.04);
+      const low = Math.max(
+        ((eye.x - at.x) * this.n.x + (eye.y - at.y) * this.n.y + (eye.z - at.z) * this.n.z) /
+          Math.max(dist, 0.1),
+        0.04,
+      );
       const deep = Math.max(0.09, (4.4 * px) / low);
       this.flat.scale.set(wide, 1, deep);
       this.flat.position.copy(this.dir).multiplyScalar(-deep * 0.7);
@@ -527,8 +552,14 @@ class Grid {
     // x, z, age, life of each bead; their places go to the GPU as they roll.
     this.bead = new Float32Array(beads * 4);
     const b = new THREE.BufferGeometry();
-    b.setAttribute('position', new THREE.BufferAttribute(new Float32Array(beads * 3), 3).setUsage(THREE.DynamicDrawUsage));
-    b.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(beads), 1).setUsage(THREE.DynamicDrawUsage));
+    b.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array(beads * 3), 3).setUsage(THREE.DynamicDrawUsage),
+    );
+    b.setAttribute(
+      'aGlow',
+      new THREE.BufferAttribute(new Float32Array(beads), 1).setUsage(THREE.DynamicDrawUsage),
+    );
     this.dots = new THREE.Points(
       b,
       new THREE.ShaderMaterial({
@@ -695,11 +726,18 @@ export async function create(w: World): Promise<GuidesActor> {
   const slope: Fade = { k: 0, want: 0 };
   const lines: Fade = { k: 0, want: 0 };
   const goal: Fade = { k: 0, want: 0 };
-  const ease = (f: Fade, dt: number): number => (f.k += Math.min(Math.max(f.want - f.k, -dt / 0.16), dt / 0.28));
+  const ease = (f: Fade, dt: number): number =>
+    (f.k += Math.min(Math.max(f.want - f.k, -dt / 0.16), dt / 0.28));
   let gridKey = '';
 
   /** Chalk a path on the ground at even steps, whatever the spacing of the points given. */
-  const drape = (l: Line, n: number, at: (i: number) => readonly [number, number], fade: (s: number, total: number) => number, steps: number) => {
+  const drape = (
+    l: Line,
+    n: number,
+    at: (i: number) => readonly [number, number],
+    fade: (s: number, total: number) => number,
+    steps: number,
+  ) => {
     let total = 0;
     for (let i = 1; i < n; i++) total += Math.hypot(at(i)[0] - at(i - 1)[0], at(i)[1] - at(i - 1)[1]);
     if (total < 0.05) return;
@@ -764,7 +802,13 @@ export async function create(w: World): Promise<GuidesActor> {
         240,
       );
       aim.end();
-      land.lay(hole, p.land, Math.max(p.spreadAlong * RING, 0.3), Math.max(p.spreadAcross * RING, 0.3), p.aimDeg);
+      land.lay(
+        hole,
+        p.land,
+        Math.max(p.spreadAlong * RING, 0.3),
+        Math.max(p.spreadAcross * RING, 0.3),
+        p.aimDeg,
+      );
     },
     grid(p) {
       slope.want = p ? 1 : 0;
@@ -783,7 +827,9 @@ export async function create(w: World): Promise<GuidesActor> {
           q.length,
           (i) => [q[i]![0], q[i]![2]],
           // The path of a putt ends at the hole, a mere direction fades out on the way.
-          (s, total) => Math.min(Math.max((s - 0.06) / 0.2, 0), 1) * Math.min(Math.max((total - s) / (p.open ? total * 0.6 : 0.05), 0), 1),
+          (s, total) =>
+            Math.min(Math.max((s - 0.06) / 0.2, 0), 1) *
+            Math.min(Math.max((total - s) / (p.open ? total * 0.6 : 0.05), 0), 1),
           180,
         );
         read.end();
@@ -804,7 +850,11 @@ export async function create(w: World): Promise<GuidesActor> {
       if (g > 0.01) grid.step(Math.min(dt, 0.1));
       read.show = ease(lines, dt);
       const d = world.camera.position.distanceTo(mark.object.position);
-      mark.view(ease(goal, dt), world.camera.position, (2 * d * Math.tan((world.camera.fov * Math.PI) / 360)) / css);
+      mark.view(
+        ease(goal, dt),
+        world.camera.position,
+        (2 * d * Math.tan((world.camera.fov * Math.PI) / 360)) / css,
+      );
     },
     dispose() {
       for (const o of [aim, arc, read, land, mark, grid]) o.dispose();

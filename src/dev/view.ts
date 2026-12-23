@@ -1,5 +1,5 @@
 /**
- * Development viewer: view.html?hole=<id>&tier=high&cam=x,z,up&look=x,z,up[&fov=46]
+ * Development viewer: /src/dev/view.html?hole=<id>&tier=high&cam=x,z,up&look=x,z,up[&fov=46]
  *   &with=forest,golfer  actors to load     &steps=120  world steps before drawing
  * `up` is metres above the ground at that point. window.view renders on demand for screenshots.
  */
@@ -36,4 +36,12 @@ const nums = (k: string, d: number[]) => p.get(k)?.split(',').map(Number) ?? d;
 const tee = Object.values(hole.json.tees)[0]!;
 const pin = hole.json.pins[0]!;
 shot(nums('cam', [...tee.at, 2.2]), nums('look', [pin[0], pin[1], 1]), Number(p.get('fov') ?? 46));
-Object.assign(window, { view: { w, hole, shot, actors, info: () => ({ exposure: w.post.exposure, ...w.renderer.info.render, ...w.renderer.info.memory }) } });
+Object.assign(window, {
+  view: {
+    w,
+    hole,
+    shot,
+    actors,
+    info: () => ({ exposure: w.post.exposure, ...w.renderer.info.render, ...w.renderer.info.memory }),
+  },
+});

@@ -75,7 +75,9 @@ function field(dx: number, dz: number, speed: number, noise: Float32Array | null
     return out;
   }) as { -readonly [K in keyof Wind]: Wind[K] } & WindField;
 
-  Object.defineProperty(f, 'steady', { get: () => (noise ? (steady ??= field(dx, dz, speed, null, hole)) : f) });
+  Object.defineProperty(f, 'steady', {
+    get: () => (noise ? (steady ??= field(dx, dz, speed, null, hole)) : f),
+  });
   f.over = (h) => {
     if (h === hole) return f;
     if (!here || where !== h) here = field(dx, dz, speed, noise, (where = h));
@@ -130,7 +132,8 @@ function shelter(hole: Hole, dx: number, dz: number): (x: number, z: number, up:
     const a = u - i;
     const b = v - j;
     const o = j * n + i;
-    const h = (cut[o]! * (1 - a) + cut[o + 1]! * a) * (1 - b) + (cut[o + n]! * (1 - a) + cut[o + n + 1]! * a) * b;
+    const h =
+      (cut[o]! * (1 - a) + cut[o + 1]! * a) * (1 - b) + (cut[o + n]! * (1 - a) + cut[o + n + 1]! * a) * b;
     if (h < 1.5 || up >= 1.5 * h) return 1;
     const lee = 1 - (1 - LEE) * Math.min(1, h / 6);
     const s = up <= h ? 0 : (up - h) / (0.5 * h);

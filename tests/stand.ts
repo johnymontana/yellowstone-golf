@@ -22,14 +22,20 @@ export interface Inside {
   wind: { from: number; speed: number; gust: number };
 }
 
-const quiet = <T extends object>(has: T): T => new Proxy(has, { get: (t, k) => (k in t ? Reflect.get(t, k) : k === 'then' ? undefined : () => undefined) });
+const quiet = <T extends object>(has: T): T =>
+  new Proxy(has, {
+    get: (t, k) => (k in t ? Reflect.get(t, k) : k === 'then' ? undefined : () => undefined),
+  });
 const holes = new Map<string, Promise<Hole>>();
 const cards = loadCards(diskFetcher);
 export const PERFECT: Swing = { power: 1, pathDeg: 0, faceDeg: 0, strikeQ: 1, tempo: 0 };
 
 export async function newPark(): Promise<GraphApi> {
   const file = (p: string) => readFileSync(new URL(p, import.meta.url));
-  const park = parkOf(JSON.parse(file('../public/graph/content.json').toString()) as Content, file('../node_modules/@relate/relate-wasm/relate_bg.wasm'));
+  const park = parkOf(
+    JSON.parse(file('../public/graph/content.json').toString()) as Content,
+    file('../node_modules/@relate/relate-wasm/relate_bg.wasm'),
+  );
   if (!(await park.boot())) throw new Error('The graph did not start');
   return park;
 }
@@ -42,23 +48,37 @@ export class Stand {
 
   constructor(graph: GraphApi | null = null) {
     const g = this.game;
-    const counted = (f: (...a: unknown[]) => unknown) => (...a: unknown[]) => {
-      const x = f(...a);
-      if (x instanceof Promise) {
-        this.open++;
-        void x.catch(() => {}).then(() => this.open--);
-      }
-      return x;
+    const counted =
+      (f: (...a: unknown[]) => unknown) =>
+      (...a: unknown[]) => {
+        const x = f(...a);
+        if (x instanceof Promise) {
+          this.open++;
+          void x.catch(() => {}).then(() => this.open--);
+        }
+        return x;
+      };
+    const asked =
+      graph &&
+      new Proxy(graph, {
+        get: (t, k) => {
+          const v = Reflect.get(t, k) as unknown;
+          return typeof v === 'function' ? counted((v as (...a: unknown[]) => unknown).bind(t)) : v;
+        },
+      });
+    const world = {
+      camera: new PerspectiveCamera(),
+      post: { fade: 1 },
+      focus: new Vector3(),
+      time: 0,
+      quality: { tier: 'low' },
     };
-    const asked = graph && new Proxy(graph, {
-      get: (t, k) => {
-        const v = Reflect.get(t, k) as unknown;
-        return typeof v === 'function' ? counted((v as (...a: unknown[]) => unknown).bind(t)) : v;
-      },
-    });
-    const world = { camera: new PerspectiveCamera(), post: { fade: 1 }, focus: new Vector3(), time: 0, quality: { tier: 'low' } };
     Object.assign(g, {
-      world: quiet(world), rig: quiet({ still: true, progress: 0, lean: 0 }), cast: quiet({ parts: {} }), ears: quiet({}), ...(asked ? { graph: asked } : {}),
+      world: quiet(world),
+      rig: quiet({ still: true, progress: 0, lean: 0 }),
+      cast: quiet({ parts: {} }),
+      ears: quiet({}),
+      ...(asked ? { graph: asked } : {}),
       think: counted((Reflect.get(Game.prototype, 'think') as (...a: unknown[]) => unknown).bind(g)),
       loadHole: async (id: string) => {
         if (!holes.has(id)) holes.set(id, Hole.load(id, diskFetcher));
@@ -82,7 +102,10 @@ export class Stand {
   }
 
   /** On the tee, with everything the graph has to say already said. */
-  async tee(hole: string, o: { tee?: TeeId; seed?: number; difficulty?: Difficulty; condition?: ConditionId | null } = {}): Promise<void> {
+  async tee(
+    hole: string,
+    o: { tee?: TeeId; seed?: number; difficulty?: Difficulty; condition?: ConditionId | null } = {},
+  ): Promise<void> {
     const g = this.game;
     g.cards = await cards;
     g.cardMap = new Map(g.cards.map((c) => [c.id, c]));
@@ -90,7 +113,18 @@ export class Stand {
     // As from the title: nothing is being played while the hole is laid out.
     g.stage = 'loading';
     let there = false;
-    void g.begin({ mode: 'hole', holes: [hole], tee: o.tee ?? 'white', difficulty: g.settings.difficulty, seed: o.seed ?? 1 }, o.condition ?? null).then(() => (there = true));
+    void g
+      .begin(
+        {
+          mode: 'hole',
+          holes: [hole],
+          tee: o.tee ?? 'white',
+          difficulty: g.settings.difficulty,
+          seed: o.seed ?? 1,
+        },
+        o.condition ?? null,
+      )
+      .then(() => (there = true));
     await this.until(() => there);
     await this.settled();
     g.skip();
@@ -102,7 +136,12 @@ export class Stand {
   async at(p: XZ): Promise<void> {
     const g = this.game;
     const hole = g.hole!;
-    g.round = { ...g.round!, ball: [p[0], hole.ground.height(p[0], p[1]) + 0.02135, p[1]], surface: hole.surfaceAt(p[0], p[1]), putting: false };
+    g.round = {
+      ...g.round!,
+      ball: [p[0], hole.ground.height(p[0], p[1]) + 0.02135, p[1]],
+      surface: hole.surfaceAt(p[0], p[1]),
+      putting: false,
+    };
     (g as unknown as { toBall(): void }).toBall();
     await this.settled();
   }

@@ -14,8 +14,14 @@ test('plays a hole from the title to the recap', async ({ page }, info) => {
     w.shown = { arc: null, grid: null };
     if (!g) return;
     const { preview, grid } = g;
-    g.preview = (p) => { w.shown.arc = p; preview.call(g, p); };
-    g.grid = (p) => { w.shown.grid = p; grid.call(g, p); };
+    g.preview = (p) => {
+      w.shown.arc = p;
+      preview.call(g, p);
+    };
+    g.grid = (p) => {
+      w.shown.grid = p;
+      grid.call(g, p);
+    };
   });
 
   // The first shot by hand.
@@ -25,10 +31,13 @@ test('plays a hole from the title to the recap', async ({ page }, info) => {
   expect(['aim', 'holed']).toContain(await settle(page));
   expect(await page.evaluate(() => window.__game.game.hud.stroke)).toBeGreaterThan(1);
   if ((await stage(page)) === 'aim') {
-    expect(await page.evaluate(() => {
-      const w = window as unknown as { shown: { arc: unknown; grid: unknown } };
-      return !window.__game.actors.guides || !!(w.shown.arc || w.shown.grid);
-    }), 'the second shot has its guides').toBe(true);
+    expect(
+      await page.evaluate(() => {
+        const w = window as unknown as { shown: { arc: unknown; grid: unknown } };
+        return !window.__game.actors.guides || !!(w.shown.arc || w.shown.grid);
+      }),
+      'the second shot has its guides',
+    ).toBe(true);
   }
 
   // The rest through the hooks. Nobody needs more than par and five.
@@ -56,7 +65,15 @@ test('opens every screen', async ({ page }) => {
     await page.locator(close).click();
     await expect(sheet).toHaveCount(0);
   };
-  for (const [button, title] of [['Grand Loop', 'Grand Loop'], ['One hole', 'One hole'], ['Expedition', 'Expedition'], ['Park map', 'Park map'], ['Field journal', 'Field journal'], ['Settings', 'Settings'], ['Credits', 'Credits']] as const) {
+  for (const [button, title] of [
+    ['Grand Loop', 'Grand Loop'],
+    ['One hole', 'One hole'],
+    ['Expedition', 'Expedition'],
+    ['Park map', 'Park map'],
+    ['Field journal', 'Field journal'],
+    ['Settings', 'Settings'],
+    ['Credits', 'Credits'],
+  ] as const) {
     await page.getByRole('button', { name: new RegExp(`^${button}`) }).click();
     await seen(title);
   }
@@ -87,7 +104,13 @@ test('remembers shots and answers questions about them', async ({ page }) => {
   await page.waitForTimeout(500);
   await page.evaluate(() => window.__game.swing());
   await settle(page);
-  await expect.poll(() => page.evaluate(async () => (await window.__game.game.graph.cypher('MATCH (s:Shot) RETURN count(*) AS n')).rows[0]?.n)).toBe(1);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        async () => (await window.__game.game.graph.cypher('MATCH (s:Shot) RETURN count(*) AS n')).rows[0]?.n,
+      ),
+    )
+    .toBe(1);
   await page.keyboard.press('`');
   await page.getByRole('button', { name: 'My longest shots' }).click();
   await expect(page.locator('.rows td').first()).toBeVisible();
@@ -104,10 +127,16 @@ test('controls are large enough and nothing runs off a narrow screen', async ({ 
       for (const e of document.querySelectorAll<HTMLElement>('#ui button, #ui label')) {
         const r = e.getBoundingClientRect();
         if (!r.width || e.closest('[inert]') || getComputedStyle(e).visibility === 'hidden') continue;
-        if (r.height < 43.5 || r.width < 43.5 || r.left < -1 || r.right > innerWidth + 1) out.push(`${e.textContent || e.getAttribute('aria-label')}: ${Math.round(r.left)} ${Math.round(r.width)}x${Math.round(r.height)}`);
+        if (r.height < 43.5 || r.width < 43.5 || r.left < -1 || r.right > innerWidth + 1)
+          out.push(
+            `${e.textContent || e.getAttribute('aria-label')}: ${Math.round(r.left)} ${Math.round(r.width)}x${Math.round(r.height)}`,
+          );
       }
-      for (const e of document.querySelectorAll<HTMLElement>('#ui p, #ui span, #ui strong, #ui button, #ui h2')) {
-        if (e.offsetParent && e.textContent && parseFloat(getComputedStyle(e).fontSize) < 12) out.push(`small type: ${e.textContent}`);
+      for (const e of document.querySelectorAll<HTMLElement>(
+        '#ui p, #ui span, #ui strong, #ui button, #ui h2',
+      )) {
+        if (e.offsetParent && e.textContent && parseFloat(getComputedStyle(e).fontSize) < 12)
+          out.push(`small type: ${e.textContent}`);
       }
       if (document.documentElement.scrollWidth > innerWidth) out.push('page scrolls sideways');
       return out;
@@ -125,7 +154,17 @@ test('controls are large enough and nothing runs off a narrow screen', async ({ 
 });
 
 test('tees and difficulty are in view when a hole is chosen', async ({ page }, info) => {
-  const sizes = info.project.name === 'phone' ? [[390, 844], [360, 640]] : [[1280, 720], [1366, 768], [1024, 768]];
+  const sizes =
+    info.project.name === 'phone'
+      ? [
+          [390, 844],
+          [360, 640],
+        ]
+      : [
+          [1280, 720],
+          [1366, 768],
+          [1024, 768],
+        ];
   await page.setViewportSize({ width: sizes[0]![0]!, height: sizes[0]![1]! });
   await open(page);
   for (const [width, height] of sizes as [number, number][]) {
@@ -143,8 +182,11 @@ test('tees and difficulty are in view when a hole is chosen', async ({ page }, i
 test('a line on the hole map takes the club it names', async ({ page }) => {
   await open(page);
   await page.waitForFunction(() => window.__game.game.graph.ready, null, { timeout: 60_000 });
-  await teeOff(page);
-  await expect.poll(() => page.evaluate(() => window.__game.game.lines.length)).toBeGreaterThan(1);
+  // Not the first hole: in most winds its driver does not get to the green, and one line is all there is.
+  await teeOff(page, 'Prismatic');
+  await expect
+    .poll(() => page.evaluate(() => window.__game.game.lines.filter((l) => l.open && l.points.length).length))
+    .toBeGreaterThan(1);
   await page.getByRole('button', { name: 'Hole map' }).click();
   const rows = page.locator('.line-list button[aria-pressed]:enabled');
   for (let i = 0; i < (await rows.count()); i++) {
@@ -164,7 +206,12 @@ test('a line on the hole map takes the club it names', async ({ page }) => {
 test('runs without storage', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone');
   await page.addInitScript(() => {
-    for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { get: () => { throw new DOMException('denied', 'SecurityError'); } });
+    for (const k of ['localStorage', 'sessionStorage'])
+      Object.defineProperty(window, k, {
+        get: () => {
+          throw new DOMException('denied', 'SecurityError');
+        },
+      });
   });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));

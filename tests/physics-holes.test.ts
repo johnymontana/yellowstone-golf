@@ -3,7 +3,21 @@ import { describe, expect, it } from 'vitest';
 import { Hole } from '../src/course/hole.ts';
 import { isThermal, isWater, Surface, surfaceName } from '../src/course/surfaces.ts';
 import {
-  airFor, CLUBS, fixtures, launchFor, lieAt, makeWind, MARGIN, perfect, planTo, playable, playsLike, puttLine, RADIUS, seeded, simulate,
+  airFor,
+  CLUBS,
+  fixtures,
+  launchFor,
+  lieAt,
+  makeWind,
+  MARGIN,
+  perfect,
+  planTo,
+  playable,
+  playsLike,
+  puttLine,
+  RADIUS,
+  seeded,
+  simulate,
 } from '../src/physics/index.ts';
 import type { Env, Obstacle, ShotPlan, ShotResult, V3 } from '../src/physics/types.ts';
 import { inside } from '../src/physics/sim.ts';
@@ -25,7 +39,8 @@ function check(hole: Hole, r: ShotResult, tag: string): void {
   let jump = 0;
   for (let o = 0; o < t.length; o += 4) {
     low = Math.min(low, t[o + 2]! - RADIUS - hole.ground.height(t[o + 1]!, t[o + 3]!));
-    if (o) jump = Math.max(jump, Math.hypot(t[o + 1]! - t[o - 3]!, t[o + 2]! - t[o - 2]!, t[o + 3]! - t[o - 1]!));
+    if (o)
+      jump = Math.max(jump, Math.hypot(t[o + 1]! - t[o - 3]!, t[o + 2]! - t[o - 2]!, t[o + 3]! - t[o - 1]!));
   }
   if (!r.holed) expect(low, `${tag} goes underground`).toBeGreaterThan(-0.02);
   expect(jump, `${tag} jumps`).toBeLessThan(0.9);
@@ -42,7 +57,9 @@ function check(hole: Hole, r: ShotResult, tag: string): void {
   // Not inside a tree.
   const w = woodsOf(hole);
   hole.trees.near(x, z, 1, (i) => {
-    expect(Math.hypot(hole.trees.x[i]! - x, hole.trees.z[i]! - z), `${tag} rests in a trunk`).toBeGreaterThan(w.trunk[i]! + RADIUS - 1e-3);
+    expect(Math.hypot(hole.trees.x[i]! - x, hole.trees.z[i]! - z), `${tag} rests in a trunk`).toBeGreaterThan(
+      w.trunk[i]! + RADIUS - 1e-3,
+    );
   });
   // No trembling at the end: in the last second the ball turns back once or twice at most.
   let turns = 0;
@@ -58,8 +75,20 @@ describe.each(await holeIds())('hole %s', async (id) => {
   const hole = await Hole.load(id, diskFetcher);
   const p = hole.json.pins[0]!;
   const pin: V3 = [p[0], p[2], p[1]];
-  const herd: Obstacle = { id: 'bison', kind: 'herd', at: [60, hole.ground.height(60, 60), 60], radius: 18, height: 1.8 };
-  const plume: Obstacle = { id: 'plume', kind: 'geyser', at: [-60, hole.ground.height(-60, 40), 40], radius: 2, height: 30 };
+  const herd: Obstacle = {
+    id: 'bison',
+    kind: 'herd',
+    at: [60, hole.ground.height(60, 60), 60],
+    radius: 18,
+    height: 1.8,
+  };
+  const plume: Obstacle = {
+    id: 'plume',
+    kind: 'geyser',
+    at: [-60, hole.ground.height(-60, 40), 40],
+    radius: 2,
+    height: 30,
+  };
   const env: Env = {
     air: airFor(p[2], 16),
     wind: makeWind({ from: 230, speed: 6, seed: 5 }),
@@ -73,19 +102,34 @@ describe.each(await holeIds())('hole %s', async (id) => {
     const r = seeded(id.length * 7919);
     for (let i = 0; i < SHOTS; i++) {
       // Half of them around the tees and the line of play, half anywhere.
-      const spots = [...Object.values(hole.json.tees).map((t) => t.at), ...hole.json.path, [p[0], p[1]] as [number, number]];
+      const spots = [
+        ...Object.values(hole.json.tees).map((t) => t.at),
+        ...hole.json.path,
+        [p[0], p[1]] as [number, number],
+      ];
       const s = spots[Math.floor(r() * spots.length)]!;
       const x = i % 2 ? (r() * 2 - 1) * half : Math.max(-half, Math.min(half, s[0] + (r() - 0.5) * 60));
       const z = i % 2 ? (r() * 2 - 1) * half : Math.max(-half, Math.min(half, s[1] + (r() - 0.5) * 60));
       const aimDeg = r() * 360;
       const c = CLUBS[Math.floor(r() * CLUBS.length)]!;
       const plan: ShotPlan = {
-        club: c.id, type: c.types[Math.floor(r() * c.types.length)]!, aimDeg, power: 0.05 + 1.03 * r(),
-        shape: (Math.floor(r() * 5) - 2) as ShotPlan['shape'], height: (Math.floor(r() * 3) - 1) as ShotPlan['height'], puttRange: 15,
+        club: c.id,
+        type: c.types[Math.floor(r() * c.types.length)]!,
+        aimDeg,
+        power: 0.05 + 1.03 * r(),
+        shape: (Math.floor(r() * 5) - 2) as ShotPlan['shape'],
+        height: (Math.floor(r() * 3) - 1) as ShotPlan['height'],
+        puttRange: 15,
       };
       const lie = lieAt(hole, x, z, aimDeg, r);
       if (env.obstacles.some((o) => o.poly && inside(o.poly, x, z))) continue;
-      const launch = launchFor(plan, lie, { power: plan.power, pathDeg: 8 * (r() - 0.5), faceDeg: 12 * (r() - 0.5), strikeQ: 0.7 + 0.3 * r(), tempo: 0 });
+      const launch = launchFor(plan, lie, {
+        power: plan.power,
+        pathDeg: 8 * (r() - 0.5),
+        faceDeg: 12 * (r() - 0.5),
+        strikeQ: 0.7 + 0.3 * r(),
+        tempo: 0,
+      });
       const from: V3 = [x, 0, z];
       const opts = { pin, seed: i, putt: plan.type === 'putt' };
       const tag = `shot ${i}, ${c.id} ${plan.type} from ${surfaceName(lie.surface)}`;
@@ -95,7 +139,10 @@ describe.each(await holeIds())('hole %s', async (id) => {
       // Same inputs, same shot, bit for bit.
       if (i % 8 === 0) {
         const again = simulate(hole, env, from, launch, opts);
-        expect(Buffer.compare(Buffer.from(again.track.buffer), Buffer.from(shot.track.buffer)), `${tag} is repeatable`).toBe(0);
+        expect(
+          Buffer.compare(Buffer.from(again.track.buffer), Buffer.from(shot.track.buffer)),
+          `${tag} is repeatable`,
+        ).toBe(0);
         expect(again).toEqual(shot);
       }
 
@@ -107,7 +154,9 @@ describe.each(await holeIds())('hole %s', async (id) => {
         expect(playable(hole, env, nx, nz), `${tag} drop`).toBe(true);
         expect(ny, tag).toBeCloseTo(hole.ground.height(nx, nz) + RADIUS, 6);
         if (shot.penalty === 'thermal' || shot.penalty === null) {
-          expect(Math.hypot(nx - p[0], nz - p[1]), `${tag} drop is nearer the hole`).toBeGreaterThanOrEqual(Math.hypot(shot.end[0] - p[0], shot.end[2] - p[1]) - 0.01);
+          expect(Math.hypot(nx - p[0], nz - p[1]), `${tag} drop is nearer the hole`).toBeGreaterThanOrEqual(
+            Math.hypot(shot.end[0] - p[0], shot.end[2] - p[1]) - 0.01,
+          );
         }
       }
     }
@@ -119,7 +168,9 @@ describe.each(await holeIds())('hole %s', async (id) => {
     const from: V3 = [tee.at[0], tee.y + RADIUS, tee.at[1]];
     const plan = planTo(hole, env, from, hole.json.path[0]!, lie);
     const l = launchFor(plan, lie, perfect(plan));
-    const ends = new Set(Array.from({ length: 6 }, (_, seed) => simulate(hole, env, from, l, { pin, seed }).end.join()));
+    const ends = new Set(
+      Array.from({ length: 6 }, (_, seed) => simulate(hole, env, from, l, { pin, seed }).end.join()),
+    );
     expect(ends.size).toBeGreaterThan(1);
     // The best of many: the machine that runs the tests may be busy with other things.
     let best = Infinity;
@@ -147,8 +198,26 @@ describe.each(await holeIds())('hole %s', async (id) => {
         asked++;
         const read = puttLine(hole, calm, at, [x, y, z]);
         if (!read) continue;
-        const plan: ShotPlan = { club: 'pt', type: 'putt', aimDeg: read.aimDeg, power: read.power, puttRange: read.puttRange, shape: 0, height: 0 };
-        const shot = simulate(hole, calm, at, launchFor(plan, lieAt(hole, at[0], at[2], read.aimDeg, () => 0.5), perfect(plan)), { pin: [x, y, z], seed: k, putt: true });
+        const plan: ShotPlan = {
+          club: 'pt',
+          type: 'putt',
+          aimDeg: read.aimDeg,
+          power: read.power,
+          puttRange: read.puttRange,
+          shape: 0,
+          height: 0,
+        };
+        const shot = simulate(
+          hole,
+          calm,
+          at,
+          launchFor(
+            plan,
+            lieAt(hole, at[0], at[2], read.aimDeg, () => 0.5),
+            perfect(plan),
+          ),
+          { pin: [x, y, z], seed: k, putt: true },
+        );
         check(hole, shot, `putt ${k}`);
         if (shot.holed) holed++;
       }

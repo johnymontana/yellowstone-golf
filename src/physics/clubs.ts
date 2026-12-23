@@ -2,7 +2,16 @@ import type { Club, ClubId, ShotType } from './types.ts';
 
 const MPH = 0.44704;
 
-type Row = [id: ClubId, name: string, short: string, loft: number, mph: number, launch: number, spin: number, types: ShotType[]];
+type Row = [
+  id: ClubId,
+  name: string,
+  short: string,
+  loft: number,
+  mph: number,
+  launch: number,
+  spin: number,
+  types: ShotType[],
+];
 
 /**
  * Tour averages (docs/research/golf-physics.md, 4.1). Driver to pitching wedge are measured; the three
@@ -27,7 +36,14 @@ const ROWS: Row[] = [
 ];
 
 export const CLUBS: Club[] = ROWS.map(([id, name, short, loft, mph, launch, spin, types]) => ({
-  id, name, short, loft, speed: mph * MPH, launch, spin, types,
+  id,
+  name,
+  short,
+  loft,
+  speed: mph * MPH,
+  launch,
+  spin,
+  types,
 }));
 
 const BY_ID = new Map(CLUBS.map((c) => [c.id, c]));

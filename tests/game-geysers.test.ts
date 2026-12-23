@@ -2,7 +2,12 @@ import { expect, it } from 'vitest';
 import type { GeyserDef } from '../src/course/types.ts';
 import { GeyserClock, habitOf, notice, splashRadius } from '../src/game/geysers.ts';
 
-const g = (id: string, height = 40): GeyserDef => ({ id, name: id.replace(/-/g, ' ').replace(/^\w/, (c) => c.toUpperCase()), at: [0, 0], height });
+const g = (id: string, height = 40): GeyserDef => ({
+  id,
+  name: id.replace(/-/g, ' ').replace(/^\w/, (c) => c.toUpperCase()),
+  at: [0, 0],
+  height,
+});
 
 it('keeps Old Faithful near its published interval and duration', () => {
   const starts: number[] = [];
@@ -70,7 +75,9 @@ it("runs Beehive's Indicator before Beehive, and predicts from it", () => {
 it('writes a plain notice', () => {
   const c = new GeyserClock([g('old-faithful')], 9, 0);
   const { at } = c.next(0)!;
-  expect(notice(c, 'old-faithful', 'Old Faithful', 0, null)).toMatch(/^Old Faithful in about \d+ min, give or take 10 min$/);
+  expect(notice(c, 'old-faithful', 'Old Faithful', 0, null)).toMatch(
+    /^Old Faithful in about \d+ min, give or take 10 min$/,
+  );
   expect(notice(c, 'old-faithful', 'Old Faithful', at + 20, null)).toBe('Old Faithful is erupting');
 });
 
@@ -88,10 +95,11 @@ it('keeps Steamboat as rare as it is, and never says to wait for it', () => {
     const c = new GeyserClock([g('steamboat', 91), g('constant', 9)], seed * 7919, 0);
     const n = c.watch(0)!;
     if (c.next(0)!.id === 'steamboat' || (n.id === 'steamboat' && n.kind === 'start')) soon++;
-    for (let t = 0; t <= 2700; t += 300) if (c.erupting(t).some((x) => x.id === 'steamboat')) {
-      went++;
-      break;
-    }
+    for (let t = 0; t <= 2700; t += 300)
+      if (c.erupting(t).some((x) => x.id === 'steamboat')) {
+        went++;
+        break;
+      }
   }
   expect(soon).toBe(0);
   // Every twenty days or so, and a visit of three quarters of an hour: one in some six hundred.
@@ -105,9 +113,20 @@ it("talks about Beehive while its Indicator runs, with the graph's sentence when
   let t = 0;
   while (!c.erupting(t).some((x) => x.id === 'beehives-indicator')) t += 10;
   expect(c.watch(t)).toMatchObject({ id: 'beehive', kind: 'start' });
-  expect(notice(c, 'beehive', 'Beehive', t, null)).toBe('Beehives indicator is running. Beehive should follow');
+  expect(notice(c, 'beehive', 'Beehive', t, null)).toBe(
+    'Beehives indicator is running. Beehive should follow',
+  );
   const text = "Beehive's Indicator is running. Beehive follows a few minutes later.";
-  const f = { geyser: 'beehive', name: 'Beehive', hole: 'x', next: null, window: null, text: '', signs: [{ geyser: 'beehives-indicator', name: '', text }], ref: { label: 'Feature' as const, id: 'beehive' } };
+  const f = {
+    geyser: 'beehive',
+    name: 'Beehive',
+    hole: 'x',
+    next: null,
+    window: null,
+    text: '',
+    signs: [{ geyser: 'beehives-indicator', name: '', text }],
+    ref: { label: 'Feature' as const, id: 'beehive' },
+  };
   expect(notice(c, 'beehive', 'Beehive', t, f)).toBe(text);
   const { at } = c.watch(t)!;
   expect(notice(c, 'beehive', 'Beehive', at + 5, f)).toBe('Beehive is erupting');

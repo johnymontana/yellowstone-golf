@@ -12,7 +12,8 @@ const KINDS = {
 type Kind = keyof typeof KINDS;
 
 /** Trunk radius at the foot of a tree, metres. */
-export const trunkRadius = (kind: number, height: number): number => 0.015 + height * KINDS[kind as Kind].girth;
+export const trunkRadius = (kind: number, height: number): number =>
+  0.015 + height * KINDS[kind as Kind].girth;
 
 export interface Woods {
   trees: TreeSet;
@@ -37,8 +38,13 @@ export function woodsOf(hole: Hole): Woods {
   const t = hole.trees;
   const cells = Math.ceil(hole.n / TreeSet.CELL);
   const w: Woods = {
-    trees: t, foot: new Float32Array(t.count), trunk: new Float32Array(t.count), top: -Infinity, reach: 0,
-    canopy: new Float32Array(cells * cells), cells,
+    trees: t,
+    foot: new Float32Array(t.count),
+    trunk: new Float32Array(t.count),
+    top: -Infinity,
+    reach: 0,
+    canopy: new Float32Array(cells * cells),
+    cells,
   };
   const cover = new Float32Array(cells * cells);
   for (let i = 0; i < t.count; i++) {
@@ -64,7 +70,8 @@ export function woodsOf(hole: Hole): Woods {
 }
 
 /** Trunk radius of tree i at height `up` above its foot. */
-export const trunkAt = (w: Woods, i: number, up: number): number => w.trunk[i]! * (1 - (0.85 * up) / w.trees.height[i]!);
+export const trunkAt = (w: Woods, i: number, up: number): number =>
+  w.trunk[i]! * (1 - (0.85 * up) / w.trees.height[i]!);
 
 /** Contacts per metre for a ball at distance `d` from the trunk and `up` above the foot; 0 outside the crown. */
 export function foliage(w: Woods, i: number, d: number, up: number): number {

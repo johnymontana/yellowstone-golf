@@ -50,7 +50,8 @@ function accelerate(b: Ball, air: Air): void {
   const re = (air.rho * s * 2 * RADIUS) / air.mu;
   const spin = (om * RADIUS) / s;
   const c = spin < 0.05 ? 0.05 : spin > 0.9 ? 0.9 : spin;
-  const cd = 0.1231 + 0.2414 / (1 + Math.exp((re / 1e5 - 0.6678) / 0.05)) + 0.2085 * (1 - Math.exp(-7.7569 * c));
+  const cd =
+    0.1231 + 0.2414 / (1 + Math.exp((re / 1e5 - 0.6678) / 0.05)) + 0.2085 * (1 - Math.exp(-7.7569 * c));
   const cl = (0.3951 * (1 - Math.exp(-c / 0.1683)) - 0.0664 * c) * (spin < 0.05 ? spin / 0.05 : 1);
   const k = KF * air.rho * s;
   const l = om > 1 ? cl / om : 0;
@@ -110,7 +111,15 @@ export function fly(b: Ball, dt: number, air: Air, wind: Float64Array): void {
 const RAD = Math.PI / 180;
 
 /** Put a ball at `p` with the launch's velocity and spin. */
-export function strike(b: Ball, p: V3, speed: number, launchDeg: number, azDeg: number, spinRpm: number, axisDeg: number): void {
+export function strike(
+  b: Ball,
+  p: V3,
+  speed: number,
+  launchDeg: number,
+  azDeg: number,
+  spinRpm: number,
+  axisDeg: number,
+): void {
   const a = azDeg * RAD;
   const l = launchDeg * RAD;
   const t = axisDeg * RAD;

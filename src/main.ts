@@ -6,7 +6,9 @@ declare global {
   interface Window {
     __game: ReturnType<typeof hooksOf>;
     /** Where the page is hosted as an artifact: carries what is in memory over to a new version of the page. */
-    claude?: { hot?: { data?: unknown; ready?(f: (data: unknown) => void): void; snapshot?(f: () => unknown): void } };
+    claude?: {
+      hot?: { data?: unknown; ready?(f: (data: unknown) => void): void; snapshot?(f: () => unknown): void };
+    };
   }
 }
 
@@ -15,9 +17,23 @@ const hooksOf = (game: Game, app: App, ready: () => boolean) => ({
   get ready() {
     return ready();
   },
-  state: () => ({ stage: game.stage, round: game.round, hud: game.hud, graph: game.graph.ready, wind: game.debug.wind, pin: game.debug.pin }),
+  state: () => ({
+    stage: game.stage,
+    round: game.round,
+    hud: game.hud,
+    graph: game.graph.ready,
+    wind: game.debug.wind,
+    pin: game.debug.pin,
+  }),
   advance: (ms: number, render = false) => game.advance(ms, render),
-  swing: (s: { power?: number; pathDeg?: number; faceDeg?: number } = {}) => game.hit({ power: s.power ?? game.planner?.plan.power ?? 1, pathDeg: s.pathDeg ?? 0, faceDeg: s.faceDeg ?? 0, strikeQ: 1, tempo: 0 }),
+  swing: (s: { power?: number; pathDeg?: number; faceDeg?: number } = {}) =>
+    game.hit({
+      power: s.power ?? game.planner?.plan.power ?? 1,
+      pathDeg: s.pathDeg ?? 0,
+      faceDeg: s.faceDeg ?? 0,
+      strikeQ: 1,
+      tempo: 0,
+    }),
   goto: (id: string) => game.goto(id),
   get actors() {
     return game.cast?.parts ?? {};
@@ -58,7 +74,11 @@ async function start(data: unknown): Promise<void> {
   } catch (e) {
     console.error(e);
     const gl = !document.createElement('canvas').getContext('webgl2');
-    app.fail(gl ? 'Grand Loop needs WebGL 2, which this browser does not offer. A current version of Safari, Chrome, Edge or Firefox does.' : 'The game could not start. Check the connection and try again.');
+    app.fail(
+      gl
+        ? 'Grand Loop needs WebGL 2, which this browser does not offer. A current version of Safari, Chrome, Edge or Firefox does.'
+        : 'The game could not start. Check the connection and try again.',
+    );
   }
 }
 

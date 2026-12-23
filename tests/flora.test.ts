@@ -17,7 +17,12 @@ it('sorts plants into chunks without losing any, each inside the box of its chun
   const n = 500;
   const x = Float32Array.from({ length: n }, (_, i) => ((i * 73.13) % 400) - 200);
   const z = Float32Array.from({ length: n }, (_, i) => ((i * 31.77) % 300) - 150);
-  const c = new Chunks(n, 32, (i) => [x[i]!, z[i]!], () => [0, 5, 1]);
+  const c = new Chunks(
+    n,
+    32,
+    (i) => [x[i]!, z[i]!],
+    () => [0, 5, 1],
+  );
   expect([...c.order].sort((a, b) => a - b)).toEqual(Array.from({ length: n }, (_, i) => i));
   for (const k of c.list) {
     for (let o = k.from; o < k.to; o++) {
@@ -69,7 +74,8 @@ it('gives no more colour to meadows that are green in the photo', () => {
     new Photo(px, 16, 100).at(0, 0, out);
     return vivid(out);
   };
-  const linear = (r: number, g: number, b: number) => vivid([r, g, b].map((v) => Math.pow((v / 255 + 0.055) / 1.055, 2.4)));
+  const linear = (r: number, g: number, b: number) =>
+    vivid([r, g, b].map((v) => Math.pow((v / 255 + 0.055) / 1.055, 2.4)));
   expect(seen(110, 138, 95)).toBeLessThan(linear(110, 138, 95) * 1.04);
   // Yellow stone and dry grass keep the warmth the grade gives them.
   expect(seen(170, 145, 100)).toBeGreaterThan(linear(170, 145, 100) * 1.08);
@@ -84,7 +90,11 @@ it('lets dry bunches grow in the soil round turf on sinter, and nowhere else on 
   for (let z = -400; z < 400; z += 1.7) {
     for (let x = -400; x < 400; x += 1.7) {
       if (hole.surfaceAt(x, z) !== Surface.sinter || hole.plane(hole.cover[2]!, x, z) < 200) continue;
-      const out = Math.min(-3 - hole.distance('fairway', x, z), -1.2 - hole.distance('green', x, z), -hole.distance('tee', x, z));
+      const out = Math.min(
+        -3 - hole.distance('fairway', x, z),
+        -1.2 - hole.distance('green', x, z),
+        -hole.distance('tee', x, z),
+      );
       ground.at(x, z, g);
       if (out > 2.5) expect(g.density, `${x}, ${z}`).toBe(0);
       if (out < 0.2 || out > 0.8) continue;
@@ -114,7 +124,15 @@ describe.each(await holeIds())('plants of %s', async (id) => {
         const s = hole.surfaceAt(x, z);
         expect(g.density).toBeGreaterThanOrEqual(0);
         expect(g.density).toBeLessThanOrEqual(1);
-        if (s === Surface.green || s === Surface.sand || s === Surface.hotwater || s === Surface.mat || s === Surface.boardwalk || s === Surface.paved) expect(g.density, `${s} at ${x}, ${z}`).toBe(0);
+        if (
+          s === Surface.green ||
+          s === Surface.sand ||
+          s === Surface.hotwater ||
+          s === Surface.mat ||
+          s === Surface.boardwalk ||
+          s === Surface.paved
+        )
+          expect(g.density, `${s} at ${x}, ${z}`).toBe(0);
         if (s === Surface.fairway && hole.distance('fairway', x, z) > 0.3) {
           turf++;
           if (g.density > 0) grown++;

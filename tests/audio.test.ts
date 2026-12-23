@@ -13,7 +13,29 @@ const file = async (p: string) => {
 };
 const load = (id: string) => Hole.load(id, file);
 
-const KINDS: Synth[] = ['strike-wood', 'strike-iron', 'strike-wedge', 'strike-putter', 'bounce', 'hard', 'sand', 'splash', 'scald', 'trunk', 'canopy', 'flagstick', 'lip', 'holed', 'herd', 'hooves', 'geyser', 'building', 'ui-tick', 'ui-page', 'found'];
+const KINDS: Synth[] = [
+  'strike-wood',
+  'strike-iron',
+  'strike-wedge',
+  'strike-putter',
+  'bounce',
+  'hard',
+  'sand',
+  'splash',
+  'scald',
+  'trunk',
+  'canopy',
+  'flagstick',
+  'lip',
+  'holed',
+  'herd',
+  'hooves',
+  'geyser',
+  'building',
+  'ui-tick',
+  'ui-page',
+  'found',
+];
 
 describe('sounds made in code', () => {
   test('are finite, at one level, and end in silence', () => {
@@ -97,9 +119,27 @@ describe('who is singing', () => {
 function stage() {
   const started: { loop: boolean; at: number }[] = [];
   const param = () => ({ value: 0, setTargetAtTime: vi.fn(), cancelScheduledValues: vi.fn() });
-  const node = () => ({ connect: (n: unknown) => n, disconnect: vi.fn(), gain: param(), pan: param(), frequency: param(), Q: param(), playbackRate: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() });
+  const node = () => ({
+    connect: (n: unknown) => n,
+    disconnect: vi.fn(),
+    gain: param(),
+    pan: param(),
+    frequency: param(),
+    Q: param(),
+    playbackRate: param(),
+    threshold: param(),
+    knee: param(),
+    ratio: param(),
+    attack: param(),
+    release: param(),
+  });
   const source = () => {
-    const s = { ...node(), loop: false, start: (at: number) => started.push({ loop: s.loop, at }), stop: vi.fn() };
+    const s = {
+      ...node(),
+      loop: false,
+      start: (at: number) => started.push({ loop: s.loop, at }),
+      stop: vi.fn(),
+    };
     return s;
   };
   const ctx = {
@@ -113,7 +153,10 @@ function stage() {
     createConvolver: node,
     createDynamicsCompressor: node,
     createBufferSource: source,
-    createBuffer: (_: number, n: number) => ({ getChannelData: () => new Float32Array(n), copyToChannel: vi.fn() }),
+    createBuffer: (_: number, n: number) => ({
+      getChannelData: () => new Float32Array(n),
+      copyToChannel: vi.fn(),
+    }),
     decodeAudioData: async () => ({}),
     resume: async () => {},
     suspend: async () => {},
@@ -167,9 +210,15 @@ describe('the player', () => {
     const { ctx } = stage();
     const asked: string[] = [];
     vi.stubGlobal('document', { baseURI: 'http://x/' });
-    vi.stubGlobal('fetch', async (u: URL) => (asked.push(u.pathname), { ok: true, arrayBuffer: async () => new ArrayBuffer(1) }));
+    vi.stubGlobal(
+      'fetch',
+      async (u: URL) => (asked.push(u.pathname), { ok: true, arrayBuffer: async () => new ArrayBuffer(1) }),
+    );
     const h = await load('lamar');
-    const s = createSound(() => ctx, () => 0.5);
+    const s = createSound(
+      () => ctx,
+      () => 0.5,
+    );
     s.unlock();
     s.setHole(h);
     const t = Object.values(h.json.tees)[0]!;
@@ -191,13 +240,22 @@ describe('the player', () => {
     const asked: string[] = [];
     let last = '';
     vi.stubGlobal('document', { baseURI: 'http://x/' });
-    vi.stubGlobal('fetch', async (u: URL) => (asked.push((last = u.pathname)), { ok: true, arrayBuffer: async () => new ArrayBuffer(1) }));
+    vi.stubGlobal(
+      'fetch',
+      async (u: URL) => (
+        asked.push((last = u.pathname)),
+        { ok: true, arrayBuffer: async () => new ArrayBuffer(1) }
+      ),
+    );
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     ctx.decodeAudioData = (async () => {
       if (last.endsWith('birds.mp3')) throw new Error('damaged');
       return {};
     }) as unknown as AudioContext['decodeAudioData'];
-    const s = createSound(() => ctx, () => 0.5);
+    const s = createSound(
+      () => ctx,
+      () => 0.5,
+    );
     s.unlock();
     s.setHole(await load('washburn'));
     for (let i = 0; i < 20; i++) {

@@ -6,7 +6,16 @@
 import * as THREE from 'three';
 import type { Hole } from '../course/hole.ts';
 import { Surface, isThermal } from '../course/surfaces.ts';
-import { bytes, cutoutTexture, plantDepth, plantGeometry, plantMaterial, rawTexture, STRIDE, Swarm } from './flora.ts';
+import {
+  bytes,
+  cutoutTexture,
+  plantDepth,
+  plantGeometry,
+  plantMaterial,
+  rawTexture,
+  STRIDE,
+  Swarm,
+} from './flora.ts';
 import { fbm, step, type Ground, type Growth } from './grass-ground.ts';
 import { loadModel } from './models.ts';
 import type { Quality, Tier } from './quality.ts';
@@ -17,7 +26,18 @@ import type { World } from './world.ts';
 export const CHUNK = 16;
 
 /** What an item is. The order is the order of the buckets in a chunk. */
-export const KINDS = ['sage_0', 'sage_1', 'rock_0', 'rock_1', 'log_0', 'log_1', 'herb', 'needles', 'sticks', 'cone'] as const;
+export const KINDS = [
+  'sage_0',
+  'sage_1',
+  'rock_0',
+  'rock_1',
+  'log_0',
+  'log_1',
+  'herb',
+  'needles',
+  'sticks',
+  'cone',
+] as const;
 type Kind = (typeof KINDS)[number];
 const FAR_KINDS = 6; // the first few are seen from afar and scattered further out
 
@@ -77,17 +97,39 @@ export class Scatter {
   /** Metres to the nearest mown turf, sand or path edge that the masks know of; 7.9 when far. */
   private clear(x: number, z: number): number {
     const h = this.hole;
-    return -Math.max(h.distance('fairway', x, z), h.distance('green', x, z), h.distance('tee', x, z), h.distance('sand', x, z));
+    return -Math.max(
+      h.distance('fairway', x, z),
+      h.distance('green', x, z),
+      h.distance('tee', x, z),
+      h.distance('sand', x, z),
+    );
   }
 
   /** Green specks in the photo at the rim of a hot spring are no meadow: there is hot ground on nearly every side. */
   private baked(x: number, z: number): boolean {
     let hot = 0;
-    for (const [a, b] of [[7, 0], [-7, 0], [0, 7], [0, -7]] as const) if (isThermal(this.hole.natural(x + a, z + b))) hot++;
+    for (const [a, b] of [
+      [7, 0],
+      [-7, 0],
+      [0, 7],
+      [0, -7],
+    ] as const)
+      if (isThermal(this.hole.natural(x + a, z + b))) hot++;
     return hot > 2;
   }
 
-  private put(out: number[][], kind: Kind, x: number, z: number, wide: number, tall: number, pick: number, reach: number, sink = 0.02, yaw?: number): void {
+  private put(
+    out: number[][],
+    kind: Kind,
+    x: number,
+    z: number,
+    wide: number,
+    tall: number,
+    pick: number,
+    reach: number,
+    sink = 0.02,
+    yaw?: number,
+  ): void {
     const h = this.hole;
     const half = h.n / 2 - 1.5;
     if (Math.abs(x) > half || Math.abs(z) > half) return;
@@ -99,7 +141,8 @@ export class Scatter {
   /** Things of one chunk by kind. `far`: bushes and stones; otherwise flowers and litter. */
   chunk(cx: number, cz: number, far: boolean): Float32Array[] {
     const out: number[][] = KINDS.map(() => []);
-    this.seed = Math.imul(cx * 7349 + 101, 15731) ^ Math.imul(cz * 9151 + 57, 789221) ^ (far ? 0 : 0x5bd1e995);
+    this.seed =
+      Math.imul(cx * 7349 + 101, 15731) ^ Math.imul(cz * 9151 + 57, 789221) ^ (far ? 0 : 0x5bd1e995);
     const x0 = cx * CHUNK;
     const z0 = cz * CHUNK;
     if (far) {
@@ -111,7 +154,8 @@ export class Scatter {
 
   private *grid(x0: number, z0: number, n: number): Generator<[number, number]> {
     const s = CHUNK / n;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) yield [x0 + (i + this.next()) * s, z0 + (j + this.next()) * s];
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) yield [x0 + (i + this.next()) * s, z0 + (j + this.next()) * s];
   }
 
   private bushes(x0: number, z0: number, out: number[][]): void {
@@ -124,32 +168,64 @@ export class Scatter {
       if (s !== Surface.sage && s !== Surface.meadow) continue;
       // Sagebrush grows in drifts with bare lanes between; a few bushes stray into dry meadow.
       const drift = fbm(x * 0.075 + 11, z * 0.075 + 5);
-      const want = s === Surface.sage ? step(0.30, 0.62, drift) * 0.62 + 0.05 : 0.035 * step(0.5, 0.7, drift) * (1 - plane(1, x, z));
+      const want =
+        s === Surface.sage
+          ? step(0.3, 0.62, drift) * 0.62 + 0.05
+          : 0.035 * step(0.5, 0.7, drift) * (1 - plane(1, x, z));
       if (r > want || this.clear(x, z) < 6.4 || plane(2, x, z) > 0.25 || this.baked(x, z)) continue;
       const size = 0.34 + 0.62 * step(0.3, 0.8, drift) * (0.55 + 0.45 * this.next()) + 0.14 * this.next();
-      this.put(out, this.next() < 0.5 ? 'sage_0' : 'sage_1', x, z, size * (0.95 + 0.35 * this.next()), size, 1, far * (0.38 + 0.62 * this.next() ** 1.5), 0.05);
+      this.put(
+        out,
+        this.next() < 0.5 ? 'sage_0' : 'sage_1',
+        x,
+        z,
+        size * (0.95 + 0.35 * this.next()),
+        size,
+        1,
+        far * (0.38 + 0.62 * this.next() ** 1.5),
+        0.05,
+      );
     }
     for (const [x, z] of this.grid(x0, z0, 14)) {
       const s = h.natural(x, z);
       const r = this.next();
       const u = this.next();
       const kind = this.next() < 0.6 ? 'rock_0' : 'rock_1';
-      if (s === Surface.paved || s === Surface.boardwalk || s === Surface.hotwater || s === Surface.mat) continue;
+      if (s === Surface.paved || s === Surface.boardwalk || s === Surface.hotwater || s === Surface.mat)
+        continue;
       const water = h.plane(h.light[2]!, x, z) / 255;
       const rocky = s === Surface.rock || s === Surface.scree ? 1 : step(0.25, 0.6, plane(3, x, z));
       const away = this.clear(x, z);
       if (away < 6.8) continue;
       let size = 0;
-      if (rocky > 0.1 && r < 0.42 * rocky) size = 0.10 + 0.34 * u ** 3 + (r < 0.012 ? 0.5 + 0.9 * u : 0);
-      else if (water > 0.15 && water < 0.8 && plane(2, x, z) < 0.2 && s !== Surface.sinter && r < 0.4) size = 0.10 + 0.26 * u * u;
-      else if ((s === Surface.meadow || s === Surface.sage || s === Surface.forest) && r < 0.012) size = 0.10 + 0.22 * u * u;
+      if (rocky > 0.1 && r < 0.42 * rocky) size = 0.1 + 0.34 * u ** 3 + (r < 0.012 ? 0.5 + 0.9 * u : 0);
+      else if (water > 0.15 && water < 0.8 && plane(2, x, z) < 0.2 && s !== Surface.sinter && r < 0.4)
+        size = 0.1 + 0.26 * u * u;
+      else if ((s === Surface.meadow || s === Surface.sage || s === Surface.forest) && r < 0.012)
+        size = 0.1 + 0.22 * u * u;
       // Ice left boulders all over the northern valleys.
-      if (!size && away > 7.8 && r > 0.9994 && (s === Surface.meadow || s === Surface.sage || s === Surface.forest)) size = 0.7 + 0.9 * u;
+      if (
+        !size &&
+        away > 7.8 &&
+        r > 0.9994 &&
+        (s === Surface.meadow || s === Surface.sage || s === Surface.forest)
+      )
+        size = 0.7 + 0.9 * u;
       if (!size) continue;
       const tall = size * (0.8 + 0.4 * this.next());
       // Bedded into the ground, deeper on a slope, where the downhill side would hang in the air.
       const [, gx, gz] = h.ground.sample(x, z);
-      this.put(out, kind, x, z, size, tall, 1, Math.min(size * 150, far), tall * 0.10 + Math.min(Math.hypot(gx, gz), 1) * size * 0.22);
+      this.put(
+        out,
+        kind,
+        x,
+        z,
+        size,
+        tall,
+        1,
+        Math.min(size * 150, far),
+        tall * 0.1 + Math.min(Math.hypot(gx, gz), 1) * size * 0.22,
+      );
     }
   }
 
@@ -160,7 +236,12 @@ export class Scatter {
       const p = this.next();
       const size = 0.75 + 0.5 * this.next();
       const long = this.next() < 0.45;
-      if (h.natural(x, z) !== Surface.forest || this.clear(x, z) < 7.8 || p > 0.30 * (h.plane(h.cover[0]!, x, z) / 255)) continue;
+      if (
+        h.natural(x, z) !== Surface.forest ||
+        this.clear(x, z) < 7.8 ||
+        p > 0.3 * (h.plane(h.cover[0]!, x, z) / 255)
+      )
+        continue;
       let crowd = 0;
       h.trees.near(x, z, 9, () => void crowd++);
       if (crowd < 3) continue;
@@ -168,8 +249,10 @@ export class Scatter {
       const reach = (long ? 3.7 : 2.1) * size;
       const [ux, uz] = [Math.cos(yaw) * reach, -Math.sin(yaw) * reach];
       const [y, gx, gz] = h.ground.sample(x, z);
-      const gap = (s: number) => Math.abs(h.ground.height(x + ux * s, z + uz * s) - y - (ux * gx + uz * gz) * s);
-      if (gap(1) < 0.12 && gap(-1) < 0.12) this.put(out, long ? 'log_0' : 'log_1', x, z, size, size, 1, this.r.far * 0.55, 0.03, yaw);
+      const gap = (s: number) =>
+        Math.abs(h.ground.height(x + ux * s, z + uz * s) - y - (ux * gx + uz * gz) * s);
+      if (gap(1) < 0.12 && gap(-1) < 0.12)
+        this.put(out, long ? 'log_0' : 'log_1', x, z, size, size, 1, this.r.far * 0.55, 0.03, yaw);
     }
   }
 
@@ -178,7 +261,16 @@ export class Scatter {
     const plane = (k: number, x: number, z: number) => h.plane(h.cover[k]!, x, z) / 255;
     const herb = (k: Herb, x: number, z: number, size: number, reach = 1) => {
       const [, , , , tall, wide] = HERBS[k];
-      this.put(out, 'herb', x, z, wide * size * (0.9 + 0.3 * this.next()), tall * size, HERB_LIST.indexOf(k), r.herbs * reach * (0.5 + 0.5 * this.next()));
+      this.put(
+        out,
+        'herb',
+        x,
+        z,
+        wide * size * (0.9 + 0.3 * this.next()),
+        tall * size,
+        HERB_LIST.indexOf(k),
+        r.herbs * reach * (0.5 + 0.5 * this.next()),
+      );
     };
     for (const [x, z] of this.grid(x0, z0, 18)) {
       const s = h.natural(x, z);
@@ -189,29 +281,35 @@ export class Scatter {
       this.ground.at(x, z, g);
       if (g.density < 0.6 && this.baked(x, z)) continue;
       // Each flower keeps to its own patches.
-      const at = (k: number, scale: number, from: number) => step(from, from + 0.16, fbm(x * scale + k * 31.7, z * scale - k * 17.3));
+      const at = (k: number, scale: number, from: number) =>
+        step(from, from + 0.16, fbm(x * scale + k * 31.7, z * scale - k * 17.3));
       if (s === Surface.forest) {
         const sun = h.plane(h.light[0]!, x, z) / 255;
         let shelter = false;
         h.trees.near(x, z, 14, () => void (shelter = true));
         if (!shelter) continue;
-        if (p > 1 - 0.10 * at(2, 0.07, 0.55) * sun) herb('fireweed', x, z, size * 0.85);
+        if (p > 1 - 0.1 * at(2, 0.07, 0.55) * sun) herb('fireweed', x, z, size * 0.85);
         else if (p > 0.86 && p < 0.86 + 0.09 * at(3, 0.11, 0.52)) herb('arnica', x, z, size * 0.8);
-        else if (p > 0.70 && p < 0.70 + 0.12 * g.density) herb('timothy', x, z, size * 0.8);
+        else if (p > 0.7 && p < 0.7 + 0.12 * g.density) herb('timothy', x, z, size * 0.8);
         continue;
       }
       const lush = plane(1, x, z);
-      if (p < (s === Surface.sage ? 0.16 : 0.26) * (0.10 + 0.90 * g.dry) * step(0.05, 0.4, g.density + 0.1)) herb('timothy', x, z, size);
-      else if (p > 1 - 0.30 * at(4, 0.09, 0.55) * (0.3 + 0.7 * lush)) herb('lupine', x, z, size);
-      else if (p > 0.60 && p < 0.60 + 0.14 * at(5, 0.10, 0.54)) herb('yarrow', x, z, size);
-      else if (p > 0.50 && p < 0.50 + 0.10 * at(6, 0.12, 0.57)) herb('paintbrush', x, z, size * 0.9);
-      else if (p > 0.40 && p < 0.40 + 0.10 * at(7, 0.08, 0.58) * lush) herb('gentian', x, z, size);
+      if (p < (s === Surface.sage ? 0.16 : 0.26) * (0.1 + 0.9 * g.dry) * step(0.05, 0.4, g.density + 0.1))
+        herb('timothy', x, z, size);
+      else if (p > 1 - 0.3 * at(4, 0.09, 0.55) * (0.3 + 0.7 * lush)) herb('lupine', x, z, size);
+      else if (p > 0.6 && p < 0.6 + 0.14 * at(5, 0.1, 0.54)) herb('yarrow', x, z, size);
+      else if (p > 0.5 && p < 0.5 + 0.1 * at(6, 0.12, 0.57)) herb('paintbrush', x, z, size * 0.9);
+      else if (p > 0.4 && p < 0.4 + 0.1 * at(7, 0.08, 0.58) * lush) herb('gentian', x, z, size);
       else if (p > 0.32 && p < 0.32 + 0.08 * at(8, 0.11, 0.56) * lush) herb('arnica', x, z, size);
     }
     // Grouse whortleberry grows under lodgepoles.
     for (const [x, z] of this.grid(x0, z0, 34)) {
       const p = this.next();
-      if (h.natural(x, z) !== Surface.forest || p > 0.7 * step(0.44, 0.66, fbm(x * 0.15 + 31.7, z * 0.15 - 17.3))) continue;
+      if (
+        h.natural(x, z) !== Surface.forest ||
+        p > 0.7 * step(0.44, 0.66, fbm(x * 0.15 + 31.7, z * 0.15 - 17.3))
+      )
+        continue;
       if (this.clear(x, z) < 6 || plane(0, x, z) < 0.3) continue;
       let crowd = 0;
       h.trees.near(x, z, 7, () => void crowd++);
@@ -225,7 +323,7 @@ export class Scatter {
       const reach = r.litter * (0.6 + 0.4 * this.next());
       if (p < 0.13) this.put(out, 'needles', x, z, size, size, 1, reach, 0);
       else if (p < 0.24) this.put(out, 'sticks', x, z, size * 1.2, size, 1, reach, 0);
-      else if (p < 0.50) this.put(out, 'cone', x, z, size * 1.05, size * 1.05, 1, reach * 0.6, 0.002);
+      else if (p < 0.5) this.put(out, 'cone', x, z, size * 1.05, size * 1.05, 1, reach * 0.6, 0.002);
     }
   }
 }
@@ -347,12 +445,24 @@ export class Items {
   private tick = 0;
   private todo = false;
 
-  private constructor(w: World, ground: Ground, geo: Map<string, THREE.BufferGeometry>, atlas: THREE.WebGLRenderTarget, stone: THREE.Texture, stoneN: THREE.Texture | null) {
+  private constructor(
+    w: World,
+    ground: Ground,
+    geo: Map<string, THREE.BufferGeometry>,
+    atlas: THREE.WebGLRenderTarget,
+    stone: THREE.Texture,
+    stoneN: THREE.Texture | null,
+  ) {
     const q = (this.q = w.quality);
     this.hole = w.hole!;
     this.r = REACH[q.tier];
     this.scatter = new Scatter(ground, q.tier);
-    const pixels = (t: THREE.Texture | null) => (t ? Math.round((((t.image as { width: number }).width * (t.image as { height: number }).height * 4) * 4) / 3) : 0);
+    const pixels = (t: THREE.Texture | null) =>
+      t
+        ? Math.round(
+            ((t.image as { width: number }).width * (t.image as { height: number }).height * 4 * 4) / 3,
+          )
+        : 0;
     this.textureBytes = bytes(atlas) + pixels(stone) + pixels(stoneN);
     // Litter lies along the slope, bushes stand up from it, stones do a little of both.
     const flat = slope(1);
@@ -361,11 +471,25 @@ export class Items {
       const [x, y, cw, ch] = HERBS[k];
       return new THREE.Vector4((x + 2) / 1024, 1 - (y + ch - 2) / 1024, (cw - 4) / 1024, (ch - 4) / 1024);
     });
-    const leaf = { uPlants: { value: atlas.texture }, uPlantSize: { value: atlas.width }, uCell: { value: cells } };
+    const leaf = {
+      uPlants: { value: atlas.texture },
+      uPlantSize: { value: atlas.width },
+      uCell: { value: cells },
+    };
     const rock = { uStone: { value: stone }, uStoneN: { value: stoneN } };
     const msaa = q.msaa > 0;
     const plant = (key: string, define: string, lie: (s: string) => string, fill: number) =>
-      plantMaterial({ key, uniforms: { ...leaf, uFill: { value: fill } }, vertexHead: define + VERTEX_HEAD, vertex: lie(VERTEX) + LIGHT, fragmentHead: LEAF_HEAD, fragment: LEAF, alphaTest: 0.42, msaa, live: true });
+      plantMaterial({
+        key,
+        uniforms: { ...leaf, uFill: { value: fill } },
+        vertexHead: define + VERTEX_HEAD,
+        vertex: lie(VERTEX) + LIGHT,
+        fragmentHead: LEAF_HEAD,
+        fragment: LEAF,
+        alphaTest: 0.42,
+        msaa,
+        live: true,
+      });
     const bush = plant('bush', '', upright, 0.12);
     const herb = plant('herb', '#define HERB\n', upright, 0.05);
     const lying = plant('litter', '', flat, 0.15);
@@ -379,10 +503,36 @@ export class Items {
       live: true,
       side: THREE.FrontSide,
     });
-    const leafDepth = plantDepth({ key: 'bush', uniforms: { ...shared, ...leaf }, vertexHead: VERTEX_HEAD, vertex: upright(VERTEX), cutHead: 'varying vec2 vUvT; uniform sampler2D uPlants;', cut: 'if (texture2D(uPlants, vUvT).a < 0.35) discard;' });
-    const solid = (key: string, lie: (s: string) => string) => plantDepth({ key, uniforms: { ...shared, ...rock }, vertexHead: VERTEX_HEAD, vertex: lie(VERTEX), cutHead: '', cut: '' });
+    const leafDepth = plantDepth({
+      key: 'bush',
+      uniforms: { ...shared, ...leaf },
+      vertexHead: VERTEX_HEAD,
+      vertex: upright(VERTEX),
+      cutHead: 'varying vec2 vUvT; uniform sampler2D uPlants;',
+      cut: 'if (texture2D(uPlants, vUvT).a < 0.35) discard;',
+    });
+    const solid = (key: string, lie: (s: string) => string) =>
+      plantDepth({
+        key,
+        uniforms: { ...shared, ...rock },
+        vertexHead: VERTEX_HEAD,
+        vertex: lie(VERTEX),
+        cutHead: '',
+        cut: '',
+      });
     const [rockDepth, logDepth] = [solid('stone', upright), solid('log', flat)];
-    const mats: Record<Kind, THREE.Material> = { sage_0: bush, sage_1: bush, rock_0: rocks, rock_1: rocks, log_0: lying, log_1: lying, herb, needles: lying, sticks: lying, cone: lying };
+    const mats: Record<Kind, THREE.Material> = {
+      sage_0: bush,
+      sage_1: bush,
+      rock_0: rocks,
+      rock_1: rocks,
+      log_0: lying,
+      log_1: lying,
+      herb,
+      needles: lying,
+      sticks: lying,
+      cone: lying,
+    };
     const swarm = (name: string, m: THREE.Material, room: number) => {
       const s = new Swarm(geo.get(name)!, m, room);
       s.mesh.receiveShadow = true;
@@ -391,7 +541,9 @@ export class Items {
     };
     this.full = KINDS.map((k) => swarm(`${k}_lod0`, mats[k], 128));
     this.light = KINDS.slice(0, FAR_KINDS).map((k) => swarm(`${k}_lod1`, mats[k], 128));
-    this.cast = KINDS.slice(0, FAR_KINDS).map((k, i) => swarm(`${k}_lod1`, mats[k], 128).shadowOnly(i < 2 ? leafDepth : i < 4 ? rockDepth : logDepth));
+    this.cast = KINDS.slice(0, FAR_KINDS).map((k, i) =>
+      swarm(`${k}_lod1`, mats[k], 128).shadowOnly(i < 2 ? leafDepth : i < 4 ? rockDepth : logDepth),
+    );
     this.card = swarm('sage_far_lod0', bush, 512);
     this.materials = [bush, herb, lying, rocks, leafDepth, rockDepth, logDepth];
     this.owned = [atlas, stone, ...(stoneN ? [stoneN] : [])];
@@ -401,12 +553,26 @@ export class Items {
     const q = w.quality;
     const [g, atlas, stone, stoneN] = await Promise.all([
       loadModel('flora-ground'),
-      cutoutTexture(w.renderer, 'flora-ground-color', 'flora-ground-alpha', REACH[q.tier].atlas, Math.min(q.anisotropy, 4), THREE.ClampToEdgeWrapping),
+      cutoutTexture(
+        w.renderer,
+        'flora-ground-color',
+        'flora-ground-alpha',
+        REACH[q.tier].atlas,
+        Math.min(q.anisotropy, 4),
+        THREE.ClampToEdgeWrapping,
+      ),
       rawTexture('flora-rock-color', true),
       q.tier === 'low' ? null : rawTexture('flora-rock-normal', false),
     ]);
     const geo = new Map<string, THREE.BufferGeometry>();
-    g.scene.traverse((o) => void (/_lod\d$/.test(o.name) && (o as THREE.Mesh).isMesh && geo.set(o.name, plantGeometry(o as THREE.Mesh))));
+    g.scene.traverse(
+      (o) =>
+        void (
+          /_lod\d$/.test(o.name) &&
+          (o as THREE.Mesh).isMesh &&
+          geo.set(o.name, plantGeometry(o as THREE.Mesh))
+        ),
+    );
     return new Items(w, ground, geo, atlas, stone, stoneN);
   }
 
@@ -452,7 +618,8 @@ export class Items {
     this.deal(p, f, true, this.r.far, end);
     this.deal(p, f, false, this.r.herbs, end);
     for (const s of all) s.end();
-    if (this.cells.size > 1600) for (const [k, c] of this.cells) if (c.used < this.tick - 600) this.cells.delete(k);
+    if (this.cells.size > 1600)
+      for (const [k, c] of this.cells) if (c.used < this.tick - 600) this.cells.delete(k);
   }
 
   private deal(p: THREE.Vector3, f: THREE.Frustum, far: boolean, reach: number, end: number): void {
@@ -522,7 +689,8 @@ export class Items {
         const c = this.cell(ci + i, cj + j, true, Infinity);
         for (let k = 0; k < FAR_KINDS; k++) {
           const v = c!.items[k]!;
-          for (let a = 0, o = 0; o < v.length; a++, o += STRIDE) if (Math.hypot(v[o]! - at.x, v[o + 2]! - at.z) < reach) this.cast[k]!.push(v, a);
+          for (let a = 0, o = 0; o < v.length; a++, o += STRIDE)
+            if (Math.hypot(v[o]! - at.x, v[o + 2]! - at.z) < reach) this.cast[k]!.push(v, a);
         }
       }
     }
@@ -538,4 +706,3 @@ export class Items {
 }
 const P = new THREE.Vector3();
 const BOX = new THREE.Box3();
-

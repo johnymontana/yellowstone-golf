@@ -3,17 +3,28 @@
   "private": true,
   "version": "0.1.0",
   "license": "Apache-2.0",
-  "description": "Golf in Yellowstone on real 1 m lidar terrain, with an embedded Relate graph as the game's memory",
+  "description": "Golf on the real ground of Yellowstone, in the browser: 1 m lidar terrain, maps in the park style, and an embedded Relate graph as the game's memory",
+  "homepage": "https://github.com/johnymontana/yellowstone-golf#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/johnymontana/yellowstone-golf.git"
+  },
+  "bugs": {
+    "url": "https://github.com/johnymontana/yellowstone-golf/issues"
+  },
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node tools/check-dist.mjs",
     "build:packed": "tsc --noEmit && PACKED=1 vite build --outDir dist-packed && node tools/pack.mjs dist-packed",
     "preview": "vite preview",
+    "preview:vercel": "node tools/preview-vercel.mjs",
     "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test": "vitest run",
     "graph:build": "node tools/graph/build.mjs",
     "graph:validate": "node tools/graph/validate.mjs",
@@ -36,6 +47,7 @@
     "sharp": "^0.35.6",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
   }
 }

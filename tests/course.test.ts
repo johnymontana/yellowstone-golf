@@ -7,7 +7,8 @@ describe('heightfield', () => {
   it('passes through its posts and reproduces a plane with its slope', () => {
     const n = 33;
     const d = new Float32Array(n * n);
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) d[j * n + i] = 100 + 0.1 * (i - 16) - 0.05 * (j - 16);
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) d[j * n + i] = 100 + 0.1 * (i - 16) - 0.05 * (j - 16);
     const h = new Heightfield(d, n, 32);
     expect(h.height(3, -4)).toBeCloseTo(100.5, 5);
     const [y, gx, gz] = h.sample(2.37, 5.81);

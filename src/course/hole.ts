@@ -1,3 +1,4 @@
+import { load } from './files.ts';
 import { Heightfield } from './heightfield.ts';
 import { planes8 } from './planes.ts';
 import { Surface, type SurfaceId } from './surfaces.ts';
@@ -12,34 +13,6 @@ declare const __PACKED__: boolean | undefined;
 const packed = typeof __PACKED__ !== 'undefined' && __PACKED__;
 /** All .bin files of the hole asked for last; tools/pack.mjs puts them in one file. */
 let crate: { at: string; files: Promise<Record<string, string>> } | null = null;
-
-/** A fault that asking again will not mend. */
-class Refused extends Error {}
-/** Answers of a host that is only slow or asked too often. */
-const BUSY = [408, 429];
-/** Pauses before asking again, milliseconds. */
-const PAUSES = [500, 2000];
-
-/** Phones lose their connection for a moment all the time: what failed is asked for twice more. */
-export async function again<T>(f: () => Promise<T>, pauses: readonly number[] = PAUSES): Promise<T> {
-  for (const pause of pauses) {
-    try {
-      return await f();
-    } catch (e) {
-      if (e instanceof Refused) throw e;
-      await new Promise((r) => setTimeout(r, pause));
-    }
-  }
-  return f();
-}
-
-/** A file under public/, read as `read` says; the connection may also break while reading. */
-export const load = <T>(path: string, read: (r: Response) => Promise<T>): Promise<T> =>
-  again(async () => {
-    const r = await fetch(new URL(path, document.baseURI));
-    if (!r.ok) throw new (r.status < 500 && !BUSY.includes(r.status) ? Refused : Error)(`${path}: HTTP ${r.status}`);
-    return read(r);
-  });
 
 const getJson = <T>(path: string): Promise<T> => load(path, (r) => r.json() as Promise<T>);
 
@@ -62,7 +35,8 @@ async function unpack(path: string): Promise<ArrayBuffer> {
   return b.buffer;
 }
 
-export const httpFetcher: Fetcher = (path) => (packed && /\.(bin|glb)$/.test(path) ? unpack(path) : load(path, (r) => r.arrayBuffer()));
+export const httpFetcher: Fetcher = (path) =>
+  packed && /\.(bin|glb)$/.test(path) ? unpack(path) : load(path, (r) => r.arrayBuffer());
 
 export type MaskName = 'fairway' | 'green' | 'sand' | 'tee';
 const MASKS: MaskName[] = ['fairway', 'green', 'sand', 'tee'];
@@ -85,7 +59,15 @@ export class Hole {
   readonly light: Uint8Array[];
   readonly surface: Uint8Array;
 
-  constructor(json: HoleJson, ground: Heightfield, trees: TreeSet, masks: Uint8Array[], cover: Uint8Array[], light: Uint8Array[], surface: Uint8Array) {
+  constructor(
+    json: HoleJson,
+    ground: Heightfield,
+    trees: TreeSet,
+    masks: Uint8Array[],
+    cover: Uint8Array[],
+    light: Uint8Array[],
+    surface: Uint8Array,
+  ) {
     this.json = json;
     this.ground = ground;
     this.trees = trees;
@@ -97,7 +79,11 @@ export class Hole {
   }
 
   /** `onJson` hears of the hole first, for what can be fetched beside the rest. */
-  static async load(id: string, get: Fetcher = httpFetcher, onJson: (json: HoleJson) => void = () => {}): Promise<Hole> {
+  static async load(
+    id: string,
+    get: Fetcher = httpFetcher,
+    onJson: (json: HoleJson) => void = () => {},
+  ): Promise<Hole> {
     const at = (f: string) => get(`holes/${id}/${f}`);
     const json = JSON.parse(new TextDecoder().decode(await at('hole.json'))) as HoleJson;
     onJson(json);
@@ -152,7 +138,8 @@ export class Hole {
     const s = this.natural(x, z);
     if (f > -FIRST_CUT && s !== Surface.water && s !== Surface.hotwater) return Surface.firstCut;
     // The mask saturates at -8 m, so rough is what surrounds mown turf up to there.
-    if ((f > -7.9 || g > -7.9) && (s === Surface.meadow || s === Surface.sage || s === Surface.forest)) return Surface.rough;
+    if ((f > -7.9 || g > -7.9) && (s === Surface.meadow || s === Surface.sage || s === Surface.forest))
+      return Surface.rough;
     return s;
   }
 
@@ -162,7 +149,8 @@ export class Hole {
 }
 
 /** Compass heading from a to b, degrees. */
-export const heading = (a: XZ, b: XZ) => ((Math.atan2(b[0] - a[0], -(b[1] - a[1])) * 180) / Math.PI + 360) % 360;
+export const heading = (a: XZ, b: XZ) =>
+  ((Math.atan2(b[0] - a[0], -(b[1] - a[1])) * 180) / Math.PI + 360) % 360;
 /** Unit step (dx, dz) along a compass heading. */
 export const along = (deg: number): XZ => [Math.sin((deg * Math.PI) / 180), -Math.cos((deg * Math.PI) / 180)];
 
