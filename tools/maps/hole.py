@@ -43,6 +43,8 @@ GROUND = {MEADOW: "#dfe0be", SAGE: "#dcd9bd", FOREST: "#bccab0", SINTER: "#f2eee
 SAND = {"pale": "#f6efdb", "black": "#77736e", "ochre": "#e7c48d"}
 FAIRWAY, FIRST, ROUGH, GREEN, COLLAR = "#aecb86", "#bbcf97", "#c6d3a4", "#96cb8b", "#a4c983"
 SHADE, CONTOUR, PAGE = "#8fa9b5", "#8a6a48", "#ebeee6"
+#: What steep ground is made of (`rock` of a design), in the light key of the map: the walls of the canyon are yellow.
+ROCKS = dict(rhyolite="#e3d4b6", tuff="#d3cab8", andesite="#c0b8ae", basalt="#aeaaa6", calcite="#eeebe3")
 #: Full width of a drawn way in metres.
 WAYS = dict(motorway=8, trunk=8, primary=7.5, secondary=7.2, tertiary=6.6, unclassified=5.6, residential=5.6, service=4.4, track=3.0)
 
@@ -103,7 +105,7 @@ class View:
 # ---------------------------------------------------------------- trees
 # Kinds of tree as tools/geo/woods.py writes them. Those with leaves have a colour for summer and one for September.
 SPRUCE, YOUNG, ASPEN, WILLOW, BARE, FALLEN = 1, 3, 4, 5, (2, 6), (8, 10)
-LEAVES = {ASPEN: ((1.06, 1.06, 0.88), (1.62, 1.16, 0.42)), WILLOW: ((1.12, 1.04, 0.98), (1.55, 1.05, 0.52))}
+LEAVES = {ASPEN: ((1.06, 1.06, 0.88), (1.52, 1.14, 0.56)), WILLOW: ((1.12, 1.04, 0.98), (1.46, 1.04, 0.62))}
 
 
 def crown_stamp(r, kind, variant, light):
@@ -220,7 +222,7 @@ def paint(hole, v, H):
         w = v.grid(ni.gaussian_filter(m, 0.9 if crisp else 2.4), half)
         w = np.clip(w + 0.10 * grain * (w > 0.02) * (w < 0.98), 0, 1) ** (2.4 if crisp else 1.3) + 1e-5 * (i == MEADOW)
         part[i] = w
-        rgb += w[..., None] * hex3(c)
+        rgb += w[..., None] * (walls(hole, v, H, c) if i in (ROCK, SCREE) and hole.get("rock") else hex3(c))
         total += w
     rgb /= np.maximum(total, 1e-6)[..., None]
     # The photograph (trees and their shadows already taken out) gives the ground its own markings.
@@ -230,7 +232,9 @@ def paint(hole, v, H):
     rgb *= (1 + np.clip((lum - mid) * 0.75, -0.13, 0.10))[..., None]
     rgb *= (1 + 0.012 * broad)[..., None]
     tone = photo - lum[..., None]
-    rgb = np.clip(rgb + ni.gaussian_filter(tone, (2 * s, 2 * s, 0)) * 0.30, 0, 1)
+    # Bare walls take more of it: the bands of a canyon are its colours.
+    bare = np.clip((part.get(ROCK, 0) + part.get(SCREE, 0)) / np.maximum(total, 1e-6), 0, 1) if hole.get("rock") else np.zeros((hh, ww), "f4")
+    rgb = np.clip(rgb + ni.gaussian_filter(tone, (2 * s, 2 * s, 0)) * (0.30 + 0.22 * bare)[..., None], 0, 1)
     # Thermal ground is drawn by the photograph itself: no palette beats those mats. Only lifted to the map's key.
     basin = v.grid(H["basin"], half)
     basin = np.clip(np.maximum(basin, (part.get(SINTER, 0) + part.get(MAT, 0)) / np.maximum(total, 1e-6)), 0, 1)
@@ -271,6 +275,8 @@ def paint(hole, v, H):
     sh = sh * (1 - 0.25 * quiet)
     rgb = shade(rgb, sh * dry, ks=0.80, kl=0.60, shadow="#9fb3c6")
 
+    rgb = cliffs(rgb, z, v, dry)
+
     # Contours: fine every metre, firmer every five, thinned out where they would crowd.
     gy, gx = np.gradient(z)
     slope = np.maximum(np.hypot(gx, gy), 1e-5)
@@ -291,7 +297,7 @@ def paint(hole, v, H):
         body = hex3(c) * (1 + (0.05 if black else 0.018) * noise((hh, ww), 0.7, seed + 3))[..., None]
         rgb = lay(rgb, sand, body)
         k = max(1.0, 0.55 * s)
-        moved = ni.shift(sand, (-light[1] * k * 1.8, -light[0] * k * 1.8), order=1)
+        moved = ni.shift(sand, (-light[1] * k * 1.8, -light[0] * k * 1.8), order=1, mode="nearest")
         lip = np.clip(sand - ni.gaussian_filter(moved, k * 0.6), 0, 1)
         rgb = multiply(rgb, lip * (0.7 if black else 0.55), "#6d6a72" if black else "#b59a72")
         rgb = multiply(rgb, np.clip(1 - np.abs(sdf["sand"]) * s / 0.9, 0, 1) * 0.35 * (1 - edge(g)), "#7a6a4c")
@@ -302,14 +308,22 @@ def paint(hole, v, H):
         ramp = inner_ramp(wet, width)
         body = hex3("#c4e2f0") * (1 - 0.30 * ramp**1.6)[..., None] + hex3("#8ccae6") * (0.30 * ramp**1.6)[..., None]
         body *= (1 + 0.006 * grain)[..., None]
-        cast = np.clip(wet - ni.gaussian_filter(ni.shift(wet, (-light[1] * 0.9 * s, -light[0] * 0.9 * s), order=1), 0.5 * s), 0, 1)
+        cast = np.clip(wet - ni.gaussian_filter(ni.shift(wet, (-light[1] * 0.9 * s, -light[0] * 0.9 * s), order=1, mode="nearest"), 0.5 * s), 0, 1)
         rgb = lay(rgb, wet, body)
         rgb = multiply(rgb, cast * 0.45, "#7fb0cc")
         shore = np.clip(1.15 - np.abs(wet - 0.5) * 2.3, 0, 1)
         rgb = lay(rgb, shore * 0.85, "#48b1dc")
     streams = [r["pts"] for r in hole["streams"] if len(r["pts"]) > 1 and r["kind"] != "river"]
     if streams:
-        rgb = lay(rgb, v.lines([curve(p) for p in streams], max(0.7, 1.0 / s)) * dry * (0.85 - 0.6 * basin), "#69bde0")
+        rgb = lay(rgb, v.lines([curve(p) for p in streams], max(0.7, 1.0 / s)) * dry * (0.85 - 0.6 * basin) * (1 - edge(g, -3)) * (1 - 0.7 * edge(f, -1)), "#69bde0")
+    # A river of many shallow arms may have left the survey no surface at all. The map still says where it runs.
+    for r in hole["streams"]:
+        p = curve(r["pts"]) if r["kind"] == "river" and len(r["pts"]) > 1 else []
+        ij = [np.clip(np.floor(q + half), 0, 2 * half - 1).astype(int) for q in p if np.abs(q).max() < half]
+        if ij and np.mean([H["water"][j[1], j[0]] > 0.5 for j in ij]) < 0.1:
+            c = v.lines([p], 3.6)
+            rgb = lay(rgb, c * 0.9, "#bcdfee")
+            rgb = lay(rgb, np.clip(c - v.lines([p], 3.6 - 2 * max(0.5, 0.8 / s)), 0, 1) * 0.85, "#48b1dc")
 
     rgb = pools(rgb, hole, v, photo, hot)
 
@@ -334,14 +348,110 @@ def paint(hole, v, H):
         rgb = lay(rgb, dash * 0.85 * (1 - 0.6 * turf), "#6d7350")
 
     rgb = deck(rgb, boards, v, light)
+    for q in hole.get("platforms") or []:  # stairs and lookouts at a brink, as wide as the survey measured them
+        rgb = deck(rgb, [q["line"]], v, light, 2 * q["half"])
     clear = 1 - np.maximum(edge(g, -0.5), 0) * 0.35
-    if len(H["down"]):  # trunks on the ground
-        rgb = lay(rgb, v.lines(H["down"], max(0.45, 0.8 / s)) * dry * 0.8 * clear, "#f4efe2")
+    if len(H["down"]):  # trunks on the ground: a grain in the burnt slope, no more
+        rgb = lay(rgb, v.lines(H["down"], max(0.4, 0.7 / s)) * dry * 0.42 * clear, "#f4efe2")
+    rgb = tees(rgb, hole, v, light)
     rgb = forest(rgb, H["trees"], v, light, up, clear, "09-08" < hole["light"]["date"] < "10-20")
     rgb = houses(rgb, hole, v, light)
     if hole.get("falls"):
         rgb = falls(rgb, hole, v)
+    rgb = built(rgb, hole, v, light)
     return np.clip(rgb, 0, 1)
+
+
+def walls(hole, v, H, plain):
+    """Colour of bare rock at every pixel: what the design says the ground is made of, later entries over earlier."""
+    out = np.ones((v.h, v.w, 3), "f4") * hex3(plain)
+    z = v.grid(H["z"], hole["size"] / 2, cells=False)
+    for r in hole["rock"]:
+        m = v.polys([r["poly"]], 1) * (z >= r.get("from", -1e9)) * (z <= r.get("to", 1e9))
+        # The tint is meant for light, the map for eyes: a third of its strength is what a print shows.
+        c = np.clip(hex3(ROCKS[r["kind"]]) * np.float32(r.get("tint", (1, 1, 1))) ** 0.33, 0, 1)
+        out = lay(out, ni.gaussian_filter(m, 1.5 * v.s), c)
+    return out
+
+
+def cliffs(rgb, z, v, dry):
+    """Where flat ground breaks off into a wall: a firm brown lip, and a breath of light on the ground above it."""
+    q = ni.gaussian_filter(z, 1.1 * v.s)
+    gy, gx = np.gradient(q)
+    slope = np.hypot(gx, gy) * v.s
+    steep = ni.maximum_filter(slope, size=int(2 * round(1.5 * v.s) + 1))
+    bend = -ni.laplace(q) * v.s**2  # above 0 where the ground arches, as at a brink
+    lip = smooth(0.16, 0.55, bend) * smooth(1.1, 1.9, steep) * (1 - smooth(1.3, 2.1, slope))
+    foot = smooth(0.16, 0.6, -bend) * smooth(1.2, 2.2, steep)
+    rgb = multiply(rgb, lip * dry * 0.42, "#8a6f5a")
+    return multiply(rgb, foot * dry * 0.22, "#8fa0b0")
+
+
+def oblong(at, yaw, w, l):
+    """Corners of a rectangle that looks along a heading."""
+    a = math.radians(yaw)
+    f, r = np.array([math.sin(a), -math.cos(a)]), np.array([math.cos(a), math.sin(a)])
+    return [np.add(at, f * l / 2 * i + r * w / 2 * j) for i, j in ((1, 1), (1, -1), (-1, -1), (-1, 1))]
+
+
+def tees(rgb, hole, v, light):
+    """Tees that are timber decks on a slope have no turf in the masks: a frame, boards across, a shadow below."""
+    decks = [oblong(t["at"], t["yaw"], *t["deck"]) for t in hole["tees"].values() if t.get("deck")]
+    if not decks:
+        return rgb
+    c = v.polys(decks)
+    away = -light
+    cast = v.polys([np.add(p, away * 1.6) for p in decks])
+    rgb = multiply(rgb, np.clip(ni.gaussian_filter(cast, 0.35 * v.s) - c, 0, 1) * 0.6, SHADE)
+    rgb = lay(rgb, c, "#7d5f42")
+    inner = v.polys([np.mean(p, axis=0) + (np.array(p) - np.mean(p, axis=0)) * 0.86 for p in decks])
+    rgb = lay(rgb, inner, "#cdae86")
+    if v.s > 1.8:
+        def planks(d, to, k):
+            for p in decks:
+                for t in np.linspace(0.12, 0.88, 7):
+                    d.line(to([p[0] + (p[3] - p[0]) * t, p[1] + (p[2] - p[1]) * t]), fill=255, width=max(1, round(0.16 * k)))
+
+        rgb = lay(rgb, v.draw(planks) * inner * 0.45, "#8c6b49")
+    return rgb
+
+
+def built(rgb, hole, v, light):
+    """Needles of rock and what people built on a cliff: `landmarks` of the design."""
+    marks = hole.get("landmarks") or []
+    away = -light
+    for m in (m for m in marks if m["model"] == "viaduct"):
+        # As a bridge stands on a map: firm edges, and its shadow on the slope below.
+        w = 9.4
+        c = v.lines([curve(m["line"])], w)
+        cast = v.lines([curve(np.add(m["line"], away * 6))], w)
+        rgb = multiply(rgb, np.clip(ni.gaussian_filter(cast, 0.8 * v.s) - c, 0, 1) * 0.7, "#8b9db0")
+        rgb = lay(rgb, c, "#6e6258")
+        # The roadway runs on over both ends, or the frame would close it off like a pill.
+        p = np.asarray(m["line"], float)
+        ends = [a + (a - b) / np.hypot(*(a - b)) * w for a, b in ((p[0], p[1]), (p[-1], p[-2]))]
+        rgb = lay(rgb, v.lines([curve([ends[0], *p, ends[1]])], w - max(1.6, 2.4 / v.s)), "#f3f0e9")
+    wall = [m["line"] for m in marks if m["model"] == "guardwall"]
+    if wall:
+        rgb = lay(rgb, v.lines(wall, max(0.8, 1.1 / v.s)), "#8b7f72")
+    rock = hex3(ROCKS["rhyolite"])
+    for i, m in enumerate(q for q in marks if q["model"].startswith("spire") or q["model"] == "pillar"):
+        # Seen from above a needle is small. Its shadow, long and pointed, says how tall it is.
+        rng = np.random.default_rng(31 * i + 7)
+        at, r = np.asarray(m["at"], float), max(m["radius"] * 0.8, 1.6 / v.s)
+        side = np.array([-away[1], away[0]])
+        tip = at + away * (r + m["height"] * 0.62)
+        cast = v.polys([[at + side * r * 0.95, at + away * r * 0.8 + side * r * 0.8, tip + side * r * 0.12, tip - side * r * 0.12, at + away * r * 0.8 - side * r * 0.8, at - side * r * 0.95]])
+        rgb = multiply(rgb, ni.gaussian_filter(cast, 0.25 * v.s) * 0.75, "#7f8ea0")
+        t = np.linspace(0, 2 * np.pi, 9, endpoint=False) + rng.uniform(0, 0.6)
+        ring = np.c_[np.cos(t), np.sin(t)] * (r * rng.uniform(0.82, 1.12, 9))[:, None]
+        peak = away * r * 0.18
+        rgb = lay(rgb, v.polys([at + ring * 1.08]), "#7a6552")
+        for a, b in zip(ring, np.roll(ring, -1, axis=0)):  # facets round a peak, each as bright as it faces the sun
+            n = (a + b) / max(np.hypot(*(a + b)), 1e-6)
+            k = 0.80 + 0.26 * float(n @ light)
+            rgb = lay(rgb, v.polys([[at + a, at + b, at + peak]]), np.clip(rock * k, 0, 1).astype("f4"))
+    return rgb
 
 
 def finer(v, a, half):
@@ -432,12 +542,12 @@ def pools(rgb, hole, v, photo, hot):
     return rgb
 
 
-def deck(rgb, boards, v, light):
+def deck(rgb, boards, v, light, wide=2.2):
     if not boards:
         return rgb
-    w = max(2.2, 2.4 / v.s)
+    w = max(wide, 2.4 / v.s)
     c = v.lines(boards, w)
-    away = ni.shift(c, (-light[1] * 0.9 * v.s, -light[0] * 0.9 * v.s), order=1)
+    away = ni.shift(c, (-light[1] * 0.9 * v.s, -light[0] * 0.9 * v.s), order=1, mode="nearest")
     rgb = multiply(rgb, np.clip(ni.gaussian_filter(away, 0.3 * v.s) - c, 0, 1) * 0.5, SHADE)
     rgb = lay(rgb, c, "#8c6b49")
     rgb = lay(rgb, v.lines(boards, w * 0.66), "#c9a980")
@@ -494,8 +604,9 @@ def falls(rgb, hole, v):
         a, b = np.array(f["top"][:2], float), np.array(f["bottom"][:2], float)
         u = (b - a) / max(np.hypot(*(b - a)), 1e-6)
         n = np.array([-u[1], u[0]])
-        w = f["width"] / 2
-        foam = v.polys([[a - n * w, a + n * w, b + n * w * 1.1 + u * 3, b - n * w * 1.1 + u * 3]])
+        w = max(f["width"], 2.4) / 2
+        foot = max(f.get("foot", 0) / 2, w * 1.1)
+        foam = v.polys([[a - n * w, a + n * w, b + n * foot + u * 3, b - n * foot + u * 3]])
         rgb = lay(rgb, ni.gaussian_filter(foam, 0.6 * v.s) * 0.9, "#ffffff")
         rgb = lay(rgb, v.lines([[a - n * w, a + n * w]], max(1.0, 1.6 / v.s)), "#0096cc")
     return rgb
@@ -710,8 +821,10 @@ def load(id_):
     first = tees.get("blue") or tees.get("gold") or next(iter(tees.values()))
     line = [first["at"], *hole["path"]]
     end = np.subtract(line[-1], line[0])
-    surface = planes8(d / "surface.bin", n, 1)[0]
+    surface = planes8(d / "surface.bin", n, 1)[0].copy()
     water = planes8(d / "light.bin", n, 3)[2].astype("f4") / 255
+    for a in (surface, water):  # the square ends dry in its last row, which would draw a shore across a lake
+        a[-1], a[:, -1] = a[-2], a[:, -2]
     basin = smooth(0.30, 0.62, ni.gaussian_filter(np.isin(surface, (SINTER, MAT, HOT)).astype("f4"), 8))
     # A pond in a geyser basin is hot unless the river runs through it.
     lab, k = ni.label(water > 0.5)
@@ -740,6 +853,11 @@ def window(hole, H):
     side = max(np.ptp(c) / 2 + 55, (length + 90) * 0.33)
     cc = (c.min() + c.max()) / 2
     corners = [up * u + right * w for u in (a.min() - 45, a.max() + 45) for w in (cc - side, cc + side)]
+    # What people come to see belongs on the sheet when it stands near the hole: a fall, a geyser, a white cliff.
+    lo, hi = p.min(0), p.max(0)
+    for q in [*(f["top"] for f in hole.get("falls") or []), *([hole["sight"]["at"]] if hole.get("sight") else []), *(m["at"] for m in hole.get("landmarks") or [] if m["model"] == "viaduct")]:
+        if np.hypot(*(np.clip(q[:2], lo, hi) - q[:2])) < 160:
+            corners += [np.add(q[:2], 40), np.subtract(q[:2], 40)]
     half = hole["size"] / 2
     lo, hi = np.clip(np.min(corners, 0), -half, half), np.clip(np.max(corners, 0), -half, half)
     return *lo, *hi
