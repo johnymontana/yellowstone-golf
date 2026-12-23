@@ -132,8 +132,19 @@ export function openHoleMap(screens: Screens, game: Game, why: (ref: import('../
       rows.set(l, b);
       return h('li', { class: l.open ? '' : 'is-closed' }, b, !l.open && l.closedBy ? h('p', null, l.closedBy.text, ' ', button('Why?', () => why(l.closedBy!.ref, l.name), 'text-button')) : null);
     };
-    const lines = h('ul', { class: 'line-list' }, game.lines.map(line));
+    const lines = h('ul', { class: 'line-list' });
     let map: ReturnType<Maps['createHoleMap']> | null = null;
+    const list = () => {
+      rows.clear();
+      lines.replaceChildren(...game.lines.map(line));
+      lines.hidden = !rows.size || game.hud.putting;
+      map?.setLines(game.lines);
+    };
+    list();
+    // Opened at once, the map is there before the lines are worked out.
+    const off = game.listen((e) => {
+      if (e.type === 'lines') list();
+    });
     const watch = new ResizeObserver(() => map?.resize());
     requestAnimationFrame(() => {
       void make(box, (m) => m.createHoleMap(box, { hole, units: u })).then((m) => {
@@ -157,8 +168,9 @@ export function openHoleMap(screens: Screens, game: Game, why: (ref: import('../
     });
     tell();
     return {
-      el: h('div', { class: 'map-page plate' }, box, h('div', { class: 'plate-foot' }, aim, rows.size && !game.hud.putting ? lines : null, button('Back to the ball', sheet.back))),
+      el: h('div', { class: 'map-page plate' }, box, h('div', { class: 'plate-foot' }, aim, lines, button('Back to the ball', sheet.back))),
       close: () => {
+        off();
         watch.disconnect();
         map?.destroy();
         map = null;

@@ -47,6 +47,8 @@ export interface HudState {
 
 export type GameEvent =
   | { type: 'hud' }
+  /** The lines of play from here are worked out. */
+  | { type: 'lines' }
   | { type: 'stage'; stage: Stage }
   | { type: 'load'; note: string; fraction: number }
   | { type: 'fail'; message: string }

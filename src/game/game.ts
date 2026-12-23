@@ -715,6 +715,7 @@ export class Game {
       if (!p.onGreen) this.tellClosed(real);
       this.lines = real;
       this.dirty = true;
+      this.emit({ type: 'lines' });
     } catch (e) {
       report('the caddie', e);
     }
