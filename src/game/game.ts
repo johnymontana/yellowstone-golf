@@ -1213,7 +1213,7 @@ export class Game {
     const base: HudState = {
       stage: this.stage, hole: card ?? null, yards: 0, tee: r?.setup.tee ?? 'white', stroke: r ? (r.phase === 'holed' || r.phase === 'finished' ? S.current(r).strokes : S.strokeNo(r)) : 1, toPar: null, putting: false, toPin: { n: '', unit: '' }, playsLike: null, rise: '',
       lie: '', blocked: false, wind: { n: '', unit: '', turn: 0, words: '', calm: true }, club: { id: '7i', name: '', short: '', reach: '' }, type: { id: 'full', label: 'Full' }, types: [], shape: 0, height: 0,
-      advice: null, geyser: null, result: null, free: this.isFree, canReplay: this.lastShot !== null, teach: read('played') === null && this.settings.swing === 'flick',
+      advice: null, geyser: null, result: null, free: this.isFree, canReplay: this.lastShot !== null, teach: read('swung') === null && this.settings.swing === 'flick',
     };
     if (!r || !h || !card) return base;
     base.yards = card.yards[S.teeFor(card, r.setup.tee)] ?? 0;

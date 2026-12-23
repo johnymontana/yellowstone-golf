@@ -3,7 +3,7 @@
  * distance each is worth. The ring is the ball; the flick has to pass through it.
  */
 import type { GaugeScale } from '../game/view.ts';
-import { h, show, svg } from './dom.ts';
+import { announce, h, show, svg } from './dom.ts';
 
 const W = 9;
 const RING = 26;
@@ -13,6 +13,8 @@ export class SwingView {
   private readonly svg = svg('svg', { class: 'swing-svg', 'aria-hidden': 'true' });
   private readonly word = h('p', { class: 'swing-word', role: 'status' });
   private readonly lesson: HTMLElement;
+  private readonly how: string;
+  private taught = false;
   private level: SVGElement | null = null;
   private thumb: SVGElement | null = null;
   private fill: SVGElement | null = null;
@@ -24,12 +26,16 @@ export class SwingView {
   private timer = 0;
 
   constructor() {
-    this.lesson = h('div', { class: 'lesson', hidden: true, 'aria-hidden': 'true' }, h('span', { class: 'lesson-ring' }), h('span', { class: 'lesson-line' }), h('span', { class: 'lesson-dot' }));
+    // Space swings too, but nobody without a keyboard needs to read about it.
+    this.how = `Pull down, then flick up${matchMedia('(hover: hover) and (pointer: fine)').matches ? ', or press Space three times' : ''}`;
+    const mark = (part: string) => h('span', { class: `lesson-${part}`, 'aria-hidden': 'true' });
+    this.lesson = h('div', { class: 'lesson', hidden: true }, mark('ring'), mark('line'), mark('dot'), h('p', { class: 'lesson-text' }, this.how));
     this.el = h('div', { class: 'swing' }, this.svg, this.lesson, this.word);
   }
 
   /** `side`: -1 puts the gauge left of the thumb, 1 right. */
   begin(ax: number, ay: number, L: number, scale: GaugeScale, side: -1 | 1): void {
+    this.hintOver();
     this.L = L;
     this.ax = ax;
     this.ay = ay;
@@ -83,8 +89,12 @@ export class SwingView {
     this.svg.classList.remove('is-on', 'is-over');
     if (!word) return;
     this.word.textContent = word;
-    this.word.style.left = `${Math.min(Math.max(this.ax || innerWidth / 2, 110), innerWidth - 110)}px`;
-    this.word.style.top = `${(this.ay || innerHeight * 0.68) - 18}px`;
+    // The style sheet keeps this half width clear of both edges.
+    this.word.style.setProperty('--half', `${this.word.offsetWidth / 2}px`);
+    this.word.style.setProperty('--x', `${this.ax || innerWidth / 2}px`);
+    // Above the lesson, not across it.
+    const over = this.lesson.hidden ? Infinity : this.lesson.getBoundingClientRect().top - 56;
+    this.word.style.top = `${Math.min((this.ay || innerHeight * 0.68) - 18, over)}px`;
     this.word.classList.remove('is-on');
     void this.word.offsetWidth;
     this.word.classList.add('is-on');
@@ -127,13 +137,23 @@ export class SwingView {
 
   /** Show a new player the movement. */
   teach(on: boolean): void {
-    show(this.lesson, on);
+    if (on && !this.taught) announce(this.how);
+    this.taught = on;
+    show(this.lesson, on || this.hinting > 0);
+  }
+  private hinting = 0;
+
+  private hintOver(): void {
+    clearTimeout(this.hinting);
+    this.hinting = 0;
+    show(this.lesson, this.taught);
   }
 
   /** Somebody tapped where a swing begins: show the movement once. */
   hint(): void {
     if (!this.lesson.hidden) return;
     this.lesson.hidden = false;
-    setTimeout(() => (this.lesson.hidden = true), 2600);
+    announce(this.how);
+    this.hinting = window.setTimeout(() => this.hintOver(), 3200);
   }
 }
