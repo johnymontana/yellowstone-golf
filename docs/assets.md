@@ -13,7 +13,7 @@ Every file under `public/`, where it comes from, which tool writes it and on wha
 | `holes/<id>/height.bin` | Ground, one height a metre | `tools/geo/bake.py` | USGS 3DEP 1 m elevation (lidar survey of 2020), public domain, shaped for golf |
 | `holes/<id>/masks.bin` | Edges of fairway, green, sand and tee | `tools/geo/bake.py` | Made here |
 | `holes/<id>/cover.bin`, `holes/<id>/surface.bin`, `holes/<id>/light.bin` | What grows, what the ball meets, sun and water | `tools/geo/bake.py` | USGS and USDA data, public domain; a part of the water, boards, roads and springs: OpenStreetMap, ODbL 1.0 |
-| `holes/<id>/trees.bin`, `holes/<id>/canopy4.bin` | Place, height and crown of every tree; share of woods round the hole | `tools/geo/bake.py` | USGS lidar point cloud and USDA NAIP photographs, public domain |
+| `holes/<id>/trees.bin`, `holes/<id>/canopy4.bin` | Place, height, crown and kind of every tree, fallen trunks; share of woods round the hole | `tools/geo/bake.py`, `tools/geo/woods.py` | USGS lidar point cloud and USDA NAIP photographs, public domain |
 | `holes/<id>/albedo.webp` | Photograph of the ground without trees and shadows | `tools/geo/bake.py` | USDA NAIP, public domain |
 | `holes/<id>/ring*.bin`, `holes/<id>/ring*.webp` | The country round the hole, 4, 33 and 131 km wide | `tools/geo/bake.py` | USGS 3DEP and USDA NAIP, public domain; Sentinel-2: contains modified Copernicus Sentinel data 2022 to 2025 |
 | `holes/<id>/sector.bin`, `holes/<id>/sectorlight.bin`, `holes/<id>/sector.webp` | A mountain close by in a finer survey, where the design asks for one | `tools/geo/rocks.py`, `tools/geo/bake.py` | USGS 3DEP 1 m elevation and USDA NAIP, public domain |

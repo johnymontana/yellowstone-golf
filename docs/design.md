@@ -53,7 +53,7 @@ Every hole has its own fixed light: a real date and hour whose sun direction is 
 
 - **Grand Loop:** all eighteen, the front nine, the back nine, or any holes the player picks. One row of four words, the holes in two columns below it, Out and In, as on a paper card. Starting point and direction are the player's; the road graph decides which holes come next, and says so when the next one is walked. Between holes the camera draws back to the park map and the route is inked in.
 - **One hole:** any hole, any tee.
-- **Expedition:** a new one each day, the same for everyone (seeded by date): three holes joined by road, the same herds in the same places, and one condition (wind from the south, cold front, elk rut...).
+- **Expedition:** a new one each day, the same for everyone (seeded by date): three holes joined by road or trail, the same herds in the same places, and one condition (wind from the south, cold front, elk rut...).
 - **Field journal** and **park map:** open at any time.
 
 Tees: gold (long), blue, white, red. Difficulty: Casual, Standard, Pro, Sim, which set the swing window and assists (see `research/golf-physics.md`, section 9).
@@ -72,7 +72,8 @@ One gesture on both devices: **pull back, then flick through the ball.** Three-t
 
 ## 6. Look
 
-- **Land:** USGS 1 m lidar, NAIP aerial photographs with the trees and their shadows removed, every tree placed and sized from the lidar point cloud, water from OpenStreetMap, sun and sky light baked for the hole's hour. Around the square: 8 m terrain to 2 km, 64 m terrain with Sentinel-2 imagery to 16 km, and 256 m terrain to 65 km, so the skyline is the real one.
+- **Land:** USGS 1 m lidar, NAIP aerial photographs with the trees and their shadows removed, every tree placed and sized from the lidar point cloud, water from OpenStreetMap, sun and sky light baked for the hole's hour. Around the square: 8 m terrain to 2 km, 64 m terrain with Sentinel-2 imagery to 16 km, and 256 m terrain to 65 km, so the skyline is the real one. One near mountain may have a finer survey of its own.
+- **The sight of a hole:** what people travel there to see has the first seconds of the hole to itself, a place in the picture at the ball, and stands behind the green at the end. A hole is routed for it, and its hour is chosen for the light on it.
 - **Models:** built or finished in Blender (`tools/blender`).
 - **Maps:** after Tom Patterson's work for the National Park Service: natural colour, light from the north-west, cool shadows and warm light, flat ground without tone, quiet type. Method in `research/patterson-cartography.md`. The interface takes its manners from the same source: one black band, white type, paper, and one accent.
 - **Type:** the open fonts chosen in `research/patterson-cartography.md` 6.1.
