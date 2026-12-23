@@ -444,9 +444,12 @@ const HOLE_COLOR = /* glsl */ `
   na.rg = mix(na.rg, vec2(0.5), soft * 0.55);
   // A second, much larger sample keeps texture alive at mid distance: on mown turf, tufts a hand wide.
   float broad = la < 0.5 ? mix(3.1, 1.3, green) : 17.0;
-  vec4 dm = textureGrad(uDetail, vec3(vXZ / broad, la), dFdx(vXZ) / broad, dFdy(vXZ) / broad);
+  // The meadow's own picture is flat at this size, from the air it was one smooth smear: take the dry grass's, without its colour.
+  float wild = la == 1.0 && rough < 0.5 ? 1.0 : 0.0;
+  vec4 dm = textureGrad(uDetail, vec3(vXZ / broad, la + wild), dFdx(vXZ) / broad, dFdy(vXZ) / broad);
+  dm.rgb = mix(dm.rgb, vec3(dm.g), wild * 0.6);
   dm.rgb = mix(dm.rgb, mix(vec3(0.5), dm.rgb, mix(0.8, 0.5, green)), mown);
-  float mid = uGrade.w * exp(-dist / 260.0) * 0.6;
+  float mid = uGrade.w * exp(-dist / 320.0) * (la == 1.0 || la == 2.0 ? 0.95 : 0.6);
   vec3 det = mix(vec3(1.0), da.rgb * 2.0, near) * mix(vec3(1.0), dm.rgb * 2.0, mid);
 
   vec3 base = photo;
