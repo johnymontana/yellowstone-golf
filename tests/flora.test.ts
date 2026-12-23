@@ -155,3 +155,22 @@ describe.each(await holeIds())('plants of %s', async (id) => {
     expect(items).toBeGreaterThan(0);
   });
 });
+
+it('grows no sagebrush on the mats of Grand Prismatic, only out in the open', async () => {
+  const hole = await Hole.load('midway', diskFetcher);
+  const s = new Scatter(new Ground(hole, photo(hole.n)), 'high');
+  let bushes = 0;
+  let elsewhere = 0;
+  for (let j = -8; j < 8; j++) {
+    for (let i = -8; i < 8; i++) {
+      for (const v of s.chunk(i + Math.round(-215 / CHUNK), j + Math.round(10 / CHUNK), true).slice(0, 2)) {
+        for (let o = 0; o < v.length; o += STRIDE) {
+          if (Math.hypot(v[o]! + 215, v[o + 2]! - 10) < 65) bushes++;
+          else elsewhere++;
+        }
+      }
+    }
+  }
+  expect(bushes).toBeLessThan(10);
+  expect(elsewhere).toBeGreaterThan(50);
+});

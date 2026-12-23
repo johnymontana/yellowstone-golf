@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import type { Hole } from '../course/hole.ts';
-import { Surface } from '../course/surfaces.ts';
+import { Surface, isThermal } from '../course/surfaces.ts';
 import { bytes, cutoutTexture, plantDepth, plantGeometry, plantMaterial, rawTexture, STRIDE, Swarm } from './flora.ts';
 import { fbm, step, type Ground, type Growth } from './grass-ground.ts';
 import { loadModel } from './models.ts';
@@ -80,6 +80,13 @@ export class Scatter {
     return -Math.max(h.distance('fairway', x, z), h.distance('green', x, z), h.distance('tee', x, z), h.distance('sand', x, z));
   }
 
+  /** Green specks in the photo at the rim of a hot spring are no meadow: there is hot ground on nearly every side. */
+  private baked(x: number, z: number): boolean {
+    let hot = 0;
+    for (const [a, b] of [[7, 0], [-7, 0], [0, 7], [0, -7]] as const) if (isThermal(this.hole.natural(x + a, z + b))) hot++;
+    return hot > 2;
+  }
+
   private put(out: number[][], kind: Kind, x: number, z: number, wide: number, tall: number, pick: number, reach: number, sink = 0.02, yaw?: number): void {
     const h = this.hole;
     const half = h.n / 2 - 1.5;
@@ -118,7 +125,7 @@ export class Scatter {
       // Sagebrush grows in drifts with bare lanes between; a few bushes stray into dry meadow.
       const drift = fbm(x * 0.075 + 11, z * 0.075 + 5);
       const want = s === Surface.sage ? step(0.30, 0.62, drift) * 0.62 + 0.05 : 0.035 * step(0.5, 0.7, drift) * (1 - plane(1, x, z));
-      if (r > want || this.clear(x, z) < 6.4 || plane(2, x, z) > 0.25) continue;
+      if (r > want || this.clear(x, z) < 6.4 || plane(2, x, z) > 0.25 || this.baked(x, z)) continue;
       const size = 0.34 + 0.62 * step(0.3, 0.8, drift) * (0.55 + 0.45 * this.next()) + 0.14 * this.next();
       this.put(out, this.next() < 0.5 ? 'sage_0' : 'sage_1', x, z, size * (0.95 + 0.35 * this.next()), size, 1, far * (0.38 + 0.62 * this.next() ** 1.5), 0.05);
     }
@@ -176,7 +183,7 @@ export class Scatter {
     for (const [x, z] of this.grid(x0, z0, 18)) {
       const s = h.natural(x, z);
       if (s !== Surface.meadow && s !== Surface.sage && s !== Surface.forest) continue;
-      if (this.clear(x, z) < 6.2 || plane(2, x, z) > 0.2 || h.plane(h.light[2]!, x, z) > 40) continue;
+      if (this.clear(x, z) < 6.2 || plane(2, x, z) > 0.2 || h.plane(h.light[2]!, x, z) > 40 || this.baked(x, z)) continue;
       const p = this.next();
       const size = 0.72 + 0.5 * this.next();
       this.ground.at(x, z, g);
