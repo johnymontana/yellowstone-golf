@@ -2,6 +2,7 @@
  * The game's memory: an embedded Relate graph behind GraphApi. Importing this file costs little; the engine
  * (a worker and about 6 MB of WebAssembly, compressed) is fetched by boot(), after the first playable frame.
  */
+import { fileUrl } from '../course/files.ts';
 import { Client } from './client.ts';
 import type { Content } from './content.ts';
 import { Park } from './park.ts';
@@ -25,7 +26,7 @@ export function createGraph(o: GraphOptions = {}): Graph {
   const park = new Park({
     connect: (hooks) => new Client({ name: 'grand-loop', statementTimeoutMs: 2500, hangMs: 12_000, ...hooks }),
     content: async () => {
-      const r = await fetch(new URL('graph/content.json', document.baseURI));
+      const r = await fetch(fileUrl('graph/content.json'));
       if (!r.ok) throw new Error(`graph/content.json: HTTP ${r.status}`);
       return (await r.json()) as Content;
     },

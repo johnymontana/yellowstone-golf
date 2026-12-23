@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fileUrl } from '../course/files.ts';
 import type { Hole } from '../course/hole.ts';
 import type { GeyserDef } from '../course/types.ts';
 import type { V3 } from '../physics/types.ts';
@@ -653,7 +654,7 @@ export async function create(w: World): Promise<GeyserActor> {
 }
 
 export async function sprayTexture(anisotropy: number): Promise<THREE.Texture> {
-  const t = await new THREE.TextureLoader().loadAsync(new URL('textures/fx-spray.webp', document.baseURI).href);
+  const t = await new THREE.TextureLoader().loadAsync(fileUrl('textures/fx-spray.webp'));
   t.anisotropy = Math.min(4, anisotropy);
   t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;

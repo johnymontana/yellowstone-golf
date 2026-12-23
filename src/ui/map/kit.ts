@@ -1,4 +1,5 @@
 /** What both maps share around the drawing: styles, buttons, scale bar, images. */
+import { fileUrl } from '../../course/files.ts';
 import type { Pt } from './type.ts';
 
 const CSS = `
@@ -58,13 +59,15 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
+let sheet: CSSStyleSheet | null = null;
+
 /** The element all of a map lives in. */
 export function frame(host: HTMLElement): HTMLDivElement {
-  if (!document.getElementById('gm-style')) {
-    const s = el('style');
-    s.id = 'gm-style';
-    s.textContent = CSS;
-    document.head.append(s);
+  if (!sheet) {
+    // Not a <style> element: the public site's content security policy lets no inline styles in (vercel.json).
+    sheet = new CSSStyleSheet();
+    sheet.replaceSync(CSS);
+    document.adoptedStyleSheets.push(sheet);
   }
   const root = el('div', 'gm');
   root.append(el('div', 'gm-focus'));
@@ -121,7 +124,7 @@ export class Hover<T> {
 export async function picture(path: string): Promise<HTMLImageElement | null> {
   const i = new Image();
   i.decoding = 'async';
-  i.src = new URL(path, document.baseURI).href;
+  i.src = fileUrl(path);
   try {
     await i.decode();
     return i;
@@ -131,7 +134,7 @@ export async function picture(path: string): Promise<HTMLImageElement | null> {
 }
 
 export async function json<T>(path: string): Promise<T> {
-  const r = await fetch(new URL(path, document.baseURI));
+  const r = await fetch(fileUrl(path));
   if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
   return (await r.json()) as T;
 }

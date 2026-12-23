@@ -1,4 +1,5 @@
 /** Ties the interface to the game: which layer shows, what opens what. */
+import { outdated } from '../course/files.ts';
 import type { Game } from '../game/game.ts';
 import { Input } from '../game/input.ts';
 import { isStill } from '../game/settings.ts';
@@ -182,7 +183,8 @@ export class App {
       await f();
     } catch (e) {
       console.error(e);
-      this.fail('This hole could not be loaded. Check the connection and try again.', f);
+      if (outdated()) this.fail('A newer version of the game has come out since this page was opened. It has to be loaded again. What you have played is kept.');
+      else this.fail('This hole could not be loaded. Check the connection and try again.', f);
     } finally {
       this.busy = false;
     }

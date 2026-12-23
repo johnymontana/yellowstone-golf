@@ -3,6 +3,7 @@
  * tools/audio/build.py), the ball and club from synth.ts. Nothing is loaded or made before unlock(),
  * and each loop only when it first becomes audible.
  */
+import { fileUrl } from '../course/files.ts';
 import type { Hole } from '../course/hole.ts';
 import type { V3 } from '../physics/types.ts';
 import { shared } from '../render/shared.ts';
@@ -250,7 +251,7 @@ export function createSound(make: () => AudioContext = () => new AudioContext({ 
   }
 
   async function fetchClip(name: string): Promise<AudioBuffer | null> {
-    const r = await fetch(new URL(`audio/${name}.mp3`, document.baseURI));
+    const r = await fetch(fileUrl(`audio/${name}.mp3`));
     if (!r.ok) throw new Error(`audio/${name}.mp3: HTTP ${r.status}`);
     return ctx!.decodeAudioData(await r.arrayBuffer());
   }

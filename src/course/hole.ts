@@ -1,3 +1,4 @@
+import { load } from './files.ts';
 import { Heightfield } from './heightfield.ts';
 import { planes8 } from './planes.ts';
 import { Surface, type SurfaceId } from './surfaces.ts';
@@ -12,34 +13,6 @@ declare const __PACKED__: boolean | undefined;
 const packed = typeof __PACKED__ !== 'undefined' && __PACKED__;
 /** All .bin files of the hole asked for last; tools/pack.mjs puts them in one file. */
 let crate: { at: string; files: Promise<Record<string, string>> } | null = null;
-
-/** A fault that asking again will not mend. */
-class Refused extends Error {}
-/** Answers of a host that is only slow or asked too often. */
-const BUSY = [408, 429];
-/** Pauses before asking again, milliseconds. */
-const PAUSES = [500, 2000];
-
-/** Phones lose their connection for a moment all the time: what failed is asked for twice more. */
-export async function again<T>(f: () => Promise<T>, pauses: readonly number[] = PAUSES): Promise<T> {
-  for (const pause of pauses) {
-    try {
-      return await f();
-    } catch (e) {
-      if (e instanceof Refused) throw e;
-      await new Promise((r) => setTimeout(r, pause));
-    }
-  }
-  return f();
-}
-
-/** A file under public/, read as `read` says; the connection may also break while reading. */
-export const load = <T>(path: string, read: (r: Response) => Promise<T>): Promise<T> =>
-  again(async () => {
-    const r = await fetch(new URL(path, document.baseURI));
-    if (!r.ok) throw new (r.status < 500 && !BUSY.includes(r.status) ? Refused : Error)(`${path}: HTTP ${r.status}`);
-    return read(r);
-  });
 
 const getJson = <T>(path: string): Promise<T> => load(path, (r) => r.json() as Promise<T>);
 

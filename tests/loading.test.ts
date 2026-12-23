@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { again, httpFetcher } from '../src/course/hole.ts';
+import { again } from '../src/course/files.ts';
+import { httpFetcher } from '../src/course/hole.ts';
 import { loadModel } from '../src/render/models.ts';
 
 /** Answers of a host, one for each request; the last one stays. */
