@@ -1339,6 +1339,8 @@ export class Game {
   private showCard(): void {
     const r = this.round!;
     const s = S.current(r);
+    // On Casual it stays while the ball rolls.
+    this.cast.ask('guides', (g) => g.grid(null));
     this.setStage('holed');
     this.emit({ type: 'holed', score: s, card: this.cardMap.get(s.hole)!, last: r.index + 1 >= r.setup.holes.length, best: s.before ?? null });
   }
