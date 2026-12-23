@@ -5,8 +5,8 @@ const KEY = 'latest';
 
 function open(): Promise<IDBDatabase | null> {
   return new Promise((resolve) => {
-    if (typeof indexedDB === 'undefined') return resolve(null);
     try {
+      if (typeof indexedDB === 'undefined') return resolve(null);
       const r = indexedDB.open(DB, 1);
       r.onupgradeneeded = () => r.result.createObjectStore(STORE);
       r.onsuccess = () => resolve(r.result);

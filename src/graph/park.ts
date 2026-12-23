@@ -27,6 +27,7 @@ export interface Connection extends Db {
 }
 export interface Hooks {
   prepare: (db: Db, where: 'opfs' | 'memory') => Promise<void>;
+  onFull: (db: Db) => Promise<void>;
   onPaused: () => void;
   onRestart: () => void;
   onTiming: (t: Timing) => void;
@@ -80,13 +81,15 @@ const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
 export class Park implements GraphApi {
   ready = false;
   storage: Storage | null = null;
+  /** The device has no room left: what happens from now on is remembered until the game is closed. */
+  full = false;
   readonly timings: QueryTiming[] = [];
   /** What went wrong last, for the console and the lens. */
   trouble: string | null = null;
 
   private readonly o: ParkOptions;
   private atlas!: Atlas;
-  private db!: Connection;
+  private conn: Connection | null = null;
   private booting: Promise<boolean> | null = null;
   /** Everything runs one after the other, so a question asked after a shot sees the shot. */
   private turn: Promise<unknown> = Promise.resolve();
@@ -104,7 +107,6 @@ export class Park implements GraphApi {
   private strokes = 0;
   /** Journal entries met since arriving, and whether a clue led to one of them. */
   private met = { all: 0, lead: false };
-  private cards = 0;
   private herds: HerdState[] = [];
   /** Vents at work now, and when each began on the trail clock; null when only the game knows. */
   private readonly erupting = new Map<string, number | null>();
@@ -116,56 +118,76 @@ export class Park implements GraphApi {
     this.o = o;
   }
 
+  private get db(): Connection {
+    if (!this.conn) throw new GraphError('the store is not open');
+    return this.conn;
+  }
+
   get tab(): 'mine' | 'held' | 'paused' {
-    return this.db?.paused ? 'paused' : this.db?.locked ? 'held' : 'mine';
+    return this.conn?.paused ? 'paused' : this.conn?.locked ? 'held' : 'mine';
   }
 
   // Opening
 
+  /** Safe to call again after it answered no. What was told meanwhile waits for the boot that succeeds. */
   boot(onProgress: (fraction: number, note: string) => void = () => {}): Promise<boolean> {
-    return (this.booting ??= (async () => {
-      try {
-        onProgress(0.05, 'Unfolding the map');
-        this.atlas = new Atlas(await this.o.content());
-        onProgress(0.2, 'Fetching the memory of the course');
-        this.db = this.o.connect({
-          prepare: (db, where) => this.prepare(db, where),
-          onPaused: () => {
+    return (this.booting ??= this.start(onProgress).then((ok) => {
+      if (!ok) this.booting = null;
+      this.o.onChange?.();
+      return ok;
+    }));
+  }
+
+  private async start(onProgress: (fraction: number, note: string) => void): Promise<boolean> {
+    try {
+      onProgress(0.05, 'Unfolding the map');
+      this.atlas ??= new Atlas(await this.o.content());
+      onProgress(0.2, 'Fetching the memory of the course');
+      await this.conn?.close();
+      this.conn = this.o.connect({
+        prepare: (db, where) => this.prepare(db, where),
+        onFull: (db) => this.rescue(db),
+        onPaused: () => {
+          this.ready = false;
+          this.o.onChange?.();
+        },
+        onRestart: () => {
+          if (this.conn?.where === null) {
+            // It gave up. Another boot may still work.
             this.ready = false;
-            this.o.onChange?.();
-          },
-          onRestart: () => {
-            if (this.db.where === null) this.ready = false;
-            this.o.onChange?.();
-          },
-          onTiming: (t) => {
-            this.timings.push(t);
-            if (this.timings.length > 80) this.timings.splice(0, 20);
-          },
-        });
-        await this.db.open();
-        onProgress(0.9, 'Waking the caddie');
-        await this.warm();
-        this.ready = true;
-        const early = this.early;
-        this.early = [];
-        for (const f of early) await this.serial(f).catch((e: unknown) => this.note(e));
-        onProgress(1, 'Ready');
-        this.o.onChange?.();
-        return true;
-      } catch (e) {
-        this.note(e);
-        this.ready = false;
-        this.o.onChange?.();
-        return false;
-      }
-    })());
+            this.booting = null;
+          }
+          this.o.onChange?.();
+        },
+        onTiming: (t) => {
+          this.timings.push(t);
+          if (this.timings.length > 80) this.timings.splice(0, 20);
+        },
+      });
+      await this.db.open();
+      onProgress(0.9, 'Waking the caddie');
+      await this.warm();
+      this.ready = true;
+      const early = this.early;
+      this.early = [];
+      // All in line before anybody else can ask: what happened first is written first.
+      await Promise.all(early.map((f) => this.serial(f).catch((e: unknown) => this.note(e))));
+      onProgress(1, 'Ready');
+      return true;
+    } catch (e) {
+      this.note(e);
+      this.ready = false;
+      const dead = this.conn;
+      this.conn = null;
+      await dead?.close().catch(() => {});
+      return false;
+    }
   }
 
   async takeOver(): Promise<boolean> {
-    if (!this.db) return false;
+    if (!this.conn) return false;
     try {
-      await this.db.open(true);
+      await this.conn.open(true);
       this.ready = true;
       this.o.onChange?.();
       return this.tab === 'mine';
@@ -173,6 +195,15 @@ export class Park implements GraphApi {
       this.note(e);
       return false;
     }
+  }
+
+  /** The device is full, and the store can be read once more: take everything along. */
+  private async rescue(db: Db): Promise<void> {
+    this.full = true;
+    const version = (await db.query<{ version: string }>(step('meta')))[0]?.version;
+    if (!version) return;
+    this.last = JSON.stringify(await writeSave(db, version, this.iso()));
+    this.since = [];
   }
 
   /** Runs whenever a store has been opened: first start, new content, another tab's leftovers, a crash. */
@@ -202,7 +233,7 @@ export class Park implements GraphApi {
       }
     }
     if (where === 'opfs') this.storage = 'opfs';
-    else this.storage = !this.db?.locked && (await this.o.store.write(this.last ?? 'null')) ? 'idb' : 'memory';
+    else this.storage = !this.full && !this.conn?.locked && (await this.o.store.write(this.last ?? 'null')) ? 'idb' : 'memory';
     await this.recall(db);
   }
 
@@ -249,7 +280,7 @@ export class Park implements GraphApi {
   /** Something that happened: kept for later when the engine is not there yet. */
   private tell<T>(empty: T, f: () => Promise<T>): Promise<T> {
     if (this.ready) return this.ask(empty, f);
-    if (!this.db?.paused && this.early.length < 400) this.early.push(f);
+    if (!this.conn?.paused && this.early.length < 2000) this.early.push(f);
     return Promise.resolve(empty);
   }
   private async write(steps: Step[]): Promise<Row[][]> {
@@ -263,35 +294,31 @@ export class Park implements GraphApi {
 
   // The round
 
-  startRound(s: RoundSetup): Promise<string> {
+  startRound(s: RoundSetup, resume = false): Promise<string> {
     const seq = this.seq();
     const at = this.iso();
     const fresh = `r${seq.toString(36)}`;
     const round = (this.round = { id: fresh, setup: s });
-    this.cards = 0;
-    this.hole = '';
-    this.erupting.clear();
     return this.tell(fresh, async () => {
-      // The same setup and seed, not finished: the player closed the tab and came back.
-      const open = await this.db.query<{ id: string; cards: number }>({
-        q: 'resume',
-        cypher: `MATCH (r:Round {seed: $seed, mode: $mode, done: false}) WHERE r.seq > $day OPTIONAL MATCH (r)-[:HAS_CARD]->(c:Card) RETURN r.id AS id, count(c) AS cards ORDER BY id DESC LIMIT 1`,
-        params: { seed: s.seed, mode: s.mode, day: seq - 86_400_000 },
-      });
-      if (open[0]) {
-        this.cards = open[0].cards;
-        return (round.id = open[0].id);
-      }
-      await this.write([step('startRound', { id: fresh, at, seq, mode: s.mode, tee: s.tee, difficulty: s.difficulty, seed: s.seed, holes: s.holes })]);
+      this.hole = '';
+      this.herds = [];
+      this.erupting.clear();
+      const same = { seed: s.seed, mode: s.mode };
+      const open = resume ? (await this.rows<{ id: string }>('openRound', same))[0] : undefined;
+      if (open) return (round.id = open.id);
+      await this.write([step('leaveRounds', same), step('startRound', { id: fresh, at, seq, mode: s.mode, tee: s.tee, difficulty: s.difficulty, seed: s.seed, holes: s.holes })]);
       return fresh;
     });
   }
 
+  /** Before the engine is there the answer is empty, but the visit is remembered: strokes told after it belong to it. */
   arrive(hole: string, clock: number): ReturnType<GraphApi['arrive']> {
-    this.hole = hole;
-    this.strokes = 0;
-    this.met = { all: 0, lead: false };
-    return this.ask({ known: false, herds: [], forecasts: [], traces: [] }, async () => {
+    const during = this.round;
+    return this.tell({ known: false, herds: [], forecasts: [], traces: [] }, async () => {
+      this.hole = hole;
+      this.strokes = 0;
+      this.met = { all: 0, lead: false };
+      this.herds = [];
       if (!this.atlas.holes.has(hole)) return { known: false, herds: [], forecasts: [], traces: [] };
       await this.map(hole);
       const form = await this.rows<{ club: string; extra: number }>('clubForm');
@@ -299,10 +326,11 @@ export class Park implements GraphApi {
       this.closed.delete(hole);
       this.herds = await this.herdsHere(hole);
       await this.shut(hole, []);
+      const id = during?.id ?? '';
       // Back on a hole that was left half played: go on counting where the strokes stopped.
-      this.strokes = (await this.rows<{ k: number | null }>('lastStroke', { hole, round: this.round?.id ?? '' }))[0]?.k ?? 0;
-      const forecasts = await this.predict(hole, clock);
-      const past = await this.rows<{ round: string; at: string; strokes: number; froms: XZ[]; ends: XZ[] }>('traces', { hole, round: this.round?.id ?? '' });
+      this.strokes = (await this.rows<{ k: number | null }>('lastStroke', { hole, round: id }))[0]?.k ?? 0;
+      const forecasts = await this.predict(hole, clock, id);
+      const past = await this.rows<{ round: string; at: string; strokes: number; froms: XZ[]; ends: XZ[] }>('traces', { hole, round: id });
       const traces = past.map((p) => ({ round: p.round, when: when(p.at, this.now()), strokes: p.strokes, points: [...p.froms.slice(0, 1), ...p.ends] }));
       return { known: true, herds: this.herds, forecasts, traces };
     });
@@ -338,26 +366,26 @@ export class Park implements GraphApi {
   }
 
   eruption(geyser: string, hole: string, clock: number, phase: 'began' | 'ended'): Promise<void> {
-    const id = this.vent(geyser);
     const seq = this.seq();
     const during = this.round;
     const from = Math.round(clock);
-    if (phase === 'began') this.erupting.set(id, from);
-    else this.erupting.delete(id);
     const at = this.iso();
     return this.tell(undefined, async () => {
+      const id = this.vent(geyser);
       const f = this.atlas.features.get(id);
+      if (phase === 'began') this.erupting.set(id, from);
+      else this.erupting.delete(id);
       if (phase === 'began' && f) await this.write([step('erupt', { geyser: id, id: `${during?.id}/${id}/${from}`, round: during?.id ?? '', hole, clock: from, at, seq, text: `${this.ventName(id)} began to erupt` })]);
       if (this.mapped.has(hole)) await this.shut(hole, []);
     });
   }
 
   forecasts(hole: string, clock: number): Promise<Forecast[]> {
-    return this.ask([], () => this.predict(hole, clock));
+    const during = this.round;
+    return this.ask([], () => this.predict(hole, clock, during?.id ?? ''));
   }
 
-  private async predict(hole: string, clock: number): Promise<Forecast[]> {
-    const round = this.round?.id ?? '';
+  private async predict(hole: string, clock: number, round: string): Promise<Forecast[]> {
     const ran = new Map((await this.rows<{ geyser: string; last: number }>('eruptionsOf', { round, hole })).map((r) => [r.geyser, r.last]));
     const signs = await this.rows<{ geyser: string; sign: string; name: string; text: string; lagMin: number; lagMax: number; last: number | null }>('signs', { round, hole });
     const out: Forecast[] = [];
@@ -409,7 +437,9 @@ export class Park implements GraphApi {
       const cup = this.atlas.cup(hole);
       if (!start || !cup) return [];
       await this.map(hole);
-      if (closed.herds) this.herds = closed.herds;
+      // The game draws its own animals until it has heard where the graph's are; those close nothing here.
+      const herds = closed.herds?.filter((h) => this.atlas.herds.has(h.id));
+      if (herds && (herds.length || !closed.herds!.length)) this.herds = herds;
       if (closed.geysers) {
         const now = new Set(closed.geysers.map((g) => this.vent(g)));
         for (const g of this.erupting.keys()) if (!now.has(g)) this.erupting.delete(g);
@@ -548,7 +578,9 @@ export class Park implements GraphApi {
           const hit = result.events.some((e) => e.kind === 'herd' && (e.ref === q.id || e.ref === undefined));
           if (!hit && d > q.radius + q.keep) continue;
           const among = hit || d <= q.radius;
-          const species = this.atlas.herds.get(q.id)!.species;
+          const species = this.atlas.herds.get(q.id)?.species;
+          // Animals the graph has never heard of cannot be told about, but the stroke can.
+          if (!species) continue;
           const animals = this.atlas.features.get(species)?.as ?? `the ${q.species}`;
           const because = `${id}/d${bump}`;
           met.set(species, 'near');
@@ -562,14 +594,17 @@ export class Park implements GraphApi {
         { x: rest[0], z: rest[2], surface: result.endSurface },
       ];
       if (r.hole === this.hole)
-        for (const q of this.herds) if (this.met.all + met.size < PER_HOLE && spots.some((s) => dist(s.x, s.z, q.at[0], q.at[1]) < q.radius + 140)) met.set(this.atlas.herds.get(q.id)!.species, 'near');
+        for (const q of this.herds) {
+          const species = this.atlas.herds.get(q.id)?.species;
+          if (species && this.met.all + met.size < PER_HOLE && spots.some((s) => dist(s.x, s.z, q.at[0], q.at[1]) < q.radius + 140)) met.set(species, 'near');
+        }
       const fresh = [...met].filter(([f]) => !this.known.has(f));
       const room = Math.min(2, PER_HOLE - this.met.all) - fresh.length;
       if (room > 0) for (const n of this.atlas.notice(r.hole, spots, new Set([...this.known, ...met.keys()]), room, !this.met.lead && !r.result.holed)) fresh.push([n.id, n.how]);
       for (const [f, how] of fresh) {
         this.met.all++;
         if (how === 'looked') this.met.lead = true;
-        for (const s of this.findSteps(f, r.hole, how, at, id)) put(s, { find: s.q === 'find' });
+        for (const s of this.findSteps(f, r.hole, how, at, id, round)) put(s, { find: s.q === 'find' });
       }
 
       const rows = await this.write(steps).catch((e: unknown) => {
@@ -604,9 +639,8 @@ export class Park implements GraphApi {
     return this.atlas.content.clubs.findIndex((c) => c.id === club);
   }
 
-  private findSteps(id: string, hole: string, how: How, at: string, shot: string | null): Step[] {
+  private findSteps(id: string, hole: string, how: How, at: string, shot: string | null, round: string): Step[] {
     const seq = this.seq();
-    const round = this.round?.id ?? '';
     const living = ['animal', 'bird', 'fish'].includes(this.atlas.features.get(id)?.kind ?? '');
     const verb = how !== 'looked' ? 'You found ' : living ? 'You noticed signs of ' : 'You noticed ';
     const out = [step('find', { ids: [id], hole, how, round, seq, at, verb, event: `f${seq.toString(36)}/` }), step('findCause', { seq })];
@@ -615,10 +649,12 @@ export class Park implements GraphApi {
   }
 
   see(feature: string, hole: string, how: How): Promise<JournalEntry[]> {
+    const during = this.round;
+    const at = this.iso();
     return this.tell([], async () => {
       const id = this.vent(feature);
       if (this.known.has(id) || !this.atlas.features.has(id)) return [];
-      const rows = await this.write(this.findSteps(id, hole, how, this.iso(), null));
+      const rows = await this.write(this.findSteps(id, hole, how, at, null, during?.id ?? ''));
       if (!rows[0]?.length) return [];
       this.known.add(id);
       return this.entries([id]);
@@ -740,9 +776,12 @@ export class Park implements GraphApi {
       let turn: 'short' | 'long' | null = null;
       // From this very place the club has let you down before: one more, or one less.
       const before = here.get(pick.id);
+      let missed: PastShot[] = [];
       if (before && before.n >= ENOUGH && before.sg < -0.12) {
-        if (before.along < -0.05 * flat && usable[at - 1]) [pick, turn] = [usable[at - 1]!, 'short'];
-        else if (before.along > 0.06 * flat && usable[at + 1]) [pick, turn] = [usable[at + 1]!, 'long'];
+        // Counted in the same strokes that are shown, and only when it is the rule and not one bad swing.
+        const most = (f: (x: PastShot) => boolean) => ((missed = before.shots.filter(f)), missed.length * 2 > before.shots.length);
+        if (usable[at - 1] && most((x) => x.along < -0.05 * flat)) [pick, turn] = [usable[at - 1]!, 'short'];
+        else if (usable[at + 1] && most((x) => x.along > 0.06 * flat)) [pick, turn] = [usable[at + 1]!, 'long'];
       }
       // What the number on the card should be: up is longer, a helping wind is shorter.
       const plays = Math.max(flat * 0.4, flat - fallGain(-rise, pick.land) - windCarry(tail, flat));
@@ -758,8 +797,11 @@ export class Park implements GraphApi {
       words.push(full ? `${club}. ${farWords(flat)} ${goal}${calls}.` : `${type === 'splash' ? `${club}, out of the sand` : `${club}, ${plays < 25 ? 'just a touch' : 'part of a swing'}`}. ${farWords(flat)} ${goal}.`);
       let shots: PastShot[] = [];
       if (turn) {
-        shots = before!.shots;
-        words.push(`From here your ${clubName(shortest.id)} came up ${turn} ${count(before!.n)} times.`);
+        shots = missed;
+        const all = before!.shots.length;
+        const what = `Your last ${count(all)} ${clubName(shortest.id)}s from here`;
+        const how = turn === 'short' ? 'came up short' : 'went long';
+        words.push(missed.length === all ? `${what} all ${how}.` : `${what}: ${count(missed.length)} ${how}.`);
       } else if (evidence && full) {
         shots = evidence.shots;
         const carry = shots.reduce((s, x) => s + x.carry, 0) / shots.length;
@@ -923,8 +965,7 @@ export class Park implements GraphApi {
     return this.tell(undefined, async () => {
       if (!during || !this.atlas.holes.has(hole)) return;
       const round = during.id;
-      const k = ++this.cards;
-      await this.write([step('card', { round, hole, id: `${round}/${hole}`, k, strokes, putts })]);
+      await this.write([step('card', { round, hole, id: `${round}/${hole}`, strokes, putts })]);
       await this.keep(false);
     });
   }
@@ -944,7 +985,10 @@ export class Park implements GraphApi {
     if (this.tab !== 'mine' || (this.storage === 'opfs' && !spare)) return;
     this.last = JSON.stringify(await writeSave(this.db, this.atlas.content.version, this.iso()));
     this.since = [];
-    await this.o.store.write(this.last);
+    if (this.full || (await this.o.store.write(this.last)) || this.storage !== 'idb') return;
+    this.storage = 'memory';
+    this.full = true;
+    this.o.onChange?.();
   }
 
   finishRound(): Promise<Recap | null> {
@@ -1037,7 +1081,7 @@ export class Park implements GraphApi {
       rounds.push(r.id);
       over -= r.n;
     }
-    if (rounds.length) await this.write([step('fold', { rounds }), step('dropWalks', { rounds }), step('dropShots', { rounds })]);
+    if (rounds.length) await this.write([step('fold', { rounds }), step('foldLongest', { rounds }), step('dropWalks', { rounds }), step('dropShots', { rounds })]);
   }
 
   roads(from: string): Promise<{ hole: string; miles: number; via: string[] }[]> {
@@ -1144,7 +1188,7 @@ export class Park implements GraphApi {
 
   close(): Promise<void> {
     this.ready = false;
-    return this.db ? this.db.close() : Promise.resolve();
+    return this.conn ? this.conn.close() : Promise.resolve();
   }
 }
 

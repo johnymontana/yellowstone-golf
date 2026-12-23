@@ -192,5 +192,35 @@ describe('a long career', () => {
   });
 });
 
+describe('the longest drive', () => {
+  it('stays the record after its stroke has been folded away', async () => {
+    const park = parkOf(content, wasm, { now: time() });
+    await park.boot();
+    const hole = holes[0]!;
+    const z = atlas.zones.get(hole)![0]!;
+    const pin = content.holes[0]!.pins[0]!;
+    const round = async (seed: number, far: number, more: number) => {
+      await park.startRound(setup(seed));
+      await park.arrive(hole, 0);
+      // Other strokes first: one that led to a find is kept for telling.
+      for (let k = 1; k < more; k++) await park.shot(record({ hole, stroke: k, club: '9i', from: [z.x, z.z], to: [z.x + 100, z.z + (k % 50)], surface: Surface.fairway, endSurface: Surface.fairway, pin }));
+      await park.shot(record({ hole, stroke: more, club: 'dr', from: [z.x, z.z], to: [z.x, z.z + far], surface: Surface.tee, endSurface: Surface.fairway, pin }));
+      await park.finishHole(hole, more, 0);
+      return (await park.finishRound())!.firsts.join('. ');
+    };
+    await round(1, 370, 400);
+    await round(2, 300, 400);
+    await round(3, 310, 400);
+    expect((await park.cypher('MATCH (s:Shot) WHERE s.total > 360 RETURN count(s) AS n')).rows[0]!['n']).toBe(0);
+    expect(await round(4, 340, 1)).not.toMatch(/longest/);
+    const b = parkOf(content, wasm, { now: time() });
+    await b.boot();
+    expect(await b.importSave(await park.exportSave())).toBe(true);
+    expect((await b.cypher(`MATCH (p:Player) RETURN p.longest AS n`)).rows[0]!['n']).toBe(370);
+    expect(await round(5, 380, 1)).toMatch(/Your longest drive to finish on a fairway: 416 yards/);
+    expect(park.trouble).toBeNull();
+  });
+});
+
 // The browser client has the same surface as the in-process one.
 export type Same = Client extends Pick<Local, 'query' | 'tx' | 'ask' | 'open' | 'close'> ? true : never;

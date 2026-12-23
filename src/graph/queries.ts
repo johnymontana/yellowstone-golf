@@ -4,6 +4,7 @@
  * JSON has one number type, so floats go through toFloat(); a missing node makes a MATCH write nothing, silently;
  * a relationship cannot be read after DELETE in the same statement, so carry its values over in a WITH first.
  */
+import { Surface } from '../course/surfaces.ts';
 
 /** Labels a save file contains, and the relationship types that belong to the player rather than to the park. */
 export const SAVE_LABELS = ['Player', 'Round', 'Card', 'Shot', 'Event', 'Eruption'] as const;
@@ -41,6 +42,12 @@ CREATE (a)-[:NEXT_TO]->(b)`,
   startRound: `MERGE (p:Player {id: 'me'})
 CREATE (p)-[:PLAYED]->(r:Round {id: $id, at: $at, seq: $seq, mode: $mode, tee: $tee, difficulty: $difficulty, seed: $seed, holes: $holes, done: false})
 RETURN r.id AS id`,
+
+  /** The round a saved game belongs to, however long ago it was left. */
+  openRound: `MATCH (r:Round {seed: $seed, mode: $mode, done: false}) RETURN r.id AS id ORDER BY r.seq DESC LIMIT 1`,
+
+  /** Begun again from the start: the try before it is over. Its strokes still say how you hit the ball, its cards count nowhere. */
+  leaveRounds: `MATCH (r:Round {seed: $seed, mode: $mode, done: false}) SET r.done = true, r.left = true`,
 
   /** The newest moment on record: a device clock that was set back must not repeat an id or an order. */
   lastSeq: `MATCH (n) WHERE n:Round OR n:Shot OR n:Event RETURN max(n.seq) AS seq`,
@@ -81,7 +88,7 @@ OPTIONAL MATCH (e:Eruption {round: $round})-[:OF]->(s)
 RETURN g.id AS geyser, s.id AS sign, s.name AS name, l.text AS text, l.lagMin AS lagMin, l.lagMax AS lagMax, max(e.clock) AS last`,
 
   traces: `MATCH (r:Round)-[:HAS_CARD]->(c:Card)-[:CARD_OF]->(:Hole {id: $hole})
-WHERE r.id <> $round
+WHERE r.id <> $round AND r.left IS NULL
 WITH r, c ORDER BY r.seq DESC LIMIT 3
 MATCH (r)-[:HAS_SHOT]->(s:Shot {hole: $hole})
 WITH r, c, s ORDER BY s.k
@@ -223,12 +230,19 @@ RETURN expected, [n IN tail(ns) | n.id] AS zones, [x IN rs | x.club] AS clubs, r
 CALL apoc.algo.dijkstra(a, b, 'ROAD', 'miles') YIELD path, weight
 RETURN b.id AS hole, weight AS miles, [n IN nodes(path) WHERE n:Place | n.name] AS via ORDER BY miles`,
 
-  best: `MATCH (r:Round)-[:HAS_CARD]->(c:Card)-[:CARD_OF]->(:Hole {id: $hole})
+  best: `MATCH (r:Round)-[:HAS_CARD]->(c:Card)-[:CARD_OF]->(:Hole {id: $hole}) WHERE r.left IS NULL
 RETURN c.strokes AS strokes, r.id AS round ORDER BY c.strokes, r.seq LIMIT 1`,
 
+  /** One card a hole: finishing it again in the same round writes over the first. */
   card: `MATCH (r:Round {id: $round}), (h:Hole {id: $hole})
-OPTIONAL MATCH (r)-[:HAS_CARD]->(prev:Card {k: $k - 1})
-CREATE (r)-[:HAS_CARD]->(c:Card {id: $id, hole: $hole, k: $k, par: h.par, strokes: $strokes, putts: $putts, toPar: $strokes - h.par})-[:CARD_OF]->(h)
+OPTIONAL MATCH (r)-[:HAS_CARD]->(o:Card) WHERE o.id <> $id
+WITH r, h, count(o) + 1 AS k
+MERGE (c:Card {id: $id})
+SET c.k = coalesce(c.k, k), c.hole = $hole, c.par = h.par, c.strokes = $strokes, c.putts = $putts, c.toPar = $strokes - h.par
+MERGE (r)-[:HAS_CARD]->(c)
+MERGE (c)-[:CARD_OF]->(h)
+WITH r, c
+OPTIONAL MATCH (r)-[:HAS_CARD]->(prev:Card {k: c.k - 1}) WHERE NOT EXISTS { (prev)-[:THEN]->(c) }
 FOREACH (x IN CASE WHEN prev IS NULL THEN [] ELSE [prev] END | CREATE (x)-[:THEN]->(c))
 RETURN c.id AS id`,
 
@@ -311,6 +325,13 @@ WHERE s.kind <> 'putt' AND s.power >= 0.88
 WITH z, c, s.ground AS ground, count(s) AS n, avg(s.ratio) AS ratio
 MERGE (z)-[t:TALLY {ground: ground}]->(c)
 SET t.ratio = (coalesce(t.n, 0) * coalesce(t.ratio, 0.0) + n * ratio) / (coalesce(t.n, 0) + n), t.n = coalesce(t.n, 0) + n`,
+
+  /** The longest drive to finish on a fairway outlives the stroke. */
+  foldLongest: `UNWIND $rounds AS rid
+MATCH (:Round {id: rid})-[:HAS_SHOT]->(s:Shot) WHERE s.club = 'dr' AND s.surface2 = ${Surface.fairway}
+WITH max(s.total) AS far
+MATCH (p:Player {id: 'me'}) WHERE far > coalesce(p.longest, 0.0)
+SET p.longest = far`,
 
   /** Old walks of the herds, except the ones that explain where a herd is now. */
   dropWalks: `MATCH (e:Event) WHERE e.round IN $rounds AND e.kind IN ['disturbed', 'moved']

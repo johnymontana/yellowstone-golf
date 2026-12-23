@@ -35,3 +35,4 @@ self.onmessage = (ev: MessageEvent<Req>) => {
     }
   });
 };
+post({ id: 0, ok: true, result: 'hello' });

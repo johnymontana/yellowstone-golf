@@ -125,12 +125,65 @@ describe('before the engine is there', () => {
     fine(park);
   });
 
-  it('says no when the content cannot be read, and never throws', async () => {
-    const park = parkOf(content, wasm, { content: () => Promise.reject(new Error('offline')) });
-    expect(await park.boot()).toBe(false);
-    expect(park.trouble).toMatch(/offline/);
-    expect(await park.journal()).toEqual([]);
-    expect(await park.takeOver()).toBe(false);
+  it('writes down a whole round played before it came, in order, through a boot that failed', async () => {
+    let online = false;
+    const time = clock();
+    const early = parkOf(content, wasm, { now: time.now, content: () => (online ? Promise.resolve(content) : Promise.reject(new Error('offline'))) });
+    const live = parkOf(content, wasm, { now: clock().now });
+    await live.boot();
+    const three = holes.slice(0, 3);
+    const during = async (p: Park, upTo: number) => {
+      await p.startRound(setup(8, three));
+      let t = 0;
+      for (const hole of three.slice(0, upTo)) {
+        await p.arrive(hole, t);
+        const vent = atlas.holes.get(hole)!.vents[0]?.[0];
+        if (vent) await p.eruption(vent, hole, t + 10, 'began');
+        const out = await play(p, atlas, hole, 7, () => void (t += 60));
+        await p.finishHole(hole, out.strokes, out.putts);
+      }
+    };
+    await during(early, 1);
+    expect(await early.boot()).toBe(false);
+    expect(early.trouble).toMatch(/offline/);
+    expect(await early.journal()).toEqual([]);
+    expect(await early.takeOver()).toBe(false);
+    // The rest of the round, still without a graph; it comes while the last hole is over and the recap is asked for.
+    let t = 1000;
+    for (const hole of three.slice(1)) {
+      await early.arrive(hole, t);
+      const out = await play(early, atlas, hole, 7, () => void (t += 60));
+      await early.finishHole(hole, out.strokes, out.putts);
+    }
+    early.trouble = null;
+    online = true;
+    const up = early.boot();
+    const recap = early.finishRound();
+    expect(await up).toBe(true);
+    await recap;
+    fine(early);
+    await during(live, 3);
+    await live.finishRound();
+    const story = async (p: Park) =>
+      (await p.cypher(`MATCH (r:Round)-[:HAS_CARD]->(c:Card) MATCH (r)-[:HAS_SHOT]->(s:Shot {hole: c.hole}) WITH r, c, s ORDER BY s.k RETURN r.done AS done, c.k AS card, c.hole AS hole, c.strokes AS strokes, collect(s.k) AS ks, collect(s.club) AS clubs ORDER BY card`)).rows;
+    expect((await story(early)).map((x) => x['hole'])).toEqual(three);
+    expect(await story(early)).toEqual(await story(live));
+  });
+
+  it('keeps the order when the game goes on while the early strokes are being written', async () => {
+    const park = parkOf(content, wasm, { now: clock().now });
+    const hole = holes[0]!;
+    const t = tee(hole);
+    const swing = (stroke: number) => park.shot(record({ hole, stroke, club: '7i', from: [t.x, t.z], to: [t.x + stroke, t.z + 9], surface: Surface.tee, endSurface: Surface.rough, pin: pinOf(hole) }));
+    await park.startRound(setup(4));
+    await park.arrive(hole, 0);
+    for (const k of [1, 2, 3]) await swing(k);
+    const up = park.boot();
+    while (!park.ready) await new Promise((r) => setTimeout(r));
+    await swing(4);
+    await up;
+    fine(park);
+    expect((await park.cypher('MATCH (s:Shot) RETURN s.k AS k, s.stroke AS stroke ORDER BY s.k')).rows).toEqual([1, 2, 3, 4].map((k) => ({ k, stroke: k })));
   });
 });
 
@@ -233,16 +286,68 @@ describe('a round that was left', () => {
     await park.arrive(hole, 0);
     await swing(1);
     await swing(2);
-    // The tab was closed. The game loads its own save and starts the same round again.
-    expect(await park.startRound(setup(77))).toBe(id);
+    // The tab was closed, for days. The game loads its own save and carries on.
+    time.later(3);
+    expect(await park.startRound(setup(77), true)).toBe(id);
     await park.arrive(hole, 300);
     expect((await swing(3)).id).toBe(`${id}/${hole}/03`);
     await park.finishHole(hole, 3, 0);
     fine(park);
     expect((await park.cypher('MATCH (:Shot)-[r:NEXT]->(:Shot) RETURN count(r) AS n')).rows[0]!['n']).toBe(2);
-    // Another day, another round.
-    time.later(3);
     expect(await park.startRound(setup(77))).not.toBe(id);
+  });
+
+  it('begun again from the start is a new round, and the first try counts nowhere', async () => {
+    const time = clock();
+    const park = parkOf(content, wasm, { now: time.now });
+    await park.boot();
+    const [a, b] = holes as [string, string];
+    const day: RoundSetup = { mode: 'expedition', holes: [a, b], tee: 'white', difficulty: 'standard', seed: 4242 };
+    const card = async (hole: string, strokes: number) => {
+      await park.arrive(hole, 0);
+      const t = tee(hole);
+      await park.shot(record({ hole, stroke: 1, club: '7i', from: [t.x, t.z], to: [t.x, t.z + 9], surface: Surface.tee, endSurface: Surface.rough, pin: pinOf(hole) }));
+      await park.finishHole(hole, strokes, 1);
+    };
+    const first = await park.startRound(day);
+    await card(a, 3);
+    expect(await park.startRound(day)).not.toBe(first);
+    await card(a, 5);
+    // The same hole reported twice, as a game does that was closed on the card.
+    await park.finishHole(a, 5, 1);
+    await card(b, 6);
+    const par = atlas.holes.get(a)!.par + atlas.holes.get(b)!.par;
+    const recap = (await park.finishRound())!;
+    fine(park);
+    const over = 11 - par;
+    expect(recap.title).toBe(`${['Level par', 'One over', 'Two over', 'Three over', 'Four over'][over]} through two holes`);
+    expect(recap.firsts).toContain('Your first round');
+    expect((await park.best(a))!.strokes).toBe(5);
+    time.later(1);
+    await park.startRound(setup(1));
+    expect((await park.arrive(a, 0)).traces.map((t) => t.strokes)).toEqual([5]);
+    expect((await park.cypher('MATCH (:Card)-[r:THEN]->(:Card) RETURN count(r) AS n')).rows[0]!['n']).toBe(1);
+    // An unfinished round of another day is not touched by this one.
+    expect(await park.startRound(setup(2), true)).toBeTruthy();
+    fine(park);
+  });
+});
+
+describe('animals the graph does not know', () => {
+  it('never cost a stroke, and close nothing', async () => {
+    const park = parkOf(content, wasm, { now: clock().now });
+    await park.boot();
+    const hole = content.herds[0]!.home.split('/')[0]!;
+    await park.startRound(setup(1, [hole]));
+    await park.arrive(hole, 0);
+    const t = tee(hole);
+    const smart = (await park.lines(hole, [t.x, t.z], { herds: [] })).find((l) => l.kind === 'smart')!;
+    const ghost: HerdState = { id: `${hole}/bison-0`, species: 'bison', name: 'the bison', count: 9, hole, at: smart.points[1]!, radius: 30, keep: 23, moved: null };
+    expect((await park.lines(hole, [t.x, t.z], { herds: [ghost] })).every((l) => l.open)).toBe(true);
+    const r = await intoHerd(park, hole, ghost);
+    expect(r.id).toBeTruthy();
+    expect(r.herdsMoved).toEqual([]);
+    fine(park);
   });
 });
 
@@ -275,10 +380,36 @@ describe('the caddie', () => {
     expect(order.indexOf(now.club)).toBeLessThan(order.indexOf(first.club));
     expect(now.evidence.length).toBeGreaterThan(2);
     expect(now.evidence[0]).toMatchObject({ when: 'today' });
-    expect(now.line).toMatch(/came up short four times|flew/);
+    expect(now.line).toMatch(/Your last four \S+s from here all came up short\.$/);
     const why = await park.why(now.ref);
     expect(why.length).toBe(now.evidence.length + 1);
     expect(why[1]!.text).toMatch(/to rest in the rough/);
+  });
+
+  it('says how many of how many, and shows exactly those', async () => {
+    const time = clock();
+    const hole = content.holes.find((h) => h.par === 3)!.id;
+    const t = tee(hole);
+    const pin = pinOf(hole);
+    const after = async (shares: number[]) => {
+      const park = parkOf(content, wasm, { now: time.now });
+      await park.boot();
+      await park.startRound(setup(1, [hole]));
+      await park.arrive(hole, 0);
+      const { club } = (await fromTee(park, hole))!;
+      for (const [i, f] of shares.entries()) await park.shot(record({ hole, stroke: i + 1, club, from: [t.x, t.z], to: [t.x + (pin[0] - t.x) * f, t.z + (pin[1] - t.z) * f], target: pin, surface: Surface.tee, endSurface: Surface.rough, pin }));
+      const now = (await fromTee(park, hole))!;
+      fine(park);
+      return { now, club };
+    };
+    // Two bad swings of five are no reason for another club, whatever their average says.
+    const two = await after([0.75, 0.75, 0.96, 0.96, 0.96]);
+    expect(two.now.club).toBe(two.club);
+    expect(two.now.line).not.toMatch(/short/);
+    const three = await after([0.8, 0.8, 0.8, 0.96, 0.96]);
+    expect(three.now.line).toMatch(/Your last five \S+s from here: three came up short\.$/);
+    expect(three.now.evidence.length).toBe(3);
+    expect(three.now.evidence.every((e) => e.club === three.club)).toBe(true);
   });
 
   it('takes a longer club into the wind and a shorter one with it', async () => {

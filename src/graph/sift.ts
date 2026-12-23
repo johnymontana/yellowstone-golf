@@ -5,7 +5,7 @@
 import type { Ref } from './types.ts';
 import type { ClubId } from '../physics/types.ts';
 import { cap, clubName, count, ended, puttWords, scoreName, when, farWords } from './words.ts';
-import type { SurfaceId } from '../course/surfaces.ts';
+import { Surface, type SurfaceId } from '../course/surfaces.ts';
 
 type Row = Record<string, unknown>;
 export interface Telling {
@@ -136,16 +136,18 @@ RETURN properties(x) AS p, h.name AS hole ORDER BY x.sg DESC LIMIT 1`;
 
 /** Things that happened in this round and in none before it. */
 export const FIRSTS = `MATCH (r:Round {id: $round})-[:HAS_CARD]->(c:Card)-[:CARD_OF]->(h:Hole)
-OPTIONAL MATCH (o:Round)-[:HAS_CARD]->(p:Card)-[:CARD_OF]->(h) WHERE o.id <> $round
+OPTIONAL MATCH (o:Round)-[:HAS_CARD]->(p:Card)-[:CARD_OF]->(h) WHERE o.id <> $round AND o.left IS NULL
 WITH c, h, count(p) AS played, min(p.strokes) AS best
 RETURN h.name AS hole, c.strokes AS strokes, c.par AS par, played, best ORDER BY c.k`;
 
-export const BEFORE = `MATCH (r:Round)-[:HAS_CARD]->(c:Card) WHERE r.id <> $round
+export const BEFORE = `MATCH (r:Round)-[:HAS_CARD]->(c:Card) WHERE r.id <> $round AND r.left IS NULL
 RETURN count(DISTINCT r) AS rounds, min(c.toPar) AS best`;
 
-export const LONGEST = `MATCH (s:Shot) WHERE s.club = 'dr' AND s.surface2 = 23
-WITH max(CASE WHEN s.round = $round THEN s.total ELSE 0.0 END) AS now, max(CASE WHEN s.round = $round THEN 0.0 ELSE s.total END) AS before
-RETURN now, before`;
+/** `before` includes the record of strokes that are no longer kept one by one. */
+export const LONGEST = `MATCH (p:Player {id: 'me'})
+MATCH (s:Shot) WHERE s.club = 'dr' AND s.surface2 = ${Surface.fairway}
+WITH coalesce(p.longest, 0.0) AS old, max(CASE WHEN s.round = $round THEN s.total ELSE 0.0 END) AS now, max(CASE WHEN s.round = $round THEN 0.0 ELSE s.total END) AS before
+RETURN now, CASE WHEN old > before THEN old ELSE before END AS before`;
 
 export const TOLD = `MATCH (r:Round) WHERE r.id <> $round AND r.told IS NOT NULL
 RETURN r.told AS told ORDER BY r.seq DESC LIMIT 2`;
