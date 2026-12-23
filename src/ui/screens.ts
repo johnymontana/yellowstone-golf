@@ -46,6 +46,8 @@ export class Screens {
         this.dismiss();
       } else if (e.key === 'Tab') this.trap(e, top.root);
     }, true);
+    // A phone that is turned: the sheet may leave a part of the scene free now, or cover all of it.
+    addEventListener('resize', () => this.stack.length && this.changed());
   }
 
   private get top(): Open | undefined {

@@ -326,6 +326,12 @@ describe.each([
           const under = x > b.x - 5 && x < b.x + b.s + 5 && y > b.y - 5 && y < b.y + b.s + b.foot + 5;
           expect(under, `${id} under the green's inset`).toBe(false);
         }
+        // And at the widest zoom, however far from the middle the tee lies.
+        Object.assign(v.cam, v.clampTo({ ...first, k: 1e-6 }));
+        for (const q of [ball, pin]) {
+          const [x, y] = v.px(q[0], q[1]);
+          expect(x > 8 && x < w - 8 && y > 8 && y < h - 8, `${id} ${q} at ${x | 0},${y | 0}, all of it`).toBe(true);
+        }
       }
   });
 });

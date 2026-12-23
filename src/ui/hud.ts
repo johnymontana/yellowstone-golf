@@ -124,7 +124,9 @@ export class Hud {
     } else if (s.advice) {
       put(r.caddieText!, s.advice.line);
       show(r.caddieWhy!, s.advice.ref !== null);
-      show(r.caddieTake!, !s.putting && (s.advice.club !== s.club.id || s.advice.type !== s.type.id));
+      const p = this.game.planner;
+      const astray = p !== null && Math.hypot(p.target[0] - p.idea.target[0], p.target[1] - p.idea.target[1]) > 10;
+      show(r.caddieTake!, !s.putting && (s.advice.club !== s.club.id || s.advice.type !== s.type.id || astray));
     }
     show(r.bar!, aim && !s.free);
     put(r.club!, s.club.name);

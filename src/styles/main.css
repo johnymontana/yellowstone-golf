@@ -371,7 +371,7 @@ p .text-button { min-height: 0; padding: 10px 2px; margin: -10px 0; font: inheri
 .map-box { position: relative; flex: 1; min-height: 0; width: 100%; height: 100%; overflow: hidden; background: var(--paper-2); }
 .map-missing::after { content: 'The map could not be loaded. The list works without it.'; position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; color: var(--soft); }
 .plate-foot { flex: none; max-height: 42%; overflow: auto; padding: 12px calc(var(--gap) + var(--r)) calc(14px + var(--b)) calc(var(--gap) + var(--l)); border-top: 1px solid var(--ink); }
-.plate-aim { font-weight: 700; padding-bottom: 8px; text-wrap: balance; }
+.plate-aim { position: sticky; top: 0; z-index: 1; font-weight: 700; padding-bottom: 8px; text-wrap: balance; background: var(--paper); }
 .line-list { border-top: 1px solid var(--rule); margin-bottom: 14px; }
 .line-list li { border-bottom: 1px solid var(--rule); }
 .line-list button:not(.text-button) { display: grid; grid-template-columns: 30px 1fr; align-items: center; width: 100%; min-height: var(--touch); padding: 8px 0; }

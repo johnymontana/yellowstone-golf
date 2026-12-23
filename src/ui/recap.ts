@@ -41,7 +41,7 @@ export function openRecap(screens: Screens, game: Game, round: Round, recap: Rec
       el: h('div', { class: 'page recap' },
         h('div', { class: 'recap-main' },
           h('p', { class: 'recap-score' }, String(t.strokes), h('span', null, toParWords(t.toPar))),
-          h('div', { class: 'reading' }, lines.map((l) => h('p', null, l.text, l.ref ? [' ', button('Why?', () => act.why(l.ref!, 'Why'), 'text-button')] : null))),
+          h('div', { class: 'reading' }, lines.map((l) => h('p', null, l.text, l.ref && l.ref.label !== 'Shot' ? [' ', button('Why?', () => act.why(l.ref!, 'Why'), 'text-button')] : null))),
           notes.quest ? h('p', null, h('strong', null, 'One thing to find: '), notes.quest) : null,
           recap?.firsts.length ? h('p', null, h('strong', null, 'New: '), recap.firsts.map((t) => `${t}.`).join(' ')) : null,
           recap?.found.length ? h('p', null, h('strong', null, 'Found: '), names(recap.found)) : null,

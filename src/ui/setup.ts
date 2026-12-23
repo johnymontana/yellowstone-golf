@@ -44,6 +44,11 @@ class Terms {
     }, 'choice-line');
   }
 
+  /** A first round is played from the tees offered. They stay until the player picks others: the next round is not to be a longer one unasked. */
+  keep(): void {
+    if (forNew()) chooseTee(this.tee);
+  }
+
   /** Draw the tees again: another hole has other lengths. */
   show(): void {
     const c = this.card();
@@ -113,6 +118,7 @@ export function openSetup(screens: Screens, game: Game, mode: 'loop' | 'hole', s
     const blurb = h('div', { class: 'setup-blurb' });
     const go = button('', () => {
       const holes = mode === 'loop' ? loopOrder(game.cards, hole, dir) : [hole];
+      terms.keep();
       start({ mode, holes, tee: terms.tee, difficulty: game.settings.difficulty, seed: seedNow() }, null);
     });
     const map = parkView(screens, game, (id) => pick(id));
@@ -194,6 +200,7 @@ export function openExpedition(screens: Screens, game: Game, start: Start, resum
             week(e.day),
             h('p', { class: 'quiet' }, done ? 'You have played today. Playing again does not change the result.' : 'The same holes and weather for everyone today. A new one tomorrow.'),
             h('div', { class: 'actions actions-stick' }, button('Set out', () => {
+              terms.keep();
               start({ mode: 'expedition', holes: e.holes, tee: terms.tee, difficulty: game.settings.difficulty, seed: e.seed, day: e.day }, e.condition.id);
             }))))),
       close: () => {

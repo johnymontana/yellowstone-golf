@@ -798,7 +798,9 @@ export async function create(w: World): Promise<CourseActor> {
   }
   if (!sod.empty) {
     const m = own(attach(new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true }), { key: 'sod', patch: soil }));
-    group.add(sod.mesh(m, true));
+    const cut = sod.mesh(m, true);
+    cut.castShadow = false;
+    group.add(cut);
   }
 
   const range = LIP_RANGE[w.quality.tier];

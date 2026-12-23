@@ -220,7 +220,10 @@ export class Planner {
       if (near < 0) spots.push({ at: p, v });
       else if (v < spots[near]!.v) spots[near] = { at: p, v };
     };
-    if (!spots.length) for (const p of this.sweep(range)) weigh(p);
+    // Off the tee of a par 4 that can be reached, a shorter shot is an idea, too.
+    const inReach = spots.length > 0;
+    if (!inReach || (this.lie.surface === Surface.tee && hole.json.par > 3))
+      for (const p of this.sweep(range)) if (!inReach || to(this.ball, p) > range * 0.5) weigh(p);
     if (!spots.length) return pin;
     let best = pin;
     let value = Infinity;
@@ -352,16 +355,16 @@ export class Planner {
   }
 
   /** Strokes still to come after a shot at this target, struck well and struck a little short. Whether the ball is gone then, and how far off it ends. */
-  async value(plan: ShotPlan, target: XZ, rest: Rest): Promise<{ value: number; lost: boolean; close: boolean; off: number }> {
+  async value(plan: ShotPlan, target: XZ, rest: Rest): Promise<{ value: number; lost: boolean; close: boolean; off: number; stray: number }> {
     const miss = to(this.ball, target) * 0.05;
     const well = this.sim.preview(plan, this.ball, this.lie);
     await rest();
     const short = this.sim.preview({ ...plan, power: plan.power * 0.94 }, this.ball, this.lie);
-    return { value: this.after(well, miss) * 0.6 + this.after(short, miss) * 0.4, lost: this.lost(well), close: this.lost(short), off: to(well.end, target) };
+    return { value: this.after(well, miss) * 0.6 + this.after(short, miss) * 0.4, lost: this.lost(well), close: this.lost(short), off: to(well.end, target), stray: this.astray(well) };
   }
 
   /** Somebody else's idea, looked at as the planner looks at its own. */
-  async appraise(id: ClubId, type: ShotType, target: XZ, rest: Rest): Promise<Idea & { power: number; value: number; lost: boolean; close: boolean; off: number }> {
+  async appraise(id: ClubId, type: ShotType, target: XZ, rest: Rest): Promise<Idea & { power: number; value: number; lost: boolean; close: boolean; off: number; stray: number }> {
     const straight = heading([this.ball[0], this.ball[2]], target);
     const plan: ShotPlan = { club: id, type, aimDeg: straight, power: 1, shape: 0, height: 0 };
     let lead = 0;

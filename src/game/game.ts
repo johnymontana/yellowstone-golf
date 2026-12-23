@@ -809,7 +809,11 @@ export class Game {
       }
       const played = l.open ? await p.appraise(f.id, 'full', at, breathe) : null;
       if (played?.lost) continue;
-      out.push({ ...l, name: named(name, id, f.id), points: [l.points[0]!, at, ...l.points.slice(2)], clubs: [f.id, ...l.clubs.slice(1)], expected, lead: played?.lead });
+      // The graph counts from the yardage book: where the ground of today asks for more, that is the number. And no line with trouble about it is a safe one.
+      const o = p.odds(at);
+      expected = Math.max(expected, o.strokes);
+      const kind = l.kind === 'safe' && Math.max(played?.stray ?? 0, o.lost) > 0.1 ? 'bold' : l.kind;
+      out.push({ ...l, kind, name: named(name, id, f.id), points: [l.points[0]!, at, ...l.points.slice(2)], clubs: [f.id, ...l.clubs.slice(1)], expected, lead: played?.lead });
     }
     // With the longer club two lines can turn out to be one; the open one is the one to talk about.
     const real = out.filter((l, i) => !out.some((x, k) => x.name === l.name && (k < i ? x.open || !l.open : x.open && !l.open)));
@@ -843,7 +847,7 @@ export class Game {
         id: `own${i}`, kind: own ? 'smart' : beside(open[0]!) === 'safe' ? 'bold' : 'safe',
         name: own && p.aside ? `${nameOf(id)} to the safe side of the flag` : left < 1 ? `${nameOf(id)}, straight at the green` : left < 75 ? `${nameOf(id)} toward the green` : `${nameOf(id)} to the ${SURFACE_LABEL[surfaceName(this.hole!.surfaceAt(...at))].toLowerCase()}`,
         points: [[p.ball[0], p.ball[2]], at, ...(left < 1 ? [] : [pin])], clubs: [id], strokes: left < 1 ? 1 : 2,
-        expected: p.odds(at).strokes + (near ? clamp(near.expected - p.odds(spot(near)).strokes, p.aside ? -1 : -0.15, 0.15) : 0), open: true, closedBy: null, lead,
+        expected: p.odds(at).strokes + (near ? clamp(near.expected - p.odds(spot(near)).strokes, 0, 0.15) : 0), open: true, closedBy: null, lead,
       };
       // Sensible is what the caddie says, safe the shorter one. What was called so before is the safer or the bolder of the two today.
       const others = lines.map((l) => (l.open && (own ? l.kind === 'smart' : l.kind === 'safe' && line.kind === 'safe') ? { ...l, kind: p.aside ? 'bold' : beside(l) } : l));

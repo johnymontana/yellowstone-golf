@@ -26,7 +26,7 @@ const LIES: Partial<Record<SurfaceId, Row[]>> = {
     ['down', 0.25, 0.76, 1, 0.45, 1.7, 'deep in the grass'],
   ],
   [Surface.sage]: [
-    ['bare', 0.7, 0.93, -1.5, 0.9, 1.4, 'on gravel between the bushes'],
+    ['bare', 0.7, 0.93, -1.5, 0.9, 1.4, 'between the bushes'],
     ['down', 0.3, 0.78, 1, 0.5, 1.7, 'against a bush'],
   ],
   [Surface.forest]: [

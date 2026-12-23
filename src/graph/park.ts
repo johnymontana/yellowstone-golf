@@ -767,18 +767,23 @@ export class Park implements GraphApi {
     for (const [id, r] of found) {
       const f = this.atlas.features.get(id);
       if (!f || (only && !only.includes(id))) continue;
+      const said = new Set<string>();
       const links = this.atlas.links.get(id)!.flatMap((l) => {
         const to = l.from === id ? l.to : l.from;
         const known = found.has(to);
         if (!known && !open.has(to)) return [];
         const w = this.linkText(l, id);
-        return [{ to, rel: w.rel, text: known ? l.text : w.clue, kind: l.source === 'game' ? ('game' as const) : ('science' as const) }];
+        const again = said.has(w.clue);
+        if (!known) said.add(w.clue);
+        return [{ to, rel: w.rel, text: known ? l.text : again ? this.atlas.features.get(to)!.hint : w.clue, kind: l.source === 'game' ? ('game' as const) : ('science' as const) }];
       });
       out.push({ ...blank(f), hole: r.hole || (f.seen[0]?.hole ?? null), state: 'found', clue: null, text: f.text, source: { title: f.source[0], url: f.source[1] }, links, foundAt: r.at });
     }
     if (only) return only.flatMap((id) => out.find((e) => e.id === id) ?? []);
 
     const clue = (f: FeatureRow, text: string, links: JournalEntry['links']): JournalEntry => ({ ...blank(f), state: 'clue', clue: `${text} ${text === f.starter ? '' : f.hint}`.trim(), text: null, source: null, links, foundAt: null });
+    // One sentence often fits several things. The first has it, the others go by their own hint.
+    const said = new Set<string>();
     for (const l of lead) {
       const f = this.atlas.features.get(l.id);
       if (!f) continue;
@@ -788,7 +793,10 @@ export class Park implements GraphApi {
         const w = this.linkText(row, v.from);
         return [{ to: v.from, rel: w.rel, text: w.clue, kind: row.source === 'game' ? ('game' as const) : ('science' as const) }];
       });
-      if (links[0]) out.push(clue(f, links[0].text, links));
+      if (!links[0]) continue;
+      const text = links.find((k) => !said.has(k.text))?.text ?? '';
+      said.add(text);
+      out.push(clue(f, text, links));
     }
     for (const r of await this.rows<{ id: string }>('starters')) {
       const f = this.atlas.features.get(r.id);

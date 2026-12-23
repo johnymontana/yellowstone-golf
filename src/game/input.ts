@@ -288,7 +288,7 @@ export class Input {
     const p = g.planner;
     if (!p || !this.canSwing) return;
     if (g.settings.swing === 'tap') {
-      g.hit(oneTap(p.plan.power, g.hud.putting, this.dice));
+      g.hit(oneTap(p.plan.power, g.hud.putting, this.dice, g.settings.difficulty));
       return;
     }
     const k = g.settings.meterPace;

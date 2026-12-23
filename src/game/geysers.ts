@@ -162,6 +162,13 @@ export class GeyserClock {
     return t < e.start && t > e.start - v.habit.preplay;
   }
 
+  /** Seconds away: "Wait for it" goes to this moment, also at a vent that gives no sign. */
+  soon(id: string, t: number): boolean {
+    const v = this.vents.find((x) => x.def.id === id);
+    const s = v ? this.at(v, t).start - t : 0;
+    return s > 0 && s < 10;
+  }
+
   erupting(t: number): GeyserDef[] {
     return this.vents.filter((v) => this.at(v, t).start <= t).map((v) => v.def);
   }
@@ -242,6 +249,7 @@ export function notice(clock: GeyserClock, id: string, name: string, t: number, 
   const sign = clock.sign(id, t);
   if (sign) return graph?.signs[0]?.text ?? `${sign} is running. ${name} should follow`;
   const f = clock.forecast(id, t);
+  if (!clock.preplay(id, t) && clock.soon(id, t)) return `${name}, any moment now`;
   if (clock.preplay(id, t)) return `${name} is splashing, any minute now`;
   if (!f) return `${name} is quiet. Nobody can say for how long`;
   const s = f.next - t;

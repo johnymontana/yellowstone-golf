@@ -198,9 +198,13 @@ export function playsLike(hole: Hole, env: Env, from: V3, pin: V3): number {
   const level = flat(l, env.air).carry;
   const shot = play(hole, hole, calm, from, l, { trees: false });
   const far = Math.hypot(shot.end[0] - pin[0], shot.end[2] - pin[2]);
-  if (far < 0.12 * want + 5) return want + level - shot.carry;
-  // Out of reach, or no ground there that holds a ball: a ball comes down at about 40 degrees.
-  return want + (pin[1] - from[1]) / Math.tan(40 * RAD);
+  // A ball comes down at about 40 degrees.
+  const plain = want + (pin[1] - from[1]) / Math.tan(40 * RAD);
+  const plays = want + level - shot.carry;
+  // Out of reach, no ground there that holds a ball, or a bank in front of the ball that cut the carry short.
+  const slack = 0.3 * want + 5;
+  const fair = plays > Math.min(want, plain) - slack && plays < Math.max(want, plain) + slack;
+  return far < 0.12 * want + 5 && fair ? plays : plain;
 }
 
 /** Putting gauges, metres on flat ground at full pull. The first that leaves some pull to spare. */

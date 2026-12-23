@@ -151,8 +151,11 @@ export function holeReach(
   if (ball) pts.push(ball);
   const least = leastZoom(view, j.size);
   const t = first.k > least ? Math.min(1, Math.max(0, (k - least) / (first.k - least))) : 1;
-  const xs = pts.map((p) => p[0] * t);
-  const zs = pts.map((p) => p[1] * t);
+  // Round the middle this much is in the window whichever way the plan is turned: beyond it the middle has to follow.
+  const seen = (Math.min(view.w, view.h) / 2 - 40) / k;
+  const pull = (p: XZ) => Math.max(t, 1 - seen / Math.max(Math.hypot(p[0], p[1]), 1e-6));
+  const xs = pts.map((p) => p[0] * pull(p));
+  const zs = pts.map((p) => p[1] * pull(p));
   return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
 }
 

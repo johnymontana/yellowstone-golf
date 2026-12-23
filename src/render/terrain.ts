@@ -411,7 +411,7 @@ const HOLE_COLOR = /* glsl */ `
   }
   // Steep faces: the same rock seen from the side, so that it does not smear down the slope.
   vec3 cliffN = vec3(0.0);
-  float cliff = smoothstep(0.26, 0.44, 1.0 - groundN.y) * (1.0 - max(mown, sandM));
+  float cliff = smoothstep(0.26, 0.44, 1.0 - groundN.y) * (1.0 - max(max(mown, sandM), rough));
   vec3 wp = cameraPosition + vRay;
   float kx = smoothstep(0.35, 0.65, abs(groundN.x) / (abs(groundN.x) + abs(groundN.z) + 1e-4));
   if (cliff > 0.0 && near >= CLOSE) {
@@ -618,7 +618,7 @@ function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean, d
                   dn += rake * 0.24 * cos(ruts) * vec2(0.84, 0.54);
                   vec3 wnrm = normalize(groundN + vec3(dn.x, 0.0, dn.y) + cliffN * near * 1.2 + cragN);
                   wnrm = normalize(mix(wnrm, vec3(inward.x, 0.45, inward.y), lip * sandM * 0.8));
-                  float thermalNear = max(thermal, texture2D(uCover, fuv, 4.0).b);`
+                  float thermalNear = thermal;`
                : `// The photo is sharper than the 10 m survey: read small relief from its brightness.
                   float lum = dot(photo, vec3(0.333));
                   vec2 rel = vec2(dFdx(lum), dFdy(lum));

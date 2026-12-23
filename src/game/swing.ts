@@ -270,14 +270,18 @@ export const meterPutt = (power: number, late: number, d: Assist, target: number
   return { power: snap(power, target, d.powerSnap), pathDeg: faceDeg, faceDeg, strikeQ: 1, tempo: 0 };
 };
 
+/** How much one tap scatters, so that it is no better than a usual thumb. */
+const TAP: Record<Difficulty, number> = { casual: 1, standard: 1.6, pro: 2.2, sim: 2.8 };
+
 /** One tap: the planned shot with a steady amateur's scatter. */
-export function oneTap(target: number, putt: boolean, r: Rng): Swing {
+export function oneTap(target: number, putt: boolean, r: Rng, difficulty: Difficulty = 'casual'): Swing {
+  const k = TAP[difficulty];
   if (putt) {
-    const f = gauss(r) * 0.45;
-    return { power: target * (1 + gauss(r) * 0.02), pathDeg: f, faceDeg: f, strikeQ: 1, tempo: 0 };
+    const f = gauss(r) * 0.45 * k;
+    return { power: target * (1 + gauss(r) * 0.02 * k), pathDeg: f, faceDeg: f, strikeQ: 1, tempo: 0 };
   }
-  const pathDeg = gauss(r) * 0.5;
-  return { power: target * (1 + gauss(r) * 0.01), pathDeg, faceDeg: 0.45 * pathDeg + gauss(r) * 0.36, strikeQ: 1 - Math.abs(gauss(r)) * 0.012, tempo: 0 };
+  const pathDeg = gauss(r) * 0.5 * k;
+  return { power: target * (1 + gauss(r) * 0.01 * k), pathDeg, faceDeg: 0.45 * pathDeg + gauss(r) * 0.36 * k, strikeQ: 1 - Math.abs(gauss(r)) * 0.012 * k, tempo: 0 };
 }
 
 /** What to call the strike. An open face looks to the right of a right-handed golfer's line, and to the left of a left-handed one's. */
