@@ -597,6 +597,28 @@ export function deriveStrokes(hole, d, closers) {
   return { V, kept, cand, stuck, tight, table };
 }
 
+/**
+ * Keeps the best way from every tee for things that are closed together: a stroke on it may be so much worse than
+ * the rest that it was not worth keeping on an ordinary day. `days`: for each such day the ids of what is closed.
+ */
+export function keepWays(zones, strokes, closers, days) {
+  const { cand, kept } = strokes;
+  for (const ids of days) {
+    const closed = closers.reduce((m, c, i) => (ids.includes(c.id) ? m | (1 << i) : m), 0);
+    const left = cand.map((es) => es.filter((e) => !(e.by & closed)));
+    zones.forEach((z, tee) => {
+      if (z.kind !== 'tee') return;
+      let a = tee;
+      for (const b of route(zones, left, tee).path) {
+        const e = left[a].find((q) => q.to === b);
+        if (!kept[a].includes(e)) kept[a].push(e);
+        a = b;
+      }
+    });
+  }
+  for (const es of kept) es.sort((p, q) => p.q - q.q);
+}
+
 /** The best line from a zone to the hole over these strokes: its cost, its risk and the zones it goes through. `shut`: places that cannot be played to. */
 export function route(zones, strokes, from, shut = () => false) {
   const cup = zones.length - 1;
