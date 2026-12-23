@@ -196,5 +196,34 @@
   "min": 1,
   "max": 5
  },
- "thermal": "none"
+ "thermal": "none",
+ "wildlife": [
+  {
+   "species": "bighorn",
+   "at": [
+    232,
+    -40
+   ],
+   "radius": 15,
+   "count": 7
+  },
+  {
+   "species": "pronghorn",
+   "at": [
+    350,
+    -60
+   ],
+   "radius": 26,
+   "count": 6
+  },
+  {
+   "species": "osprey",
+   "at": [
+    -60,
+    -60
+   ],
+   "radius": 80,
+   "count": 1
+  }
+ ]
 }
