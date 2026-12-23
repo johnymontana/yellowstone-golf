@@ -23,6 +23,10 @@ export interface Relief {
 export const keepAway = (o: Obstacle): number => o.keep ?? (/bear|griz|wolf|wolv/i.test(o.id) ? 91 : 23);
 
 const WALL = 1.5;
+/** Farthest free drop from a boardwalk or a road, metres. */
+const FAR_DROP = 140;
+/** Room to swing beside an aiming post, metres. */
+const POST_ROOM = 1;
 const at = (hole: Hole, x: number, z: number): V3 => [x, hole.ground.height(x, z) + RADIUS, z];
 
 /** Where the hole is: the flagstick, or the first hole position. */
@@ -46,6 +50,9 @@ function byWall(o: Obstacle, x: number, z: number): boolean {
   });
 }
 
+const byPost = (o: Obstacle, x: number, z: number): boolean =>
+  o.kind === 'post' && Math.hypot(x - o.at[0], z - o.at[2]) < o.radius + POST_ROOM;
+
 const tooClose = (o: Obstacle, x: number, z: number): boolean =>
   o.kind === 'herd' && Math.hypot(x - o.at[0], z - o.at[2]) < o.radius + keepAway(o);
 
@@ -56,9 +63,8 @@ export function playable(hole: Hole, env: Env, x: number, z: number): boolean {
   if (isThermal(s) || isWater(s) || s === Surface.boardwalk || s === Surface.paved || s === Surface.sand)
     return false;
   for (const o of env.obstacles) {
-    if (tooClose(o, x, z) || byWall(o, x, z)) return false;
-    if ((o.kind === 'post' || o.kind === 'geyser') && Math.hypot(x - o.at[0], z - o.at[2]) < o.radius + 1)
-      return false;
+    if (tooClose(o, x, z) || byWall(o, x, z) || byPost(o, x, z)) return false;
+    if (o.kind === 'geyser' && Math.hypot(x - o.at[0], z - o.at[2]) < o.radius + 1) return false;
   }
   // Nobody stands on thermal ground to play a shot, nor on an island in it.
   for (let i = 0; i < 16; i++) {
@@ -76,9 +82,17 @@ export function playable(hole: Hole, env: Env, x: number, z: number): boolean {
   return clear;
 }
 
-/** Nearest playable point to (x, z) that is no nearer the hole. */
-function nearest(hole: Hole, env: Env, x: number, z: number, pin: XZ, reach: number): V3 | null {
-  const least = Math.hypot(x - pin[0], z - pin[1]) - 1e-6;
+/** Nearest playable point to (x, z) that is no nearer the hole, or anywhere about. */
+function nearest(
+  hole: Hole,
+  env: Env,
+  x: number,
+  z: number,
+  pin: XZ,
+  reach: number,
+  anywhere = false,
+): V3 | null {
+  const least = anywhere ? 0 : Math.hypot(x - pin[0], z - pin[1]) - 1e-6;
   const back = Math.atan2(z - pin[1], x - pin[0]);
   for (let r = 0; r <= reach; r += r < 20 ? 0.5 : 1) {
     const n = Math.max(1, Math.ceil((2 * Math.PI * r) / 1.5));
@@ -155,9 +169,11 @@ export function relief(hole: Hole, env: Env, r: Flown | ShotResult): Relief {
       nearest(hole, env, x, z, pin, 160),
       'Too close to the animals: free drop at a safe distance.',
     );
+  const post = env.obstacles.some((o) => byPost(o, x, z));
   if (
     r.endSurface === Surface.boardwalk ||
     r.endSurface === Surface.paved ||
+    post ||
     env.obstacles.some((o) => byWall(o, x, z))
   ) {
     const what =
@@ -165,8 +181,11 @@ export function relief(hole: Hole, env: Env, r: Flown | ShotResult): Relief {
         ? 'On the boardwalk'
         : r.endSurface === Surface.paved
           ? 'On the road'
-          : 'Beside a building';
-    const next = nearest(hole, env, x, z, pin, 60);
+          : post
+            ? 'Beside an aiming post'
+            : 'Beside a building';
+    // From the middle of a geyser basin it can be far to safe ground, and the only one may lie toward the hole.
+    const next = nearest(hole, env, x, z, pin, FAR_DROP) ?? nearest(hole, env, x, z, pin, FAR_DROP, true);
     return next ? give(null, next, `${what}: free drop.`) : give(null, r.end, '');
   }
   return give(null, r.end, '');

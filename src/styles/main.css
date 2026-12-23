@@ -690,6 +690,7 @@ p .text-button {
 }
 
 .hud-intro {
+  position: relative;
   margin-top: auto;
   display: flex;
   align-items: flex-start;
@@ -699,6 +700,15 @@ p .text-button {
 }
 .hud[data-stage='intro'] .hud-foot {
   display: none;
+}
+/* On the picture itself, just above the words about the hole. */
+.hud-sight {
+  position: absolute;
+  bottom: 100%;
+  left: calc(var(--gap) + var(--l));
+  margin-bottom: 10px;
+  font: 600 1.0625rem/1.2 var(--sign);
+  text-shadow: var(--cast);
 }
 .intro-num {
   font: 700 4.5rem/0.8 var(--sign);

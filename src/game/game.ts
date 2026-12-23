@@ -608,7 +608,7 @@ export class Game {
     if (r.phase === 'arrive') {
       this.stand();
       this.setStage('intro');
-      this.rig.flyover(this.round!.ball);
+      if (!this.rig.overture()) this.rig.flyover(this.round!.ball);
       this.fadeTo(1, 0.6);
       return;
     }
@@ -1418,6 +1418,18 @@ export class Game {
       this.playT = Math.max(this.playT, this.result.duration - 0.05);
   }
 
+  /** The sight has been seen: now the way to the green. */
+  private overHole(): void {
+    if (this.fade.then) return;
+    this.fadeTo(0, 0.3, () => {
+      // Skipped meanwhile: another fade is on its way to the ball.
+      if (this.stage !== 'intro' || this.fade.then) return;
+      this.rig.flyover(this.round!.ball);
+      this.dirty = true;
+      this.fadeTo(1, 0.45);
+    });
+  }
+
   private afterIntro(): void {
     if (this.stage !== 'intro') return;
     this.fadeTo(0, 0.22, () => {
@@ -1681,6 +1693,7 @@ export class Game {
     const s = S.current(r);
     // On Casual it stays while the ball rolls.
     this.cast.ask('guides', (g) => g.grid(null));
+    this.rig.farewell();
     this.setStage('holed');
     this.emit({
       type: 'holed',
@@ -1931,6 +1944,7 @@ export class Game {
     const base: HudState = {
       stage: this.stage,
       hole: card ?? null,
+      sight: (this.rig?.mode === 'sight' && h?.json.sight?.name) || null,
       yards: 0,
       tee: r?.setup.tee ?? 'white',
       stroke: r ? (r.phase === 'holed' || r.phase === 'finished' ? S.current(r).strokes : S.strokeNo(r)) : 1,
@@ -2078,8 +2092,10 @@ export class Game {
     )
       this.round = S.pass(this.round, dt);
     if (!this.paused || this.stage === 'title') this.tickGeysers();
-    if (this.stage === 'intro' && this.rig.progress >= 1) this.afterIntro();
-    else if (this.stage === 'flight') this.fly(dt);
+    if (this.stage === 'intro' && this.rig.progress >= 1) {
+      if (this.rig.mode === 'sight') this.overHole();
+      else this.afterIntro();
+    } else if (this.stage === 'flight') this.fly(dt);
     else if (this.stage === 'rest') this.rest(dt);
     if (this.stage === 'aim' && this.planner?.update(performance.now() - this.lastTouch > 160)) this.draw();
     this.rig.update(dt);

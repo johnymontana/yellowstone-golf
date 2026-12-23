@@ -12,6 +12,7 @@ import { placeInn } from './course-inn.ts';
 import { fit, stroke } from './course-sign.ts';
 import { Walks, layDecks } from './course-walks.ts';
 import { loadModel } from './models.ts';
+import { Posts } from './posts.ts';
 import { COMMON_GLSL, attach, shared } from './shared.ts';
 import type { CourseActor, World } from './types.ts';
 
@@ -884,6 +885,9 @@ export async function create(w: World): Promise<CourseActor> {
       shades.strip(mid, r, [0.75, 0.9], [0, 0]);
     }
   }
+  const posts = own(new Posts(hole));
+  for (const m of posts.group.children) shades.foot(hole, m.position.x, m.position.z, 0.1);
+  group.add(posts.group);
   group.add(shades.mesh(shadeMat));
 
   if (!props.empty) group.add(props.mesh(painted));
@@ -937,7 +941,9 @@ export async function create(w: World): Promise<CourseActor> {
       // A 2 cm stick is thinner than a pixel beyond about 40 m: keep both it and the flag readable.
       const dist = c.position.distanceTo(pin.position);
       const css = Math.max(world.renderer.domElement.clientHeight, 1);
-      const px = (2 * dist * Math.tan((c.fov * Math.PI) / 360)) / Math.max(world.post.target.height, 1);
+      const tan = Math.tan((c.fov * Math.PI) / 360);
+      posts.update(c.position, (2 * tan) / css);
+      const px = (2 * dist * tan) / Math.max(world.post.target.height, 1);
       const thick = Math.min(Math.max((1.5 * px) / 0.016, 1), 6);
       pole.scale.set(thick, 1, thick);
       const big = Math.min(Math.max((9 * px) / FLY, 1), 2.4);

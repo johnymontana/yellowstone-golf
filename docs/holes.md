@@ -56,6 +56,8 @@ The design is one file, `tools/geo/holes/<id>.json` (`midway.json` is the model)
 | `landmarks` | `[{model, name, at, yaw, radius, height}]`: a cone or pillar from `public/models/landmarks.glb` that lidar at 1 m cannot draw. A ball bounces off it |
 | `geysers` | `{id, name, at, height, style}` for vents that erupt; `id` is the slug used in the graph (`old-faithful`) |
 | `falls` | `{name, top:[x,z,y], bottom:[x,z,y], width}` |
+| `sight` | `{name, at:[x,z,y], from:[x,z,y], hold}`: what people travel here to see. It has the first 3 seconds of the hole to itself (`hold`), seen from `from`, or from above the gold tee if that is missing. At the ball the lens turns and tilts until it stands in the picture, and it is behind the green when the ball is in |
+| `posts` | `[[x,z], ...]`: striped posts, 5 m tall with a ball on top, to aim at where a tee does not see its landing area. On the line of play, at the landing or on the brow before it |
 | `steam` | extra steam sources `{at, radius, rate}` |
 | `wildlife` | `{species, at, radius, count}`, the herd's usual place. `bison`, `elk`, `pronghorn` and `bighorn` stand on grass or sage, 12 to 45 m of `radius`, and balls must be played round them; `osprey`, `raven`, `pelican`, `swan` and `crane` are only looked at. A species needs its entry in `content/park.json`, and a herd its range there (`docs/graph.md`) |
 | `light` | `date` MM-DD, `time` local daylight time, `mood`: clear, fair, steamy, dramatic, golden, smoky |
@@ -74,6 +76,13 @@ The design is one file, `tools/geo/holes/<id>.json` (`midway.json` is the model)
 - **Distances** at 2,000 to 3,000 m run 6 to 8 % longer: driver carries about 265 m for a good amateur (190 m from the red tees), 7-iron 160 m. Par 3: 130 to 200 m. Par 4: 330 to 430 m. Par 5: 480 to 570 m from gold.
 - **Light sells it.** Pick the hour so that the main view has side or back light with shape in it, and the green is not in the shade of a hill. The baker prints sun azimuth and height.
 - **Keep everything at least 25 m inside the square.**
+
+### Showing the sight
+
+- `at` is the top of a mountain, the middle of a waterfall or a spring, or a point far out on a lake; it may lie outside the square. If one of the `falls` or `geysers` stands there, its height is known and the opening view is as wide as it needs to be.
+- `from` wants open air: no trunk nearer than 8 m on the way, 3 to 20 m above the ground, something of the hole in the foreground. An upright phone shows 16 to 33 degrees from side to side, so what matters must fit into a narrow column.
+- At the ball the lens turns by no more than 6 degrees, and only on an upright phone. A sight within 12 degrees of the line of play is seen well there, one beyond 20 degrees is not seen at all. It can stand up to 27 degrees above the horizon.
+- `tests/camera.test.ts` knows by name every tee from which the flag or the landing area is hidden. The list is exact: it fails for a new one, and also for one that is hidden no longer.
 
 ### Lessons from the pilot (Midway)
 

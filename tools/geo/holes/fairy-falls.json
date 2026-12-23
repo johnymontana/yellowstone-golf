@@ -138,9 +138,9 @@
  "sight": {
   "name": "Fairy Falls",
   "at": [
-   -83,
-   72,
-   2250
+   -84,
+   80,
+   2262
   ]
  },
  "light": {
@@ -153,5 +153,21 @@
   "min": 0,
   "max": 4
  },
- "thermal": "none"
+ "thermal": "none",
+ "falls": [
+  {
+   "name": "Fairy Falls",
+   "top": [
+    -84,
+    90,
+    2290
+   ],
+   "bottom": [
+    -84,
+    72,
+    2228
+   ],
+   "width": 3
+  }
+ ]
 }

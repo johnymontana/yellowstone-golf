@@ -39,7 +39,7 @@ Stroke play. Rules of Golf where they fit, and these local rules:
 |---|---|---|
 | **Thermal ground is out of play.** Ball at rest on sinter, bacterial mat or in a hot pool: one penalty stroke, drop at the nearest safe point no nearer the hole. | "Scalded" | Stay on boardwalks and trails |
 | **Give them room.** Ball at rest within 23 m (25 yd) of bison or elk, or 91 m (100 yd) of a bear or wolf: free drop outside the distance, and the herd remembers. A ball that lands *among* them costs a stroke. | "Too close" | NPS distances: 25 yards, 100 yards |
-| **Boardwalks, roads and buildings:** free relief. | | |
+| **Boardwalks, roads, buildings and aiming posts:** free relief, at the nearest ground where a player can stand and swing. | | |
 | **Rivers and lakes:** penalty area, one stroke, drop behind the point of entry. | | |
 | **An eruption is weather.** You may always wait. Waiting moves the clock, not the score. | | |
 
