@@ -12,8 +12,9 @@ interface Credit {
 const files = import.meta.glob<Credit[]>('../content/credits/*.json', { import: 'default' });
 const TITLES: Record<string, string> = { shell: 'Game and interface', geo: 'Land', maps: 'Maps and type', flora: 'Trees and plants', golfer: 'Golfer', course: 'On the course', wildlife: 'Animals', thermal: 'Sound', graph: 'Facts in the journal', physics: 'Ball flight' };
 
-export const NOTICE = 'A work of fiction. Golf is not allowed in Yellowstone, and leaving the boardwalk in a thermal area is dangerous and illegal. This game is not affiliated with the National Park Service.';
+export const NOTICE = 'A work of fiction. Golf is not allowed in Yellowstone. Leaving the boardwalk in a thermal area is dangerous and illegal, and so is throwing or hitting anything into a hot spring or a canyon: it does lasting harm. This game is not affiliated with the National Park Service.';
 
+const out = (href: string, text: string) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
 const safe = (u: string) => (/^https?:\/\//.test(u) ? u : '');
 
 export function openCredits(screens: Screens): void {
@@ -28,14 +29,16 @@ export function openCredits(screens: Screens): void {
         if (Array.isArray(items) && items.length) groups.set(title, [...(groups.get(title) ?? []), ...items]);
       }
       for (const [title, items] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
-        list.append(h('section', null, h('h3', null, title), h('ul', null, items.map((c) => h('li', null, safe(c.url) ? h('a', { href: safe(c.url), target: '_blank', rel: 'noopener noreferrer' }, c.what) : c.what, h('span', { class: 'quiet' }, `${c.author}. ${c.license}`))))));
+        list.append(h('section', null, h('h3', null, title), h('ul', null, items.map((c) => h('li', null, safe(c.url) ? out(safe(c.url), c.what) : c.what, h('span', { class: 'quiet' }, `${c.author}. ${c.license}`))))));
       }
     })();
     return {
       el: h('div', { class: 'page' },
         h('p', { class: 'reading' }, NOTICE),
         h('p', { class: 'reading' }, 'The course is imagined. The ground is not: every hole stands on lidar measurements of the real place, with its real trees, water and skyline.'),
-        list),
+        h('p', { class: 'reading' }, 'The human history of the Yellowstone region goes back more than 11,000 years, and today there are 27 associated Tribes who have ancestral and modern connections to the park. ', out('https://www.nps.gov/yell/learn/historyculture/associatedtribes.htm', 'Associated Tribes, National Park Service')),
+        list,
+        h('p', { class: 'reading credits-terms' }, 'The game is built with three.js, meshoptimizer and Relate. ', out('./licenses.txt', 'Their licences'))),
     };
   });
 }

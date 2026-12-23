@@ -4,7 +4,7 @@ Nine holes along Yellowstone's Grand Loop Road, on the real ground. Third-person
 
 **The one idea:** the park is a linked system, and so is a round of golf. Water links geysers, roads link basins, a shot links to the shot before it. The game keeps those links in an embedded graph (Relate, compiled to WebAssembly, running on the player's device) and makes them useful: they decide what the caddie says, which line is open, where the bison stand, and what the map shows next.
 
-> Fiction, stated in the game: golf is not allowed in Yellowstone, and leaving the boardwalk in a thermal area is dangerous and illegal. The game is not affiliated with the National Park Service. The course's local rules are the park's real safety rules turned into golf rules.
+> Fiction, stated in the game: golf is not allowed in Yellowstone. Leaving the boardwalk in a thermal area is dangerous and illegal, and so is throwing or hitting anything into a hot spring or a canyon: it does lasting harm. The game is not affiliated with the National Park Service. The course's local rules are the park's real safety rules turned into golf rules.
 
 ## 1. Who plays, and how a session feels
 

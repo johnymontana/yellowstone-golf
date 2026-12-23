@@ -213,7 +213,7 @@ Everything is in `content/park.json`.
 
 Then build, validate, and run the tests. The build refuses to write a file with a problem in it.
 
-**Left out on purpose**, because the sources disagree, are old, or are not ours to tell in a sentence: links between Splendid, Bonita and Daisy and between Grotto and Giant; Obsidian Cliff; the history of the Tribes connected with the park. These deserve their own words from better sources.
+**Left out on purpose**, because the sources disagree, are old, or are not ours to tell in a sentence: links between Splendid, Bonita and Daisy and between Grotto and Giant; Obsidian Cliff; the history of the Tribes connected with the park. These deserve their own words from better sources. The Credits say in the park's words that 27 Tribes are associated with it, and link to its page about them.
 
 **One soft spot.** Beehive's Indicator has a `lag` of 2 to 30 minutes. The USGS page says only "a few minutes", and so does the journal; the wider range decides only whether the game links two eruptions it has seen.
 
