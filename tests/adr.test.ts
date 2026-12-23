@@ -59,15 +59,17 @@ describe('the decision records', () => {
     for (const path of meta.governs as string[])
       expect(existsSync(new URL(path, root)), `governs ${path}, which is missing`).toBe(true);
 
-    // Proposals carry no decision. Whatever was decided says when, by whom and why.
+    // Proposals carry no decision. Whatever was decided says when and by whom.
     if (meta.status === 'proposed') {
       expect(Object.keys(meta)).not.toContain('decided');
       expect(Object.keys(meta)).not.toContain('decided_by');
     } else {
       expect(meta.decided).toMatch(/^(?:\d{4}-\d{2}-\d{2}|not recorded)$/);
       expect(['maintainer', 'not recorded']).toContain(meta.decided_by);
-      expect(body).toMatch(/^## Reason\s+[^#\s]/m);
     }
+    // Only a plan may still look for its reason.
+    if (meta.status !== 'proposed' || meta.availability !== 'planned')
+      expect(body).toMatch(/^## Reason\s+[^#\s]/m);
 
     for (const [key, value] of Object.entries(meta)) {
       if (key === 'type') continue;
