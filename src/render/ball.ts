@@ -377,7 +377,7 @@ export function touch(r: Pick<ShotResult, 'events' | 'duration'>): number {
 /** What is left of the line `s` seconds after landing: gone before the ball has bounced twice. */
 export const afterglow = (s: number): number => Math.max(1 - Math.max(s, 0) / 0.3, 0) ** 2;
 
-/** A thin dark edge and a breath of light round a ball too small to show its own shape. */
+/** A thin dark edge and a trace of light round a ball too small to show its own shape. More light than this fills the edge up again. */
 function rimMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: { ...shared, uBall: { value: new THREE.Vector4() } }, // radius and reach, metres; radius, CSS pixels; strength
@@ -393,7 +393,7 @@ function rimMaterial(): THREE.ShaderMaterial {
       void main() {
         float d = length(vAt) - uBall.z;
         float edge = 0.85 * exp(-max(d, 0.0) * 0.6) * smoothstep(-1.2, 0.0, d) * smoothstep(9.0, 4.0, d);
-        float glow = 0.016 * exp(-max(d, 0.0) * 0.35) * smoothstep(9.0, 4.0, d);
+        float glow = 0.004 * exp(-max(d, 0.0) * 0.35) * smoothstep(9.0, 4.0, d);
         gl_FragColor = vec4(uSunColor * glow, edge) * uBall.w;
       }`,
     ...premultiplied,
@@ -440,7 +440,8 @@ export async function create(w: World): Promise<BallActor> {
   const tracer = new Tracer();
   const rim = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), rimMaterial());
   rim.frustumCulled = false;
-  rim.renderOrder = 7;
+  // After the steam (40) and the jets (41): a white ball in a white cloud is found by its dark edge.
+  rim.renderOrder = 42;
   group.add(shade, mesh, peg, tracer.mesh, rim);
 
   const at = new THREE.Vector3(0, -1e4, 0);
