@@ -483,6 +483,7 @@ p .text-button { min-height: 0; padding: 10px 2px; margin: -10px 0; font: inheri
 .credits section, .credits-terms { padding-top: 20px; }
 .credits h3 { font-weight: 700; padding-bottom: 4px; border-bottom: 1px solid var(--ink); }
 .credits li { display: grid; padding: 9px 0; border-bottom: 1px solid var(--rule); }
+.licences { padding-top: 12px; font: inherit; font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Landscape phone: the band shrinks, controls go to the corner away from the swinging thumb */
 @media (orientation: landscape) and (max-height: 520px) {
