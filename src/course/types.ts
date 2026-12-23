@@ -44,6 +44,29 @@ export interface GeyserDef {
   height: number;
   /** A narrow hose from a cone, or a wide pool that throws bursts. */
   style?: 'cone' | 'fountain';
+  /** Compass heading and degrees from upright of a jet that does not stand straight. The wind adds to it. */
+  lean?: { az: number; deg: number };
+  /** The visit is planned round it: it goes soon after the player comes to the tee, or as the ball comes to the green. */
+  due?: 'tee' | 'green';
+}
+
+/** How the river of a hole looks. What is left out comes from the aerial photo and the fall of its bed. */
+export interface CurrentDef {
+  /** Linear albedo of deep water: 0.03, 0.085, 0.07 is a deep green river. */
+  color?: [r: number, g: number, b: number];
+  /** Metres per second on the surface. */
+  speed?: number;
+  /** 0-1: a clear shallow stream over stones and long weed. */
+  weed?: number;
+}
+
+/** A hot pool seen from close up, see hot-pools.ts. */
+export interface PoolDef {
+  at: XZ;
+  /** Of its water, metres. */
+  radius: number;
+  /** Its steam against that of other springs of its size: 1 as much, 0 none. */
+  steam?: number;
 }
 
 export interface FallsDef {
@@ -51,7 +74,12 @@ export interface FallsDef {
   /** Middle of the lip and of the foot: x, z, elevation. */
   top: [x: number, z: number, y: number];
   bottom: [x: number, z: number, y: number];
+  /** Width at the lip. Under 6 m the fall is drawn as single gouts and threads, see fall-path.ts. */
   width: number;
+  /** `ribbon`: free fall, then down what rock it meets. `stepped`: down ledges all the way. */
+  style?: 'ribbon' | 'stepped';
+  /** Width at the foot, where the water has spread over rock. */
+  foot?: number;
 }
 
 export interface WildlifeDef {
@@ -97,6 +125,10 @@ export interface HoleJson {
   springs: Spring[];
   geysers?: GeyserDef[];
   falls?: FallsDef[];
+  current?: CurrentDef;
+  pools?: PoolDef[];
+  /** Small waves break along the shore of the lake. */
+  surf?: boolean;
   /** Steam sources that are not springs on the map. */
   steam?: { at: XZ; radius: number; rate: number }[];
   wildlife?: WildlifeDef[];

@@ -1567,6 +1567,7 @@ export class Game {
       flat(r.start, r.end),
     );
     this.record(r, stroke, before.clock);
+    if (r.endSurface === Surface.green) this.geysers?.arrive(this.round.clock);
     if (ruling?.herd) this.herdMovesOff(ruling.herd, r.end);
     this.walked = false;
     this.save();
