@@ -470,9 +470,8 @@ p .text-button { min-height: 0; padding: 10px 2px; margin: -10px 0; font: inheri
 /* Recap and credits */
 .recap-score { display: flex; align-items: baseline; gap: 14px; font: 700 5.5rem/0.95 var(--sign); }
 .recap-score span { font-size: 1.5rem; }
-.recap h3 { font: 700 1.375rem/1.25 var(--sign); padding: 10px 0 4px; }
 .recap-main > p + p { padding-top: 8px; }
-.recap .reading { padding: 8px 0 14px; }
+.recap .reading { padding: 16px 0 14px; }
 .recap .reading p + p { margin-top: 0.6em; }
 .recap-card { padding-top: 20px; }
 @media (min-width: 900px) {
