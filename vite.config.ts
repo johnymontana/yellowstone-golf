@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { stamp } from './tools/stamp.ts';
 
 /** For hosts that serve only web formats, see tools/pack.mjs. */
 const packed = process.env.PACKED === '1';
@@ -6,6 +7,7 @@ const packed = process.env.PACKED === '1';
 export default defineConfig({
   // Relative URLs, so a build runs from any path: a sub-folder, GitHub Pages, a sandboxed frame.
   base: './',
+  plugins: [stamp(packed)],
   define: { __PACKED__: JSON.stringify(packed) },
   worker: { format: 'es', rollupOptions: packed ? { output: { entryFileNames: 'assets/[name].js', assetFileNames: 'assets/[name][extname]' } } : {} },
   build: {

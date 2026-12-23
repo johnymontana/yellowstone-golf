@@ -75,7 +75,7 @@ test('Back closes what is open, opens the menu on a hole and leaves from the tit
 test('Back does no harm in a frame from another site', async ({ page, baseURL }) => {
   // The same server under its other name is another origin.
   const inner = baseURL!.replace('localhost', '127.0.0.1');
-  const outer = `${baseURL}holes/index.json`;
+  const outer = `${baseURL}licenses.txt`;
   await page.goto(outer);
   await page.evaluate((src) => {
     const f = document.createElement('iframe');

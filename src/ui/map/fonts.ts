@@ -1,10 +1,12 @@
 /** Self-hosted type (public/fonts): Noto Sans for the maps, National Park for numbers and titles, Source Serif 4 for reading. */
+import { fileUrl } from '../../course/files.ts';
+
 let done: Promise<void> | null = null;
 
 /** Adds the @font-face rules once and resolves when the map faces can be drawn on a canvas. */
 export function loadMapFonts(): Promise<void> {
   return (done ??= (async () => {
-    const href = new URL('fonts/fonts.css', document.baseURI).href;
+    const href = fileUrl('fonts/fonts.css').href;
     if (![...document.styleSheets].some((s) => s.href === href)) {
       const l = document.createElement('link');
       l.rel = 'stylesheet';

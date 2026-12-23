@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Fetcher } from '../course/hole.ts';
-import { again, httpFetcher, load } from '../course/hole.ts';
+import { load, loadBy } from '../course/files.ts';
+import { httpFetcher } from '../course/hole.ts';
 import { DETAIL, type GroundAssets, type GroundTextures } from './terrain.ts';
 import { Heightfield } from '../course/heightfield.ts';
 import { planes8 } from '../course/planes.ts';
@@ -8,10 +9,9 @@ import type { HoleJson } from '../course/types.ts';
 import type { Quality } from './quality.ts';
 
 const tex = new THREE.TextureLoader();
-const url = (p: string) => new URL(p, document.baseURI).href;
 
 export async function photo(path: string, anisotropy: number): Promise<THREE.Texture> {
-  const t = await again(() => tex.loadAsync(url(path)));
+  const t = await loadBy(path, (url) => tex.loadAsync(url));
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = anisotropy;
   return t;

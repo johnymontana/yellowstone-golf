@@ -1,4 +1,5 @@
 /** Credits, gathered from what each part of the game recorded about its sources. */
+import { part } from '../course/files.ts';
 import { h } from './dom.ts';
 import type { Screens } from './screens.ts';
 
@@ -25,7 +26,7 @@ export function openCredits(screens: Screens): void {
       for (const [path, load] of Object.entries(files)) {
         const key = path.split('/').pop()!.replace('.json', '');
         const title = TITLES[key] ?? key.replace(/^./, (c) => c.toUpperCase());
-        const items = await load().catch(() => []);
+        const items = await part(load).catch(() => []);
         if (Array.isArray(items) && items.length) groups.set(title, [...(groups.get(title) ?? []), ...items]);
       }
       for (const [title, items] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
