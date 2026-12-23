@@ -1,14 +1,19 @@
 /** Everything people have built on a hole: pin, tees, signs, bunkers' edges, boardwalks, bridges and lodges. */
 import * as THREE from 'three';
+import { deckAt } from '../course/decks.ts';
 import type { Hole } from '../course/hole.ts';
+import { stations } from '../course/spans.ts';
 import { along } from '../course/hole.ts';
 import { Surface } from '../course/surfaces.ts';
 import type { TeeId, XZ } from '../course/types.ts';
 import { holeLength, type Units } from '../game/units.ts';
-import { lodge, type LodgeKit } from './course-lodges.ts';
+import { lodge, plainLog, type LodgeKit } from './course-lodges.ts';
 import { tower } from './course-tower.ts';
 import { Builder, material, part, rand, untile, type P3 } from './course-parts.ts';
+import { benches } from './course-benches.ts';
+import { placeDecks } from './course-decks.ts';
 import { placeInn } from './course-inn.ts';
+import { placeLandmarks } from './course-landmarks.ts';
 import { fit, stroke } from './course-sign.ts';
 import { Walks, layDecks } from './course-walks.ts';
 import { loadModel } from './models.ts';
@@ -569,7 +574,7 @@ export async function create(w: World): Promise<CourseActor> {
     loadModel('course-kit'),
     j.buildings.length || laid.roads.length ? loadModel('course-lodge') : null,
     inn >= 0 ? loadModel('course-inn') : null,
-    j.landmarks?.length ? loadModel('landmarks') : null,
+    placeLandmarks(hole, w),
   ]);
   const ground = hole.ground;
   const group = new THREE.Group();
@@ -777,6 +782,14 @@ export async function create(w: World): Promise<CourseActor> {
     }
   }
 
+  if (j.benches)
+    benches(props, j.benches, (x, z) => {
+      const y = deck.find(x, z);
+      return Number.isNaN(y) ? ground.height(x, z) : y;
+    });
+  const stage = placeDecks(hole, props, shades, w.detail);
+  if (stage) group.add(own(stage).mesh);
+
   // ---------------------------------------------------------------- bunkers
   const lips: { mesh: THREE.InstancedMesh; at: XZ; r: number }[] = [];
   const sod = new Builder(props.origin);
@@ -797,19 +810,7 @@ export async function create(w: World): Promise<CourseActor> {
     if (l.rake) props.add(part(kit, 'rake'), l.rake);
   });
 
-  // ---------------------------------------------------------------- landmarks
-  if (landmarks)
-    for (const k of j.landmarks!) {
-      const m = own(attach(material(landmarks, k.model), { key: 'sheet' }));
-      for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = w.quality.anisotropy;
-      const src = landmarks.scene.getObjectByName(k.model) as THREE.Mesh;
-      const mesh = new THREE.Mesh(src.geometry.clone(), m);
-      mesh.applyMatrix4(src.matrixWorld);
-      mesh.position.add(new THREE.Vector3(k.at[0], hole.ground.height(...k.at), k.at[1]));
-      mesh.rotation.y = (-(k.yaw ?? 0) * Math.PI) / 180;
-      mesh.castShadow = mesh.receiveShadow = true;
-      group.add(mesh);
-    }
+  if (landmarks) group.add(own(landmarks).group);
 
   // ---------------------------------------------------------------- buildings
   const shadeMat = own(
@@ -835,9 +836,12 @@ export async function create(w: World): Promise<CourseActor> {
       wood: new Builder(o),
       log: part(kit, 'log'),
     };
+    const far: LodgeKit = { ...k, log: own(plainLog()) };
+    const play = Object.values(j.tees).flatMap((t) => stations([t.at, ...j.path], 15));
     j.buildings.forEach((b, i) => {
+      const near = play.some((s) => b.poly.some((p) => Math.hypot(p[0] - s.x, p[1] - s.z) < 90));
       if (/lookout/i.test(b.name ?? '')) tower(k, hole, b);
-      else if (i !== inn) lodge(k, hole, b, i + j.number * 40);
+      else if (i !== inn) lodge(near ? k : far, hole, b, i + j.number * 40, near);
       skirt(shades, hole, b.poly, b.height ?? 7);
     });
     const mats: Record<string, THREE.Material> = { wood: painted };
@@ -849,7 +853,7 @@ export async function create(w: World): Promise<CourseActor> {
       for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = w.quality.anisotropy;
       if (n === 'window') m.envMapIntensity = 1.1;
       // A century of sun and creosote: the sheets are new wood.
-      else if (n === 'shingle') m.color.setRGB(0.5, 0.4, 0.33);
+      else if (n === 'shingle') m.color.setRGB(0.86, 0.9, 0.97);
       else if (n === 'logs') m.color.setRGB(0.68, 0.54, 0.43);
       mats[n] = m;
     }
@@ -991,9 +995,12 @@ function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: n
   const hides = (p: XZ) => Math.max(...eyes.flatMap((e) => targets.map((t) => inView(e, t, p))));
   let best = Infinity;
   let hit: { at: XZ; bench: XZ; side: number } | null = null;
+  const { decks } = hole.ground;
+  // The rail of a deck needs room beside it.
+  const rail = deckAt(decks, ...at) ? 0.9 : 0;
   for (const side of [-1, 1]) {
     for (const f of [3.4, 2.2, 1, -0.5, -2]) {
-      for (const s of [4.7, 5.6, 6.6]) {
+      for (const s of [4.7 + rail, 5.6 + rail, 6.6 + rail]) {
         const p = (a: number, b: number): XZ => [
           at[0] + fx * a - fz * side * b,
           at[1] + fz * a + fx * side * b,
@@ -1009,10 +1016,11 @@ function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: n
             (n === Surface.water || n === Surface.hotwater ? 50 : 0) +
             (n === Surface.paved || n === Surface.boardwalk ? 8 : 0) +
             (hole.distance('tee', ...r) > -0.3 ? 4 : 0) +
+            (deckAt(decks, ...r) ? 50 : 0) +
             Math.abs(hole.ground.height(...r) - y) * 1.6
           );
         }, 0);
-        const score = bad + hides(q) * 34 + (s - 4.7) * 0.3 + (3.4 - f) * 0.4 + (side > 0 ? 0.1 : 0);
+        const score = bad + hides(q) * 34 + (s - rail - 4.7) * 0.3 + (3.4 - f) * 0.4 + (side > 0 ? 0.1 : 0);
         if (score < best) {
           best = score;
           hit = { at: q, bench: b, side };

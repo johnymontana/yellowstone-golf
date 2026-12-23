@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import type { Hole } from '../course/hole.ts';
 import type { HoleJson, XZ } from '../course/types.ts';
-import { Builder, rand, type P3 } from './course-parts.ts';
+import { Builder, rand, stripV, type P3 } from './course-parts.ts';
+import { HOUSES, type Roof } from './course-roofs.ts';
 
 /** Rectangle in the footprint's own axes: u along `angle`, v to its right. */
 export interface Block {
@@ -128,6 +129,14 @@ export interface LodgeKit {
   log: THREE.BufferGeometry;
 }
 
+/** The unit log for houses that nobody comes near: five sides and no end grain. A village has a thousand of them. */
+export function plainLog(): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(0.95, 1, 1, 5, 1, true).translate(0, 0.5, 0);
+  const uv = g.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), stripV(6, uv.getX(i)));
+  return g;
+}
+
 type Style = 'log' | 'stone';
 const STONE = /albright|executive|chapel|headquarters|museum|heritage|fort/i;
 
@@ -150,10 +159,25 @@ const LOG_TINT: P3 = [0.5, 0.42, 0.36];
 /** Metres one tile of each sheet covers. */
 const TILE = { logs: [4.4, 2.2], shingle: [2.24, 2.24], stone: [1.9, 1.9] } as const;
 
-/** Build one house into the kit's meshes. */
-export function lodge(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number], seed: number): void {
+/** A measured roof in the axes of `plan`. */
+function fit(r: Roof, ax: XZ, poly: XZ[]): Roof {
+  const u = Math.min(...poly.map(([x, z]) => x * ax[0] + z * ax[1]));
+  const v = Math.min(...poly.map(([x, z]) => -x * ax[1] + z * ax[0]));
+  return { ...r, u0: r.u0 + u, u1: r.u1 + u, v0: r.v0 + v, v1: r.v1 + v };
+}
+
+/** Build one house into the kit's meshes. `near`: a player can come close enough to see how its timber ends. */
+export function lodge(
+  k: LodgeKit,
+  hole: Hole,
+  b: HoleJson['buildings'][number],
+  seed: number,
+  near: boolean,
+): void {
   const p = plan(b.poly);
   if (!p.blocks.length || p.area < 4) return;
+  const known = HOUSES.find((h) => h.name.test(b.name ?? ''));
+  if (known) p.blocks = known.roofs.map((r) => fit(r, p.ax, b.poly));
   const g = hole.ground;
   let lo = Infinity;
   let hi = -Infinity;
@@ -162,6 +186,7 @@ export function lodge(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number],
     lo = Math.min(lo, h);
     hi = Math.max(hi, h);
   }
+  const level = (lo + hi) / 2;
   const style: Style = STONE.test(b.name ?? '') ? 'stone' : 'log';
   const floor = Math.min(hi, lo + 1.6) + 0.25;
   const guess = p.area < 30 ? 3.4 : p.area < 150 ? 5.2 : p.area < 500 ? 7.5 : 10;
@@ -172,14 +197,18 @@ export function lodge(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number],
     u * p.ax[1] + v * p.ax[0],
   ];
   const hue = 0.86 + 0.28 * rand(seed, 1);
-  const roofTint: P3 = style === 'stone' ? [0.98, 0.52, 0.4] : [0.82 * hue, 0.76 * hue, 0.7 * hue];
+  const shingles: P3 = known
+    ? [0.98, 0.97, 0.95]
+    : style === 'stone'
+      ? [0.57, 0.23, 0.14]
+      : [0.48 * hue, 0.34 * hue, 0.24 * hue];
   const main = p.blocks[0]!;
   const span = (r: Block) => Math.min(r.u1 - r.u0, r.v1 - r.v0);
 
-  p.blocks.forEach((r0, bi) => {
+  p.blocks.forEach((r0: Block & Partial<Roof>, bi) => {
     const r = { ...r0 };
     // A wing runs on under the roof it joins, so the roofs meet in a valley.
-    if (bi) {
+    if (bi && !known) {
       for (const m of p.blocks.slice(0, bi)) {
         const into = span(m) / 2;
         const overU = Math.min(r0.u1, m.u1) - Math.max(r0.u0, m.u0);
@@ -193,9 +222,11 @@ export function lodge(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number],
     const w = span(r0);
     const share = Math.min(1, 0.55 + 0.45 * (w / span(main)));
     const pitch = w > 16 ? 0.3 : w > 10 ? 0.36 : 0.42;
-    const rise = Math.min(w * pitch, total * 0.62);
-    const eave = floor + Math.max(2.35, total * share - rise);
-    const long = r0.u1 - r0.u0 >= r0.v1 - r0.v0;
+    const guessed = Math.min(w * pitch, total * 0.62);
+    const eave = r0.eave === undefined ? floor + Math.max(2.35, total * share - guessed) : level + r0.eave;
+    const rise = r0.ridge === undefined ? guessed : level + r0.ridge - eave;
+    const roofTint: P3 = r0.flat ? [0.6, 0.78, 1.0] : shingles;
+    const long = r0.along ? r0.along === 'u' : r0.u1 - r0.u0 >= r0.v1 - r0.v0;
     // Local axes: s along the ridge, t across it.
     const [s0, s1, t0, t1] = long ? [r.u0, r.u1, r.v0, r.v1] : [r.v0, r.v1, r.u0, r.u1];
     const pt = (s: number, t: number, y: number): P3 => (long ? at(s, t, y) : at(t, s, y));
@@ -301,9 +332,21 @@ export function lodge(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number],
             [y0 - 0.1, 0.1],
           ] as const) {
             if (door && y < y0) continue;
-            const a = q(c - ww - 0.12, y + hh, 0.02);
-            const e = q(c + ww + 0.12, y + hh, 0.02);
-            k.wood.beam(a, e, 0.17, hh, 6, 0.5, rand(i, f + seed));
+            if (near) {
+              const a = q(c - ww - 0.12, y + hh, 0.02);
+              const e = q(c + ww + 0.12, y + hh, 0.02);
+              k.wood.beam(a, e, 0.17, hh, 6, 0.5, rand(i, f + seed));
+            } else {
+              // From far away only its face counts.
+              const [l, r, v0, v1] = [c - ww - 0.12, c + ww + 0.12, stripV(6, 1), stripV(6, 0)];
+              const grain: [number, number][] = [
+                [0.7, v0],
+                [0, v0],
+                [0, v1],
+                [0.7, v1],
+              ];
+              quad(k.wood, q(r, y, 0.1), q(l, y, 0.1), q(l, y + hh, 0.1), q(r, y + hh, 0.1), grain, 0.4);
+            }
           }
         }
       }
@@ -326,10 +369,34 @@ export function lodge(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number],
         [t1 / 2.24, 0],
         [tm / 2.24, -rise / 2.24],
       ];
-      const tint: P3 = [0.66 * hue, 0.56 * hue, 0.48 * hue];
+      const tint: P3 = [0.38 * hue, 0.25 * hue, 0.16 * hue];
       if (dir > 0 === long) k.shingle.tri(c, a, d, [uv[1]!, uv[0]!, uv[2]!], tint);
       else k.shingle.tri(a, c, d, uv, tint);
-      if (rise > 2.2) {
+      if (r0.glass === (dir < 0 ? 'low' : 'high')) {
+        // A wall of tall panes that follows the roof.
+        const wide = 1.9;
+        for (let i = -2; i <= 2; i++) {
+          const top = eave + rise * (1 - (Math.abs(i) * wide + wide / 2) / hw) - 0.5;
+          const rows = Math.max(1, Math.round((top - floor - 0.7) / 2.6));
+          for (let f = 0; f < rows; f++) {
+            const [ya, yb] = [f, f + 0.94].map((q) => floor + 0.7 + ((top - floor - 0.7) * q) / rows) as [
+              number,
+              number,
+            ];
+            const o = s + dir * 0.07;
+            const [ta, tb] = [tm + (i - 0.46) * wide, tm + (i + 0.46) * wide];
+            const uvw: [number, number][] = [
+              [0.504, 0.496],
+              [0.996, 0.496],
+              [0.996, 0.004],
+              [0.504, 0.004],
+            ];
+            if (dir > 0 === long)
+              k.window.quad(pt(o, tb, ya), pt(o, ta, ya), pt(o, ta, yb), pt(o, tb, yb), uvw);
+            else k.window.quad(pt(o, ta, ya), pt(o, tb, ya), pt(o, tb, yb), pt(o, ta, yb), uvw);
+          }
+        }
+      } else if (rise > 2.2) {
         const y = eave + rise * 0.22;
         const o = s + dir * 0.05;
         const ww = 0.55;
@@ -478,7 +545,7 @@ export function lodge(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number],
       [s0, -1],
       [s1, 1],
     ] as const) {
-      for (const f of [-0.92, -0.46, 0, 0.46, 0.92]) {
+      for (const f of r0.flat ? [] : [-0.92, -0.46, 0, 0.46, 0.92]) {
         const y = eave + rise * (1 - Math.abs(f)) - 0.14;
         logBetween(
           k.wood,
@@ -497,7 +564,8 @@ export function lodge(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number],
           logBetween(k.wood, k.log, pt(s, t, floor - 0.1), pt(s, t, eave), 0.2, LOG_TINT);
 
     // Chimney on the ridge.
-    const fires = bi === 0 && p.area > 45 ? Math.min(3, 1 + Math.floor((s1 - s0) / 28)) : 0;
+    const fires =
+      bi === 0 && p.area > 45 && known?.chimneys !== false ? Math.min(3, 1 + Math.floor((s1 - s0) / 28)) : 0;
     for (let i = 0; i < fires; i++) {
       const s = s0 + ((s1 - s0) * (i + 0.5 + 0.22 * (rand(seed, i) - 0.5))) / fires;
       const t = tm + hw * 0.24;

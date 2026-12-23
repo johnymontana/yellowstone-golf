@@ -7,8 +7,11 @@
  *   const preview = simulate(hole, steady(env), ball, launchFor(plan, lie, perfect(plan)), { pin });
  *   const result = simulate(hole, env, ball, launchFor(plan, lie, swing), { pin, seed, putt: plan.type === 'putt' });
  */
+import { BOARDS, onDeck } from '../course/decks.ts';
 import type { Hole } from '../course/hole.ts';
 import { POST } from '../course/posts.ts';
+import { blocks } from '../course/spans.ts';
+import type { XZ } from '../course/types.ts';
 import { relief } from './relief.ts';
 import { play, type SimOptions } from './sim.ts';
 import type { Env, Launch, Obstacle, ShotResult, V3 } from './types.ts';
@@ -53,7 +56,10 @@ export function simulate(hole: Hole, env: Env, from: V3, launch: Launch, opts: S
 /** The same conditions without gusts, for previews. */
 export const steady = (env: Env): Env => ({ ...env, wind: (env.wind as Partial<Wind>).steady ?? env.wind });
 
-/** Flagstick, buildings and aiming posts of a hole; add herds and erupting geysers as they come. */
+/** Name of a timber tee as an obstacle. */
+export const TEE_DECK = 'a tee deck';
+
+/** Flagstick, buildings, landmarks, tee decks and aiming posts of a hole; add herds and erupting geysers as they come. */
 export function fixtures(hole: Hole, pin: V3 | null): Obstacle[] {
   const list: Obstacle[] = hole.json.buildings.map((b, i) => {
     const xs = b.poly.map((p) => p[0]);
@@ -71,19 +77,31 @@ export function fixtures(hole: Hole, pin: V3 | null): Obstacle[] {
       poly: b.poly,
     };
   });
+  const block = (id: string, poly: XZ[], low: number, high: number): void => {
+    const x = poly.reduce((a, p) => a + p[0], 0) / poly.length;
+    const z = poly.reduce((a, p) => a + p[1], 0) / poly.length;
+    const radius = Math.max(...poly.map((p) => Math.hypot(p[0] - x, p[1] - z)));
+    list.push({ id, kind: 'building', at: [x, low, z], radius, height: high - low, poly });
+  };
   for (const k of hole.json.landmarks ?? []) {
-    const poly = Array.from({ length: 10 }, (_, i): [number, number] => [
+    if (k.line) {
+      for (const b of blocks(k, hole.ground)) block(k.name, b.poly, b.low, b.high);
+      continue;
+    }
+    const foot = hole.ground.height(...k.at);
+    const poly = Array.from({ length: 10 }, (_, i): XZ => [
       k.at[0] + k.radius * Math.cos(i * 0.6283),
       k.at[1] + k.radius * Math.sin(i * 0.6283),
     ]);
-    list.push({
-      id: k.name,
-      kind: 'building',
-      at: [k.at[0], hole.ground.height(...k.at), k.at[1]],
-      radius: k.radius,
-      height: k.height,
-      poly,
-    });
+    // On a slope its lower side reaches further down than its middle.
+    const low = Math.min(foot, ...poly.map((p) => hole.ground.height(...p) - 0.3));
+    block(k.name, poly, low, foot + k.height);
+  }
+  // A ball that rolls against a tee deck from below stays there; one that lies on it is above its walls.
+  for (const d of hole.ground.decks) {
+    const [l, h] = [d.long + BOARDS, d.half + BOARDS];
+    const poly = [onDeck(d, l, -h), onDeck(d, l, h), onDeck(d, -l, h), onDeck(d, -l, -h)];
+    block(TEE_DECK, poly, Math.min(...poly.map((p) => hole.ground.bare(...p)[0])) - 0.3, d.y - 0.02);
   }
   (hole.json.posts ?? []).forEach(([x, z], i) =>
     list.push({ id: `post-${i}`, kind: 'post', at: [x, hole.ground.height(x, z), z], ...POST }),

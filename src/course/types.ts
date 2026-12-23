@@ -17,6 +17,18 @@ export interface Tee {
   yaw: number;
   /** Length of the hole from this tee along `path`. */
   yards: number;
+  /** A timber deck on posts instead of a pad of earth: width and length of its turf. */
+  deck?: [number, number];
+}
+
+export interface Landmark {
+  model: string;
+  name: string;
+  at: XZ;
+  yaw?: number;
+  radius: number;
+  height: number;
+  line?: XZ[];
 }
 
 export interface Spring {
@@ -149,10 +161,13 @@ export interface HoleJson {
   steam?: { at: XZ; radius: number; rate: number }[];
   wildlife?: WildlifeDef[];
   boardwalks: XZ[][];
-  roads: { kind: string; pts: XZ[]; bridge: boolean }[];
+  /** Boardwalks wider than two metres, `half` of it to each side of the line, and long seats without a back. */
+  platforms?: { line: XZ[]; half: number; rail?: boolean }[];
+  benches?: XZ[][];
+  roads: { kind: string; pts: XZ[]; bridge: boolean; width?: number }[];
   streams: { kind: string; name: string | null; pts: XZ[] }[];
   buildings: { name: string | null; poly: XZ[]; height?: number }[];
-  /** Cones and pillars with a model of their own (public/models/landmarks.glb); a ball bounces off them. */
-  landmarks?: { model: string; name: string; at: XZ; yaw?: number; radius: number; height: number }[];
+  /** Cones, pillars and a viaduct with a model of their own; a ball bounces off them. `line`: the road a viaduct carries. */
+  landmarks?: Landmark[];
   sources: Record<string, string[]>;
 }

@@ -44,7 +44,7 @@ The design is one file, `tools/geo/holes/<id>.json` (`midway.json` is the model)
 
 | Field | Meaning |
 |---|---|
-| `tees` | gold (back), blue, white, red: `at` [x,z], `yaw` compass heading of play, `w`, `l` size in metres, `lift` above the ground, `blend` metres of shoulder |
+| `tees` | gold (back), blue, white, red: `at` [x,z], `yaw` compass heading of play, `w`, `l` size in metres, `lift` above the ground, `blend` metres of shoulder. `deck: true` builds a timber deck on posts there instead, for ground over 12 % or wet ground: turf in a frame of boards, a rail where the drop is over half a metre, steps to the ground; 6 x 4.6 m look right, 4 x 4.4 m is the least; `lift` 0.35 to 0.8, or `elev` for the height of its boards |
 | `path` | after the tee: landing spot(s), then the middle of the green. A par 3 has only the green |
 | `fairways` | list of `{line: [[x, z, halfWidth], ...]}`, a smooth ribbon; several are allowed (islands, split fairways) |
 | `green` | `poly` 6-9 points (a closed smooth curve, 450-700 m2), `tilt` [compass direction it falls toward, percent], `lift`, optional `elev`, `bumps` [[x,z,radius,height]], `tiers` [{at,az,h,w}], `pins` 4 positions at least 4 m from the edge, `blend` |
@@ -53,7 +53,6 @@ The design is one file, `tools/geo/holes/<id>.json` (`midway.json` is the model)
 | `raise` | [[x, z, radius, height]] broad landforms; use rarely and gently |
 | `clear` | `[{line: [[x,z,halfWidth],...]}]` corridors without trees |
 | `rim` | height in metres of a low bank just outside fairways and green, built only where the ground falls away from them. For ridges, where a rolling ball would be lost |
-| `landmarks` | `[{model, name, at, yaw, radius, height}]`: a cone or pillar from `public/models/landmarks.glb` that lidar at 1 m cannot draw. A ball bounces off it |
 | `sight` | `{name, at:[x,z,y], from:[x,z,y], hold}`: what people travel here to see. It has the first 3 seconds of the hole to itself (`hold`), seen from `from`, or from above the gold tee if that is missing. At the ball the lens turns and tilts until it stands in the picture, and it is behind the green when the ball is in |
 | `posts` | `[[x,z], ...]`: striped posts, 5 m tall with a ball on top, to aim at where a tee does not see its landing area. On the line of play, at the landing or on the brow before it |
 | `geysers` | `{id, name, at, height, style}` for vents that erupt; `id` is the slug used in the graph (`old-faithful`). `lean: {az, deg}` for a jet that does not stand straight: compass heading and degrees from upright, wind adds to it. `due: "tee"` lets it go one to three minutes after the player comes to the tee, `due: "green"` as the ball comes to the green, or after eight to eleven minutes for a player who takes longer |
@@ -61,6 +60,10 @@ The design is one file, `tools/geo/holes/<id>.json` (`midway.json` is the model)
 | `current` | the river: `{color:[r,g,b], speed, weed, white}`, each optional. Linear albedo of deep water (deep green `[0.03,0.085,0.07]`), metres a second on the surface, 0-1 for a clear shallow stream over stones and weed. Where a river breaks white comes from the slope of its bed; `white` 0-1 takes some of it away |
 | `surf` | `true` for small waves that break along the shore of a lake, seen and heard |
 | `pools` | `{at, radius, steam}`: a hot pool one can walk up to, drawn as a blue throat in rings of green, yellow and orange. `steam` 0-1 against other springs of its size |
+| `landmarks` | `[{model, name, at, yaw, radius, height}]`: what stands alone and lidar at 1 m cannot draw. A ball bounces off it. `liberty-cap`, `fishing-cone`, `beehive`: cones from `landmarks.glb`. `spire_a`, `spire_b`, `spire_c`: pinnacles of breccia from `stone.glb`, stretched to `radius` (2.8 to 5 m) and `height` (8 to 20 m); their tip stands where the highest echo of the laser came from within 1.5 m of `at`, or at `top` (elevation), and the bake takes the stump below away. `pillar`: the rock at the Golden Gate. `viaduct`: its road follows `line`, from shelf to shelf on an even grade. `guardwall`: a low wall of rubble along `line` |
+| `walks` | `[{line, half, rail}]`: boardwalks read from the survey, `half` metres to each side. They take the place of mapped ones within 12 m, which can be metres off at a cliff |
+| `benches` | `[[[x,z],[x,z]]]`: long seats without a back, beside those the map knows |
+| `bridges` | `[{at, width}]`: a mapped footbridge within 8 m of `at` that was built for a road gets this width and the park's masonry |
 | `steam` | extra steam sources `{at, radius, rate}` |
 | `wildlife` | `{species, at, radius, count}`, the herd's usual place. `bison`, `elk`, `pronghorn` and `bighorn` stand on grass or sage, 12 to 45 m of `radius`, and balls must be played round them; `osprey`, `raven`, `pelican`, `swan` and `crane` are only looked at. A species needs its entry in `content/park.json`, and a herd its range there (`docs/graph.md`) |
 | `light` | `date` MM-DD, `time` local daylight time, `mood`: clear, fair, steamy, dramatic, golden, smoky |

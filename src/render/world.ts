@@ -47,11 +47,12 @@ export class World {
   terrain: Terrain | null = null;
   /** Files of the ground that others need as well. */
   land: Land | null = null;
+  /** Grain of turf, sand and rock, the same for every hole. */
+  readonly detail: Detail;
   /** The point the live shadow map follows: usually the ball or golfer. */
   readonly focus = new THREE.Vector3();
   time = 0;
   private actors: Actor[] = [];
-  private readonly detail: Detail;
   private scale = 1;
   private day = 0.7;
   private eye = 1;

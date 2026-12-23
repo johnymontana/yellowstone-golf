@@ -286,6 +286,7 @@ export class Sim {
       .sort((a, b) => a.d - b.d)[0];
     if (!near || near.d > 3) return undefined;
     if (near.o.kind === 'post') return 'the aiming post';
+    if (near.o.id === P.TEE_DECK) return P.TEE_DECK;
     return this.hole.json.landmarks?.find((k) => k.name === near.o.id)?.name ?? 'a building';
   }
 
