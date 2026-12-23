@@ -160,10 +160,14 @@ export class CameraRig {
       cam.push(new THREE.Vector3(c[0], Math.max(this.ground(...c) + lerp(9, high, Math.sin(u * Math.PI)), glide), c[1]));
       eye.push(new THREE.Vector3(e[0], this.ground(...e) + 2, e[1]));
     }
-    // Come round the green so that its shape reads.
+    // Come round the green so that its shape reads, and end with the sight of the hole behind it.
     const h1 = heading(pts[pts.length - 2]!, pts[pts.length - 1]!);
-    for (const [turn, r, up] of [[-26, 50, 14], [-58, 40, 9]] as const) {
-      const d = along(h1 + turn);
+    const falls = this.hole.json.falls?.[0]?.top;
+    const sight: XZ | null = falls ? [falls[0], falls[1]] : this.subject();
+    const to = sight ? ((heading([this.pin.x, this.pin.z], sight) - h1 + 540) % 360) - 180 : 180;
+    const round = Math.abs(to) < 110 ? clamp(to, -80, 80) : -58;
+    for (const [part, r, up] of [[0.45, 50, 14], [1, 40, 9]] as const) {
+      const d = along(h1 + round * part);
       const c: XZ = [this.pin.x - d[0] * r, this.pin.z - d[1] * r];
       cam.push(new THREE.Vector3(c[0], Math.max(this.ground(...c), this.pin.y - 2) + up, c[1]));
       eye.push(new THREE.Vector3(this.pin.x + d[0] * 6, this.pin.y + 2.5, this.pin.z + d[1] * 6));
@@ -438,6 +442,11 @@ export class CameraRig {
     }
   }
 
+  /** The ball is about to come down. */
+  private get landed(): boolean {
+    return this.shotT > this.landT - 0.6;
+  }
+
   private aimFlight(): void {
     const r = this.shot!;
     const n = r.track.length / 4;
@@ -445,15 +454,17 @@ export class CameraRig {
     const b = tmp.set(r.track[i * 4 + 1]!, r.track[i * 4 + 2]!, r.track[i * 4 + 3]!);
     const far = Math.hypot(this.land.x - r.start[0], this.land.z - r.start[2]);
     const lead = Math.min(0.9, this.landT * 0.35);
-    const down = smooth(this.landT - lead - 0.5, this.landT + 0.15, this.shotT);
+    // With reduced motion there are two places and nothing between them.
+    const down = this.still ? +this.landed : smooth(this.landT - lead - 0.5, this.landT + 0.15, this.shotT);
+    const [ex, ez] = this.still ? [r.end[0], r.end[2]] : [b.x, b.z];
     this.beside(this.shotT, goal);
     const near = clamp(far * 0.09, 5, 13);
     const side = this.side;
     look.copy(b).lerp(this.land, 0.3);
     if (down > 0) {
       // Near the landing: beside the line, high enough to see the roll and the flag.
-      const px = b.x * down + this.land.x * (1 - down);
-      const pz = b.z * down + this.land.z * (1 - down);
+      const px = ex * down + this.land.x * (1 - down);
+      const pz = ez * down + this.land.z * (1 - down);
       const lx = px - this.dir.x * near - this.dir.z * near * 0.28 * side;
       const lz = pz - this.dir.z * near + this.dir.x * near * 0.28 * side;
       goal.lerp(_v.set(lx, Math.max(this.ground(lx, lz), this.ground(px, pz)) + clamp(near * 0.42, 2.2, 5.5), lz), down);
@@ -523,9 +534,11 @@ export class CameraRig {
     if (this.mode === 'vista') this.aimVista();
     else if (this.mode === 'flyover' && this.route) {
       this.progress = Math.min(1, this.t / this.routeTime);
-      const u = this.still ? 0.18 : smooth(-0.12, 1.12, this.progress);
-      this.route.getPoint(clamp(u, 0, 1), goal);
-      this.routeLook!.getPoint(clamp(u, 0, 1), look);
+      const u = this.still ? 0.18 : smooth(-0.1, 1.05, this.progress);
+      // The same speed all the way, though the points of the route are not evenly spaced.
+      const k = this.route.getUtoTmapping(clamp(u, 0, 1), 0);
+      this.route.getPoint(k, goal);
+      this.routeLook!.getPoint(k, look);
       this.fov = this.portrait ? 62 : 48;
       tau = 0.25;
     } else if (this.mode === 'address') this.aimAddress();
@@ -542,10 +555,9 @@ export class CameraRig {
     }
     if (this.still && this.mode === 'flight') {
       // A fixed tower at the tee, then one at the landing: two cuts and no travel.
-      const landed = this.shotT > this.landT - 0.6;
-      if (landed !== this.wasLanded) this.cut();
-      this.wasLanded = landed;
-      if (!landed) goal.copy(this.from);
+      if (this.landed !== this.wasLanded) this.cut();
+      this.wasLanded = this.landed;
+      if (!this.landed) goal.copy(this.from);
     } else this.wasLanded = false;
 
     // Aiming turns the lens at once; only its height and distance settle.

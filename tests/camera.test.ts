@@ -129,6 +129,42 @@ describe('behind the ball on the tee', () => {
   });
 });
 
+describe('the way over the hole', () => {
+  const fly = (hole: Hole, ball: V3, each: (rig: CameraRig, camera: THREE.PerspectiveCamera, progress: number) => void) => {
+    const { rig, camera } = settle(hole, ball, 0, PHONES[0]);
+    const time = rig.flyover(ball);
+    for (let t = 0; t < time; t += 1 / 30) {
+      rig.update(1 / 30);
+      camera.updateMatrixWorld();
+      each(rig, camera, rig.progress);
+    }
+    return camera;
+  };
+
+  it('keeps an even speed', () => {
+    for (const t of tees.filter((t) => t.tee === 'white')) {
+      const speed: number[] = [];
+      let was: THREE.Vector3 | null = null;
+      fly(t.hole, t.ball, (_, camera, progress) => {
+        if (was && progress > 0.2 && progress < 0.8) speed.push(camera.position.distanceTo(was));
+        was = camera.position.clone();
+      });
+      expect(Math.max(...speed) / Math.min(...speed), t.id).toBeLessThan(1.7);
+    }
+  });
+
+  it('ends with the falls behind the green', () => {
+    const { hole, ball, pin } = tees.find((t) => t.id === 'lower-falls')!;
+    const camera = fly(hole, ball, () => {});
+    const { top } = hole.json.falls![0]!;
+    for (const p of [new THREE.Vector3(...pin), new THREE.Vector3(top[0], top[2], top[1])]) {
+      const u = p.project(camera);
+      expect(u.z).toBeLessThan(1);
+      expect(Math.max(Math.abs(u.x), Math.abs(u.y))).toBeLessThan(0.8);
+    }
+  });
+});
+
 describe('the lens in flight', () => {
   const at = (r: ShotResult, t: number) => {
     const o = Math.min(r.track.length / 4 - 1, Math.round(t * 120)) * 4;
@@ -162,28 +198,28 @@ describe('the lens in flight', () => {
         }
   });
 
-  it('stands beside the line, so that the way of the ball is a curve', () => {
+  it('stands beside the line, so that the way of the ball is a curve and not a pole', () => {
     for (const t of white()) {
-      let least = Infinity;
+      const lean: number[] = [];
       for (const f of fly(t, PHONES[0])) {
         const u = f.s / landing(f.r);
-        if (u < 0.35 || u > 0.75) continue;
-        // How much of the way behind the ball lies across the view.
-        const from = at(f.r, f.s - landing(f.r) * 0.25).sub(f.camera.position);
-        const to = f.ball.clone().sub(f.camera.position);
-        const turn = Math.abs(Math.atan2(from.x * to.z - from.z * to.x, from.x * to.x + from.z * to.z));
-        least = Math.min(least, turn);
+        if (u < 0.3 || u > 0.75) continue;
+        const trail = f.screen(at(f.r, f.s - 0.6)).sub(f.screen(f.ball));
+        lean.push((Math.atan2(Math.abs(trail.x), Math.abs(trail.y)) * 180) / Math.PI);
       }
-      expect(least, t.id).toBeGreaterThan(0.08);
+      expect(lean.reduce((n, v) => n + v, 0) / lean.length, t.id).toBeGreaterThan(35);
     }
   });
 
-  it('does not travel when motion is reduced', () => {
+  it('stands in two places and travels to neither when motion is reduced', () => {
     for (const t of white()) {
-      const spots = new Set<string>();
-      for (const f of fly(t, PHONES[0], true))
-        if (f.s < landing(f.r) - 0.7) spots.add(f.camera.position.toArray().map((v) => v.toFixed(1)).join());
-      expect(spots.size, t.id).toBe(1);
+      const spots: THREE.Vector3[] = [];
+      for (const f of fly(t, PHONES[0], true)) {
+        const u = f.ball.clone().project(f.camera);
+        expect(Math.max(Math.abs(u.x), Math.abs(u.y)), `${t.id} at ${f.s.toFixed(1)} s`).toBeLessThan(0.9);
+        if (!spots.length || spots[spots.length - 1]!.distanceTo(f.camera.position) > 0.05) spots.push(f.camera.position.clone());
+      }
+      expect(spots.length, t.id).toBeLessThanOrEqual(2);
     }
   });
 });
