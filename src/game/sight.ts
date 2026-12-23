@@ -27,8 +27,8 @@ export interface Pose {
 const TURN = 6;
 /** Degrees of air above the top of a sight, or above the horizon. */
 const AIR = 3;
-/** Share of the picture's half height that the band at its head leaves free. */
-const HEAD = 0.88;
+/** Share of the picture's half height that the band at its head leaves free; a phone held sideways is not tall. */
+const head = (aspect: number): number => (aspect > 1.9 ? 0.74 : 0.86);
 /** Degrees the lens opens at most to take in what stands high, on an upright phone and on a wide screen. */
 const OPEN = [10, 14] as const;
 
@@ -193,7 +193,7 @@ export function glance(
   const reach = portrait ? wide + TURN : wide;
   const share = smooth(reach * 1.5, reach, Math.abs(off));
   if (!share) return { ...plain, turn: 0 };
-  const least = portrait ? 0.17 : 0.12;
+  const least = portrait ? 0.17 : 0.13;
   const need = Math.max(rise(eye, s.at, s.top), 0) + AIR;
   const at = (k: number): Stance => ({
     dist,
@@ -201,17 +201,17 @@ export function glance(
     fov: fov + OPEN[portrait ? 0 : 1] * k * k * share,
     sit: Math.min(sit, lerp(sit, least, clamp(k * 1.5, 0, 1) * share)),
   });
-  const head = (k: number) => {
+  const highest = (k: number) => {
     const g = at(k);
     const t = Math.tan((g.fov * DEG) / 2);
-    return (Math.atan((1 - 2 * g.sit) * t) - Math.atan2(g.up, dist) + Math.atan(HEAD * t)) / DEG;
+    return (Math.atan((1 - 2 * g.sit) * t) - Math.atan2(g.up, dist) + Math.atan(head(aspect) * t)) / DEG;
   };
-  let k = head(0) >= need ? 0 : 1;
-  if (k && head(1) > need) {
+  let k = highest(0) >= need ? 0 : 1;
+  if (k && highest(1) > need) {
     let lo = 0;
     for (let i = 0; i < 14; i++) {
       const m = (lo + k) / 2;
-      if (head(m) < need) lo = m;
+      if (highest(m) < need) lo = m;
       else k = m;
     }
   }

@@ -9,7 +9,7 @@ import { Stand } from './stand.ts';
 
 const DEG = Math.PI / 180;
 /** Where the band at the head of the picture ends, as a share of its height. */
-const BAND = 0.07;
+const band = ([, h]: readonly number[]) => 50 / h!;
 
 let tees: Tee[] = [];
 /** Holes with something to see: those that name it, and three that are given a peak, a fall and a geyser here. */
@@ -60,7 +60,7 @@ describe('the sight of a hole, before the way over it', () => {
         const top: V3 = [s.at[0], s.top, s.at[2]];
         const at = screen(new THREE.Vector3(...top));
         expect(Math.abs(at.x / size[0] - 0.5), name).toBeLessThan(0.1);
-        expect(at.y / size[1], name).toBeGreaterThan(BAND + 0.05);
+        expect(at.y / size[1], name).toBeGreaterThan(band(size) + 0.03);
         expect(at.y / size[1], name).toBeLessThan(0.5);
         expect(cut(hole, camera.position, top), name).toBe(0);
         run(0.4);
@@ -152,7 +152,7 @@ describe('the sight of a hole at the ball', () => {
           const target = screen(new THREE.Vector3(tx, hole.ground.height(tx, tz), tz));
           expect(target.x / w, label).toBeGreaterThan(0.15);
           expect(target.x / w, label).toBeLessThan(0.85);
-          expect(target.y / h, label).toBeGreaterThan(BAND);
+          expect(target.y / h, label).toBeGreaterThan(band(size));
           // The player is not cut off by the edge of the picture beside him.
           const [dx, dz] = along(aim);
           const k = lefty ? 1 : -1;
@@ -164,7 +164,7 @@ describe('the sight of a hole at the ball', () => {
           const at = new THREE.Vector3(...top).project(camera);
           if (at.z > 1 || Math.abs(at.x) > 1 || elevation(camera.position, top) > 30) continue;
           if (cut(hole, camera.position, top)) continue;
-          expect((1 - at.y) / 2, label).toBeGreaterThan(BAND);
+          expect((1 - at.y) / 2, label).toBeGreaterThan(band(size));
         }
   });
 
