@@ -101,9 +101,16 @@ export function openHoleMap(screens: Screens, game: Game, why: (ref: import('../
     const tell = () => {
       const q = game.planner;
       if (!q) return;
-      const d = length(Math.hypot(q.target[0] - q.ball[0], q.target[1] - q.ball[2]), u);
+      const far = Math.hypot(q.target[0] - q.ball[0], q.target[1] - q.ball[2]);
+      const d = length(far, u);
       const left = Math.hypot(q.target[0] - q.pin[0], q.target[1] - q.pin[2]);
-      put(aim, `${club(q.plan.club).name}, ${left > 3 ? `${d}. That leaves ${length(left, u)}` : `${d} to the flag`}`);
+      const c = club(q.plan.club).name;
+      // A number and its unit stay on one line.
+      const say = (t: string) => put(aim, t.replace(/(\d) /g, '$1\u00a0'));
+      if (q.reach >= far * 0.98) return say(`${c}, ${left > 3 ? `${d}. That leaves ${length(left, u)}` : `${d} to the flag`}`);
+      // The mark lies farther off than this club goes.
+      const at = (i: 0 | 1) => q.ball[i * 2]! + ((q.target[i] - q.ball[i * 2]!) * q.reach) / far;
+      say(`${c}, ${length(q.reach, u)} at most. That leaves ${length(Math.hypot(at(0) - q.pin[0], at(1) - q.pin[2]), u)}`);
     };
     const landing = (l: PlayLine) => l.points[Math.min(1, l.points.length - 1)]!;
     const rows = new Map<PlayLine, HTMLButtonElement>();
