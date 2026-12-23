@@ -1,23 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { Hole } from '../src/course/hole.ts';
 import { Surface } from '../src/course/surfaces.ts';
 import { flocks } from '../src/render/birds.ts';
 import { Herd, site, SPECIES } from '../src/render/wildlife-herd.ts';
 import { Rig, type RigData } from '../src/render/wildlife-motion.ts';
+import { holeIds } from './helpers.ts';
 
 const root = new URL('../public/', import.meta.url);
-const holes = [
-  'hayden',
-  'lamar',
-  'lower-falls',
-  'mammoth',
-  'upper-basin',
-  'washburn',
-  'west-thumb',
-  'midway',
-  'norris',
-].filter((h) => existsSync(new URL(`holes/${h}/hole.json`, root)));
+const holes = await holeIds();
 const load = (id: string) =>
   Hole.load(id, (p) => {
     const b = readFileSync(new URL(p, root));
