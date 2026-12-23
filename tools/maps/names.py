@@ -58,6 +58,11 @@ NAMES: dict[str, dict[int, str]] = {
 #: Names the lettering runs together with a neighbour: middle of the words, in page points.
 EXTRA = [("lake", 5, "Turbid Lake", 829, 721), ("lake", 5, "Indian/Pond", 747, 719), ("lake", 6, "Cascade/Lake", 581, 475), ("lake", 6, "Grebe/Lake", 545, 477),
          ("park", 1, "YELLOWSTONE", 505, 608), ("park", 1, "NATIONAL", 719, 608), ("park", 1, "PARK", 919, 608)]
+#: Places of the holes that the official map leaves out: longitude and latitude, and on which side the name goes first. A side of None sets it over the place.
+PLACES = [("poi", 5, "Artist Point", -110.4794, 44.7213, "r"), ("poi", 6, "Observation/Point", -110.8244, 44.4647, "r"), ("poi", 6, "Old Faithful/Inn", -110.8310, 44.4598, "b"),
+          ("geyser", 5, "Calcite/Springs", -110.3953, 44.9052, "l"), ("geyser", 6, "Riverside/Geyser", -110.8409, 44.4735, "r"), ("geyser", 6, "Morning Glory/Pool", -110.8435, 44.4751, "l"),
+          ("peak", 5, "Twin Buttes", -110.8819, 44.5355, "l"), ("falls", 6, "Rustic/Falls", -110.7240, 44.9345, None), ("valley", 5, "THE/NARROWS", -110.3830, 44.9130, None),
+          ("valley", 6, "SWAN LAKE/FLAT", -110.7660, 44.9250, None)]
 #: Where the villages are, longitude and latitude: the official map marks their buildings, not the place.
 VILLAGES = {"Mammoth Hot Springs": (-110.7009, 44.9766), "Old Faithful": (-110.8281, 44.4605), "Canyon Village": (-110.4915, 44.7355), "Tower-Roosevelt": (-110.4160, 44.9163),
             "Norris": (-110.6970, 44.7268), "Madison": (-110.8612, 44.6457), "West Thumb": (-110.5735, 44.4157), "Fishing Bridge": (-110.3730, 44.5645), "Lake Village": (-110.4005, 44.5503),
@@ -79,8 +84,8 @@ site = lambda name: [round(v, 1) for v in MAIN.lonlat(*SITES[name])]
 
 
 def hot(dots, labels, room=24):
-    """The dots for hot ground: those of the official map, but at SITES the true place instead of the one next to it."""
-    own = [list(p) for p in dict.fromkeys(tuple(site(n)) for n in SITES)]
+    """The dots for hot ground: those of the official map, but at SITES and PLACES the true place instead of the one next to it."""
+    own = [list(p) for p in dict.fromkeys([tuple(site(n)) for n in SITES] + [tuple(round(v, 1) for v in MAIN.lonlat(lon, lat)) for k, _, _, lon, lat, _ in PLACES if k == "geyser"])]
     named = [q.get("d") for q in labels]
     return [p for p in dots["thermal"] if p in named or all(np.hypot(p[0] - q[0], p[1] - q[1]) > room for q in own)] + own
 
@@ -139,6 +144,10 @@ def lettered(text, dots, pt):
             out.append(lab)
     for k, level, name, x, y in EXTRA:
         out.append(dict(k=k, l=level, t=name, p=[round(v, 1) for v in sheet(x, y)]))
+    for k, level, name, lon, lat, side in PLACES:
+        x, y = MAIN.lonlat(lon, lat)
+        dx, dy = dict(r=(40, 0), l=(-40, 0), t=(0, -30), b=(0, 30)).get(side, (0, 0))
+        out.append(dict(k=k, l=level, t=name, p=[round(x + dx, 1), round(y + dy, 1)]) | (dict(d=[round(x, 1), round(y, 1)]) if side else {}))
     # Outside the park the official map repeats a gate's name with the way to it: keep the one at the gate.
     gate = {}
     for q in [q for q in out if q["k"] == "entrance"]:
