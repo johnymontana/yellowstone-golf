@@ -25,7 +25,7 @@
  *   aids    false hides the aids for aiming alone
  *   player  false leaves out the golfer and the ball
  *   run     anything else, with the Playwright page at hand
- *   fit     the window may grow or shrink a little, so that no line of text is cut at its edge
+ *   fit     the window may grow or shrink a little, so that no line of text is cut at its edge; a number: from that height
  *   past    the rounds in PAST are remembered: played once by this script, in the game, and kept in node_modules/.cache/shots/
  *
  * Without a graphics card a picture takes up to a minute, and each change of hole about two. Chromium comes from
@@ -360,7 +360,7 @@ const SHOTS = [
   {
     file: 'cypher',
     size: 'full',
-    fit: true,
+    fit: 744,
     past: true,
     async run(page) {
       await page.evaluate(() => window.__game.app.lens({ label: 'Hole', id: 'norris' }));
@@ -433,7 +433,8 @@ const SHOTS = [
 /** A question for the picture of the box that takes Cypher: which club ended where, at Porcelain? */
 const QUESTION = `MATCH (s:Shot)-[:WITH]->(c:Club),
       (s)-[:TO]->(z:Zone)
-WHERE z.hole = 'norris' AND c.id <> 'pt'
+WHERE z.hole = 'norris'
+  AND c.id <> 'pt'
 RETURN c.name AS club, z.name AS to,
        count(*) AS balls
 ORDER BY balls DESC`;
@@ -461,8 +462,10 @@ async function fit(page, { width, height }) {
       range.selectNodeContents(n);
       lines.push(...range.getClientRects());
     }
-    const cut = (h) => lines.some((l) => l.height && l.top < h && l.bottom > h - 14);
-    for (let d = 0; d < 60; d++) for (const h of [base + d, base - d]) if (!cut(h)) return h;
+    // With as much air under the last line as can be had.
+    const cut = (h, air) => lines.some((l) => l.height && l.top < h && l.bottom > h - air);
+    for (const air of [14, 10, 6, 3])
+      for (let d = 0; d < 60; d++) for (const h of [base + d, base - d]) if (!cut(h, air)) return h;
     return base;
   }, height);
   await page.setViewportSize({ width, height: h });
@@ -763,7 +766,7 @@ async function take(page, shot, out, { draft, past }) {
       else window.__game.advance(ms);
     }, [].concat(shot.swing));
   if (shot.run) await shot.run(page, past);
-  if (shot.fit) await fit(page, s);
+  if (shot.fit) await fit(page, { width: s.width, height: shot.fit === true ? s.height : shot.fit });
   await page.evaluate(
     ([view, ui, aids, player]) => {
       if (view) window.shots.camera(view);
