@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Surface } from '../src/course/surfaces.ts';
+import type { GeyserClock } from '../src/game/geysers.ts';
 import { noGraph } from '../src/game/graph-null.ts';
 import { rule } from '../src/game/rules.ts';
 import type { HudState } from '../src/game/view.ts';
@@ -76,6 +77,34 @@ describe('an eruption', () => {
     await s.settled();
     await s.until(() => s.game.hud.geyser?.text === text, 3);
     expect(s.game.hud.geyser).toMatchObject({ state: 'preplay', wait: 'Wait for it' });
+  });
+});
+
+describe('a vent that splashes', () => {
+  it('stops when the clock says so, also after a wait past the whole eruption and in a new round', async () => {
+    const s = new Stand();
+    const splashing = new Map<string, boolean>();
+    const geysers = { setPower: () => {}, setPreplay: (id: string, on: boolean) => splashing.set(id, on) };
+    (s.game as unknown as { cast: { ask: unknown } }).cast.ask = (part: string, f: (a: unknown) => unknown) => part === 'geysers' && f(geysers);
+    await s.tee('upper-basin', { seed: 4 });
+    const { geysers: clock } = s.game as unknown as { geysers: GeyserClock };
+    const id = 'old-faithful';
+    const splash = () => {
+      let t = s.game.round!.clock;
+      while (!clock.erupting(t).some((g) => g.id === id)) t++;
+      s.game.round = { ...s.game.round!, clock: t - 5 };
+      s.game.step(1 / 60);
+    };
+    splash();
+    expect(splashing.get(id)).toBe(true);
+    await Promise.all([s.game.wait('five'), s.until(() => s.words.some((w) => /later/.test(w)))]);
+    const t = s.game.round!.clock;
+    expect([clock.power(id, t), clock.preplay(id, t)]).toEqual([0, false]);
+    expect(splashing.get(id)).toBe(false);
+
+    splashing.set(id, true);
+    await s.tee('upper-basin', { seed: 5 });
+    expect(splashing.get(id)).toBe((s.game as unknown as { geysers: GeyserClock }).geysers.preplay(id, s.game.round!.clock));
   });
 });
 
