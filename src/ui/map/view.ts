@@ -29,7 +29,8 @@ export interface ViewHooks {
 
 const TAP = 9;
 /** The game sets the class from its own setting and from that of the system. */
-const calm = () => document.documentElement.classList.contains('motion-still');
+/** The player, or the device, asks for less motion. */
+export const calm = () => document.documentElement.classList.contains('motion-still');
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 export const smooth = (a: number, b: number, v: number) => {
   const t = clamp((v - a) / (b - a), 0, 1);

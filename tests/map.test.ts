@@ -5,7 +5,8 @@ import type { HoleJson, XZ } from '../src/course/types.ts';
 import { toSheet } from '../src/ui/map/geo.ts';
 import { holeReach, insetBox, insetCorner, leastZoom, wholeHole, type Plate } from '../src/ui/map/hole.ts';
 import { Hover, round125 } from '../src/ui/map/kit.ts';
-import { clearView, spread, type ParkSheet } from '../src/ui/map/park.ts';
+import { cross, leads, reaches, stands } from '../src/ui/map/leads.ts';
+import { clearView, type ParkSheet } from '../src/ui/map/park.ts';
 import { lengthOf, RoadNet, upTo } from '../src/ui/map/roads.ts';
 import { Lettering, type Label, type Pt, type TypeStyle } from '../src/ui/map/type.ts';
 import { MapView, type Camera, type ViewHooks } from '../src/ui/map/view.ts';
@@ -74,40 +75,66 @@ describe('park sheet', () => {
       const b = toSheet(sheet.frame, hole.lon, hole.lat);
       const way = net.route(a, b);
       const direct = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      expect(way.length, `${last.id} to ${hole.id}`).toBeGreaterThan(5);
+      expect(way.length, `${last.id} to ${hole.id}`).toBeGreaterThan(direct > 100 ? 5 : 1);
       expect(lengthOf(way)).toBeGreaterThanOrEqual(direct);
-      expect(lengthOf(way), `${last.id} to ${hole.id}`).toBeLessThan(direct * 2.5);
+      // Neighbours a few minutes' walk apart (17, 18 and 1; 7 and 11) may be farther by road.
+      expect(lengthOf(way), `${last.id} to ${hole.id}`).toBeLessThan(direct * 2.5 + 60);
     }
   });
 });
 
 describe('marks', () => {
+  const holes = read<{ id: string; number: number; lon: number; lat: number }[]>(
+    'public/holes/index.json',
+  ).sort((a, b) => a.number - b.number);
+  const at = holes.map((h) => toSheet(sheet.frame, h.lon, h.lat));
+
   it('parts holes that lie on one another, and leaves the others where they are', () => {
-    const m = [
-      { x: 100, y: 100 },
-      { x: 100, y: 109 },
-      { x: 118, y: 120 },
-      { x: 200, y: 100 },
+    const places: Pt[] = [
+      [100, 100],
+      [100, 109],
+      [118, 120],
+      [300, 100],
+      [500, 100],
+      [500, 100],
     ];
-    spread(m, 28);
-    for (let i = 0; i < m.length; i++)
+    const o = leads(places, 13, 34);
+    const p = places.map(([x, y], i): Pt => [x + o[i]![0], y + o[i]![1]]);
+    for (let i = 0; i < p.length; i++)
       for (let j = 0; j < i; j++)
-        expect(Math.hypot(m[i]!.x - m[j]!.x, m[i]!.y - m[j]!.y)).toBeGreaterThan(27);
-    expect(m[3]).toEqual({ x: 200, y: 100 });
-    // The same place twice is no reason to divide by nothing.
-    const two = [
-      { x: 5, y: 5 },
-      { x: 5, y: 5 },
-    ];
-    spread(two, 28);
-    expect(Math.abs(two[0]!.y - two[1]!.y)).toBeCloseTo(28, 1);
+        expect(Math.hypot(p[i]![0] - p[j]![0], p[i]![1] - p[j]![1]), `${i} and ${j}`).toBeGreaterThan(33.9);
+    expect(o[3]).toEqual([0, 0]);
+    expect(leads(places, 13, 34)).toEqual(o);
+    expect(leads([[5, 5]], 13, 34)).toEqual([[0, 0]]);
   });
 
+  // From the whole park on a small phone to a close look, for half of the holes and for all.
+  it.each([
+    ['nine', at.slice(0, 9)],
+    ['all', at],
+  ] as const)(
+    '%s marks can be read and touched at every scale, with lines that do not cross',
+    (_, places) => {
+      for (const k of [0.075, 0.086, 0.11, 0.15, 0.2, 0.3, 0.6, 1.4])
+        for (const [r, gap] of [
+          [13, 34],
+          [15, 38],
+        ] as const) {
+          const px = places.map(([x, y]): Pt => [x * k, y * k]);
+          const p = stands(places, k, r, gap).map(([x, y]): Pt => [x * k, y * k]);
+          for (const w of reaches(p, 44)) expect(w, `scale ${k}`).toBeGreaterThanOrEqual(gap - 0.1);
+          p.forEach((a, i) => {
+            expect(Math.hypot(a[0] - px[i]![0], a[1] - px[i]![1]), `hole ${i + 1} at ${k}`).toBeLessThan(
+              r * 5,
+            );
+            for (let j = 0; j < i; j++)
+              expect(cross(px[i]!, a, px[j]!, p[j]!), `lines of ${i + 1} and ${j + 1} at ${k}`).toBe(false);
+          });
+        }
+    },
+  );
+
   it('opens an expedition with its holes clear of the buttons and the compass, on a phone', () => {
-    const holes = read<{ id: string; number: number; lon: number; lat: number }[]>(
-      'public/holes/index.json',
-    ).sort((a, b) => a.number - b.number);
-    const at = holes.map((h) => toSheet(sheet.frame, h.lon, h.lat));
     for (const [w, h] of [
       [390, 337],
       [360, 260],
@@ -123,14 +150,21 @@ describe('marks', () => {
         minZoom: () => Math.min(w / 3900, h / 4000),
         maxZoom: () => 1.5,
       });
-      for (let i = 0; i < 9; i++)
+      for (let i = 0; i < at.length; i++)
         for (const step of [1, 2]) {
-          const stops = [0, 1, 2].map((n) => at[(i + n * step) % 9]!);
+          const three = [0, 1, 2].map((n) => (i + n * step) % at.length);
+          const near = v.fit(
+            three.map((n) => at[n]!),
+            [52, 48, 100, 48],
+            0.5,
+          );
+          const p = stands(at, near.k, 13, 34);
+          const stops = three.map((n) => p[n]!);
           const c = clearView(
             v,
-            v.fit(stops, [52, 48, 100, 48], 0.5),
+            near,
             stops,
-            at.filter((p) => !stops.includes(p)),
+            p.filter((q) => !stops.includes(q)),
             17,
             blocks,
             (q) => v.clampTo(q),
