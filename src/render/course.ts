@@ -7,7 +7,7 @@ import type { TeeId, XZ } from '../course/types.ts';
 import { holeLength, type Units } from '../game/units.ts';
 import { lodge, type LodgeKit } from './course-lodges.ts';
 import { tower } from './course-tower.ts';
-import { Builder, PATCH, material, part, rand, untile, type P3 } from './course-parts.ts';
+import { Builder, material, part, rand, untile, type P3 } from './course-parts.ts';
 import { placeInn } from './course-inn.ts';
 import { fit, stroke } from './course-sign.ts';
 import { Walks, layDecks } from './course-walks.ts';
@@ -797,7 +797,7 @@ export async function create(w: World): Promise<CourseActor> {
     group.add(disc.mesh(m));
   }
   if (!sod.empty) {
-    const m = own(attach(new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true }), { key: 'sod' }));
+    const m = own(attach(new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true }), { key: 'sod', patch: soil }));
     group.add(sod.mesh(m, true));
   }
 
@@ -934,12 +934,12 @@ function tuft(): THREE.BufferGeometry {
   const nor: number[] = [];
   const col: number[] = [];
   const idx: number[] = [];
-  for (let b = 0; b < 6; b++) {
+  for (let b = 0; b < 8; b++) {
     const a = rand(b, 1) * Math.PI * 2;
     const bx = (rand(b, 2) - 0.5) * 0.7;
     const bz = (rand(b, 3) - 0.5) * 0.35;
     const h = 0.62 + 0.45 * rand(b, 4);
-    const w = 0.05 + 0.025 * rand(b, 5);
+    const w = 0.027 + 0.017 * rand(b, 5);
     const lean = 0.22 + 0.5 * rand(b, 6);
     const o = pos.length / 3;
     const cx = Math.cos(a);
@@ -989,6 +989,19 @@ function tuftMaterial(): THREE.MeshStandardMaterial {
   });
 }
 
+/** The cut face of a bunker: dark under the roots, then packed soil in thin beds. Vertex colour: how far down, metres along the edge. */
+function soil(s: THREE.WebGLProgramParametersWithUniforms): void {
+  s.fragmentShader = s.fragmentShader
+    .replace('#include <common>', `#include <common>
+      float bit(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float crumb(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(bit(i), bit(i + vec2(1, 0)), f.x), mix(bit(i + vec2(0, 1)), bit(i + vec2(1, 1)), f.x), f.y); }`)
+    .replace('#include <color_fragment>', `float down = vColor.r, far = vColor.g;
+      float rough = crumb(vec2(far * 2.3, down * 1.5)) * 0.6 + crumb(vec2(far * 13.0, down * 5.0)) * 0.4;
+      float fine = 1.0 - smoothstep(0.01, 0.05, fwidth(far));
+      float grit = mix(0.5, crumb(vec2(far * 90.0, down * 9.0)), fine);
+      diffuseColor.rgb = mix(vec3(0.050, 0.042, 0.026), vec3(0.150, 0.116, 0.074), smoothstep(0.0, 0.75, down + (rough - 0.5) * 0.9)) * (0.6 + 0.8 * grit);`);
+}
+
 interface Lip {
   matrices: Float32Array;
   colors: Float32Array;
@@ -999,7 +1012,7 @@ interface Lip {
 }
 
 /** A hand-cut edge: a face of sod, grass hanging over it, and a rake left on the sand. */
-function lip(hole: Hole, poly: XZ[], seed: number, sparse: number, sod: Builder): Lip {
+export function lip(hole: Hole, poly: XZ[], seed: number, sparse: number, sod: Builder): Lip {
   const pts: { x: number; z: number; nx: number; nz: number }[] = [];
   let area = 0;
   for (let i = 0; i < poly.length; i++) {
@@ -1024,7 +1037,7 @@ function lip(hole: Hole, poly: XZ[], seed: number, sparse: number, sod: Builder)
   const g = hole.ground;
   let cx = 0;
   let cz = 0;
-  let prev: [P3, P3, number] | null = null;
+  let prev = -1;
   let bestRake = Infinity;
   let rake: THREE.Matrix4 | null = null;
   const pin = hole.json.pins[0]!;
@@ -1034,19 +1047,25 @@ function lip(hole: Hole, poly: XZ[], seed: number, sparse: number, sod: Builder)
     const s = hole.surfaceAt(p.x + p.nx * 0.45, p.z + p.nz * 0.45);
     const green = TURF.has(s);
     if (i % (4 / sparse) === 0) {
-      // The cut face, 5 cm of roots and dark soil.
-      const y = g.height(p.x + p.nx * 0.12, p.z + p.nz * 0.12);
+      // The cut face, a hand high: no higher than the turf behind it, whose blades hang over it.
       const wob = 0.02 * (rand(i, seed) - 0.5);
-      const tone = 0.5 + 0.9 * rand(i, seed + 3);
-      const top: P3 = [p.x + p.nx * (0.03 + wob), y + 0.018, p.z + p.nz * (0.03 + wob)];
-      const lo: P3 = [p.x - p.nx * (0.02 - wob), g.height(p.x - p.nx * 0.02, p.z - p.nz * 0.02) - 0.05, p.z - p.nz * (0.02 - wob)];
-      if (prev && green) {
-        const u: [number, number][] = [[PATCH.grey[0], PATCH.grey[1]], [PATCH.grey[0], PATCH.grey[1]], [PATCH.grey[0], PATCH.grey[1]], [PATCH.grey[0], PATCH.grey[1]]];
+      const [hx, hz] = [p.x + p.nx * (0.03 + wob), p.z + p.nz * (0.03 + wob)];
+      const [lx, lz] = [p.x - p.nx * (0.02 - wob), p.z - p.nz * (0.02 - wob)];
+      let at = -1;
+      if (green) {
+        // It bends with the edge instead of folding at every corner.
+        const [a, b] = [pts[(i + pts.length - 9) % pts.length]!, pts[(i + 9) % pts.length]!];
+        const nor: P3 = [-(a.nx + b.nx + p.nx) / 3, 0.3, -(a.nz + b.nz + p.nz) / 3];
+        const far = i * step;
+        at = sod.vert([hx, g.height(hx, hz) + 0.02, hz], nor, 0, 0, [0, far, 0]);
+        sod.vert([lx, g.height(lx, lz) - 0.05, lz], nor, 0, 0, [1, far, 0]);
         // The front looks to the sand; from the turf the back would stand up as a black line.
-        const [m, n] = sg > 0 ? [prev, [top, lo, tone] as const] : [[top, lo, tone] as const, prev];
-        sod.quad(m[1], n[1], n[0], m[0], u, [m[2], n[2], n[2] * 0.7, m[2] * 0.7], [0.150, 0.112, 0.070]);
+        if (prev >= 0) {
+          const [m, n] = sg > 0 ? [prev, at] : [at, prev];
+          sod.idx.push(m + 1, n + 1, n, m + 1, n, m);
+        }
       }
-      prev = green ? [top, lo, tone] : null;
+      prev = at;
     }
     if (i % 40 === 0) {
       const x = p.x - p.nx * 0.9;
@@ -1076,9 +1095,9 @@ function lip(hole: Hole, poly: XZ[], seed: number, sparse: number, sod: Builder)
       mats.push(...m4.elements);
       const t = 0.7 + 0.5 * rand(k, 14);
       const dry = rand(k, 15) < (wild ? 0.6 : rows === 2 ? 0.28 : 0.08);
-      if (dry) cols.push(0.185 * t, 0.158 * t, 0.085 * t);
-      else if (rows === 1) cols.push(0.132 * t, 0.178 * t, 0.071 * t);
-      else cols.push(0.132 * t, 0.156 * t, 0.070 * t);
+      if (dry) cols.push(0.150 * t, 0.127 * t, 0.068 * t);
+      else if (rows === 1) cols.push(0.104 * t, 0.140 * t, 0.055 * t);
+      else cols.push(0.098 * t, 0.114 * t, 0.049 * t);
     }
   });
   cx /= pts.length;
