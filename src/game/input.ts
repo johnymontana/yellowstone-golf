@@ -376,8 +376,11 @@ export class Input {
     const p = g.planner!;
     if (k === 'q') g.stepClub(-1);
     else if (k === 'e') g.stepClub(1);
-    else if (k === 'z') g.setShape(Math.max(-2, p.plan.shape - 1) as -2, p.plan.height);
-    else if (k === 'x') g.setShape(Math.min(2, p.plan.shape + 1) as 2, p.plan.height);
+    else if (k === 'z' || k === 'x') {
+      // More draw, more fade. A left-hander's fade bends to the left.
+      const bend = p.plan.shape + ((k === 'x') === g.settings.lefty ? -1 : 1);
+      if (Math.abs(bend) < 3) g.setShape(bend as 1, p.plan.height);
+    }
     else if (k === 'f') g.freeLook(!g.free);
     else if (k === 'r') g.replay();
     else if (/^[1-5]$/.test(k)) {

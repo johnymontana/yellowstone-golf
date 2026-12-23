@@ -1169,7 +1169,7 @@ export class Game {
       g.strike(Math.min(1, s.power), () => (this.impactIn = 0));
     });
     write('played', '1');
-    this.emit({ type: 'strike', words: strikeWords(s, putt), swing: s, putt });
+    this.emit({ type: 'strike', words: strikeWords(s, putt, this.settings.lefty), swing: s, putt });
     return true;
   }
 
@@ -1647,7 +1647,8 @@ export class Game {
     base.club = { id: c.id, name: c.name, short: c.short, reach: p.plan.type === 'putt' ? `Full pull ${text(short(p.plan.puttRange!, u))}` : `Full ${p.plan.type === 'full' ? 'swing' : SHOT_LABEL[p.plan.type].toLowerCase()} ${text(long(p.reach, u))}` };
     base.type = { id: p.plan.type, label: SHOT_LABEL[p.plan.type] };
     base.types = p.types.map((id) => ({ id, label: SHOT_LABEL[id] }));
-    base.shape = p.plan.shape;
+    // A left-hander's fade bends to the left.
+    base.shape = (p.plan.shape * (this.settings.lefty ? -1 : 1)) as ShotPlan['shape'];
     base.height = p.plan.height;
     base.advice = this.advice;
     return base;
