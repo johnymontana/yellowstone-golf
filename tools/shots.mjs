@@ -138,7 +138,9 @@ const SHOTS = [
     file: 'lookout-ridge',
     size: 'wide',
     hole: 'washburn',
-    camera: [[-112, -61, 2.4], [96, -50, -4], 46],
+    ball: [126, -40],
+    swing: 3700,
+    camera: [[118.2, -44.8, 3.2], [195.4, 18.8, 10.3], 44],
     ui: false,
   },
   {
