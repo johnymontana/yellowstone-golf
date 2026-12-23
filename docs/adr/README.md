@@ -6,30 +6,76 @@ The format follows the [Agent Memory ADR vault](https://github.com/neo4j-labs/ag
 
 ## Decision index
 
-| ID                  | Area         | Decision                                                     |
-| ------------------- | ------------ | ------------------------------------------------------------ |
-| [0001](ADR/0001.md) | Distribution | Static files, no back end, two run-time libraries            |
-| [0005](ADR/0005.md) | Graph        | The park and the player's history in Relate, on the device   |
-| [0025](ADR/0025.md) | Graph        | Ask the graph at decision points only, and never wait for it |
+| ID                  | Area         | Decision                                                                   |
+| ------------------- | ------------ | -------------------------------------------------------------------------- |
+| [0001](ADR/0001.md) | Distribution | Static files, no back end, two run-time libraries                          |
+| [0002](ADR/0002.md) | Interface    | One game for phone and desktop                                             |
+| [0003](ADR/0003.md) | Terrain      | Ground from the 1 m elevation survey and imagery                           |
+| [0004](ADR/0004.md) | Rendering    | three.js, with models made in Blender                                      |
+| [0005](ADR/0005.md) | Graph        | The park and the player's history in Relate, on the device                 |
+| [0006](ADR/0006.md) | Map          | Maps in the manner of Tom Patterson                                        |
+| [0007](ADR/0007.md) | Content      | The game says that golf in the park is fiction                             |
+| [0008](ADR/0008.md) | Course       | Thermal ground is out of play, and the park's safety rules are local rules |
+| [0009](ADR/0009.md) | Content      | No hole on Obsidian Cliff or at Mud Volcano                                |
+| [0010](ADR/0010.md) | Terrain      | A 1,024 m square for each hole, inside coarser rings                       |
+| [0011](ADR/0011.md) | Terrain      | One height field for the picture and the ball                              |
+| [0012](ADR/0012.md) | Terrain      | Every tree where the lidar found it                                        |
+| [0013](ADR/0013.md) | Terrain      | Surfaces read from the survey data                                         |
+| [0014](ADR/0014.md) | Rendering    | Light and sky baked for one hour at each hole                              |
+| [0015](ADR/0015.md) | Course       | One design file and one pipeline for every hole                            |
+| [0016](ADR/0016.md) | Course       | Eighteen holes at famous places                                            |
+| [0017](ADR/0017.md) | Rendering    | WebGL 2 for now                                                            |
+| [0018](ADR/0018.md) | Rendering    | Three quality levels, a governor, and a step down after a crash            |
+| [0019](ADR/0019.md) | Simulation   | Ball flight fitted to measured shots, in the air of the hole               |
+| [0020](ADR/0020.md) | Simulation   | Every chance from the seed, on a trail clock                               |
+| [0021](ADR/0021.md) | Simulation   | Wind carries the steam; an eruption makes no wind                          |
+| [0022](ADR/0022.md) | Interface    | One swing gesture on both devices, with two other ways beside it           |
+| [0023](ADR/0023.md) | Interface    | A round is plain data, and survives without storage                        |
+| [0024](ADR/0024.md) | Graph        | One worker, one writer: OPFS, then IndexedDB, then memory                  |
+| [0025](ADR/0025.md) | Graph        | Ask the graph at decision points only, and never wait for it               |
+| [0026](ADR/0026.md) | Graph        | Park and history in one store, with ids that last                          |
+| [0027](ADR/0027.md) | Graph        | The cause is written with the change                                       |
+| [0028](ADR/0028.md) | Graph        | A limit for the history, with old rounds folded into tallies               |
+| [0029](ADR/0029.md) | Graph        | Strokes worked out at build time, closed at play time                      |
+| [0030](ADR/0030.md) | Graph        | One find points to the next, and nothing is locked                         |
+| [0031](ADR/0031.md) | Graph        | A caddie that speaks from the player's own strokes                         |
+| [0032](ADR/0032.md) | Content      | Every fact and link has a source                                           |
+| [0033](ADR/0033.md) | Wildlife     | Herds keep away; they have no leaders and bear no grudges                  |
+| [0034](ADR/0034.md) | Wildlife     | Herds placed by the seed, with one line always open                        |
+| [0035](ADR/0035.md) | Rendering    | Every model built by script                                                |
+| [0036](ADR/0036.md) | Animation    | One captured swing for both golfers, with club and hands solved            |
+| [0037](ADR/0037.md) | Map          | Map plates painted offline, lettering drawn live                           |
+| [0038](ADR/0038.md) | Map          | Colour on the park map where the player has been                           |
+| [0039](ADR/0039.md) | Audio        | The place from field recordings, the ball from synthesis                   |
+| [0040](ADR/0040.md) | Distribution | Pipeline results in the repository, their sources outside                  |
+| [0041](ADR/0041.md) | Distribution | Loaded in stages, and playable without a missing part                      |
+| [0042](ADR/0042.md) | Distribution | A packed copy for hosts that serve only web formats                        |
+| [0043](ADR/0043.md) | Distribution | Published on Vercel                                                        |
+| [0044](ADR/0044.md) | Distribution | A mark of its contents in the name of every data file                      |
+| [0045](ADR/0045.md) | Distribution | Decision records in a Relate Markdown vault                                |
+| [0046](ADR/0046.md) | Graph        | What the graph advises is tried in the simulation first                    |
+| [0047](ADR/0047.md) | Content      | Only material that is free for a public game, credited in the game         |
 
-`status` tracks review (`proposed`, `accepted`, `rejected` or `superseded`). `availability` tracks the code (`planned`, `implemented` or `historical`). A record stays a proposal until a maintainer reviews it, also when the game already works that way. The records accepted on 23 December 2026 are those that the owner's own requests decided. Use current source and tests to establish behaviour.
+`status` tracks review (`proposed`, `accepted`, `rejected` or `superseded`). `availability` tracks the code (`planned`, `implemented` or `historical`). A record stays a proposal until a maintainer reviews it, also when the game already works that way. The records accepted on 23 December 2026 are those that the owner's own requests decided. In these the owner chose the thing itself; how it is carried out is this project's reading and as open to review as a proposal. Use current source and tests to establish behaviour.
+
+Figures are those of the day a record was written, December 2026 with nine holes, unless it says otherwise. They show the size of a thing and need no update when a hole is added. What has to be counted anew stands under Consequences.
 
 ## Areas
 
-| Area           | What belongs to it                                                                 |
-| -------------- | ---------------------------------------------------------------------------------- |
-| `distribution` | What is built, hosted, cached and loaded, and what the repository holds            |
-| `terrain`      | Ground, trees, water and skyline, from the survey data to the files the game reads |
-| `course`       | Where the holes are, how one is designed, and the rules of play                    |
-| `rendering`    | Light, sky, detail, quality levels, and how models are made                        |
-| `simulation`   | Ball flight, lies, wind, clock and chance                                          |
-| `graph`        | What Relate stores, when it is asked, and the features that live on its answers    |
-| `map`          | The park map and the hole maps                                                     |
-| `interface`    | Swing, controls, screens, and rounds that can be put aside                         |
-| `animation`    | How the golfers move                                                               |
-| `wildlife`     | Where animals stand and what they do                                               |
-| `audio`        | Everything the player hears                                                        |
-| `content`      | What the game says about the real park, and what it leaves alone                   |
+| Area           | What belongs to it                                                                   |
+| -------------- | ------------------------------------------------------------------------------------ |
+| `distribution` | What is built, hosted, cached and loaded, and what the repository holds              |
+| `terrain`      | Ground, trees, water and skyline, from the survey data to the files the game reads   |
+| `course`       | Where the holes are, how one is designed, and the rules of play                      |
+| `rendering`    | Light, sky, detail, quality levels, and how models are made                          |
+| `simulation`   | Ball flight, lies, wind, clock and chance                                            |
+| `graph`        | What Relate stores, when it is asked, and the features that live on its answers      |
+| `map`          | The park map and the hole maps                                                       |
+| `interface`    | Swing, controls, screens, and rounds that can be put aside                           |
+| `animation`    | How the golfers move                                                                 |
+| `wildlife`     | Where animals stand and what they do                                                 |
+| `audio`        | Everything the player hears                                                          |
+| `content`      | What the game says about the real park, what it leaves alone, and whose work it uses |
 
 ## Query the graph
 
