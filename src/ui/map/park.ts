@@ -290,7 +290,7 @@ class Park implements ParkMap {
     this.full.type = 'button';
     this.full.addEventListener('click', () => {
       this.wantAll = this.wantAll ? 0 : 1;
-      this.full.textContent = this.wantAll ? 'Show where I have been' : 'Show all in colour';
+      this.full.textContent = this.wantAll ? 'Only my places' : 'Show all in colour';
       if (this.wantAll) this.box.splice(0, 4, ...this.wide());
       else this.box.splice(0, 4, 0, 0, 4096, 4096);
       this.stale = true;
