@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Surface } from '../src/course/surfaces.ts';
+import type { Db } from '../src/graph/client.ts';
 import { Atlas, type Content } from '../src/graph/content.ts';
 import { placeHerds } from '../src/graph/herds.ts';
 import type { Park } from '../src/graph/park.ts';
@@ -744,6 +745,14 @@ describe('the journal', () => {
     expect(new Set(Object.values(NOTHING)).size).toBe(6);
     // "Nothing yet" is said only where that is so.
     for (const k of ['loading', 'failed', 'elsewhere', 'unread'] as const) expect(NOTHING[k]).not.toMatch(/nothing yet/i);
+  });
+
+  it('does not take a question that failed for an empty journal', async () => {
+    const park = parkOf(content, wasm);
+    await park.boot();
+    vi.spyOn(Reflect.get(park, 'conn') as Db, 'query').mockRejectedValueOnce(new Error('busy'));
+    await expect(park.journal()).rejects.toThrow('busy');
+    expect((await park.journal()).length).toBeGreaterThan(0);
   });
 
   it('opens like a map: a find gives clues, and a clue leads to the next find', async () => {

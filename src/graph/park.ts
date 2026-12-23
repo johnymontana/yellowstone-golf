@@ -733,8 +733,13 @@ export class Park implements GraphApi {
 
   // Journal
 
+  /** Fails when the question does: an empty answer would tell the player that nothing was ever found. */
   journal(): Promise<JournalEntry[]> {
-    return this.ask([], () => this.entries(null));
+    if (!this.ready) return Promise.resolve([]);
+    return this.serial(() => this.entries(null)).catch((e: unknown) => {
+      this.note(e);
+      throw e;
+    });
   }
 
   /** A link as the journal words it, seen from the end that is known. */

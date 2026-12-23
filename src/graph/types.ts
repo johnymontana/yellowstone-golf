@@ -190,6 +190,7 @@ export interface GraphApi {
   lines(hole: string, from: XZ, closed: { zones?: string[]; herds?: HerdState[]; geysers?: string[] }): Promise<PlayLine[]>;
   /** Empty when there is nothing true to say: offer no "Why?" then. */
   why(ref: Ref): Promise<CausalStep[]>;
+  /** Rejects when it could not be read. */
   journal(): Promise<JournalEntry[]>;
   /** Next holes by road from here, nearest first, and the way there. */
   roads(from: string): Promise<{ hole: string; miles: number; via: string[] }[]>;
