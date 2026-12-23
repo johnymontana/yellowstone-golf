@@ -79,3 +79,50 @@ it('knows vents by id or name, and sizes the wet ground', () => {
   expect(habitOf({ id: 'x', name: 'Unnamed' }).window).toBeNull();
   expect(splashRadius({ height: 45 })).toBeGreaterThan(splashRadius({ height: 10 }));
 });
+
+it('keeps Steamboat as rare as it is, and never says to wait for it', () => {
+  let went = 0;
+  let soon = 0;
+  const visits = 4000;
+  for (let seed = 0; seed < visits; seed++) {
+    const c = new GeyserClock([g('steamboat', 91), g('constant', 9)], seed * 7919, 0);
+    const n = c.watch(0)!;
+    if (c.next(0)!.id === 'steamboat' || (n.id === 'steamboat' && n.kind === 'start')) soon++;
+    for (let t = 0; t <= 2700; t += 300) if (c.erupting(t).some((x) => x.id === 'steamboat')) {
+      went++;
+      break;
+    }
+  }
+  expect(soon).toBe(0);
+  // Every twenty days or so, and a visit of three quarters of an hour: one in some six hundred.
+  expect(went).toBeGreaterThan(1);
+  expect(went).toBeLessThan(visits / 200);
+  expect(new GeyserClock([g('steamboat', 91)], 4, 0).watch(0)).toBeNull();
+});
+
+it("talks about Beehive while its Indicator runs, with the graph's sentence when there is one", () => {
+  const c = new GeyserClock([g('beehive', 50), g('beehives-indicator', 3), g('anemone', 3)], 11, 0);
+  let t = 0;
+  while (!c.erupting(t).some((x) => x.id === 'beehives-indicator')) t += 10;
+  expect(c.watch(t)).toMatchObject({ id: 'beehive', kind: 'start' });
+  expect(notice(c, 'beehive', 'Beehive', t, null)).toBe('Beehives indicator is running. Beehive should follow');
+  const text = "Beehive's Indicator is running. Beehive follows a few minutes later.";
+  const f = { geyser: 'beehive', name: 'Beehive', hole: 'x', next: null, window: null, text: '', signs: [{ geyser: 'beehives-indicator', name: '', text }], ref: { label: 'Feature' as const, id: 'beehive' } };
+  expect(notice(c, 'beehive', 'Beehive', t, f)).toBe(text);
+  const { at } = c.watch(t)!;
+  expect(notice(c, 'beehive', 'Beehive', at + 5, f)).toBe('Beehive is erupting');
+});
+
+it('waits for the end of what is running, not for the start of something else', () => {
+  const c = new GeyserClock([g('anemone', 3), g('old-faithful', 42), g('jewel', 9)], 3, 0);
+  let seen = 0;
+  for (let t = 0; t < 7200; t += 7) {
+    const on = c.erupting(t);
+    const w = c.watch(t)!;
+    if (!on.length || w.kind === 'start') continue;
+    seen++;
+    expect(on.map((x) => x.id)).toContain(w.id);
+    expect(c.erupting(w.at + 1).map((x) => x.id)).not.toContain(w.id);
+  }
+  expect(seen).toBeGreaterThan(50);
+});

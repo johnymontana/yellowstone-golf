@@ -21,7 +21,7 @@ import { Governor } from './governor.ts';
 import { noGraph } from './graph-null.ts';
 import { graphModule, report } from './modules.ts';
 import { Planner, SHOT_LABEL } from './plan.ts';
-import { clamp, hash, rng, smooth } from './random.ts';
+import { clamp, hash, smooth } from './random.ts';
 import { herdGap, rule } from './rules.ts';
 import { isStill, loadSettings, saveSettings, type Settings } from './settings.ts';
 import { club, Sim, type Conditions } from './sim.ts';
@@ -30,6 +30,7 @@ import * as S from './state.ts';
 import { read, readJson, write } from './store.ts';
 import { ASSIST, RHYTHM, learnRhythm, strikeWords } from './swing.ts';
 import { duration, long, short, text, windSpeed, windWords } from './units.ts';
+import { windAt } from './weather.ts';
 import type { GameEvent, HudState, Stage } from './view.ts';
 
 const STEP = 1 / 60;
@@ -360,7 +361,7 @@ export class Game {
     this.setPin(hash(`${r.setup.seed}/${j.id}`) % j.pins.length);
     this.rig.setHole(this.hole!, this.pinIndex);
     this.lefty();
-    this.weather(0);
+    this.weather();
     this.geysers = new GeyserClock(j.geysers ?? [], (r.setup.seed ^ hash(j.id)) >>> 0, r.clock);
     this.forecasts = [];
     this.lines = [];
@@ -406,18 +407,13 @@ export class Game {
     return (j.wildlife ?? []).map((w, i) => ({ id: `${j.id}/${w.species}-${i}`, species: w.species, name: HERD_NAME[w.species] ?? `the ${w.species}`, count: w.count, hole: j.id, at: w.at, radius: w.radius, keep: KEEP[w.species] ?? 23, moved: null })).filter((h) => !BIRDS.has(h.species));
   }
 
-  /** Draw the wind and set the simulation for this hole. `turn` changes with every wait. */
-  private weather(turn: number): void {
+  /** The wind of this moment, and the simulation set for it. */
+  private weather(): void {
     const r = this.round!;
     const j = this.hole!.json;
-    const c = S.conditionOf(r.condition);
-    const q = rng(hash(`${r.setup.seed}/${j.id}/wind/${turn}`));
-    const w = j.wind ?? { from: 250, min: 1, max: 4 };
-    const from = (c?.windFrom ?? w.from) + (q() - 0.5) * 50;
-    const speed = (w.min + (w.max - w.min) * q() ** 1.3) * (c?.windScale ?? 1);
-    this.wind = { from: (from + 360) % 360, speed, gust: speed * (1.25 + 0.35 * q()) };
+    this.wind = windAt(r.setup.seed, j.id, j.wind ?? { from: 250, min: 1, max: 4 }, S.conditionOf(r.condition), r.clock);
     const a = (this.wind.from * Math.PI) / 180;
-    shared.uWind.value.set(-Math.sin(a) * speed, clamp(speed / 8, 0.1, 1), Math.cos(a) * speed);
+    shared.uWind.value.set(-Math.sin(a) * this.wind.speed, clamp(this.wind.speed / 8, 0.1, 1), Math.cos(a) * this.wind.speed);
     this.setEnv();
   }
 
@@ -664,7 +660,7 @@ export class Game {
     const near = flat(r.ball, this.pin);
     this.flagIsOut = r.putting && near < 14;
     this.cast.ask('course', (c) => c.flagOut(this.flagIsOut));
-    this.setEnv();
+    this.weather();
     const seed = hash(`${r.setup.seed}/${this.hole!.json.id}/lie/${S.current(r).strokes}`);
     this.planner = new Planner(this.sim!, r.ball, this.settings.difficulty, (aim) => this.sim!.lie(r.ball, aim, seed, this.lastShot?.r ?? null, this.settings.lefty));
     this.cast.place(r.ball);
@@ -804,6 +800,7 @@ export class Game {
 
   /** Club back, 0-1. */
   backswing(k: number): void {
+    if (this.busy) return;
     if (this.stage === 'aim') this.setStage('swing');
     if (this.stage !== 'swing') return;
     this.rig.lean = k;
@@ -834,6 +831,8 @@ export class Game {
   hit(s: Swing): boolean {
     const p = this.planner;
     if (!p || !this.sim || (this.stage !== 'aim' && this.stage !== 'swing')) return false;
+    // The picture is fading: the ball is about to lie somewhere else, or the clock to move on.
+    if (this.busy) return false;
     if (p.lie.blocked && p.plan.type !== 'putt') {
       this.cancelSwing();
       this.emit({ type: 'say', text: 'There is no swing on this line. Turn the aim, or take a drop.' });
@@ -1142,14 +1141,22 @@ export class Game {
   }
 
   drop(): void {
-    if (this.stage !== 'aim') return;
+    if (this.stage !== 'aim' || this.busy) return;
     const r = this.round!;
     const ruling = rule(this.sim!.unplayable(r.ball, this.lastShot?.r.start ?? r.ball), r.ball, r.surface, this.herds, (x, z) => this.hole!.surfaceAt(x, z))!;
     this.round = S.takeDrop(r, ruling);
     this.emit({ type: 'ruling', ruling });
     if (this.round.phase === 'holed') void this.holedOut(S.current(this.round));
-    else this.go(() => this.toBall());
+    else {
+      this.busy = true;
+      this.go(() => {
+        this.busy = false;
+        if (this.stage === 'aim') this.toBall();
+      });
+    }
   }
+  /** A drop or a wait is under way: no second one, and no swing, until the ball is at rest again. */
+  private busy = false;
 
   /* Time */
 
@@ -1159,29 +1166,31 @@ export class Game {
 
   /** Seconds until what "Wait" is waiting for, and what to call it. */
   private waiting(): { seconds: number; label: string; why: string } | null {
-    const g = this.geysers;
     const t = this.round?.clock ?? 0;
-    const n = g?.next(t);
+    const n = this.geysers?.watch(t);
     if (!n) return null;
     const s = n.at - t;
-    if (n.kind === 'end') return { seconds: s + 5, label: s < 2700 ? 'Wait it out' : 'Wait 5 min', why: `${n.name} has stopped` };
-    if (s < 45 * 60) return { seconds: Math.max(5, s - 6), label: 'Wait for it', why: `${n.name} is about to go` };
-    return { seconds: 300, label: 'Wait 5 min', why: '' };
+    if (s >= 45 * 60) return { seconds: 300, label: 'Wait 5 min', why: '' };
+    return n.kind === 'end' ? { seconds: s + 5, label: 'Wait it out', why: `${n.name} has stopped` } : { seconds: Math.max(5, s - 6), label: 'Wait for it', why: `${n.name} is about to go` };
   }
 
   async wait(until: 'event' | 'five'): Promise<void> {
-    if (this.stage !== 'aim') return;
+    if (this.stage !== 'aim' || this.busy) return;
     const w = until === 'event' ? this.waiting() : null;
-    const s = w ? Math.min(w.seconds, 45 * 60) : 300;
+    const s = w ? w.seconds : 300;
     const me = this.entered;
+    this.busy = true;
+    this.dirty = true;
     await new Promise<void>((done) => this.fadeTo(0, 0.35, done));
+    this.busy = false;
     if (me !== this.entered || !this.round) return;
-    this.round = S.pass(this.round, s);
-    this.weather(Math.round(this.round.clock / 60));
-    this.tickGeysers(true);
-    this.toBall();
+    if (this.stage === 'aim') {
+      this.round = S.pass(this.round, s);
+      this.tickGeysers(true);
+      this.toBall();
+      this.emit({ type: 'say', text: `${s < 60 ? 'A moment' : duration(s)} later.${w?.why ? ` ${w.why}.` : ''}` });
+    }
     this.fadeTo(1, 0.6);
-    this.emit({ type: 'say', text: `${s < 60 ? 'A moment' : duration(s)} later.${w?.why ? ` ${w.why}.` : ''}` });
   }
 
   private tickGeysers(quiet = false): void {
@@ -1196,14 +1205,15 @@ export class Game {
       if (e.kind !== 'preplay') {
         this.setEnv();
         const hole = this.hole.json.id;
-        this.graph.eruption(e.id, hole, t, e.kind).then(async () => {
+        const told = this.graph.eruption(e.id, hole, t, e.kind);
+        told.then(async () => {
           const f = await this.graph.forecasts?.(hole, t);
           if (f && this.hole?.json.id === hole) this.forecasts = f;
           this.dirty = true;
         }).catch((x: unknown) => report('the graph', x));
         if (e.kind === 'began') {
           void this.note(e.id, this.hole.json.id, 'eruption');
-          if (!quiet) this.emit({ type: 'say', text: `${def.name} is going up.`, ref: { label: 'Feature', id: e.id } });
+          if (!quiet) void this.goingUp(def, told);
         }
         if (this.stage === 'aim') void this.think();
       }
@@ -1214,6 +1224,14 @@ export class Game {
       this.cast.ask('geysers', (a) => a.setPower(def.id, power));
       this.ears.geyser(def.id, [def.at[0], this.hole.ground.height(...def.at), def.at[1]], power);
     }
+  }
+
+  /** "Why?" stands beside it only where the graph has an answer, and the sentence does not wait long for that. */
+  private async goingUp(def: GeyserDef, told: Promise<void>): Promise<void> {
+    const ref: Ref = { label: 'Feature', id: def.id };
+    const me = this.entered;
+    const chain = await Promise.race([told.then(() => this.graph.why(ref)), sleep(700).then(() => [])]).catch(() => []);
+    if (me === this.entered && this.round) this.emit({ type: 'say', text: `${def.name} is going up.`, ref: chain.length > 1 ? ref : null });
   }
 
   /** Ground shut for now, for the hole map. */
@@ -1313,16 +1331,14 @@ export class Game {
   private geyserLine(): HudState['geyser'] {
     const g = this.geysers;
     const t = this.round?.clock ?? 0;
-    if (!g?.ids.length) return null;
-    const on = this.erupting()[0];
-    const n = g.next(t);
-    const id = on?.id ?? n?.id;
-    const def = this.hole!.json.geysers!.find((x) => x.id === id);
-    if (!def) return null;
-    const f = this.forecasts.find((x) => x.geyser === def.id) ?? null;
+    const n = g?.watch(t);
+    if (!g || !n) return null;
+    const on = n.kind === 'end';
+    const splashing = g.preplay(n.id, t) || g.sign(n.id, t) !== null;
+    const f = this.forecasts.find((x) => x.geyser === n.id) ?? null;
     // Rare geysers with nothing to say stay out of the way.
-    if (!on && !f && !g.forecast(def.id, t) && !g.preplay(def.id, t)) return null;
-    return { text: notice(g, def.id, def.name, t, f), state: on ? 'erupting' : g.preplay(def.id, t) ? 'preplay' : 'quiet', ref: f?.ref ?? { label: 'Feature', id: def.id }, wait: this.waiting()?.label ?? null };
+    if (!on && !splashing && !f && !g.forecast(n.id, t)) return null;
+    return { text: notice(g, n.id, n.name, t, f), state: on ? 'erupting' : splashing ? 'preplay' : 'quiet', ref: f?.ref ?? { label: 'Feature', id: n.id }, wait: this.busy ? null : (this.waiting()?.label ?? null) };
   }
 
   private resultText(r: ShotResult): HudState['result'] {
