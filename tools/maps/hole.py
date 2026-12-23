@@ -617,7 +617,7 @@ def clean(name):
     """OpenStreetMap's working titles and abbreviations do not belong on a map."""
     if not name or "umerous" in name or any(len(w) > 2 and w.isupper() for w in name.replace("-", " ").split()):
         return None
-    return proper(name)
+    return proper(re.split(r" aka |\s*/\s*", name)[0])
 
 
 KIND_WORDS = "Geyser Geysers Spring Springs Pool Vent Vents Cone Crater Spouter Steamer Bubbler Mouth Indicator Cave Kettle Sputniks Old".split()
@@ -628,13 +628,31 @@ def geyser(name):
     return name and (name if set(name.split()) & set(KIND_WORDS) else f"{name} Geyser")
 
 
-def names(hole, osm, box):
+def middle(poly, sheet):
+    """Where the name of a lake goes: well off the shore, and as near to the middle of the sheet as that allows."""
+    v = View(-512, -512, 1024, 1024, 0.125)
+    m = v.polys([poly]) > 0.5
+    x, z = v.x + (np.arange(v.w) + 0.5) / v.s, v.z + (np.arange(v.h) + 0.5) / v.s
+    x0, z0, x1, z1 = sheet
+    m &= (z[:, None] > z0) & (z[:, None] < z1) & (x > x0) & (x < x1)
+    off = ni.distance_transform_edt(np.pad(m, 1))[1:-1, 1:-1] / v.s
+    if off.max() < 25:
+        return None
+    i, j = np.unravel_index(np.argmax(np.minimum(off, 70) - 0.05 * np.hypot(z[:, None] - (z0 + z1) / 2, x - (x0 + x1) / 2)), off.shape)
+    return x[j], z[i]
+
+
+def names(hole, osm, box, sheet=None):
+    """`box`: what the wide picture shows; `sheet`: the near one."""
     x0, z0, x1, z1 = box
     inside = lambda p: x0 < p[0] < x1 and z0 < p[1] < z1
     out, seen = [], set()
+    # What the hole is named for comes first, however small it is.
+    own = f"{hole.get('place') or ''} {(hole.get('sight') or {}).get('name') or ''}"
 
     def put(k, t, rank, p=None, s=None):
         hot = ("geyser", "spring")
+        rank = min(rank, 1) if t and k != "road" and t.removesuffix(" Geyser") in own else rank
         if t and (k, t) not in seen and not (k in hot and any((q, t) in seen for q in hot)) and (s is not None or inside(p)):
             seen.add((k, t))
             q = dict(k=k, t=t, r=rank)
@@ -650,14 +668,18 @@ def names(hole, osm, box):
         t = clean(q["name"])
         t = geyser(t) if q["kind"] == "geyser" else t
         if t:
-            put("geyser" if q["kind"] == "geyser" else "spring", t, 1 if t.removesuffix(" Geyser") in famous or size(q["poly"]) > 900 else 2 if size(q["poly"]) > 60 else 4, q["at"])
+            put("geyser" if q["kind"] == "geyser" else "spring", t, 1 if t.removesuffix(" Geyser") in famous or size(q["poly"]) > 900 else 2 if size(q["poly"]) > 60 and set(t.split()) & set(KIND_WORDS) else 4, q["at"])
     for g in hole.get("geysers") or []:
         if not any(g["name"].removesuffix(" Geyser") == n.removesuffix(" Geyser") for _, n in seen):
             put("geyser", g["name"], 2, g["at"])
     for f in hole.get("falls") or []:
         put("falls", f["name"], 0, np.add(f["top"][:2], f["bottom"][:2]) / 2)
     for q in sorted(hole["buildings"], key=lambda q: -size(q["poly"])):
-        put("building", clean(q["name"]), 3, np.mean(q["poly"], axis=0))
+        if "Dorm" not in (q["name"] or ""):  # where people sleep who work here
+            put("building", clean(q["name"]), 3, np.mean(q["poly"], axis=0))
+    for m in hole.get("landmarks") or []:
+        if m["model"] == "viaduct":
+            put("building", "Golden Gate Viaduct", 2, m["line"][len(m["line"]) // 2])
     for kind, group in (("river", hole["streams"]), ("road", osm)):
         best = {}
         for q in group:
@@ -689,6 +711,11 @@ def names(hole, osm, box):
             put(k, name, {"river": 1, "creek": 2, "road": 3, "trail": 4}[k], s=spine(s))
     for q in osm:
         t = q.get("tags") or {}
+        if t.get("natural") == "water" and t.get("water") == "lake" and q.get("geom") == "area" and clean(t.get("name")):
+            p = middle(q["pts"], sheet or box) or middle(q["pts"], box)
+            if p:
+                put("lake", clean(t["name"]), 1, p)
+            continue
         k = "peak" if t.get("natural") == "peak" else "view" if t.get("tourism") == "viewpoint" else "falls" if t.get("waterway") == "waterfall" or t.get("natural") == "waterfall" else "spring" if t.get("natural") in ("spring", "hot_spring") else "geyser" if t.get("natural") == "geyser" else None
         if k and q.get("geom") == "point" and clean(t.get("name")):
             name = geyser(clean(t["name"])) if k == "geyser" else clean(t["name"])
@@ -891,7 +918,7 @@ def build(id_, preview=None):
     wide = wide * out + hex3(PAGE) * (1 - out)
     out = HOLES / id_
     info = dict(id=id_, made=made, bearing=H["bearing"], map=dict(x=round(float(x0), 3), z=round(float(z0), 3), w=round(v.w / s, 3), h=round(v.h / s, 3), px=[v.w, v.h]), wide=dict(x=-half, z=-half, w=2 * half, h=2 * half, px=[w.w, w.h]),
-                labels=names(hole, osm, (-half + 12, -half + 12, half - 12, half - 12)), hazards=hazards(hole, H), **figures(hole, H))
+                labels=names(hole, osm, (-half + 12, -half + 12, half - 12, half - 12), (x0, z0, x1, z1)), hazards=hazards(hole, H), **figures(hole, H))
     if preview:
         for n, a in (("map", rgb), ("wide", wide)):
             Image.fromarray((a * 255).astype("u1")).save(f"{preview}/{id_}-{n}.png")

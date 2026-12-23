@@ -52,7 +52,7 @@ What it draws, from the ground up: soft colours for each kind of ground with the
 
 Where the design says what the rock is (`rock`), bare ground takes the light tone of that kind and more of the photograph's own colours, so that the canyon is yellow and basalt is grey. A brown lip marks where flat ground breaks off into a wall. Needles of rock are small from above; a long pointed shadow says how tall they are. The viaduct has the firm edges of a bridge and throws its shadow on the slope.
 
-The sheet is as large as the hole needs with some country round it. A fall, a geyser or another `sight`, and the viaduct, are taken onto it when they stand within 160 m of play. What lies farther off is on the wide picture. A mapped creek is not drawn over a green, and a river without any water surface in the survey, such as Soda Butte Creek among its gravel, is drawn as a line where the map has it.
+The sheet is as large as the hole needs with some country round it. A fall, a geyser or another `sight`, and the viaduct, are taken onto it when they stand within 160 m of play. What lies farther off is on the wide picture. The names in `map.json` begin with what the hole is named for, however small it is; a lake has its name out on the water, inside the sheet. A mapped creek is not drawn over a green, and a river without any water surface in the survey, such as Soda Butte Creek among its gravel, is drawn as a line where the map has it.
 
 The picture has north at the top. The page turns it so that play runs up. The light is set for that: it falls from the upper left of the screen, not from the north-west. Otherwise hills on holes that play south would look like hollows.
 
