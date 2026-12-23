@@ -92,7 +92,7 @@ function links(html: string): HtmlTagDescriptor[] {
     meta('property', 'og:image', card),
     meta('property', 'og:image:width', '1200'),
     meta('property', 'og:image:height', '630'),
-    meta('property', 'og:image:alt', 'A view of a hole in the game'),
+    meta('property', 'og:image:alt', 'A golfer on a tee above the Grand Canyon of the Yellowstone, the green far below, Lower Falls behind it'),
     meta('name', 'twitter:card', 'summary_large_image'),
   ];
 }
