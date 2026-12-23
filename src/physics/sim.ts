@@ -7,6 +7,7 @@ import type { Heightfield } from '../course/heightfield.ts';
 import type { Hole } from '../course/hole.ts';
 import { Ball, fly, G, KF, RADIUS, strike } from './flight.ts';
 import { puttSpeed, STIMP } from './launch.ts';
+import { type Logs, logsOf, meetLog } from './logs.ts';
 import { gauss, seeded, type Rnd } from './rng.ts';
 import { isHard, turfTable, type Turf } from './turf.ts';
 import type { Env, Launch, Obstacle, ShotEvent, ShotEventKind, ShotResult, V3, WindField } from './types.ts';
@@ -141,6 +142,7 @@ class Shot extends Ball {
   private readonly wind: WindField;
   private readonly turf: Turf[];
   private readonly woods: Woods | null;
+  private readonly logs: Logs | null;
   private readonly solids: Solid[];
   private readonly rnd: Rnd | null;
   private readonly mercy: number;
@@ -204,6 +206,7 @@ class Shot extends Ball {
     this.wind = hole && w.over ? w.over(hole) : w;
     this.turf = turfTable(env.stimp, env.wet);
     this.woods = hole && opts.trees !== false && hole.trees.count ? woodsOf(hole) : null;
+    this.logs = hole && opts.trees !== false ? logsOf(hole) : null;
     this.rnd = opts.seed === undefined ? null : seeded(opts.seed);
     this.mercy = opts.mercy ?? 1;
     this.putt = opts.putt ?? false;
@@ -872,6 +875,19 @@ class Shot extends Ball {
         if (this.leaves >= this.enough) this.rustle();
       }
     }
+    // A swing lifts the ball over a trunk that it lies against.
+    if (this.logs && (rolling || this.t > 0.06)) {
+      const c = this.bark;
+      for (const r of this.logs.at(this.ax, this.az)) {
+        meetLog(r, this.ax, this.ay, this.az, this.dx, this.dy, this.dz, c);
+        if (c.when >= this.when) continue;
+        this.when = c.when;
+        this.hit = 'trunk';
+        this.hx = c.x;
+        this.hz = c.z;
+        this.what = null;
+      }
+    }
     const list = this.solids;
     for (let i = 0; i < list.length; i++) {
       const s = list[i]!;
@@ -882,6 +898,7 @@ class Shot extends Ball {
     }
   }
 
+  private readonly bark = { when: 2, x: 0, z: 0 };
   private readonly trunks: number[] = [];
   private nearX = Infinity;
   private nearZ = 0;

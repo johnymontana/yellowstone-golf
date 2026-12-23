@@ -8,6 +8,10 @@ const KINDS = {
   [TreeKind.spruce]: { girth: 0.0085, base: 0.12, taper: 0.9, dense: 0.35 },
   [TreeKind.snag]: { girth: 0.0062, base: 0.35, taper: 0.7, dense: 0.04 },
   [TreeKind.young]: { girth: 0.0095, base: 0.08, taper: 0.9, dense: 0.35 },
+  [TreeKind.aspen]: { girth: 0.0088, base: 0.4, taper: 0.45, dense: 0.16 },
+  // Many thin stems: a ball is caught by the twigs, not stopped by a trunk.
+  [TreeKind.willow]: { girth: 0.012, base: 0.02, taper: 0.4, dense: 0.5 },
+  [TreeKind.burnt]: { girth: 0.0085, base: 0.35, taper: 0.7, dense: 0.02 },
 } as const;
 type Kind = keyof typeof KINDS;
 
@@ -56,7 +60,7 @@ export function woodsOf(hole: Hole): Woods {
     w.reach = Math.max(w.reach, r);
     const cx = Math.min(cells - 1, Math.max(0, Math.floor((t.x[i]! + hole.n / 2) / TreeSet.CELL)));
     const cz = Math.min(cells - 1, Math.max(0, Math.floor((t.z[i]! + hole.n / 2) / TreeSet.CELL)));
-    const area = t.kind[i] === TreeKind.snag ? 0 : r * r;
+    const area = t.kind[i] === TreeKind.snag || t.kind[i] === TreeKind.burnt ? 0 : r * r;
     cover[cz * cells + cx]! += area;
     w.canopy[cz * cells + cx]! += area * h;
   }
