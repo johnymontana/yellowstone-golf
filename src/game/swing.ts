@@ -285,7 +285,9 @@ export function strikeWords(s: Swing, putt: boolean, lefty = false): string {
   const open = lefty ? -s.faceDeg : s.faceDeg;
   if (putt) return Math.abs(open) < 0.4 ? 'Rolled true' : open > 0 ? 'Pushed a little' : 'Pulled a little';
   const dir = Math.abs(open) < 0.6 ? '' : open > 0 ? 'face open' : 'face closed';
-  const q = s.strikeQ > 0.985 ? 'Pure' : s.strikeQ > 0.94 ? 'Solid' : s.strikeQ > 0.85 ? 'A little heavy' : 'Mishit';
+  // From here a drive ends twenty metres or more off the line, however well it was met.
+  const wide = Math.abs(open) > 2.5;
+  const q = wide && s.strikeQ > 0.94 ? 'Crooked' : s.strikeQ > 0.985 ? 'Pure' : s.strikeQ > 0.94 ? 'Solid' : s.strikeQ > 0.85 ? 'A little heavy' : 'Mishit';
   const pace = s.tempo < -0.3 ? 'quick' : s.tempo > 0.35 ? 'slow' : '';
   const why = [pace, dir].filter(Boolean).join(', ');
   return why ? `${q}: ${why}` : q;

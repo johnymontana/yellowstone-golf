@@ -68,6 +68,12 @@ describe('pull and flick', () => {
     expect(strikeWords(putt, true, true)).toBe('Pulled a little');
   });
 
+  it('does not call a strike pure that flies far off the line', () => {
+    expect(strikeWords(evaluateSwing(GOOD, L, d)!, false)).toMatch(/^(Pure|Solid)/);
+    expect(strikeWords(evaluateSwing(shift(GOOD, 640, 50), L, d)!, false)).toBe('Crooked: face open');
+    expect(strikeWords(evaluateSwing(shift(GOOD, 640, -50), L, d)!, false)).toBe('Crooked: face closed');
+  });
+
   it('gives no free distance past full', () => {
     const over = GOOD.map((p) => ({ ...p, y: 585 + (p.y - 585) * 1.1 }));
     const s = evaluateSwing(over, L, d)!;
