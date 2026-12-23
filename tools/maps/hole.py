@@ -20,6 +20,7 @@ import gzip
 import io
 import json
 import math
+import re
 import sys
 import time
 import zlib
@@ -31,6 +32,7 @@ from scipy import ndimage as ni
 
 from carto import hex3, inner_ramp, lay, multiply, noise, relief, save_webp, shade, smooth
 from frame import CACHE
+from common import proper
 
 ROOT = Path(__file__).resolve().parents[2]
 HOLES = ROOT / "public" / "holes"
@@ -495,7 +497,15 @@ def clean(name):
     """OpenStreetMap's working titles and abbreviations do not belong on a map."""
     if not name or "umerous" in name or any(len(w) > 2 and w.isupper() for w in name.replace("-", " ").split()):
         return None
-    return name.strip()
+    return proper(name)
+
+
+KIND_WORDS = "Geyser Geysers Spring Springs Pool Vent Vents Cone Crater Spouter Steamer Bubbler Mouth Indicator Cave Kettle Sputniks Old".split()
+
+
+def geyser(name):
+    """Enthusiasts write "Bell" or "White" for short. On a map that reads as nonsense, so the word goes back."""
+    return name and (name if set(name.split()) & set(KIND_WORDS) else f"{name} Geyser")
 
 
 def names(hole, osm, box):
@@ -518,6 +528,7 @@ def names(hole, osm, box):
     famous = {g["name"].removesuffix(" Geyser") for g in hole.get("geysers") or []}
     for q in sorted(hole["springs"], key=lambda q: -size(q["poly"])):
         t = clean(q["name"])
+        t = geyser(t) if q["kind"] == "geyser" else t
         if t:
             put("geyser" if q["kind"] == "geyser" else "spring", t, 1 if t.removesuffix(" Geyser") in famous or size(q["poly"]) > 900 else 2 if size(q["poly"]) > 60 else 4, q["at"])
     for g in hole.get("geysers") or []:
@@ -533,6 +544,9 @@ def names(hole, osm, box):
             if kind == "road":
                 t = q.get("tags") or {}
                 name, kinds = clean(t.get("name")), t.get("highway")
+                # A service road that carries only the name of the place it leads to is not lettered with it.
+                if kinds in WAYS and name and not re.search(r"\b(Road|Street|Avenue|Drive|Lane|Row|Loop|Way|Highway)\b", name):
+                    continue
                 walk = kinds in ("path", "footway", "cycleway")
                 # Footpaths often carry only the name of where they lead.
                 if kinds not in WAYS and not (walk and name and any(w in name for w in ("Trail", "Loop", "Walk", "Path"))):
@@ -557,7 +571,7 @@ def names(hole, osm, box):
         t = q.get("tags") or {}
         k = "peak" if t.get("natural") == "peak" else "view" if t.get("tourism") == "viewpoint" else "falls" if t.get("waterway") == "waterfall" or t.get("natural") == "waterfall" else "spring" if t.get("natural") in ("spring", "hot_spring") else "geyser" if t.get("natural") == "geyser" else None
         if k and q.get("geom") == "point" and clean(t.get("name")):
-            name = clean(t["name"])
+            name = geyser(clean(t["name"])) if k == "geyser" else clean(t["name"])
             if k == "falls" and any(kk == "falls" for kk, _ in seen):
                 continue
             if any(name.removesuffix(" Geyser") == n.removesuffix(" Geyser") for _, n in seen):
@@ -672,6 +686,10 @@ def load(id_):
     masks = dict(zip(("fairway", "green", "sand", "tee"), planes8(d / "masks.bin", n, 4)))
     trees = np.frombuffer(gzip.decompress((d / "trees.bin").read_bytes()), np.dtype([("x", "<i2"), ("z", "<i2"), ("h", "u1"), ("r", "u1"), ("k", "u1"), ("t", "u1")]))
     trees = np.c_[trees["x"] / 50, trees["z"] / 50, trees["h"] / 5, trees["r"] / 50, trees["k"], trees["t"]].astype("f4")
+    # The game leaves out trees far from play. On the map the wood would end there in a neat arc.
+    far = CACHE / id_ / "far_trees.npy"
+    if far.exists():
+        trees = np.vstack([trees, np.load(far)])
     osm = CACHE / id_ / "osm.json"
     osm = json.loads(osm.read_text())["features"] if osm.exists() else []
     tees = hole["tees"]

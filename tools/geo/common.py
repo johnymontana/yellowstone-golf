@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -97,9 +98,29 @@ def survey(hole: str) -> dict:
     photo  year of the aerial photo, where the newest no longer matches the lidar (a river that has moved)
     gain   brightness factor for that photo
     river  "photo" finds unmapped water in the photo, "snap" moves a mapped river onto its bed
+    warp   [[x, z, x, z], ...]: points on the ground and where the photo shows them, where steam bent the picture
     """
     p = ROOT / "tools" / "geo" / "holes" / f"{hole}.json"
     return load_json(p).get("survey", {}) if p.exists() else {}
+
+
+#: OpenStreetMap's slips, and names that no map should carry (None). Both the bake and the plates ask `proper`,
+#: so a new download or a new bake cannot bring them back.
+NAMES = {
+    "Staem Vents": "Steam Vents", "Scissor Springs": "Scissors Springs", "BlueLemon": "Blue Lemon", "Pot O Gold": "Pot O' Gold",
+    "Juniper street": "Juniper Street", "Barrack street": "Barrack Street",
+    # The crater and the geyser in it, mapped one on the other under two names.
+    "Giantess": "Giantess Geyser", "Dome": "Dome Geyser", "Turquoise Spring": "Turquoise Pool",
+    "North Triplet": "North Triplet Geyser", "Three Crater": "Three Crater Spring", "Topaz": "Topaz Spring",
+    "Viewpoint to the cascade": None,
+}
+SLUR = re.compile(r"chinam[ae]n|squaw|negro|papoose|redskin|\bjap\b", re.I)
+
+
+def proper(name: str | None) -> str | None:
+    """A name as it may stand on a map: slips put right, slurs gone. The place itself stays, without a name."""
+    name = (name or "").strip()
+    return None if not name or SLUR.search(name) else NAMES.get(name, name)
 
 
 def local(lon: float, lat: float, site: dict) -> tuple[float, float]:
