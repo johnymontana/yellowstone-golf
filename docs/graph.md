@@ -32,6 +32,8 @@ npx vitest run tests/graph       # the same code on the real engine, in Node
 
 ## 2. What is stored
 
+![What the graph holds. The park's part: holes, zones, clubs, grounds, herds, journal entries and reasons. The player's part: player, rounds, cards, shots, events and eruptions. Shots lead from zone to zone, events are about herds and caused by shots, and the player has found journal entries.](diagrams/graph-model.nifdi.svg)
+
 The park, loaded from `content.json`:
 
 | Node | One per | Properties |
@@ -75,6 +77,8 @@ Ids are stable text. A zone's id comes from its place on the ground, not from th
 
 `CAUSED_BY` always points from what happened to why. "Why?" in the game is one walk along it.
 
+![One answer to "Why?". The player reads: the Hayden bison left Hayden Valley for Midway Geyser Basin, because your ball stopped within twenty-five yards of the bison, because of your 7-iron on Slow Water on Tuesday. Beside it the same three steps as nodes in the graph: two events and a shot, joined by CAUSED_BY.](diagrams/why.nifdi.svg)
+
 ## 3. How a hole becomes a graph
 
 `tools/graph/zones.mjs` works on any baked hole; no hole is known by name.
@@ -97,6 +101,8 @@ A herd that a ball came near goes to another ground of the hole, and to another 
 "Why?" on a line that is closed by a herd leads to one of two chains: what your ball did, or the first `HABIT` that fits the animal, the hole, its season and the ground, with the park's page as the source.
 
 ## 4. Every question the game asks
+
+![When the graph is asked: arriving at a hole, at the ball, after the stroke, holing out, at the end of the round, and when the journal or a "Why?" is opened. While the ball flies nothing is asked.](diagrams/decision-points.nifdi.svg)
 
 Median and worst engine time in milliseconds of processor time, measured in Node 22 on one shared 4-core x86 server, with a save of 878 strokes after 28 full rounds unless marked. **No phone has been measured.** Plan for about four times these numbers, plus roughly a millisecond each way to the worker, and look at the real ones in the graph lens (`graph.timings` keeps the latest statements).
 
@@ -179,6 +185,8 @@ The caddie and the line on the map can name neighbouring clubs for the same shot
 
 ## 5. Where the save lives
 
+![Where the save lives: on disk in OPFS at best, otherwise in memory with copies in IndexedDB, failing that in memory only. Below, what happens when the disk is full, a second tab is open, the engine stops or is not there, or the park has a new version.](diagrams/storage.nifdi.svg)
+
 1. **OPFS**, in the worker. Every committed stroke is on disk when the call returns.
 2. **IndexedDB**, when OPFS is missing (Safari's private windows, old browsers): the engine runs in memory and the save is written as JSON after every hole. A stroke played since the last hole is lost with the tab. With OPFS the same JSON is written after each round as a spare copy.
 3. **Memory**, when neither works (in a frame with `sandbox="allow-scripts"` alone, for instance, where the worker has to be started from a `data:` address), and from the moment the device has no room left: the store is reopened once, and if the disk refuses again everything goes on in memory, with all strokes so far. `full` is then true, and the game says so once. "Erase everything" also clears the store that is still on the disk.
@@ -244,3 +252,42 @@ Beyond `docs/research/relate-capabilities.md`:
 - One statement per label is about twice as fast as one statement with a list of relationship types when the store also holds thousands of other relationships.
 - JSON has one number type: send what must be a float through `toFloat()`.
 - A `MATCH` that finds nothing makes the rest of the statement write nothing, and says nothing. `shot` checks its answer for that reason.
+
+## 9. Ask it yourself
+
+**In the game.** The `` ` `` key, or "Look underneath" in the journal, shows the live graph and has a box for Cypher. It reads and does not write, shows at most 300 rows, and says how long the engine took. It takes no parameters: put the values in place of `$id` and the like. A hole's strokes are there once you have been to the hole.
+
+**In Node**, on the real engine and the real content, from the root of the repository after `npm ci`. The files are TypeScript, which Node.js runs as they are from version 22.18 on. A stand-in golfer plays three rounds first, so that there is something to remember; that takes about 15 seconds.
+
+```sh
+node --input-type=module <<'EOF'
+import { readFileSync } from 'node:fs';
+import { Atlas } from './src/graph/content.ts';
+import { Local } from './src/graph/local.ts';
+import { Q } from './src/graph/queries.ts';
+import { parkOf, play } from './tools/graph/golfer.ts';
+
+const wasm = readFileSync('node_modules/@relate/relate-wasm/relate_bg.wasm');
+const content = JSON.parse(readFileSync('public/graph/content.json', 'utf8'));
+const holes = content.holes.map((h) => h.id);
+let db;
+const park = parkOf(content, wasm, { connect: (hooks) => (db = new Local(wasm, hooks)) });
+await park.boot();
+for (let seed = 1; seed <= 3; seed++) {
+  await park.startRound({ mode: 'loop', holes, tee: 'white', difficulty: 'standard', seed });
+  for (const hole of holes) {
+    await park.arrive(hole, 0);
+    const { strokes, putts } = await play(park, new Atlas(content), hole, seed * 100 + holes.indexOf(hole));
+    await park.finishHole(hole, strokes, putts);
+  }
+  await park.finishRound();
+}
+const ask = async (cypher, params) => console.log(JSON.stringify(await db.query({ q: 'mine', cypher, params }), null, 1));
+
+await ask(Q.linesFrom, { from: 'hayden/tee-white', cup: 'hayden/cup' }); // every first stroke from the tee, and the best way on
+await ask(Q.why, { id: 'hayden-bison' }); // the last thing that happened to this herd, back to its cause
+await ask(Q.frontier); // what the finds point at
+EOF
+```
+
+`Q` holds the statements of `src/graph/queries.ts` under the names used in section 4. Your own Cypher goes in as text.

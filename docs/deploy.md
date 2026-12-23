@@ -10,6 +10,8 @@
 | [tools/check-dist.mjs](../tools/check-dist.mjs) | The last step of the build: refuses an incomplete one, prints its size |
 | [tools/preview-vercel.mjs](../tools/preview-vercel.mjs) | `npm run preview:vercel`: `dist/` on your own machine with Vercel's headers |
 
+![From the repository to the player. A push is checked on GitHub and built on Vercel. Files with a mark of their contents in the name are kept by the browser for a year, the page itself is asked about on every visit. The browser loads the page, the hole, the title, then golfer and animals, and last the graph.](diagrams/delivery.nifdi.svg)
+
 What this page says about Vercel was read in its documentation in December 2026; the addresses are at the end. The build was tried with `vercel build` 69.8, which needs no account, from exactly the files `.vercelignore` lets through, and with Node.js 22 and 26. The headers were tried on a local server that applies `vercel.json` to the letter. Nothing has been deployed yet, so what only a real deployment can show is on the list [below](#after-the-first-deployment).
 
 ## From GitHub
