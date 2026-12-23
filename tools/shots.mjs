@@ -145,7 +145,7 @@ const SHOTS = [
     size: 'wide',
     hole: 'lower-falls',
     ball: [349.5, -286],
-    camera: [[363.5, -291, 5], [108, -158, 0], 44],
+    camera: [[363.5, -291, 5], [108, -160, 0], 37],
     ui: false,
   },
   {
