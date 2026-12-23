@@ -122,8 +122,8 @@ describe('a marked file', () => {
   const asked: [string, RequestInit | undefined][] = [];
   const answer = (...status: number[]) => {
     asked.length = 0;
-    vi.stubGlobal('fetch', (url: string, o?: RequestInit) => {
-      asked.push([url, o]);
+    vi.stubGlobal('fetch', (url: URL, o?: RequestInit) => {
+      asked.push([url.href, o]);
       return Promise.resolve(new Response('bytes', { status: status.length > 1 ? status.shift()! : status[0]! }));
     });
   };
@@ -143,8 +143,8 @@ describe('a marked file', () => {
 
   it('is asked for by its mark, others by their plain name', async () => {
     const { fileUrl } = await fresh();
-    expect(fileUrl('holes/a/height.bin')).toBe('https://host/data/holes/a/height-0a1b2c3d.bin');
-    expect(fileUrl('holes/b/height.bin')).toBe('https://host/holes/b/height.bin');
+    expect(fileUrl('holes/a/height.bin').href).toBe('https://host/data/holes/a/height-0a1b2c3d.bin');
+    expect(fileUrl('holes/b/height.bin').href).toBe('https://host/holes/b/height.bin');
   });
 
   it('that is not found is asked for past what the browser keeps, and then the page is out of date', async () => {

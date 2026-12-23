@@ -124,7 +124,7 @@ export class Hover<T> {
 export async function picture(path: string): Promise<HTMLImageElement | null> {
   const i = new Image();
   i.decoding = 'async';
-  i.src = fileUrl(path);
+  i.src = fileUrl(path).href;
   try {
     await i.decode();
     return i;

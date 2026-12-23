@@ -10,7 +10,7 @@ const marks: Record<string, string> = typeof __MARKS__ === 'undefined' ? {} : __
 const marked = (path: string): boolean => path in marks;
 
 /** Address of a file under public/, e.g. "holes/x/hole.json". */
-export const fileUrl = (path: string): string => new URL(marked(path) ? `data/${path.replace(/(?=\.[^.]+$)/, `-${marks[path]}`)}` : path, document.baseURI).href;
+export const fileUrl = (path: string): URL => new URL(marked(path) ? `data/${path.replace(/(?=\.[^.]+$)/, `-${marks[path]}`)}` : path, document.baseURI);
 
 /** A fault that asking again will not mend. */
 class Refused extends Error {}
@@ -55,5 +55,5 @@ export const load = <T>(path: string, read: (r: Response) => Promise<T>): Promis
 export const loadBy = <T>(path: string, f: (url: string) => Promise<T>): Promise<T> =>
   again(async (turn) => {
     if (turn) await (await ask(path, turn)).arrayBuffer();
-    return f(fileUrl(path));
+    return f(fileUrl(path).href);
   });

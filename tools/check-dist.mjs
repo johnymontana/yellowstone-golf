@@ -25,6 +25,9 @@ const FIXED = ['index.html', 'licenses.txt', 'robots.txt', 'manifest.webmanifest
 const HASH = /-[\w-]{8}(?=\.[a-z0-9]+$)/i;
 const MARK = /-([0-9a-f]{8})(?=\.[a-z0-9]+$)/;
 
+/** Source maps, sources, Blender files, hidden files. */
+const STRAY = /\.(map|ts|blend\d?)$|(^|\/)\./;
+
 const list = (dir) =>
   readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((f) => f.isFile())
@@ -43,7 +46,7 @@ export function faults(dir, source) {
   /** Plain name to name in the build. */
   const data = new Map();
   for (const f of files) {
-    if (f.startsWith('assets/') && !HASH.test(f)) bad.push(`${f} has no hash in its name, and browsers keep it for a year`);
+    if (f.startsWith('assets/') && !HASH.test(f) && !STRAY.test(f)) bad.push(`${f} has no hash in its name, and browsers keep it for a year`);
     if (!f.startsWith('data/')) continue;
     const mark = MARK.exec(f)?.[1];
     const plain = f.slice(5).replace(MARK, '');
@@ -100,7 +103,7 @@ export function faults(dir, source) {
   const ids = new Set(holes.map((h) => h.id));
   for (const f of files) {
     const hole = /^data\/holes\/([^/]+)\//.exec(f)?.[1];
-    if (/\.map$|\.ts$|\.d\.ts$|\.blend\d?$|(^|\/)\./.test(f)) bad.push(`${f} does not belong in a build`);
+    if (STRAY.test(f)) bad.push(`${f} does not belong in a build`);
     else if (hole && !ids.has(hole)) bad.push(`${f} is of a hole that is not on the list`);
     else if (!/^(assets|data|fonts)\//.test(f) && !FIXED.includes(f)) bad.push(`${f} is unknown here: put it under a folder that tools/stamp.ts knows, or on the list in tools/check-dist.mjs`);
   }

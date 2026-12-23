@@ -348,7 +348,7 @@ export async function create(w: World): Promise<Actor> {
   const hole = w.hole!;
   const defs = hole.json.falls ?? [];
   const object = new THREE.Group();
-  const tex = await new THREE.TextureLoader().loadAsync(fileUrl('textures/fx-fall.webp'));
+  const tex = await new THREE.TextureLoader().loadAsync(fileUrl('textures/fx-fall.webp').href);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = w.quality.anisotropy;
   const uFall = { value: tex };

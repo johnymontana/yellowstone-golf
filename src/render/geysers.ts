@@ -654,7 +654,7 @@ export async function create(w: World): Promise<GeyserActor> {
 }
 
 export async function sprayTexture(anisotropy: number): Promise<THREE.Texture> {
-  const t = await new THREE.TextureLoader().loadAsync(fileUrl('textures/fx-spray.webp'));
+  const t = await new THREE.TextureLoader().loadAsync(fileUrl('textures/fx-spray.webp').href);
   t.anisotropy = Math.min(4, anisotropy);
   t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;
