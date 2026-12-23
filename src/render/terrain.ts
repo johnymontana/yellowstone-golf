@@ -623,6 +623,8 @@ function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean, d
         `#include <aomap_fragment>
          float back = pow(max(dot(normalize(vRay), uSunDir), 0.0), 3.0) * turf * (1.0 - waterM);
          reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.42, 1.46, 1.1), back) * mix(1.0, lipSun, sandM);
+         // A rib cannot catch the sun on a wall that is turned away from it.
+         reflectedLight.directDiffuse *= mix(1.0, smoothstep(0.02, 0.36, dot(groundN, uSunDir)), steep);
          reflectedLight.indirectDiffuse *= mix(1.0, na.a, near);`,
       );
     }
