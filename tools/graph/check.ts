@@ -414,7 +414,7 @@ export async function askEngine(
 
   let closures = 0;
   for (const h of c.holes) {
-    const steps = holeSteps(h, c.clubs);
+    const steps = holeSteps(h, atlas);
     await db.tx(steps);
     const [n] = await ask('strokes', 'MATCH (:Zone {hole: $hole})-[r:PLAYS_TO]->() RETURN count(r) AS n', {
       hole: h.id,

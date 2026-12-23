@@ -55,6 +55,12 @@ export const Q = {
 
   loadedHoles: `MATCH (h:Hole) WHERE h.mapped RETURN h.id AS id`,
 
+  /** They may be there already: strokes from an old save need them before the hole is played again. */
+  mapZones: `MATCH (h:Hole {id: $hole})
+UNWIND $rows AS row
+MERGE (z:Zone {id: row.id}) SET z = row
+MERGE (h)-[:HAS_ZONE]->(z)`,
+
   mapPlays: `UNWIND $rows AS e
 MATCH (a:Zone {id: e.a}) MATCH (b:Zone {id: e.b})
 CREATE (a)-[:PLAYS_TO {club: e.club, carry: e.carry, w: toFloat(e.w), mine: toFloat(e.w), now: toFloat(e.w), risk: toFloat(e.risk), by: e.by}]->(b)`,

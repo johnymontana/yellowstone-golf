@@ -8,7 +8,7 @@ import type { XZ } from '../course/types.ts';
 import type { ClubId, ShotType, V3 } from '../physics/types.ts';
 import type { Db, Timing } from './client.ts';
 import { Atlas, type Content, type FeatureRow, type How, type LinkRow, type Zone } from './content.ts';
-import { type Save, holeSteps, parseSave, rebuild, saveSteps, step, writeSave } from './load.ts';
+import { type Save, holeSteps, parseSave, rebuild, saveSteps, step, writeSave, zonesFor } from './load.ts';
 import { canHit, fallGain, hash, lieOf, windCarry, worth } from './model.ts';
 import { type Envelope, GraphError, type Step } from './protocol.ts';
 import { LABELS, Q } from './queries.ts';
@@ -292,7 +292,7 @@ export class Park implements GraphApi {
       }
       if (where === 'memory') {
         this.last = text;
-        for (const s of this.since) await db.query(s);
+        for (const s of [...zonesFor(this.since, this.atlas), ...this.since]) await db.query(s);
       }
     }
     if (where === 'opfs') this.storage = 'opfs';
@@ -473,10 +473,10 @@ export class Park implements GraphApi {
     });
   }
 
-  /** Strokes and neighbours of a hole go into the store the first time the player gets there. */
+  /** Zones, strokes and neighbours of a hole go into the store the first time the player gets there. */
   private async map(hole: string): Promise<void> {
     if (this.mapped.has(hole)) return;
-    await this.db.tx(holeSteps(this.atlas.holes.get(hole)!, this.atlas.content.clubs));
+    await this.db.tx(holeSteps(this.atlas.holes.get(hole)!, this.atlas));
     this.mapped.add(hole);
   }
 
@@ -819,6 +819,7 @@ export class Park implements GraphApi {
       const rest = result.penalty ? result.next : result.end;
       const to = result.holed ? this.atlas.cup(r.hole) : this.atlas.zoneAt(r.hole, rest[0], rest[2]);
       if (!h || !from || !to) throw new GraphError(`no zones on ${r.hole}`);
+      await this.map(r.hole);
 
       const pin = h.pins.reduce((p, q) =>
         Math.abs(dist(q[0], q[1], r.from[0], r.from[2]) - r.toPin) <
