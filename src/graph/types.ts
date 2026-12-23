@@ -78,6 +78,8 @@ export interface PlayLine {
   open: boolean;
   /** Why it is closed. */
   closedBy: { text: string; ref: Ref } | null;
+  /** Degrees right (+) or left to start it, for slope and wind. The game works it out. */
+  lead?: number;
 }
 
 export type FeatureKind = 'geyser' | 'spring' | 'mudpot' | 'terrace' | 'fumarole' | 'waterfall' | 'river' | 'lake' | 'canyon' | 'mountain' | 'rock' | 'animal' | 'bird' | 'fish' | 'plant' | 'microbe' | 'building' | 'road' | 'person' | 'event';

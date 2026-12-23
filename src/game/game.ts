@@ -799,8 +799,9 @@ export class Game {
         expected += p.odds(near).strokes - p.odds(at).strokes;
         at = near;
       }
-      if (l.open && (await p.appraise(f.id, 'full', at, breathe)).lost) continue;
-      out.push({ ...l, name: named(name, id, f.id), points: [l.points[0]!, at, ...l.points.slice(2)], clubs: [f.id, ...l.clubs.slice(1)], expected });
+      const played = l.open ? await p.appraise(f.id, 'full', at, breathe) : null;
+      if (played?.lost) continue;
+      out.push({ ...l, name: named(name, id, f.id), points: [l.points[0]!, at, ...l.points.slice(2)], clubs: [f.id, ...l.clubs.slice(1)], expected, lead: played?.lead });
     }
     // With the longer club two lines can turn out to be one; the open one is the one to talk about.
     const real = out.filter((l, i) => !out.some((x, k) => x.name === l.name && (k < i ? x.open || !l.open : x.open && !l.open)));
@@ -823,9 +824,9 @@ export class Game {
       const alone = open.every((l) => flat(spot(l), spot(open[0]!)) < APART);
       const far = open.map((l) => flat(p.ball, spot(l)));
       const wild = Math.min(...far) > Math.max(...far) * 0.8 && open.every((l) => p.odds(spot(l)).lost > 0.05);
-      const way = own ? { club: idea.club, at: idea.target } : open.length && (alone || wild) ? await p.other(open.map(spot), !alone, breathe) : null;
+      const way = own ? { club: idea.club, at: idea.target, lead: idea.lead } : open.length && (alone || wild) ? await p.other(open.map(spot), !alone, breathe) : null;
       if (!way) break;
-      const { club: id, at } = way;
+      const { club: id, at, lead } = way;
       const left = flat(at, pin);
       const beside = (l: PlayLine) => (flat(p.ball, spot(l)) < flat(p.ball, at) ? ('safe' as const) : ('bold' as const));
       // The graph knows what the hole really costs: its number for the nearest line sets the level for this one.
@@ -834,7 +835,7 @@ export class Game {
         id: `own${i}`, kind: own ? 'smart' : beside(open[0]!) === 'safe' ? 'bold' : 'safe',
         name: left < 1 ? `${nameOf(id)}, straight at the green` : left < 75 ? `${nameOf(id)} toward the green` : `${nameOf(id)} to the ${SURFACE_LABEL[surfaceName(this.hole!.surfaceAt(...at))].toLowerCase()}`,
         points: [[p.ball[0], p.ball[2]], at, ...(left < 1 ? [] : [pin])], clubs: [id], strokes: left < 1 ? 1 : 2,
-        expected: p.odds(at).strokes + (near ? clamp(near.expected - p.odds(spot(near)).strokes, -0.15, 0.15) : 0), open: true, closedBy: null,
+        expected: p.odds(at).strokes + (near ? clamp(near.expected - p.odds(spot(near)).strokes, -0.15, 0.15) : 0), open: true, closedBy: null, lead,
       };
       // Sensible is what the caddie says, safe the shorter one. What was called so before is the safer or the bolder of the two today.
       const others = lines.map((l) => (l.open && (own ? l.kind === 'smart' : l.kind === 'safe' && line.kind === 'safe') ? { ...l, kind: beside(l) } : l));
@@ -1080,6 +1081,21 @@ export class Game {
     p.touched = true;
     p.take(p.idea);
     this.changed();
+  }
+
+  /** A line of the hole map: its spot, its club and, on Casual, its lead. Returns the words about the lead for everybody else. */
+  takeLine(l: PlayLine): string {
+    const p = this.canPlan;
+    const at = l.points[Math.min(1, l.points.length - 1)];
+    if (!p || !at) return '';
+    p.aimAt(at);
+    // After the aim: a club that can be pitched looks at how far it has to go.
+    if (l.clubs[0]) p.setClub(l.clubs[0]);
+    const { idea } = p;
+    if (l.lead) p.take({ club: p.plan.club, type: p.plan.type, target: at, lead: l.lead });
+    p.idea = idea;
+    this.changed();
+    return this.lead(l.lead ?? 0, flat(p.ball, at));
   }
 
   /** Club back, 0-1. */

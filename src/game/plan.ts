@@ -360,7 +360,7 @@ export class Planner {
    * Another way to begin than these: a shorter one with less trouble about it, or (unless `safer`) one that goes farther
    * on. Every club is tried out. Null: the ground offers none that is worth a thought.
    */
-  async other(spots: readonly XZ[], safer: boolean, rest: Rest): Promise<{ club: ClubId; at: XZ } | null> {
+  async other(spots: readonly XZ[], safer: boolean, rest: Rest): Promise<{ club: ClubId; at: XZ; lead: number } | null> {
     const pin: XZ = [this.pin[0], this.pin[2]];
     const bag = this.clubs.filter((c) => c.id !== 'pt');
     const short = Math.min(...spots.map((s) => to(this.ball, s)));
@@ -404,7 +404,7 @@ export class Planner {
         held &&= !this.lost(this.sim.preview({ club: f.id, type: 'full', aimDeg, power: idea.power, shape: 0, height: 0 }, this.ball, this.lie));
       }
       if (!held) continue;
-      return { club: f.id, at: spot };
+      return { club: f.id, at: spot, lead: idea.lead };
     }
     return null;
   }

@@ -98,23 +98,21 @@ export function openHoleMap(screens: Screens, game: Game, why: (ref: import('../
     const u = game.settings.units;
     const box = h('div', { class: 'map-box' });
     const aim = h('p', { class: 'plate-aim', role: 'status' });
-    const tell = () => {
+    const tell = (start = '') => {
       const q = game.planner;
       if (!q) return;
       const d = length(Math.hypot(q.target[0] - q.ball[0], q.target[1] - q.ball[2]), u);
       const left = Math.hypot(q.target[0] - q.pin[0], q.target[1] - q.pin[2]);
-      put(aim, `${club(q.plan.club).name}, ${left > 3 ? `${d}. That leaves ${length(left, u)}` : `${d} to the flag`}`);
+      put(aim, `${club(q.plan.club).name}, ${left > 3 ? `${d}. That leaves ${length(left, u)}` : `${d} to the flag`}${start && `.${start}`}`);
     };
     const landing = (l: PlayLine) => l.points[Math.min(1, l.points.length - 1)]!;
     const rows = new Map<PlayLine, HTMLButtonElement>();
     const mark = (taken: PlayLine | null) => rows.forEach((b, l) => b.setAttribute('aria-pressed', String(l === taken)));
     const take = (l: PlayLine) => {
-      game.aimAt(landing(l));
-      // After the aim: a club that can be pitched looks at how far it has to go.
-      if (l.clubs[0]) game.setClub(l.clubs[0]);
+      const start = game.takeLine(l);
       map?.setAim(game.planner?.target ?? null);
       mark(l);
-      tell();
+      tell(start);
     };
     const line = (l: PlayLine) => {
       const far = p && l.points.length ? `, ${length(Math.hypot(landing(l)[0] - p.ball[0], landing(l)[1] - p.ball[2]), u)}` : '';

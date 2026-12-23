@@ -91,6 +91,27 @@ describe('the caddie', () => {
     expect(seen).toBeGreaterThan(5);
   });
 
+  it('says where to start a line taken on the map, and on Casual aims there', async () => {
+    for (const difficulty of ['standard', 'casual'] as const) {
+      await s.tee('hayden', { tee: 'gold', seed: 1, difficulty, condition: 'south-wind' });
+      const p = s.planner;
+      const { idea } = p;
+      const l = s.game.lines.find((x) => x.open && Math.abs(x.lead!) > 3)!;
+      const words = s.game.takeLine(l);
+      expect(p.plan.club).toBe(l.clubs[0]);
+      expect(p.idea).toBe(idea);
+      const end = s.inside.sim.preview(p.plan, p.ball, p.lie).end;
+      const off = apart([end[0], end[2]], l.points[1]!);
+      if (difficulty === 'casual') {
+        expect(words).toBe('');
+        expect(off).toBeLessThan(12);
+      } else {
+        expect(words).toMatch(/^ Start it \d+ yd (left|right)\.$/);
+        expect(off).toBeGreaterThan(12);
+      }
+    }
+  });
+
   it('leaves alone what the player has chosen, and gives it back when asked', async () => {
     await s.tee('hayden', { seed: 3 });
     const g = s.game;
