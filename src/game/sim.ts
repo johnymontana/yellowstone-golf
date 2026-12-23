@@ -279,12 +279,13 @@ export class Sim {
     return P.usable(id, lie);
   }
 
-  /** The building or the pillar of rock next to a spot. */
+  /** The building, the pillar of rock or the aiming post next to a spot. */
   private beside(x: number, z: number): string | undefined {
     const near = this.walls
       .map((o) => ({ o, d: Math.hypot(x - o.at[0], z - o.at[2]) - o.radius }))
       .sort((a, b) => a.d - b.d)[0];
     if (!near || near.d > 3) return undefined;
+    if (near.o.kind === 'post') return 'the aiming post';
     return this.hole.json.landmarks?.find((k) => k.name === near.o.id)?.name ?? 'a building';
   }
 

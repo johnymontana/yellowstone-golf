@@ -8,6 +8,7 @@
  *   const result = simulate(hole, env, ball, launchFor(plan, lie, swing), { pin, seed, putt: plan.type === 'putt' });
  */
 import type { Hole } from '../course/hole.ts';
+import { POST } from '../course/posts.ts';
 import { relief } from './relief.ts';
 import { play, type SimOptions } from './sim.ts';
 import type { Env, Launch, Obstacle, ShotResult, V3 } from './types.ts';
@@ -52,7 +53,7 @@ export function simulate(hole: Hole, env: Env, from: V3, launch: Launch, opts: S
 /** The same conditions without gusts, for previews. */
 export const steady = (env: Env): Env => ({ ...env, wind: (env.wind as Partial<Wind>).steady ?? env.wind });
 
-/** Flagstick and buildings of a hole; add herds and erupting geysers as they come. */
+/** Flagstick, buildings and aiming posts of a hole; add herds and erupting geysers as they come. */
 export function fixtures(hole: Hole, pin: V3 | null): Obstacle[] {
   const list: Obstacle[] = hole.json.buildings.map((b, i) => {
     const xs = b.poly.map((p) => p[0]);
@@ -84,6 +85,9 @@ export function fixtures(hole: Hole, pin: V3 | null): Obstacle[] {
       poly,
     });
   }
+  (hole.json.posts ?? []).forEach(([x, z], i) =>
+    list.push({ id: `post-${i}`, kind: 'post', at: [x, hole.ground.height(x, z), z], ...POST }),
+  );
   if (pin)
     list.push({
       id: 'flagstick',

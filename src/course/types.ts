@@ -54,6 +54,17 @@ export interface FallsDef {
   width: number;
 }
 
+/** The thing people come to this hole to see: the opening view, the turn of the lens at the ball, the background of the green. */
+export interface SightDef {
+  name: string;
+  /** Its middle, or the top of a mountain: x, z, elevation. May lie outside the square. */
+  at: [x: number, z: number, y: number];
+  /** Where the lens stands for the opening view; without it above the first tee. */
+  from?: [x: number, z: number, y: number];
+  /** Seconds the opening view stays, 3 if missing. */
+  hold?: number;
+}
+
 export interface WildlifeDef {
   species: string;
   at: XZ;
@@ -97,6 +108,9 @@ export interface HoleJson {
   springs: Spring[];
   geysers?: GeyserDef[];
   falls?: FallsDef[];
+  sight?: SightDef;
+  /** Striped posts to aim at where a landing area is not seen from the tee. */
+  posts?: XZ[];
   /** Steam sources that are not springs on the map. */
   steam?: { at: XZ; radius: number; rate: number }[];
   wildlife?: WildlifeDef[];
