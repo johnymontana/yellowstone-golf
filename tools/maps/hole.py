@@ -101,6 +101,11 @@ class View:
 
 
 # ---------------------------------------------------------------- trees
+# Kinds of tree as tools/geo/woods.py writes them. Those with leaves have a colour for summer and one for September.
+SPRUCE, YOUNG, ASPEN, WILLOW, BARE, FALLEN = 1, 3, 4, 5, (2, 6), (8, 10)
+LEAVES = {ASPEN: ((1.06, 1.06, 0.88), (1.62, 1.16, 0.42)), WILLOW: ((1.12, 1.04, 0.98), (1.55, 1.05, 0.52))}
+
+
 def crown_stamp(r, kind, variant, light):
     """One tree from above, r pixels to the edge of the crown: colour weight (0 dark .. 1 lit) and coverage."""
     rng = np.random.default_rng(97 * variant + kind)
@@ -109,7 +114,7 @@ def crown_stamp(r, kind, variant, light):
     q = (np.arange((2 * n + 1) * ss) + 0.5) / ss - n - 0.5
     y, x = np.meshgrid(q, q, indexing="ij")
     rr, th = np.hypot(x, y), np.arctan2(y, x)
-    if kind == 2:  # a dead tree is a few bare limbs
+    if kind in BARE:  # a dead tree is a few bare limbs
         a = np.zeros_like(rr)
         for t in np.linspace(0, 2 * np.pi, 6, endpoint=False) + rng.uniform(0, 1):
             t += rng.uniform(-0.3, 0.3)
@@ -146,7 +151,7 @@ def stamp(shape, x, y, n):
     return (slice(a, b), slice(u, v)), (slice(a - y0, b - y0), slice(u - x0, v - x0))
 
 
-def forest(rgb, trees, v, light, up, clear):
+def forest(rgb, trees, v, light, up, clear, autumn):
     """Every tree of the lidar survey: first its shadow on the ground, then the crowns, far ones first."""
     x, y = v.px(trees[:, :2]).T
     keep = (x > -20) & (y > -20) & (x < v.w + 20) & (y < v.h + 20)
@@ -155,7 +160,7 @@ def forest(rgb, trees, v, light, up, clear):
     r = np.maximum(t[:, 3] * v.s * (1.2 if v.s < 1.5 else 1.0), 0.9)
     away = np.array([-light[0], -light[1]])
     dark = np.zeros(rgb.shape[:2], "f4")
-    for i in np.nonzero(kind != 2)[0]:
+    for i in np.nonzero(~np.isin(kind, BARE))[0]:
         s, n = disc(max(r[i] * 0.95, 0.8))
         reach = r[i] * 0.75 + h[i] * 0.10 * v.s
         for f in (0.55, 1.0):  # two discs make the shadow a little longer than wide
@@ -177,12 +182,14 @@ def forest(rgb, trees, v, light, up, clear):
             continue
         a, b = at
         w = float(tint[i]) / 255 - 0.5
-        if kind[i] == 2:
+        if kind[i] in BARE:
             c = hex3("#8d8a80") * np.ones(lit[b].shape + (1,), "f4")
         else:
-            c = dark_c + (lit_c - dark_c) * (lit[b][..., None] * (0.82 if kind[i] == 3 else 1))
+            c = dark_c + (lit_c - dark_c) * (lit[b][..., None] * (0.82 if kind[i] == YOUNG else 1))
             # Lodgepole runs olive, spruce blue-green, young trees light; no two are quite alike.
-            c = c * (1 + 0.12 * w) + np.float32([0.03 * w, 0.0, -0.03 * w]) + (np.float32([-0.035, -0.012, 0.012]) if kind[i] == 1 else np.float32([0.022, 0.006, -0.012]) if kind[i] == 3 else 0)
+            c = c * (1 + 0.12 * w) + np.float32([0.03 * w, 0.0, -0.03 * w]) + (np.float32([-0.035, -0.012, 0.012]) if kind[i] == SPRUCE else np.float32([0.022, 0.006, -0.012]) if kind[i] == YOUNG else 0)
+            if kind[i] in LEAVES:
+                c = np.clip(c * np.float32(LEAVES[kind[i]][autumn]), 0, 1)
         m = cover[b][..., None]
         rgb[a] = rgb[a] * (1 - m) + c * m
     return np.clip(rgb, 0, 1)
@@ -328,7 +335,9 @@ def paint(hole, v, H):
 
     rgb = deck(rgb, boards, v, light)
     clear = 1 - np.maximum(edge(g, -0.5), 0) * 0.35
-    rgb = forest(rgb, H["trees"], v, light, up, clear)
+    if len(H["down"]):  # trunks on the ground
+        rgb = lay(rgb, v.lines(H["down"], max(0.45, 0.8 / s)) * dry * 0.8 * clear, "#f4efe2")
+    rgb = forest(rgb, H["trees"], v, light, up, clear, "09-08" < hole["light"]["date"] < "10-20")
     rgb = houses(rgb, hole, v, light)
     if hole.get("falls"):
         rgb = falls(rgb, hole, v)
@@ -686,6 +695,11 @@ def load(id_):
     masks = dict(zip(("fairway", "green", "sand", "tee"), planes8(d / "masks.bin", n, 4)))
     trees = np.frombuffer(gzip.decompress((d / "trees.bin").read_bytes()), np.dtype([("x", "<i2"), ("z", "<i2"), ("h", "u1"), ("r", "u1"), ("k", "u1"), ("t", "u1")]))
     trees = np.c_[trees["x"] / 50, trees["z"] / 50, trees["h"] / 5, trees["r"] / 50, trees["k"], trees["t"]].astype("f4")
+    # After the standing trees come trunks on the ground, and handfuls of trees that far_trees.npy has one by one.
+    lie = trees[np.isin(trees[:, 4], FALLEN)]
+    along = np.c_[np.cos(lie[:, 5] / 128 * np.pi), np.sin(lie[:, 5] / 128 * np.pi)] * lie[:, 2:3] / 2
+    down = np.stack([lie[:, :2] - along, lie[:, :2] + along], 1)
+    trees = trees[trees[:, 4] < min(FALLEN)]
     # The game leaves out trees far from play. On the map the wood would end there in a neat arc.
     far = CACHE / id_ / "far_trees.npy"
     if far.exists():
@@ -710,7 +724,7 @@ def load(id_):
         around = ni.gaussian_filter((np.isin(surface, (SINTER, MAT)) & (water <= 0.5)).astype("f4"), 5) / np.maximum(land, 1e-3)
         share = ni.mean(around, shore, range(1, k + 1))
         hot = np.maximum(hot, np.isin(lab, [i + 1 for i, q in enumerate(share) if q > 0.5 and i + 1 not in cold]).astype("f4"))
-    H = dict(basin=basin, hot=hot, z=height(d / "height.bin", hole["height"]), masks=masks, surface=surface, water=water, trees=trees,
+    H = dict(basin=basin, hot=hot, z=height(d / "height.bin", hole["height"]), masks=masks, surface=surface, water=water, trees=trees, down=down,
              photo=np.asarray(Image.open(d / "albedo.webp").convert("RGB"), "f4") / 255, line=line, bearing=round(math.degrees(math.atan2(end[0], -end[1])) % 360, 1))
     return hole, H, osm
 
