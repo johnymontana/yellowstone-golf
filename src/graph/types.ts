@@ -18,6 +18,8 @@ export interface RoundSetup {
   seed: number;
   /** The day an Expedition belongs to, YYYY-MM-DD, whenever it is finished. */
   day?: string;
+  /** The elk are in rut: they stand near the line of play. */
+  rut?: boolean;
 }
 
 export interface ShotRecord {
@@ -39,7 +41,7 @@ export interface ShotRecord {
 
 /** A thing the UI can put "Why?" beside: a herd's place, a closed line, a piece of advice. */
 export interface Ref {
-  label: 'Shot' | 'Herd' | 'Eruption' | 'Line' | 'Advice' | 'Entry' | 'Round' | 'Hole' | 'Zone' | 'Feature';
+  label: 'Shot' | 'Herd' | 'Eruption' | 'Line' | 'Advice' | 'Entry' | 'Round' | 'Hole' | 'Zone' | 'Feature' | 'Reason';
   id: string;
 }
 
@@ -48,6 +50,8 @@ export interface CausalStep {
   ref: Ref;
   /** Relation to the next step, in words: "because", "after", "shares water with". */
   rel: string | null;
+  /** Where it can be read, when it is about the real park. */
+  source?: { title: string; url: string };
 }
 
 export interface Advice {
@@ -184,6 +188,7 @@ export interface GraphApi {
 
   advise(q: { hole: string; at: V3; surface: SurfaceId; toPin: number; wind: { speed: number; from: number }; lie: Lie }): Promise<Advice | null>;
   lines(hole: string, from: XZ, closed: { zones?: string[]; herds?: HerdState[]; geysers?: string[] }): Promise<PlayLine[]>;
+  /** Empty when there is nothing true to say: offer no "Why?" then. */
   why(ref: Ref): Promise<CausalStep[]>;
   journal(): Promise<JournalEntry[]>;
   /** Next holes by road from here, nearest first, and the way there. */

@@ -4,7 +4,7 @@
  */
 import type { Ref } from './types.ts';
 import type { ClubId } from '../physics/types.ts';
-import { cap, clubName, count, ended, puttWords, scoreName, when, farWords } from './words.ts';
+import { cap, clubName, count, ended, puttWords, scoreName, standing, when, farWords } from './words.ts';
 import { Surface, type SurfaceId } from '../course/surfaces.ts';
 
 type Row = Record<string, unknown>;
@@ -38,7 +38,7 @@ RETURN x.id AS id, h.name AS hole, x.club AS club, x.total AS far LIMIT 1`,
 WITH x, m, h, g, t ORDER BY m.seq DESC LIMIT 1
 RETURN h.id AS id, x.club AS club, h.name AS herd, t.name AS hole, g.name AS ground, x.hole = t.id AS same`,
     say: (r) => ({
-      text: r['same'] ? `Your ${club(r['club'])} moved ${s(r['herd'])}. It stands in ${s(r['ground'])} now.` : `Your ${club(r['club'])} moved ${s(r['herd'])}. Next time, look for it on ${s(r['hole'])}.`,
+      text: r['same'] ? `Your ${club(r['club'])} moved ${s(r['herd'])}. They are ${standing(s(r['ground']))} now.` : `Your ${club(r['club'])} moved ${s(r['herd'])}. Next time, look for them on ${s(r['hole'])}.`,
       ref: { label: 'Herd', id: s(r['id']) },
     }),
   },

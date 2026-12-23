@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Surface } from '../src/course/surfaces.ts';
 import { Atlas, type Content } from '../src/graph/content.ts';
 import type { Client, Db } from '../src/graph/client.ts';
+import { placeHerds } from '../src/graph/herds.ts';
 import { Local } from '../src/graph/local.ts';
 import { Park } from '../src/graph/park.ts';
 import { memoryStore } from '../src/graph/store.ts';
@@ -199,7 +200,11 @@ describe('the longest drive', () => {
     const hole = holes[0]!;
     const z = atlas.zones.get(hole)![0]!;
     const pin = content.holes[0]!.pins[0]!;
-    const round = async (seed: number, far: number, more: number) => {
+    let seed = 0;
+    const round = async (far: number, more: number) => {
+      // Without a herd here: a stroke that disturbs one is kept for telling, too.
+      do seed++;
+      while (placeHerds(atlas, seed).some((p) => p.ground.startsWith(`${hole}/`)));
       await park.startRound(setup(seed));
       await park.arrive(hole, 0);
       // Other strokes first: one that led to a find is kept for telling.
@@ -208,16 +213,16 @@ describe('the longest drive', () => {
       await park.finishHole(hole, more, 0);
       return (await park.finishRound())!.firsts.join('. ');
     };
-    await round(1, 370, 400);
-    await round(2, 300, 400);
-    await round(3, 310, 400);
+    await round(370, 400);
+    await round(300, 400);
+    await round(310, 400);
     expect((await park.cypher('MATCH (s:Shot) WHERE s.total > 360 RETURN count(s) AS n')).rows[0]!['n']).toBe(0);
-    expect(await round(4, 340, 1)).not.toMatch(/longest/);
+    expect(await round(340, 1)).not.toMatch(/longest/);
     const b = parkOf(content, wasm, { now: time() });
     await b.boot();
     expect(await b.importSave(await park.exportSave())).toBe(true);
     expect((await b.cypher(`MATCH (p:Player) RETURN p.longest AS n`)).rows[0]!['n']).toBe(370);
-    expect(await round(5, 380, 1)).toMatch(/Your longest drive to finish on a fairway: 416 yards/);
+    expect(await round(380, 1)).toMatch(/Your longest drive to finish on a fairway: 416 yards/);
     expect(park.trouble).toBeNull();
   });
 });

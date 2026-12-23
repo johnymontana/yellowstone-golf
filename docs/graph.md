@@ -23,6 +23,7 @@ npx vitest run tests/graph       # the same code on the real engine, in Node
 ## 1. Rules
 
 - The game never waits for the graph. The engine is fetched after the first playable frame. Before it is up, or if it never comes, every method returns its documented empty value.
+- What happens before it is up is not lost. Rounds, strokes, finds and cards are kept in order and written down when the engine comes, also when that takes a second or third try (`boot()` can be called again after a failure). Questions are not kept: they were answered empty. What was played in a tab that closed before the engine came is not in the graph.
 - Nothing is asked per frame. Questions are asked on arriving at a hole, on reaching the ball, after a stroke, at the end of a hole or round, and when a panel is opened.
 - Which zone a ball is in, how far it is, how the wind shifts a club: that is geometry and is done in plain code.
 - History is capped (section 6).
@@ -40,7 +41,8 @@ The park, loaded from `content.json`:
 | `Club` | club | |
 | `Feature` | journal entry | name, said, kind, text, source, sourceTitle, lon, lat, starter, everyMin, lastsMin, heightM |
 | `Herd` | group of animals | name, count, keep (metres), source |
-| `Ground` | place a herd can stand on a hole | hole, x, z, radius, name |
+| `Ground` | place a herd can stand on a hole | hole, x, z, radius, name, land (what grows there) |
+| `Reason` | thing the park says about how it works | text, source, sourceTitle |
 | `Place` | road junction | name |
 | `Meta` | the one record of which content is loaded | version |
 
@@ -53,6 +55,8 @@ The park, loaded from `content.json`:
 | `(Herd)-[:RANGES]->(Hole)` | seasons |
 | `(Herd)-[:HOME]->(Ground)`, `(Herd)-[:OF_SPECIES]->(Feature)`, `(Ground)-[:ON_HOLE]->(Hole)` | |
 | `(Hole or Place)-[:ROAD]->(Hole or Place)` | miles |
+| `(Feature)-[:BECAUSE]->(Reason)-[:BECAUSE]->(Reason)` | why a geyser runs when it does, and what is behind that |
+| `(Feature)-[:HABIT]->(Reason)` | why animals of this kind stand where they do: rank, and where given seasons, holes, lands, rut |
 
 What the player adds, which is also what a save file holds:
 
@@ -64,7 +68,7 @@ What the player adds, which is also what a save file holds:
 | `Shot` | `FROM` and `TO` a `Zone`, `WITH` a `Club`, `NEXT` stroke |
 | `Eruption` | `OF` a `Feature`, `CAUSED_BY {rel: 'after'}` the eruption that announced it |
 | `Event` (`disturbed`, `moved`, `found`) | `ABOUT` a `Herd`, `Ground` or `Feature`; `CAUSED_BY` a `Shot`, `Event` or clue |
-| | `(Herd)-[:AT {moved, wary, event}]->(Ground)`: where a herd is now |
+| | `(Herd)-[:AT {moved, event, round, held, rut}]->(Ground)`: where a herd is now. `event` is there when a ball sent it; `held` is the round it has stayed there for |
 | | `(Zone)-[:TALLY {ground, n, ratio}]->(Club)`: strokes folded away by the cap |
 
 Ids are stable text. A zone's id comes from its place on the ground, not from the order it was found in, so strokes played before a hole is retouched still belong to the right place afterwards. `seq` is a clock that never runs backwards, even when the device clock does.
@@ -79,9 +83,18 @@ Ids are stable text. A zone's id comes from its place on the ground, not from th
 2. **Strokes.** From each zone, for each club that suits the lie, the shot model is sampled 72 times with the flight model the game plays with. Where the balls end gives the cost and the chance of trouble.
 3. **Value iteration** settles what each zone is worth, and from that each stroke's `w`.
 4. **Closers.** A stroke is tagged with each geyser and each grazing ground that can close it.
-5. **A way is kept open.** Only the best strokes from each zone are kept, but always enough of them that a way to the cup is left with any one thing closed, and with any two where the ground allows it. The validator fails if one closure can block a tee. Pairs that would are listed by the build.
+5. **Grounds for herds.** Besides those the hole's designer drew, up to three are added where a herd is in the way of a line shown from the white tee: the sensible one first, then the safe one. A place is taken only if a line within half a stroke of the best is left from every tee, also with herds on all the grounds beside the way. No ground reaches a green, or a tee with the distance the park asks for.
+6. **A way is kept open.** Only the best strokes from each zone are kept, but always enough of them that a way to the cup is left with any one thing closed, and with any two where the ground allows it. The validator fails if one closure can block a tee. Pairs that would are listed by the build.
 
 At play time `mine` moves `w` by how each club has done for this player, and `now` is `mine` or null. Dijkstra over `now` therefore gives this player's best line around whatever is in the way at the moment.
+
+### Where the herds stand
+
+`src/graph/herds.ts` puts every herd on one of these grounds when a round begins. The round's seed decides, so the Expedition is the same for everyone. A hole that can have a herd in the way has one about half the time. Midway has no herd of its own: one of its neighbours comes by on three days in four. Over the nine holes a line from the white tee is closed on arrival on about one in three (a test measures it over 600 seeds). On days of the elk rut the elk stand in the way, or as near to it as their holes allow.
+
+A herd that a ball came near goes to another ground of the hole, and to another hole of its range when the round is over. It is still there when the next round begins, whatever the seed says, and until a round with a card has been played; then it goes by the seed again. Going on with a round that was left puts the herds back where they were in it.
+
+"Why?" on a line that is closed by a herd leads to one of two chains: what your ball did, or the first `HABIT` that fits the animal, the hole, its season and the ground, with the park's page as the source.
 
 ## 4. Every question the game asks
 
@@ -135,6 +148,7 @@ Median and worst engine time in milliseconds of processor time, measured in Node
 | `frontier`: things not yet found, one link from things found, with the links as clues | 3.1 | 4.4 | **Yes.** This is the journal. The next clue depends on which things you happened to meet first |
 | `why`: from the newest thing that happened, back to the first cause (2) | 1.4 | 3.5 | **Yes.** A chain of unknown length through different kinds of things |
 | `whyEruption`, `whyVent`, `shotById` (2) | 1.1, 0.6 | 14, 3.3 | **Yes**, **yes**, no |
+| `whyHere`, `whyGeyser`, `reasons`: what the park says about it | not timed | | **Yes**, small: species, habit, ground and hole, then reasons of unknown number |
 | `roads`: the way to every other hole | 0.9 | 1.2 | **Yes**, but it is a very small graph. Nine holes and eight junctions could be a table |
 | `around`, `node`: the lens (2) | 1.0, 0.1 | 16, 0.4 | It shows the graph |
 
@@ -148,8 +162,8 @@ Median and worst engine time in milliseconds of processor time, measured in Node
 | `decider`, `firsts`, `before`, `longest`, `foundIn`, `bestStroke`, `told` | 0.6 to 3.0 | | No. Plain sorting and counting |
 | The 13 patterns in `sift.ts` | 0.6 to 1.9 | | Some. See below |
 | `disturbedIn`, `moveOn` (2) | 0.7, 4.5 | 1.0, 8.1 | Handy: herd, range, season, free ground |
-| `goHome` | 2.0 | | Handy |
-| `endRound`, `dropEruptions`, `shotCount`, `twoRoundsAgo` | 0.3 to 1.5 | | No |
+| `herdSpots`, `holdHerds`, `unplace`, `place`: the herds at the start of a round | not timed | | Handy |
+| `endRound`, `dropEruptions`, `shotCount` | 0.3 to 1.5 | | No |
 | `oldRounds`, `fold`, `dropWalks`, `dropShots` | not timed | | No. Only once the cap is reached |
 | The save, as 14 statements | 124 in all | 44 for one | Housekeeping |
 
@@ -166,7 +180,7 @@ The caddie and the line on the map can name neighbouring clubs for the same shot
 
 1. **OPFS**, in the worker. Every committed stroke is on disk when the call returns.
 2. **IndexedDB**, when OPFS is missing (Safari's private windows, old browsers): the engine runs in memory and the save is written as JSON after every hole. A stroke played since the last hole is lost with the tab. With OPFS the same JSON is written after each round as a spare copy.
-3. **Memory**, when neither works.
+3. **Memory**, when neither works, and from the moment the device has no room left: the store is reopened once, and if the disk refuses again everything goes on in memory, with all strokes so far. `full` is then true, and the game says so once. "Erase everything" also clears the store that is still on the disk.
 
 `storage` says which one it is. The save can be downloaded and read back (`exportSave`, `importSave`); a file that is not one of ours, or is damaged, is refused and nothing changes.
 
@@ -209,7 +223,9 @@ Everything is in `content/park.json`.
 
 **A kind of link.** Add to `kinds`: `rel` and `back` are the words read forwards and backwards; `clue` and `clueBack` are what a player reads who has only one end. `{a}` is the end they know. A clue must be true of every link of its kind, and wherever the player happened to meet the end they know: elk are met in Hayden too, so "not far from the elk" would be false for a building in Mammoth. Read it with each link before keeping it.
 
-**A herd.** Add to `herds`, with a source for its range. Ranges name sites and seasons, as published.
+**A herd.** Add to `herds`, with a source for its range. Ranges name sites and seasons, as published. Every species needs a line in `habits` that fits wherever its herds can stand.
+
+**A reason.** Add to `reasons`: `[id, text, source, reason behind it?]`. The text is one step of a "Why?" and follows the word "because"; leave out the last full stop. Then point to it: with `because` in an entry, in `vents` for a geyser that has no entry, or with a line in `habits` (`species`, `reason`, and where it is not always so `sites`, `seasons`, `lands`, `rut`). The first line that fits is the answer, so put the special ones first. Where no page says why, leave it out: the game then offers no "Why?".
 
 Then build, validate, and run the tests. The build refuses to write a file with a problem in it.
 

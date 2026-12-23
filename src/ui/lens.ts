@@ -253,11 +253,20 @@ export function openLens(screens: Screens, game: Game, start: Ref | null): void 
     };
 
     const list = h('ul', { class: 'hidden-text' });
-    const go = async (ref: Ref) => {
-      const s = await game.graph.neighbourhood(ref, ref.label === 'Hole' ? 1 : 2).catch(() => ({ nodes: [], edges: [] }) as GraphSlice);
+    const around = (ref: Ref) => game.graph.neighbourhood(ref, ref.label === 'Hole' ? 1 : 2).catch(() => ({ nodes: [], edges: [] }) as GraphSlice);
+    /** What has nothing linked to it is no way in: then the last stroke, or else the hole. */
+    const go = async (first: Ref) => {
+      let ref = first;
+      let s = await around(ref);
+      for (const other of [game.lastShotRef, game.hole && ({ label: 'Hole', id: game.hole.json.id } as const)]) {
+        if (!open) return;
+        if (s.nodes.length > 1 || !other) continue;
+        ref = other;
+        s = await around(ref);
+      }
       if (!open) return;
       if (!s.nodes.length) {
-        put(about, game.graph.ready ? 'Nothing is linked to this yet.' : 'The graph is still loading. Try again in a moment.');
+        put(about, game.graph.ready ? 'Nothing is linked to this yet.' : game.graphState === 'failed' ? 'The graph could not be loaded.' : 'The graph is still loading. Try again in a moment.');
         return;
       }
       const c = s.nodes.find((n) => n.id === ref.id || String(n.props.id) === ref.id) ?? s.nodes[0]!;

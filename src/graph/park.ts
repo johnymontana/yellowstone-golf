@@ -15,7 +15,8 @@ import { LABELS, Q } from './queries.ts';
 import { BEFORE, BEST_STROKE, DECIDER, FIRSTS, FOUND_IN, LONGEST, PATTERNS, TOLD } from './sift.ts';
 import type { SaveStore } from './store.ts';
 import type { Advice, CausalStep, Forecast, GraphApi, GraphSlice, HerdState, JournalEntry, PlayLine, QueryTiming, Recap, Ref, RoundSetup, ShotRecord, Sight, Storage } from './types.ts';
-import { FROM_GROUND, cap, clubName, clubTitle, count, ended, far, farWords, groundKind, leaning, minutes, puttWords, scoreName, toParWords, when } from './words.ts';
+import { placeHerds } from './herds.ts';
+import { FROM_GROUND, cap, clubName, clubTitle, count, ended, far, farWords, groundKind, leaning, minutes, puttWords, scoreName, standing, strokeWords, toParWords, when } from './words.ts';
 
 /** A store with an owner: the browser's worker client, or the engine in this process for the tests. */
 export interface Connection extends Db {
@@ -55,6 +56,20 @@ interface PastShot {
   at: string;
   surface: SurfaceId;
   power: number;
+}
+/** A line as the store answers it: the first stroke, what the whole costs, and where it goes. */
+interface Found {
+  /** Missing where `clubs` has the first stroke, too. */
+  club?: ClubId;
+  expected: number;
+  zones: string[];
+  clubs: ClubId[];
+  risk: number;
+  been: boolean;
+}
+interface Behind {
+  how: string | null;
+  step: CausalStep;
 }
 interface ClubPast {
   club: ClubId;
@@ -114,7 +129,7 @@ export class Park implements GraphApi {
   private readonly erupting = new Map<string, number | null>();
   private readonly closed = new Map<string, string>();
   private readonly lineCause = new Map<string, { text: string; ref: Ref }>();
-  private readonly adviceCause = new Map<string, { line: string; shots: PastShot[] }>();
+  private readonly adviceCause = new Map<string, { line: string; shots: PastShot[]; zone: string | undefined }>();
 
   constructor(o: ParkOptions) {
     this.o = o;
@@ -307,10 +322,27 @@ export class Park implements GraphApi {
       this.erupting.clear();
       const same = { seed: s.seed, mode: s.mode };
       const open = resume ? (await this.rows<{ id: string }>('openRound', same))[0] : undefined;
-      if (open) return (round.id = open.id);
+      if (open) {
+        round.id = open.id;
+        // Another round has been begun in between, and its herds are not where this one left them.
+        if ((await this.rows<{ round: string | null }>('placedFor'))[0]?.round !== open.id) await this.write(await this.placing(s, open.id, true));
+        return open.id;
+      }
       await this.write([step('leaveRounds', same), step('startRound', { id: fresh, at, seq, mode: s.mode, tee: s.tee, difficulty: s.difficulty, seed: s.seed, holes: s.holes })]);
+      await this.write(await this.placing(s, fresh, false));
       return fresh;
     });
+  }
+
+  /** Every herd to where the seed wants it, except those a ball has sent somewhere: these stay through the next round that is played. */
+  private async placing(s: RoundSetup, round: string, again: boolean): Promise<Step[]> {
+    const spots = await this.rows<{ herd: string; ground: string; chased: boolean; met: boolean }>('herdSpots');
+    const held = new Map(spots.filter((h) => h.chased && (again || !h.met)).map((h) => [h.herd, h.ground]));
+    const rows = placeHerds(this.atlas, s.seed, held, s.rut).map((p) => {
+      const h = this.atlas.herds.get(p.herd)!;
+      return { ...p, moved: h.home.split('/')[0] !== p.ground.split('/')[0], rut: (s.rut && h.model === 'elk') || null };
+    });
+    return [...(again ? [] : [step('holdHerds', { herds: [...held.keys()], round })]), step('unplace', { herds: rows.map((p) => p.herd) }), step('place', { rows, round }), step('placed', { round })];
   }
 
   /** Before the engine is there the answer is empty, but the visit is remembered: strokes told after it belong to it. */
@@ -447,68 +479,92 @@ export class Park implements GraphApi {
         for (const g of this.erupting.keys()) if (!now.has(g)) this.erupting.delete(g);
         for (const g of now) if (!this.erupting.has(g)) this.erupting.set(g, null);
       }
+      // On the green the ball rolls: there is one way, and what it costs depends on the ball and not on the place.
+      if (start.kind === 'green') return [];
       const { by, zones } = await this.shut(hole, closed.zones ?? []);
-      interface Found {
-        club: ClubId;
-        expected: number;
-        zones: string[];
-        clubs: ClubId[];
-        risk: number;
-        been: boolean;
-      }
       const at = { from: start.id, cup: cup.id };
       const open = await this.rows<Found>('linesFrom', at);
       const short = await this.rows<Found>('fewest', at);
-      const all = by.size || zones.size ? await this.rows<Found & { by: string[][] }>('linesIfOpen', at) : [];
       const out: PlayLine[] = [];
-      const first = (f: Found): Zone => this.atlas.zone(f.zones[0]!)!;
-      const distinct = (f: Found): boolean => {
-        const z = first(f);
-        return out.every((l) => dist(l.points[1]![0], l.points[1]![1], z.x, z.z) > 17 || (l.strokes !== f.zones.length - 1 && f.zones.length < 3));
-      };
-      const add = (f: Found, kind: PlayLine['kind'], clubs: ClubId[]): PlayLine => {
-        const places = f.zones.map((z) => this.atlas.zone(z)!).filter((z) => z.kind !== 'cup');
-        const z = places[0] ?? cup;
-        const green = places.length <= 1 && (z.kind === 'green' || z.kind === 'fringe');
-        // "just long and left of the green": a line at the green that leaves room on one side.
-        const lean = places.length <= 1 && /^just (.+?)( of)? the green$/.exec(z.name)?.[1];
-        const name = !places.length ? 'Into the hole' : green ? `${clubTitle(clubs[0]!)}, straight at the green` : lean ? `${clubTitle(clubs[0]!)} at the green, a touch ${lean.replace('behind', 'long')}` : `${clubTitle(clubs[0]!)} to ${z.name}`;
-        const points: XZ[] = [from, ...places.map((p): XZ => [p.x, p.z])];
-        const line: PlayLine = { id: `l${hash(`${hole}|${f.zones.join()}|${kind}`).toString(36)}`, kind, name, points, clubs: clubs.slice(0, Math.max(1, places.length)), strokes: Math.max(1, places.length), expected: f.expected, open: true, closedBy: null };
+      const kept: Found[] = [];
+      const add = (f: Found, kind: PlayLine['kind'], shut: PlayLine['closedBy'] = null): void => {
+        const places = this.places(f);
+        const clubs = f.club ? [f.club, ...f.clubs] : f.clubs;
+        const line: PlayLine = {
+          id: `l${hash(`${hole}|${f.zones.join()}|${kind}`).toString(36)}${shut ? 'x' : ''}`, kind, name: this.lineName(clubs[0]!, places),
+          points: [from, ...places.map((p): XZ => [p.x, p.z])], clubs: clubs.slice(0, Math.max(1, places.length)), strokes: Math.max(1, places.length), expected: f.expected, open: !shut, closedBy: shut,
+        };
         out.push(line);
-        return line;
+        kept.push(f);
       };
-      const clubsOf = (f: Found): ClubId[] => (f.club ? [f.club, ...f.clubs] : f.clubs);
-
-      const smart = open[0];
-      if (smart) {
-        const calm = open.filter((f) => f.expected <= smart.expected + 0.45).reduce((p, f) => (f.risk < p.risk - 0.04 ? f : p), smart);
-        add(smart, 'smart', clubsOf(smart));
-        if (calm !== smart && distinct(calm)) add(calm, 'safe', clubsOf(calm));
-        const bold = short[0];
-        if (bold && bold.zones.length < smart.zones.length && bold.expected < smart.expected + 1.2 && distinct(bold)) add(bold, 'bold', clubsOf(bold));
-        else {
-          const reach = open.filter((f) => f.expected <= smart.expected + 0.6).reduce((p, f) => (first(f).pin < first(p).pin - 12 ? f : p), smart);
-          if (reach !== smart && distinct(reach)) add(reach, 'bold', clubsOf(reach));
-        }
-        const fresh = open.some((f) => f.been) ? open.find((f) => !f.been && f.expected <= smart.expected + 0.8 && distinct(f)) : undefined;
-        if (fresh && out.length < 4) add(fresh, 'untried', clubsOf(fresh));
+      for (const [f, kind] of this.choose(open, short[0])) add(f, kind);
+      const fresh = open.some((f) => f.been) ? open.find((f) => !f.been && f.expected <= open[0]!.expected + 0.8 && this.apart(f, kept)) : undefined;
+      if (fresh && out.length < 4) add(fresh, 'untried');
+      // What an ordinary day would offer, if something is in its way now: the best line first, else the safe or the bold one.
+      const all = by.size || zones.size ? await this.rows<Found & { by: string[][] }>('linesIfOpen', at) : [];
+      for (const [f, kind] of this.choose(all)) {
+        const lost = f as (typeof all)[number];
+        const what = lost.by.length || lost.zones.some((z) => zones.has(z)) ? this.closerOf(lost.by.flat(), lost.zones, by) : null;
+        if (!what || (f !== all[0] && !this.apart(f, kept))) continue;
+        add(f, kind, what);
+        break;
       }
-      // The best line of an ordinary day, if something is in its way now.
-      const lost = all.find((f) => f.by.length || f.zones.some((z) => zones.has(z)));
-      if (lost && (lost === all[0] || !smart)) {
-        const what = this.closerOf(lost.by.flat(), lost.zones, by);
-        if (what) {
-          const line = add(lost, lost.zones.length <= (smart?.zones.length ?? 9) ? 'bold' : 'smart', lost.clubs);
-          line.open = false;
-          line.closedBy = what;
-          line.id += 'x';
-          this.lineCause.set(line.id, { text: `${line.name} is closed`, ref: what.ref });
-        }
-      }
-      for (const l of out) if (l.open) this.lineCause.set(l.id, { text: `${l.name}: about ${l.expected.toFixed(1)} strokes from here`, ref: { label: 'Zone', id: start.id } });
+      this.tellApart(out, kept);
+      for (const l of out) this.lineCause.set(l.id, l.closedBy ? { text: `${l.name} is closed`, ref: l.closedBy.ref } : { text: `${l.name}: about ${l.expected.toFixed(1)} strokes from here`, ref: { label: 'Zone', id: start.id } });
       const order: PlayLine['kind'][] = ['safe', 'smart', 'bold', 'untried'];
-      return out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+      return out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || Number(b.open) - Number(a.open));
+    });
+  }
+
+  /** Where a line touches down on its way. */
+  private places(f: Found): Zone[] {
+    return f.zones.map((z) => this.atlas.zone(z)!).filter((z) => z.kind !== 'cup');
+  }
+  /** Do these begin with a really different stroke? */
+  private apart(f: Found, others: Found[]): boolean {
+    const z = this.atlas.zone(f.zones[0]!)!;
+    return others.every((o) => {
+      const q = this.atlas.zone(o.zones[0]!)!;
+      return dist(q.x, q.z, z.x, z.z) > 17 || (o.zones.length !== f.zones.length && f.zones.length < 3);
+    });
+  }
+  /** The sensible, the safe and the bold line among these, best first. The build marks grounds by the first two (tools/graph/zones.mjs, usualLines). */
+  private choose(lines: Found[], shortest?: Found): [Found, PlayLine['kind']][] {
+    const smart = lines[0];
+    if (!smart) return [];
+    const out: [Found, PlayLine['kind']][] = [[smart, 'smart']];
+    const apart = (f: Found) => this.apart(f, out.map((o) => o[0]));
+    const calm = lines.filter((f) => f.expected <= smart.expected + 0.45).reduce((p, f) => (f.risk < p.risk - 0.04 ? f : p), smart);
+    if (calm !== smart && apart(calm)) out.push([calm, 'safe']);
+    if (shortest && shortest.zones.length < smart.zones.length && shortest.expected < smart.expected + 1.2 && apart(shortest)) out.push([shortest, 'bold']);
+    else {
+      const first = (f: Found) => this.atlas.zone(f.zones[0]!)!.pin;
+      const reach = lines.filter((f) => f.expected <= smart.expected + 0.6).reduce((p, f) => (first(f) < first(p) - 12 ? f : p), smart);
+      if (reach !== smart && apart(reach)) out.push([reach, 'bold']);
+    }
+    return out;
+  }
+
+  private lineName(first: ClubId, places: Zone[]): string {
+    const z = places[0];
+    if (!z) return 'Into the hole';
+    const club = clubTitle(first);
+    if (places.length > 1) return `${club} to ${z.name}`;
+    if (z.kind === 'green' || z.kind === 'fringe') return `${club}, straight at the green`;
+    // "just long and left of the green": a line at the green that leaves room on one side.
+    const lean = /^just (.+?)( of)? the green$/.exec(z.name)?.[1];
+    return lean ? `${club} at the green, a touch ${lean.replace('behind', 'long')}` : `${club} to ${z.name}`;
+  }
+  /** Two lines of one name say how far the first stroke goes, or if that is the same, where the second one does. */
+  private tellApart(out: PlayLine[], kept: Found[]): void {
+    const names = out.map((l) => l.name);
+    out.forEach((l, i) => {
+      const same = out.filter((_, k) => names[k] === names[i]);
+      if (same.length < 2 || l.points.length < 2) return;
+      const long = (o: PlayLine) => farWords(dist(o.points[0]![0], o.points[0]![1], o.points[1]![0], o.points[1]![1]));
+      const next = this.places(kept[i]!)[1];
+      if (same.every((o) => o === l || long(o) !== long(l))) l.name += `, ${long(l)}`;
+      else if (next) l.name += `, then ${next.name}`;
     });
   }
 
@@ -521,7 +577,7 @@ export class Park implements GraphApi {
     for (const id of lineZones) {
       const z = this.atlas.zone(id);
       const h = z && this.herds.find((q) => dist(z.x, z.z, q.at[0], q.at[1]) < q.radius + q.keep);
-      if (h) return { text: `${cap(h.name)} is standing there`, ref: { label: 'Herd', id: h.id } };
+      if (h) return { text: `${cap(h.name)} are standing there`, ref: { label: 'Herd', id: h.id } };
     }
     return null;
   }
@@ -621,7 +677,7 @@ export class Park implements GraphApi {
         const what = reads[i];
         if (what?.find) found.push(...rs.map((x) => String(x['id'])));
         if (!what?.herd || !rs[0]) return;
-        const now = this.herdAt(what.herd, String(rs[0]['ground']), rs[0]['moved'] === true);
+        const now = this.herdAt(what.herd, String(rs[0]['ground']), true);
         if (!now) return;
         herdsMoved.push(now);
         this.herds = this.herds.map((q) => (q.id === now.id ? now : q));
@@ -746,7 +802,7 @@ export class Park implements GraphApi {
       if (!zone || !cup || !h) return null;
       await this.map(q.hole);
       const pin = h.pins.reduce((p, r) => (Math.abs(dist(r[0], r[1], q.at[0], q.at[2]) - q.toPin) < Math.abs(dist(p[0], p[1], q.at[0], q.at[2]) - q.toPin) ? r : p));
-      if (groundKind(q.surface) === 'green') return this.advisePutt(q.toPin, pin);
+      if (groundKind(q.surface) === 'green') return this.advisePutt(q.toPin, pin, zone.id);
 
       const ground = groundKind(q.surface);
       const like = await this.rows<ClubPast>('shotsLike', { ground });
@@ -820,7 +876,7 @@ export class Park implements GraphApi {
       } else if (lines[0] && !green && lines[0].risk > 0.4) words.push('There is trouble on both sides. Commit to it.');
       const text = words.join(' ');
       const id = `a${this.seq().toString(36)}`;
-      this.adviceCause.set(id, { line: text, shots });
+      this.adviceCause.set(id, { line: text, shots, zone: this.atlas.zoneAt(q.hole, target[0], target[1])?.id });
       if (this.adviceCause.size > 40) this.adviceCause.delete(this.adviceCause.keys().next().value!);
       return {
         club: pick.id, type, target, line: text,
@@ -832,7 +888,7 @@ export class Park implements GraphApi {
 
   amend(ref: Ref, line: string, other: boolean): void {
     const c = this.adviceCause.get(ref.id);
-    if (c) this.adviceCause.set(ref.id, { line, shots: other ? [] : c.shots });
+    if (c) this.adviceCause.set(ref.id, { ...c, line, shots: other ? [] : c.shots });
   }
 
   /** How far each club goes for this player from this ground: the book, bent toward their own shots as these add up. */
@@ -850,7 +906,7 @@ export class Park implements GraphApi {
     });
   }
 
-  private async advisePutt(toPin: number, pin: XZ): Promise<Advice> {
+  private async advisePutt(toPin: number, pin: XZ, zone: string): Promise<Advice> {
     const r = (await this.rows<{ n: number; along: number; made: number; shots: PastShot[] }>('puttsLike', { lo: toPin * 0.65, hi: toPin * 1.45 }))[0];
     let line = `${puttWords(toPin)}.`;
     let shots: PastShot[] = [];
@@ -861,7 +917,7 @@ export class Park implements GraphApi {
       line += Math.abs(miss) > Math.max(0.25, toPin * 0.08) ? ` Your last ${count(r.n)} from about here finished ${puttWords(Math.abs(miss))} ${miss < 0 ? 'short' : 'past'}.` : holed ? ` You holed ${count(holed)} of your last ${count(r.n)} from about here.` : ' Your pace from here has been good.';
     }
     const id = `a${this.seq().toString(36)}`;
-    this.adviceCause.set(id, { line, shots });
+    this.adviceCause.set(id, { line, shots, zone });
     return { club: 'pt', type: 'putt', target: [pin[0], pin[1]], line, evidence: shots.map((s) => ({ shot: s.id, round: s.round, club: 'pt', carry: s.carry, side: s.side, surface: s.surface, when: when(s.at, this.now()) })), ref: { label: 'Advice', id } };
   }
 
@@ -896,33 +952,64 @@ export class Park implements GraphApi {
       case 'Eruption': {
         const chain = this.steps((await this.rows('whyEruption', { id: ref.id }))[0]);
         const id = ref.id.split('/')[1] ?? '';
-        const tail = await this.plumbing(id, new Set(chain.map((s) => s.ref.id.split('/')[1] ?? '')));
-        if (chain.length && tail.length) chain.at(-1)!.rel = tail[0]!.rel;
-        return [...chain, ...tail.map((t, i) => ({ ...t, rel: tail[i + 1]?.rel ?? null }))];
+        return this.join(chain, await this.behind(id, new Set(chain.map((s) => s.ref.id.split('/')[1] ?? ''))));
       }
       case 'Entry':
+        return this.found(ref.id);
       case 'Feature': {
-        const chain = this.steps((await this.db.query({ q: 'why', cypher: Q.why.replace(':Herd', ':Feature'), params: { id: this.vent(ref.id) } }))[0]);
-        if (chain.length) return chain;
-        const f = this.atlas.features.get(this.vent(ref.id));
-        const tail = await this.plumbing(this.vent(ref.id), new Set());
-        return f && tail.length ? [{ text: f.name, ref, rel: tail[0]!.rel }, ...tail.map((t, i) => ({ ...t, rel: tail[i + 1]?.rel ?? null }))] : [];
+        // Of a geyser people ask why it runs when it does; of anything else, how they came to know it.
+        const id = this.vent(ref.id);
+        const f = this.atlas.features.get(id);
+        const rest = await this.behind(id, new Set());
+        if (!rest.length) return this.found(ref.id);
+        if (!f) return this.join([{ text: this.ventName(id), ref, rel: null }], rest);
+        const text = f.geyser ? `${f.name}. ${f.geyser.note}`.replace(/\.$/, '') : f.name;
+        return this.join([{ text, ref, rel: null, ...(f.geyser && { source: { title: f.source[0], url: f.source[1] } }) }], rest);
       }
-      case 'Herd':
-        return this.steps((await this.rows('why', { id: ref.id }))[0]);
+      case 'Herd': {
+        const h = (await this.rows<{ name: string; ground: string; chased: boolean; reason: string | null }>('whyHere', { id: ref.id }))[0];
+        if (!h) return [];
+        if (h.chased) return this.steps((await this.rows('why', { id: ref.id }))[0]);
+        const why = h.reason ? await this.reasons(h.reason) : [];
+        return why.length ? this.join([{ text: `${cap(h.name)} are ${standing(h.ground)}`, ref, rel: null }], why) : [];
+      }
+      case 'Reason':
+        return this.join([], await this.reasons(ref.id));
       default:
         return [];
     }
   }
 
-  private async plumbing(id: string, skip: Set<string>): Promise<CausalStep[]> {
-    const rows = await this.rows<{ id: string; name: string; type: string; out: boolean; text: string }>('whyVent', { id });
+  /** How something came into the journal. */
+  private async found(id: string): Promise<CausalStep[]> {
+    return this.steps((await this.db.query({ q: 'why', cypher: Q.why.replace(':Herd', ':Feature'), params: { id: this.vent(id) } }))[0]);
+  }
+  /** `how` tells how each step hangs together with what stands before it. */
+  private join(head: CausalStep[], rest: Behind[]): CausalStep[] {
+    const all = [...head.map((step) => ({ how: null, step })), ...rest];
+    return all.map(({ step }, i) => ({ ...step, rel: i + 1 < head.length ? step.rel : (all[i + 1]?.how ?? null) }));
+  }
+
+  /** What stands behind an eruption: the neighbours a vent is joined to, then what the park says about it. */
+  private async behind(id: string, skip: Set<string>): Promise<Behind[]> {
+    const own = (await this.rows<{ reason: string }>('whyGeyser', { id }))[0]?.reason ?? this.atlas.content.holes.flatMap((h) => h.vents).find((v) => v[0] === id)?.[2];
+    return [...(await this.plumbing(id, skip)), ...(own ? await this.reasons(own) : [])];
+  }
+
+  private async reasons(id: string): Promise<Behind[]> {
+    const chain = (await this.rows<{ chain: Row[] }>('reasons', { id }))[0]?.chain ?? [];
+    return chain.map((p) => ({ how: 'because', step: { text: String(p['text']).replace(/\.$/, ''), ref: { label: 'Reason', id: String(p['id']) }, rel: null, source: { title: String(p['sourceTitle']), url: String(p['source']) } } }));
+  }
+
+  private async plumbing(id: string, skip: Set<string>): Promise<Behind[]> {
+    const rows = await this.rows<{ id: string; name: string; type: string; out: boolean; text: string; url: string | null }>('whyVent', { id });
     return rows
       .filter((r) => !skip.has(r.id))
       .slice(0, 2)
       .map((r) => {
         const k = this.atlas.content.kinds[r.type]!;
-        return { text: `${r.name}. ${r.text}`.replace(/\.$/, ''), ref: { label: 'Feature', id: r.id }, rel: r.out ? k.rel : k.back };
+        const title = this.atlas.content.links.find((l) => l.url === r.url)?.title;
+        return { how: r.out ? k.rel : k.back, step: { text: `${r.name}. ${r.text}`.replace(/\.$/, ''), ref: { label: 'Feature', id: r.id }, rel: null, ...(r.url && title && { source: { title, url: r.url } }) } };
       });
   }
 
@@ -1005,8 +1092,7 @@ export class Park implements GraphApi {
       if (upset.length) await this.write(upset.map((u, i) => step('moveOn', { herd: u.herd, round, id: `${round}/on${i}`, seq: seq + i, at })));
       this.stamp = Math.max(this.stamp, seq + upset.length);
       const recap = await this.recap(round);
-      const earlier = await this.db.query<{ seq: number }>({ q: 'twoRoundsAgo', cypher: 'MATCH (r:Round) WHERE r.id <> $round RETURN r.seq AS seq ORDER BY seq DESC SKIP 1 LIMIT 1', params: { round } });
-      await this.write([step('goHome', { since: earlier[0]?.seq ?? 0 }), step('dropEruptions', { keep: round })]);
+      await this.write([step('dropEruptions', { keep: round })]);
       await this.prune(round);
       await this.keep();
       if (this.round === during) this.round = null;
@@ -1033,7 +1119,7 @@ export class Park implements GraphApi {
       const p = d['p'] as Row;
       const good = num(p['sg']) > 0;
       const what = p['kind'] === 'putt' ? `the putt from ${puttWords(num(p['toPin']))}` : `the ${clubName(p['club'] as ClubId)}`;
-      lines.push({ text: `It turned on ${what} on ${String(d['hole'])}. ${p['holed'] ? 'It went in' : `It finished ${ended(p['surface2'] as SurfaceId)}`}, worth ${Math.abs(num(p['sg'])) < 0.95 ? `${Math.abs(num(p['sg'])).toFixed(1)} of a stroke` : `${Math.abs(num(p['sg'])).toFixed(1)} strokes`} ${good ? 'to you' : 'against you'}.`, ref: { label: 'Shot', id: String(p['id']) } });
+      lines.push({ text: `It turned on ${what} on ${String(d['hole'])}. ${p['holed'] ? 'It went in' : `It finished ${ended(p['surface2'] as SurfaceId)}`}, worth ${strokeWords(Math.abs(num(p['sg'])))} ${good ? 'to you' : 'against you'}.`, ref: { label: 'Shot', id: String(p['id']) } });
     }
     for (const p of PATTERNS) {
       if (lines.length >= 3) break;
@@ -1098,11 +1184,12 @@ export class Park implements GraphApi {
 
   neighbourhood(ref: Ref, hops = 1): Promise<GraphSlice> {
     return this.ask({ nodes: [], edges: [] }, async () => {
-      let label = (ref.label === 'Entry' ? 'Feature' : ref.label) as string;
-      let id = ref.label === 'Entry' || ref.label === 'Feature' ? this.vent(ref.id) : ref.id;
-      if (label === 'Line') [label, id] = ['Zone', this.lineCause.get(id)?.ref.id ?? ''];
-      if (label === 'Advice') [label, id] = ['Shot', this.adviceCause.get(id)?.shots[0]?.id ?? ''];
-      if (!(LABELS as readonly string[]).includes(label)) return { nodes: [], edges: [] };
+      // A line and an advice are not kept: what they rest on is.
+      const advice = ref.label === 'Advice' ? this.adviceCause.get(ref.id) : undefined;
+      const roots: [string, string][] =
+        ref.label === 'Line' ? [this.lineCause.get(ref.id)?.ref].flatMap((r) => (r ? [[r.label, r.id]] : []))
+        : ref.label === 'Advice' ? [...(advice?.zone ? [['Zone', advice.zone] as [string, string]] : []), ...(advice?.shots ?? []).map((s): [string, string] => ['Shot', s.id])]
+        : [ref.label === 'Entry' || ref.label === 'Feature' ? ['Feature', this.vent(ref.id)] : [ref.label, ref.id]];
       const at = (l: string, cypher: string) => cypher.replace(':Herd {', `:${l} {`);
       const nodes = new Map<string, GraphSlice['nodes'][number]>();
       const edges = new Map<string, GraphSlice['edges'][number]>();
@@ -1112,13 +1199,16 @@ export class Park implements GraphApi {
         if (!nodes.has(k)) nodes.set(k, { id: k, label: l, name: this.nodeName(l, p), props: p });
         return k;
       };
-      const root = (await this.db.query<{ p: Row }>({ q: 'node', cypher: at(label, Q.node), params: { id } }))[0];
-      if (!root) return { nodes: [], edges: [] };
-      let edge: [string, string][] = [[label, id]];
-      add(label, root.p);
+      let edge: [string, string][] = [];
+      for (const [label, id] of roots) {
+        const root = (LABELS as readonly string[]).includes(label) ? (await this.db.query<{ p: Row }>({ q: 'node', cypher: at(label, Q.node), params: { id } }))[0] : undefined;
+        if (!root) continue;
+        edge.push([label, id]);
+        add(label, root.p);
+      }
       for (let hop = 0; hop < Math.min(3, Math.max(1, hops)); hop++) {
         const next: [string, string][] = [];
-        for (const [l, i] of edge.slice(0, hop ? 8 : 1)) {
+        for (const [l, i] of edge.slice(0, 8)) {
           const from = key(l, i);
           for (const r of await this.db.query<{ out: boolean; type: string; rp: Row; label: string; p: Row }>({ q: 'around', cypher: at(l, Q.around), params: { id: i } })) {
             const seen = nodes.has(key(r.label, String(r.p['id'])));

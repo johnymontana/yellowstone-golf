@@ -2,9 +2,12 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Surface } from '../src/course/surfaces.ts';
 import { Atlas, type Content } from '../src/graph/content.ts';
+import { placeHerds } from '../src/graph/herds.ts';
 import type { Park } from '../src/graph/park.ts';
 import type { Advice, HerdState, RoundSetup } from '../src/graph/types.ts';
 import type { ClubId } from '../src/physics/types.ts';
+import { standing } from '../src/graph/words.ts';
+import { journalState, NOTHING, type JournalState } from '../src/ui/journal.ts';
 import { lie, parkOf, play, record } from '../tools/graph/golfer.ts';
 
 // The machine that runs these may be busy with other things.
@@ -47,7 +50,7 @@ describe('a new player', () => {
     for (const hole of holes) {
       const a = await park.arrive(hole, 0);
       expect(a.traces).toEqual([]);
-      for (const h of a.herds) expect(h).toMatchObject({ hole, moved: null });
+      for (const h of a.herds) expect(h.hole).toBe(hole);
       expect(await park.best(hole)).toBeNull();
       const advice = (await fromTee(park, hole))!;
       expect(advice.evidence).toEqual([]);
@@ -58,6 +61,9 @@ describe('a new player', () => {
       expect(smart.points.length).toBe(smart.strokes + 1);
       expect(smart.expected).toBeGreaterThan(1.5);
       expect(new Set(lines.map((l) => l.id)).size).toBe(lines.length);
+      expect(new Set(lines.map((l) => l.name)).size).toBe(lines.length);
+      // Each opens where a herd or an eruption is not, and says what is there where it does not.
+      for (const l of lines) expect(l.open).toBe(l.closedBy === null);
       // Caddie and lines read the same graph, so in still air they name the same club.
       const [x, z] = smart.points[1]!;
       if (Math.hypot(x - pinOf(hole)[0], z - pinOf(hole)[1]) > 40) expect(advice.club).toBe(smart.clubs[0]);
@@ -80,8 +86,43 @@ describe('a new player', () => {
     const why = await park.why(advice.ref);
     expect(why.length).toBe(2);
     expect(why[1]!.text).toMatch(/yardage book/);
-    expect(await park.why({ label: 'Herd', id: content.herds[0]!.id })).toEqual([]);
+    expect(await park.why({ label: 'Herd', id: 'unicorns' })).toEqual([]);
     expect(await park.why({ label: 'Shot', id: 'nothing' })).toEqual([]);
+  });
+
+  it('knows why every herd is where it is, from the park\'s own pages', async () => {
+    for (const hole of holes)
+      for (const h of (await park.arrive(hole, 0)).herds) {
+        const why = await park.why({ label: 'Herd', id: h.id });
+        expect(why.length).toBeGreaterThan(1);
+        const g = atlas.holes.get(hole)!.grounds.find((q) => q[1] === h.at[0] && q[2] === h.at[1])!;
+        expect(why[0]!.text).toBe(`T${h.name.slice(1)} are ${standing(g[4])}`);
+        expect(why.map((s) => s.rel)).toEqual([...why.slice(1).map(() => 'because'), null]);
+        for (const s of why.slice(1)) {
+          expect(s.source!.url).toMatch(/^https:\/\/www\.nps\.gov\//);
+          expect((await park.neighbourhood(s.ref)).nodes.length).toBeGreaterThan(1);
+        }
+      }
+    fine(park);
+  });
+
+  it('knows why every geyser on the holes runs when it does', async () => {
+    for (const h of content.holes)
+      for (const [id, name] of h.vents) {
+        const why = await park.why({ label: 'Feature', id });
+        expect(why.length, name).toBeGreaterThan(2);
+        expect(why[0]!.text).toContain(name);
+        expect(why.at(-1)!.rel).toBeNull();
+        for (const s of why.slice(1)) expect(s.source, s.text).toBeTruthy();
+      }
+    const said = async (id: string) => (await park.why({ label: 'Feature', id })).map((s) => s.text).join(' ');
+    expect(await said('old-faithful')).toMatch(/long eruption uses up more water and heat/);
+    expect(await said('grand')).toMatch(/Turban/);
+    expect(await said('steamboat')).toMatch(/Nobody can predict it/);
+    // What the park says nothing about gets no reason made up.
+    expect(await park.why({ label: 'Feature', id: 'morning-glory' })).toEqual([]);
+    expect(await park.why({ label: 'Feature', id: 'no-such-geyser' })).toEqual([]);
+    fine(park);
   });
 
   it('knows the roads between all holes', async () => {
@@ -191,8 +232,9 @@ describe('a player with a past', () => {
   const time = clock();
   let park: Park;
   let moved: HerdState;
-  const where = content.herds.find((h) => h.range.length > 1)!;
-  const home = where.home.split('/')[0]!;
+  /** The first herd met that has somewhere else to go, and the hole it was met on. */
+  let where = content.herds[0]!;
+  let home = '';
 
   beforeAll(async () => {
     park = parkOf(content, wasm, { now: time.now });
@@ -201,8 +243,11 @@ describe('a player with a past', () => {
     let clock = 0;
     for (const hole of holes) {
       const a = await park.arrive(hole, clock);
-      if (hole === home) {
-        const r = await intoHerd(park, hole, a.herds.find((h) => h.id === where.id)!);
+      const met = home ? undefined : a.herds.find((h) => atlas.herds.get(h.id)!.range.some((r) => r.hole !== hole && r.seasons.includes(atlas.holes.get(r.hole)!.season)));
+      if (met) {
+        where = atlas.herds.get(met.id)!;
+        home = hole;
+        const r = await intoHerd(park, hole, met);
         moved = r.herdsMoved[0]!;
         expect(r.found.map((f) => f.id)).toContain(where.species);
       }
@@ -234,34 +279,47 @@ describe('a player with a past', () => {
     expect(recap.lines.length).toBeLessThanOrEqual(3);
     expect(recap.firsts).toContain('Your first round');
     expect(recap.found.length).toBeGreaterThan(5);
-    expect(recap.lines.map((l) => l.text).join(' ')).toMatch(/moved the .*Next time, look for it on/);
+    expect(recap.lines.map((l) => l.text).join(' ')).toMatch(/moved the .*Next time, look for them on/);
 
     time.later(1);
     await park.startRound(setup(12));
-    const range = where.range.filter((r) => r.hole !== home).map((r) => r.hole);
+    expect(placeHerds(atlas, 12).find((p) => p.herd === where.id)!.ground).toMatch(new RegExp(`^${home}/`));
     const here = await park.arrive(home, 0);
     expect(here.herds.map((h) => h.id)).not.toContain(where.id);
-    let found: HerdState | undefined;
-    for (const hole of range) found ??= (await park.arrive(hole, 0)).herds.find((h) => h.id === where.id);
-    expect(found?.moved).toBeTruthy();
-    const why = await park.why(found!.moved!);
+    const found = await find();
+    expect(found.moved).toBeTruthy();
+    // The recap speaks of one herd: it is where the recap said.
+    const [, name, place] = /moved (the .*?)\. Next time, look for them on (.*?)\./.exec(recap.lines.map((l) => l.text).join(' '))!;
+    const named = await find(content.herds.find((h) => h.name === name)!.id);
+    expect(atlas.holes.get(named.hole!)!.name).toBe(place);
+    const why = await park.why(found.moved!);
     expect(why[0]!.text).toMatch(/left .* for /);
     expect(why.at(-1)!.text).toMatch(/yesterday/);
   });
 
-  it('lets the herd come home when it has been left alone', async () => {
-    for (let k = 0; k < 3; k++) {
-      time.later(1);
-      await park.startRound(setup(20 + k, [home]));
-      await park.arrive(home, 0);
-      const t = tee(home);
-      await park.shot(record({ hole: home, stroke: 1, club: '9i', from: [t.x, t.z], to: [t.x + 1, t.z + 1], surface: Surface.tee, endSurface: Surface.tee, pin: pinOf(home) }));
-      await park.finishHole(home, 9, 2);
-      await park.finishRound();
-      fine(park);
-    }
-    const a = await park.arrive(home, 0);
-    expect(a.herds.find((h) => h.id === where.id)?.moved).toBeNull();
+  const find = async (id = where.id): Promise<HerdState> => {
+    for (const hole of holes) for (const h of (await park.arrive(hole, 0)).herds) if (h.id === id) return h;
+    throw new Error('the herd is nowhere');
+  };
+
+  it('lets the herd wander by the seed again after the next round that was played', async () => {
+    const stays = await find();
+    // Begun and left without a card: that was no next time.
+    await park.startRound(setup(13));
+    expect(await find()).toEqual(stays);
+    await park.startRound(setup(14, [home]));
+    expect(await find()).toEqual(stays);
+    await park.arrive(home, 0);
+    const t = tee(home);
+    await park.shot(record({ hole: home, stroke: 1, club: '9i', from: [t.x, t.z], to: [t.x + 1, t.z + 1], surface: Surface.tee, endSurface: Surface.tee, pin: pinOf(home) }));
+    await park.finishHole(home, 9, 2);
+    await park.finishRound();
+    await park.startRound(setup(15));
+    const p = await find();
+    const ground = placeHerds(atlas, 15).find((q) => q.herd === where.id)!.ground;
+    expect([p.hole, ...p.at]).toEqual([ground.split('/')[0], ...[atlas.ground(ground)!].flatMap((g) => [g.x, g.z])]);
+    expect((await park.why({ label: 'Herd', id: where.id })).at(-1)!.ref.label).toBe('Reason');
+    fine(park);
   });
 
   it('draws your old balls and remembers your best', async () => {
@@ -329,6 +387,104 @@ describe('a round that was left', () => {
     expect((await park.cypher('MATCH (:Card)-[r:THEN]->(:Card) RETURN count(r) AS n')).rows[0]!['n']).toBe(1);
     // An unfinished round of another day is not touched by this one.
     expect(await park.startRound(setup(2), true)).toBeTruthy();
+    fine(park);
+  });
+});
+
+describe('where the herds stand', () => {
+  const seeds = Array.from({ length: 600 }, (_, i) => i * 7919 + 1);
+  const shuts = (id: string) => atlas.holes.get(id.split('/')[0]!)!.grounds.find((g) => g[0] === id.split('/')[1])![6] === 1;
+
+  it('is in the way of a line on about one hole in three, and never the same for long', () => {
+    const closed = new Map(holes.map((h) => [h, 0]));
+    const used = new Map<string, number>();
+    for (const seed of seeds) {
+      const p = placeHerds(atlas, seed);
+      expect(p.map((q) => q.herd).sort()).toEqual(content.herds.map((h) => h.id).sort());
+      expect(new Set(p.map((q) => q.ground)).size).toBe(p.length);
+      for (const q of p) used.set(q.ground, (used.get(q.ground) ?? 0) + 1);
+      for (const h of new Set(p.filter((q) => shuts(q.ground)).map((q) => q.ground.split('/')[0]!))) closed.set(h, closed.get(h)! + 1);
+      // Animals in their season only, and not two herds in the way of one hole.
+      for (const q of p) {
+        const hole = atlas.holes.get(q.ground.split('/')[0]!)!;
+        expect(atlas.herds.get(q.herd)!.range.some((r) => r.hole === hole.id && r.seasons.includes(hole.season))).toBe(true);
+      }
+      expect(new Set(p.filter((q) => shuts(q.ground)).map((q) => q.ground.split('/')[0])).size).toBe(p.filter((q) => shuts(q.ground)).length);
+    }
+    const share = [...closed.values()].reduce((s, n) => s + n, 0) / seeds.length / holes.length;
+    expect(share).toBeGreaterThan(0.27);
+    expect(share).toBeLessThan(0.4);
+    for (const h of content.holes) {
+      if (h.grounds.some((g) => g[6])) expect(closed.get(h.id)! / seeds.length, h.id).toBeGreaterThan(0.25);
+      expect(closed.get(h.id)! / seeds.length, h.id).toBeLessThan(0.8);
+    }
+    for (const n of used.values()) expect(n / seeds.length).toBeLessThan(0.6);
+  });
+
+  it('is the same for everyone with the same seed', async () => {
+    const at = async (park: Park) => {
+      const out: unknown[] = [];
+      for (const hole of holes) for (const h of (await park.arrive(hole, 0)).herds) out.push([h.id, h.hole, h.at]);
+      return out;
+    };
+    const [a, b] = [parkOf(content, wasm), parkOf(content, wasm)];
+    await a.boot();
+    await b.boot();
+    // One of them has played before.
+    await b.startRound(setup(5));
+    await b.startRound({ ...setup(99), mode: 'expedition' });
+    await a.startRound({ ...setup(99), mode: 'expedition' });
+    const places = await at(a);
+    expect(places.length).toBe(content.herds.length);
+    expect(await at(b)).toEqual(places);
+    await b.startRound(setup(6));
+    expect(await at(b)).not.toEqual(places);
+    // Back to the round that was left: its animals are where they were.
+    await b.startRound({ ...setup(99), mode: 'expedition' }, true);
+    expect(await at(b)).toEqual(places);
+    fine(a);
+    fine(b);
+  });
+
+  it('brings elk near the line of play in the rut', () => {
+    const elk = content.herds.filter((h) => h.model === 'elk');
+    expect(elk.length).toBeGreaterThan(0);
+    const off = (id: string) => atlas.holes.get(id.split('/')[0]!)!.grounds.find((g) => g[0] === id.split('/')[1])![7];
+    const far = (rut: boolean, herd: string) => seeds.reduce((s, n) => s + off(placeHerds(atlas, n, new Map(), rut).find((p) => p.herd === herd)!.ground), 0) / seeds.length;
+    for (const h of elk) {
+      const g = atlas.holes.get(h.home.split('/')[0]!)!.grounds;
+      expect(far(true, h.id)).toBeLessThan(far(false, h.id));
+      if (g.some((x) => x[6])) for (const n of seeds.slice(0, 60)) expect(shuts(placeHerds(atlas, n, new Map(), true).find((p) => p.herd === h.id)!.ground)).toBe(true);
+    }
+  });
+
+  it('leaves a good line from every tee, whatever stands where, and says which one is closed and why', async () => {
+    const park = parkOf(content, wasm);
+    await park.boot();
+    await park.startRound(setup(1));
+    for (const h of content.holes) {
+      if (!h.grounds.length) continue;
+      await park.arrive(h.id, 0);
+      const herd = content.herds.find((q) => q.range.some((r) => r.hole === h.id))!;
+      const on = (g: (typeof h.grounds)[number]): HerdState => ({ id: herd.id, species: herd.model, name: herd.name, count: herd.count, hole: h.id, at: [g[1], g[2]], radius: g[3], keep: herd.keep, moved: null });
+      const beside = h.grounds.filter((g) => !g[6]).map(on);
+      for (const t of atlas.zones.get(h.id)!.filter((z) => z.kind === 'tee')) {
+        const free = await park.lines(h.id, [t.x, t.z], { herds: [] });
+        const best = Math.min(...free.map((l) => l.expected));
+        for (const g of h.grounds) {
+          const now = await park.lines(h.id, [t.x, t.z], { herds: g[6] ? [on(g), ...beside] : beside });
+          const open = now.filter((l) => l.open);
+          expect(open.length, `${h.id}/${g[0]} from ${t.id}`).toBeGreaterThan(0);
+          expect(Math.min(...open.map((l) => l.expected)) - best, `${h.id}/${g[0]} from ${t.id}`).toBeLessThan(0.8);
+          if (t.id.endsWith('tee-white')) expect(now.some((l) => !l.open), `${h.id}/${g[0]} closes a line`).toBe(g[6] === 1);
+          for (const l of now) if (!l.open) {
+            const why = await park.why({ label: 'Line', id: l.id });
+            expect(why[0]!.text).toBe(`${l.name} is closed`);
+            expect(why[1]!.ref).toEqual({ label: 'Herd', id: herd.id });
+          }
+        }
+      }
+    }
     fine(park);
   });
 });
@@ -492,7 +648,7 @@ describe('lines of play', () => {
       const there: HerdState = { ...herds.find((h) => h.id === herd.id)!, at: smart.points[1]! };
       const now = await park.lines(hole, at, { herds: [there] });
       const shut = now.find((l) => !l.open)!;
-      expect(shut.closedBy).toMatchObject({ text: expect.stringMatching(/ is standing there$/) as string, ref: { label: 'Herd', id: herd.id } });
+      expect(shut.closedBy).toMatchObject({ text: expect.stringMatching(/ are standing there$/) as string, ref: { label: 'Herd', id: herd.id } });
       for (const l of now) if (l.open) expect(Math.hypot(l.points[1]![0] - there.at[0], l.points[1]![1] - there.at[1])).toBeGreaterThan(there.radius + there.keep);
       // On any of the places where herds really stand there is still a way.
       for (const g of atlas.holes.get(hole)!.grounds) {
@@ -528,6 +684,20 @@ describe('geysers', () => {
 });
 
 describe('the journal', () => {
+  it('says what is the matter when it has nothing to show', () => {
+    const say = (graphState: 'loading' | 'ready' | 'failed', graph: { ready: boolean; tab?: 'mine' | 'held' | 'paused'; full?: boolean }, failed = false): JournalState => journalState({ graphState, graph }, failed);
+    expect(say('loading', { ready: false })).toBe('loading');
+    expect(say('failed', { ready: false })).toBe('failed');
+    expect(say('ready', { ready: false, tab: 'held' })).toBe('elsewhere');
+    expect(say('ready', { ready: true, tab: 'paused' })).toBe('elsewhere');
+    expect(say('ready', { ready: true, tab: 'mine' }, true)).toBe('unread');
+    expect(say('ready', { ready: true, tab: 'mine', full: true })).toBe('full');
+    expect(say('ready', { ready: true, tab: 'mine' })).toBe('empty');
+    expect(new Set(Object.values(NOTHING)).size).toBe(6);
+    // "Nothing yet" is said only where that is so.
+    for (const k of ['loading', 'failed', 'elsewhere', 'unread'] as const) expect(NOTHING[k]).not.toMatch(/nothing yet/i);
+  });
+
   it('opens like a map: a find gives clues, and a clue leads to the next find', async () => {
     const park = parkOf(content, wasm);
     await park.boot();

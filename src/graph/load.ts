@@ -62,6 +62,10 @@ export function parkSteps(atlas: Atlas): Step[] {
       c.herds.map((h) => ({ id: h.id, name: h.name, count: h.count, keep: h.keep, source: h.source[1] })),
     ),
     nodes('Ground', grounds),
+    nodes(
+      'Reason',
+      c.reasons.map((r) => ({ id: r.id, text: r.text, sourceTitle: r.source[0], source: r.source[1] })),
+    ),
     nodes('Place', c.places),
     edges(
       'HAS_ZONE',
@@ -83,6 +87,24 @@ export function parkSteps(atlas: Atlas): Step[] {
       c.herds.map((h) => ({ a: h.id, b: h.species })),
     ),
     edges(
+      'BECAUSE',
+      'Feature',
+      'Reason',
+      c.features.flatMap((f) => (f.because ? [{ a: f.id, b: f.because }] : [])),
+    ),
+    edges(
+      'BECAUSE',
+      'Reason',
+      'Reason',
+      c.reasons.flatMap((r) => (r.because ? [{ a: r.id, b: r.because }] : [])),
+    ),
+    edges(
+      'HABIT',
+      'Feature',
+      'Reason',
+      c.habits.map((h, rank) => ({ a: h.species, b: h.reason, p: { rank, seasons: h.seasons, holes: h.holes, lands: h.lands, rut: h.rut } })),
+    ),
+    edges(
       'RANGES',
       'Herd',
       'Hole',
@@ -99,7 +121,7 @@ export function parkSteps(atlas: Atlas): Step[] {
         t,
         'Herd',
         'Ground',
-        [...home].map(([a, b]) => ({ a, b, p: t === 'AT' ? { moved: false, wary: 0 } : {} })),
+        [...home].map(([a, b]) => ({ a, b, p: t === 'AT' ? { moved: false } : {} })),
       ),
     ),
     ...(

@@ -4,6 +4,7 @@
  * same kind of question there, through the statements the game uses.
  */
 import type { InitInput } from '@relate/relate-wasm';
+import { Surface } from '../../src/course/surfaces.ts';
 import { Atlas, type Content, type HoleContent } from '../../src/graph/content.ts';
 import { ddl, holeSteps, parkSteps, step } from '../../src/graph/load.ts';
 import { Local } from '../../src/graph/local.ts';
@@ -12,6 +13,8 @@ const SOURCES = ['usgs', 'nps', 'paper', 'game'];
 const HOSTS = ['nps.gov', 'usgs.gov', 'govinfo.gov', 'pmc.ncbi.nlm.nih.gov', 'doi.org'];
 const KINDS = ['geyser', 'spring', 'mudpot', 'terrace', 'fumarole', 'waterfall', 'river', 'lake', 'canyon', 'mountain', 'rock', 'animal', 'bird', 'fish', 'plant', 'microbe', 'building', 'road', 'person', 'event'];
 const SEASONS = ['winter', 'spring', 'summer', 'autumn'];
+const LANDS = ['grass', 'sage', 'warm', 'trees'];
+const GREEN = Surface.green;
 const HERD_KEYS = ['id', 'name', 'species', 'model', 'count', 'keep', 'home', 'range', 'source'];
 
 const trusted = (url: string | undefined): boolean => {
@@ -43,6 +46,25 @@ function playable(h: HoleContent, closed = 0): Set<number> {
   }
   return reach([h.zones.length - 1], back);
 }
+
+/** Strokes to the cup from every zone while `closed` is shut. */
+export function strokesLeft(h: HoleContent, closed = 0): number[] {
+  const left = h.zones.map((_, i) => (i === h.zones.length - 1 ? 0 : Infinity));
+  for (let more = true; more; ) {
+    more = false;
+    for (let i = 0; i < h.plays.length; i += 7) {
+      if (h.plays[i + 6]! & closed) continue;
+      const v = left[h.plays[i + 1]!]! + h.plays[i + 4]! / 1000;
+      if (v < left[h.plays[i]!]! - 1e-9) {
+        left[h.plays[i]!] = v;
+        more = true;
+      }
+    }
+  }
+  return left;
+}
+/** A herd in the way may cost this much from any tee, and no more: there is a good line left. */
+const DEARER = 0.75;
 
 export function check(c: Content): string[] {
   const bad: string[] = [];
@@ -91,6 +113,30 @@ export function check(c: Content): string[] {
       const left = playable(h, 1 << bit);
       for (const t of tees) need(left.has(t), `${h.id}: ${what} closes every way from ${h.zones[t]![0]}`);
     });
+
+    // Herds stand on any of these grounds, as the seed has it: one in the way of a line, the rest beside it.
+    const bit = (g: HoleContent['grounds'][number]): number => 1 << h.closers.indexOf(`${h.id}/${g[0]}`);
+    const keep = Math.max(...c.herds.map((q) => q.keep));
+    const beside = h.grounds.filter((g) => !g[6]).reduce((s, g) => s | bit(g), 0);
+    const usual = strokesLeft(h);
+    for (const g of h.grounds) {
+      const name = `${h.id}/${g[0]}`;
+      need(h.closers.includes(name), `${name}: a herd there closes nothing`);
+      need(LANDS.includes(g[5]), `${name}: what grows there?`);
+      for (const z of h.zones) {
+        const far = Math.hypot(z[3] - g[1], z[4] - g[2]);
+        if (z[1] === 0) need(far > g[3] + keep, `${name}: a herd there is in the way of a stroke from ${z[0]}`);
+        if (z[2] === GREEN) need(far > g[3], `${name}: a herd there stands on the green`);
+      }
+      if (!g[6]) continue;
+      const left = strokesLeft(h, bit(g) | beside);
+      for (const t of tees) need(left[t]! - usual[t]! <= DEARER, `${name}: with a herd there, the best way from ${h.zones[t]![0]} is ${(left[t]! - usual[t]!).toFixed(2)} strokes longer`);
+    }
+    // Two herds may be in the way when a ball has sent one there.
+    for (const a of h.grounds) for (const b of h.grounds) if (a[0] < b[0] && (a[6] || b[6])) {
+      const left = playable(h, bit(a) | bit(b));
+      for (const t of tees) need(left.has(t), `${h.id}: herds on ${a[0]} and ${b[0]} close every way from ${h.zones[t]![0]}`);
+    }
   }
 
   for (const f of c.features) {
@@ -118,6 +164,25 @@ export function check(c: Content): string[] {
   for (const [k, v] of Object.entries(c.kinds)) need([v.clue, v.clueBack].every((t) => t?.includes('{a}')) && v.rel && v.back, `${k}: a clue needs {a} in both directions, and both relations in words`);
   const met = reach(c.features.filter((f) => f.starter).map((f) => f.id), next);
   for (const f of c.features) need(met.has(f.id), `${f.id}: no clue leads to it from what a new player meets`);
+
+  unique('reason', c.reasons.map((r) => r.id));
+  const reasons = new Map(c.reasons.map((r) => [r.id, r]));
+  for (const r of c.reasons) {
+    need(r.text?.length > 8 && r.text.length < 200 && !r.text.endsWith('.'), `reason ${r.id}: one or two short sentences, without the last full stop`);
+    need(trusted(r.source?.[1]), `reason ${r.id}: no source, or one we do not accept`);
+    const seen = new Set<string>();
+    for (let q: string | undefined = r.id; q; q = reasons.get(q)?.because) {
+      need(reasons.has(q) && !seen.has(q), `reason ${r.id}: what stands behind it is missing or runs in a circle`);
+      if (!reasons.has(q) || seen.has(q)) break;
+      seen.add(q);
+    }
+  }
+  for (const f of c.features) need(!f.because || reasons.has(f.because), `${f.id}: unknown reason ${f.because}`);
+  for (const h of c.holes) for (const v of h.vents) need(v[2] ? reasons.has(v[2]) : features.has(v[0]), `${h.id}: nothing to say about ${v[1]}`);
+  for (const q of c.habits) {
+    need(features.has(q.species) && reasons.has(q.reason), `habit ${q.species} ${q.reason}: an end is missing`);
+    need((q.seasons ?? []).every((s) => SEASONS.includes(s)) && (q.holes ?? []).every((s) => holes.has(s)) && (q.lands ?? []).every((s) => LANDS.includes(s)), `habit ${q.species} ${q.reason}: bad place or season`);
+  }
 
   const grounds = new Set(c.holes.flatMap((h) => h.grounds.map((g) => `${h.id}/${g[0]}`)));
   unique('home ground of a herd', c.herds.map((h) => h.home));

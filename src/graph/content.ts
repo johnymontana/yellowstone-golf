@@ -36,10 +36,15 @@ export interface HoleContent {
   /** Ids of geysers and grazing grounds, by bit number of PlayRow's last field. */
   closers: string[];
   /** Geysers that erupt on this hole, whether or not the journal knows them. */
-  vents: [id: string, name: string][];
-  /** [id without the hole, x, z, radius, name] */
-  grounds: [id: string, x: number, z: number, radius: number, name: string][];
+  /** With the reason for a vent that has no entry in the journal. */
+  vents: [id: string, name: string, because?: string][];
+  /**
+   * [id without the hole, x, z, radius, name, what grows there, 1 if a herd there closes a line shown from the usual
+   * tee, metres from these lines]
+   */
+  grounds: [id: string, x: number, z: number, radius: number, name: string, land: Land, shuts: 0 | 1, off: number][];
 }
+export type Land = 'grass' | 'sage' | 'warm' | 'trees';
 
 export type Season = 'winter' | 'spring' | 'summer' | 'autumn';
 export type How = 'near' | 'eruption' | 'ball' | 'looked';
@@ -62,6 +67,28 @@ export interface FeatureRow {
   /** A new player can meet it without another entry leading there; this is what the journal says about it until then. */
   starter?: string;
   geyser?: Geyser;
+  /** ReasonRow.id: why it runs when it does. */
+  because?: string;
+}
+
+/** Something true about the park that answers a "Why?". */
+export interface ReasonRow {
+  id: string;
+  text: string;
+  source: [title: string, url: string];
+  /** The reason behind it. */
+  because?: string;
+}
+/** Why animals of one kind are found somewhere: the first that fits the place, the season and the day is the answer. */
+export interface HabitRow {
+  species: string;
+  reason: string;
+  /** Left out: any. */
+  seasons?: Season[];
+  holes?: string[];
+  lands?: Land[];
+  /** Only on days of the elk rut. */
+  rut?: true;
 }
 
 export interface Geyser {
@@ -84,6 +111,8 @@ export interface LinkRow {
   text: string;
   source: 'usgs' | 'nps' | 'paper' | 'game';
   url?: string;
+  /** Of the page at `url`. */
+  title?: string;
   /** Minutes from the first to the second, for INDICATES. */
   lag?: [min: number, max: number];
 }
@@ -122,6 +151,8 @@ export interface Content {
   links: LinkRow[];
   kinds: Record<string, LinkKind>;
   herds: HerdRow[];
+  reasons: ReasonRow[];
+  habits: HabitRow[];
   /** Road junctions and villages. */
   places: { id: string; name: string }[];
   /** [from, to, miles]; ends are hole ids or place ids. */
@@ -194,10 +225,10 @@ export class Atlas {
     return best;
   }
 
-  ground(id: string): { id: string; hole: string; x: number; z: number; radius: number; name: string } | null {
+  ground(id: string): { id: string; hole: string; x: number; z: number; radius: number; name: string; land: Land } | null {
     const [hole, g] = id.split('/');
     const r = this.holes.get(hole!)?.grounds.find((q) => q[0] === g);
-    return r ? { id, hole: hole!, x: r[1], z: r[2], radius: r[3], name: r[4] } : null;
+    return r ? { id, hole: hole!, x: r[1], z: r[2], radius: r[3], name: r[4], land: r[5] } : null;
   }
 
   /**

@@ -15,7 +15,7 @@ import { Hole } from '../../src/course/hole.ts';
 import { Surface } from '../../src/course/surfaces.ts';
 import { CLUBS } from '../../src/physics/clubs.ts';
 import { check } from './check.ts';
-import { deriveGrounds, deriveStrokes, deriveZones, geyserCloser, herdCloser, kindIndex } from './zones.mjs';
+import { addGrounds, deriveGrounds, deriveStrokes, deriveZones, geyserCloser, herdCloser, inTheWay, kindIndex } from './zones.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
@@ -47,6 +47,9 @@ const round = (v, k = 10) => Math.round(v * k) / k;
 const hyp = Math.hypot;
 const km = (a, b) => hyp((a[0] - b[0]) * 111.32 * Math.cos((a[1] * Math.PI) / 180), (a[1] - b[1]) * 110.57);
 const season = (date) => ({ 12: 'winter', 1: 'winter', 2: 'winter', 3: 'spring', 4: 'spring', 5: 'spring', 6: 'summer', 7: 'summer', 8: 'summer' })[Number(date.slice(0, 2))] ?? 'autumn';
+
+/** What a herd finds where it stands. */
+const landOf = (s) => (s === Surface.sage ? 'sage' : s === Surface.sinter || s === Surface.mat ? 'warm' : s === Surface.forest ? 'trees' : 'grass');
 
 /** WGS84 to UTM zone 12N, metres. */
 function utm([lon, lat]) {
@@ -125,13 +128,13 @@ export async function build(ids) {
     if (!seen.length) continue;
     features.push({
       id: f.id, name: f.name, as: f.as, kind: f.kind, hint: f.hint, text: f.text, source: park.sources[f.source], seen,
-      on: f.on?.map((n) => Surface[n]), lonlat: f.at, starter: f.starter, geyser: f.geyser,
+      on: f.on?.map((n) => Surface[n]), lonlat: f.at, starter: f.starter, geyser: f.geyser, because: f.because ?? (f.geyser && 'geyser'),
     });
   }
   const known = new Set(features.map((f) => f.id));
   const links = park.links
     .filter(([a, , b]) => known.has(a) && known.has(b))
-    .map(([from, type, to, text, source, key, lag]) => ({ from, to, type, text, source, url: park.sources[key][1] || undefined, lag }));
+    .map(([from, type, to, text, source, key, lag]) => ({ from, to, type, text, source, url: park.sources[key][1] || undefined, title: type === 'INDICATES' || type === 'SHARES_WATER_WITH' ? park.sources[key][0] : undefined, lag }));
 
   // With holes missing, some things may have lost every link to what a new player meets. Let each such group begin itself.
   const next = new Map(features.map((f) => [f.id, []]));
@@ -173,7 +176,7 @@ export async function build(ids) {
       count.set(w.id, n);
       herds.push({
         id: own?.id ?? `${j.id}-${w.id}${n > 1 || like ? `-${n}` : ''}`,
-        name: own?.name ?? (like && siteOf.get(like.range[0][0]) === j.id ? like.name.replace(/^the /, `the ${n > 2 ? ['third', 'fourth', 'fifth'][n - 3] ?? 'last' : 'other'} `) : `the ${j.place.split(' ')[0]} ${park.features.find((f) => f.id === w.id).as.replace(/^the /, '')}`),
+        name: own?.name ?? (like && siteOf.get(like.range[0][0]) === j.id ? like.name.replace(/^the /, `the ${n > 2 ? ['third', 'fourth', 'fifth'][n - 3] ?? 'last' : 'other'} `) : `the ${j.place.replace(/ ((Geyser )?Basin|Hot Springs|Valley)$/, '')} ${park.features.find((f) => f.id === w.id).as.replace(/^the /, '')}`),
         species: w.id, model: w.species, count: w.count, keep: KEEP[w.id] ?? 23, home: `${j.id}/h${k}`,
         range: (like?.range ?? [[null, ['spring', 'summer', 'autumn', 'winter']]]).map(([s, seasons]) => ({ hole: s === null ? j.id : siteOf.get(s), seasons })).filter((r) => r.hole),
         source: park.sources[like?.source ?? park.features.find((f) => f.id === w.id).source],
@@ -188,7 +191,8 @@ export async function build(ids) {
     const d = deriveZones(hole);
     const visits = herds.filter((h) => h.home.startsWith(`${j.id}/`)).length;
     const guest = herds.some((h) => !h.home.startsWith(`${j.id}/`) && h.range.some((r) => r.hole === j.id));
-    const grounds = visits || guest ? deriveGrounds(hole, d, wild.get(j.id)) : [];
+    let grounds = visits || guest ? deriveGrounds(hole, d, wild.get(j.id)) : [];
+    if (grounds.length) grounds = addGrounds(d, deriveStrokes(hole, d, []), grounds, wild.get(j.id).length, (t) => say(`${j.id}: ${t}`));
     // An eruption may close a good deal, but never the only way to the green.
     let scale = 1;
     let strokes;
@@ -204,6 +208,7 @@ export async function build(ids) {
       say(`${j.id}: ${tees.map((s) => s.closed ?? 'the hole itself').join(', ')} would close every way from a tee; trying again${herd.length ? ' without that ground' : ` with columns ${Math.round(scale * 100)}% wide`}`);
     }
     const { V, kept, stuck, tight, table } = strokes;
+    const way = inTheWay(d, strokes, grounds);
     if (tight.length) say(`${j.id}: no way from a tee while both are closed: ${tight.map((p) => p.join(' + ')).join('; ')}`);
     if (stuck.length) say(`${j.id}: zones without a way on: ${stuck.map((s) => `${s.closed ?? 'always'}: ${s.zones.slice(0, 6).join(' ')}`).join('; ')}`);
     contentHoles.push({
@@ -213,10 +218,10 @@ export async function build(ids) {
       near: d.near.flat(),
       plays: kept.flatMap((es, a) => es.flatMap((e) => [a, e.to, e.club, e.carry, Math.round(e.w * 1000), Math.round(e.risk * 1000), e.by])),
       closers: strokes.closers,
-      vents: (j.geysers ?? []).map((g) => [g.id, g.name]),
-      grounds: grounds.map((g, i) => [`h${i}`, round(g.at[0]), round(g.at[1]), g.radius, g.name]),
+      vents: (j.geysers ?? []).map((g) => [g.id, g.name, ...(known.has(g.id) ? [] : [park.vents[g.id] ?? 'geyser'])]),
+      grounds: grounds.map((g, i) => [`h${i}`, round(g.at[0]), round(g.at[1]), g.radius, g.name, landOf(d.R.surface(...g.at)), way[i].shuts ? 1 : 0, way[i].off]),
     });
-    say(`${j.id}: ${d.zones.length} zones, ${kept.reduce((n, k) => n + k.length, 0)} strokes, ${grounds.length} grounds, par ${j.par}; from the tees ${d.zones.map((z, i) => (z.kind === 'tee' ? `${z.id.slice(4)} ${V[i].toFixed(2)}` : '')).filter(Boolean).join(', ')} (${((performance.now() - t) / 1000).toFixed(1)} s)`);
+    say(`${j.id}: ${d.zones.length} zones, ${kept.reduce((n, k) => n + k.length, 0)} strokes, ${grounds.length} grounds (${way.filter((w) => w.shuts).length} in the way), par ${j.par}; from the tees ${d.zones.map((z, i) => (z.kind === 'tee' ? `${z.id.slice(4)} ${V[i].toFixed(2)}` : '')).filter(Boolean).join(', ')} (${((performance.now() - t) / 1000).toFixed(1)} s)`);
   }
 
   // Roads. A site without a hole is still a place the road goes through.
@@ -236,7 +241,9 @@ export async function build(ids) {
     }
 
   const kinds = Object.fromEntries(Object.entries(park.kinds).filter(([k]) => links.some((l) => l.type === k)));
-  const content = { version: '', inputs: '', clubs: CLUBS.map(({ id, name }) => ({ id, name })), holes: contentHoles.sort((a, b) => a.number - b.number), features, links, kinds, herds, places, roads };
+  const reasons = park.reasons.map(([id, text, key, because]) => ({ id, text, source: park.sources[key], because }));
+  const habits = park.habits.filter((h) => known.has(h.species)).map(({ sites, ...h }) => ({ ...h, holes: sites?.map((s) => siteOf.get(s)).filter(Boolean) }));
+  const content = { version: '', inputs: '', clubs: CLUBS.map(({ id, name }) => ({ id, name })), holes: contentHoles.sort((a, b) => a.number - b.number), features, links, kinds, herds, reasons, habits, places, roads };
   content.inputs = inputs(ids);
   content.version = createHash('sha256').update(JSON.stringify(content)).digest('hex').slice(0, 12);
   return content;

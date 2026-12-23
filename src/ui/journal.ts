@@ -1,6 +1,7 @@
 /** The field journal: what you have found, and what each find points at next. */
 import type { Game } from '../game/game.ts';
 import type { FeatureKind, JournalEntry, Ref } from '../graph/types.ts';
+import { FULL } from '../graph/words.ts';
 import { button, h } from './dom.ts';
 import type { Screens } from './screens.ts';
 
@@ -30,19 +31,52 @@ function page(e: JournalEntry, all: Map<string, JournalEntry>, game: Game, go: (
     e.state === 'found' && game.graph.ready ? button('Look underneath', () => lens({ label: 'Feature', id: e.id }), 'text-button') : null);
 }
 
+export type JournalState = 'loading' | 'failed' | 'elsewhere' | 'unread' | 'full' | 'empty';
+
+/** Why there is nothing to show. `failed`: the question itself went wrong. */
+export function journalState(game: Pick<Game, 'graphState'> & { graph: Pick<Game['graph'], 'ready' | 'tab' | 'full'> }, failed: boolean): JournalState {
+  const g = game.graph;
+  if (g.tab && g.tab !== 'mine') return 'elsewhere';
+  if (!g.ready) return game.graphState === 'failed' ? 'failed' : 'loading';
+  return failed ? 'unread' : g.full ? 'full' : 'empty';
+}
+export const NOTHING: Record<JournalState, string> = {
+  loading: 'The journal is still being fetched. You can play meanwhile: what you pass near is written down once it is here.',
+  failed: 'The journal could not be fetched. You can go on playing without it, or try again.',
+  elsewhere: 'The journal is open in another tab. Strokes in this one are not written down.',
+  unread: 'The journal could not be read just now. What you have found is not lost.',
+  full: `Nothing yet. ${FULL}`,
+  empty: 'Nothing yet. Play a hole, and what you pass near will be written down here.',
+};
+
 export function openJournal(screens: Screens, game: Game, lens: (r: Ref) => void, start?: string): void {
   screens.open({ title: 'Field journal', full: true, cls: 'sheet-journal' }, () => {
     const list = h('nav', { class: 'entry-list', 'aria-label': 'Entries' }, h('p', { class: 'quiet' }, 'Opening the journal'));
     const pane = h('div', { class: 'entry-pane' });
     const root = h('div', { class: 'page journal' }, list, pane);
+    let turn = 0;
     const fill = async () => {
-      const entries = await game.graph.journal().catch(() => [] as JournalEntry[]);
+      const mine = ++turn;
+      let failed = false;
+      const entries = await game.graph.journal().catch(() => {
+        failed = true;
+        return [] as JournalEntry[];
+      });
+      // Two questions may be on their way at once: the later one is right.
+      if (mine !== turn) return;
       const all = new Map(entries.map((e) => [e.id, e]));
       const found = entries.filter((e) => e.state === 'found');
       const clues = entries.filter((e) => e.state === 'clue');
       if (!entries.length) {
-        list.replaceChildren(h('p', { class: 'reading' }, game.graph.ready ? 'Nothing yet. Play a hole, and what you pass near will be written down here.' : 'The journal is still being fetched. You can play meanwhile; nothing is lost.'));
+        const state = journalState(game, failed);
+        const again = state === 'failed' ? () => game.retryGraph() : state === 'unread' ? () => void fill() : null;
+        list.replaceChildren(
+          h('p', { class: 'reading', role: 'status' }, NOTHING[state]),
+          again ? button('Try again', again, 'button') : state === 'elsewhere' ? button('Play here', () => void game.bringHere(), 'button') : '',
+        );
         root.classList.add('is-empty');
+        root.classList.remove('is-reading');
+        pane.replaceChildren();
         return;
       }
       root.classList.remove('is-empty');
@@ -62,6 +96,7 @@ export function openJournal(screens: Screens, game: Game, lens: (r: Ref) => void
       const kinds = [...new Set(found.map((e) => e.kind))];
       list.replaceChildren(
         h('p', { class: 'lead' }, found.length ? `${found.length} found. ${clues.length} more on the trail.` : `Nothing found yet. ${clues.length} on the trail.`),
+        game.graph.full ? h('p', { class: 'quiet' }, FULL) : '',
         ...[...kinds.map((k) => group(KIND[k], found.filter((e) => e.kind === k), (e) => e.name, (e) => nameClass(e.kind))), group('On the trail', once.slice(0, 14), (e) => e.clue!, () => 'clue')].filter((x) => x !== null),
       );
       const first = start ?? (innerWidth >= 760 ? (found[found.length - 1] ?? clues[0])?.id : undefined);
