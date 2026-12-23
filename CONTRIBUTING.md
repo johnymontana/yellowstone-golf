@@ -116,8 +116,8 @@ Entries, links, herds and reasons are in [content/park.json](content/park.json).
 Models are written as scripts under [tools/blender/](tools/blender/). The first lines of each say how to run it, what it writes and how to pack it. `node tools/models/pack.mjs in.glb public/models/out.glb` makes the file small enough for the web, and `--keep-names` keeps parts that the game looks up by name.
 
 ```sh
-python tools/blender/landmarks.py work
-node tools/models/pack.mjs work/landmarks.glb public/models/landmarks.glb --tex=1024 --keep-names
+python tools/blender/landmarks.py .cache/landmarks
+node tools/models/pack.mjs .cache/landmarks/landmarks.glb public/models/landmarks.glb --tex=1024 --keep-names
 ```
 
 The golfers also need the MPFB add-on with its packs of clothes and one file of motion capture. [golfer.py](tools/blender/golfer.py) says which. Commit script and GLB together, and keep `.blend` files to yourself.
