@@ -303,6 +303,12 @@ export class Hud {
     }
   }
 
+  /** Middle of the picture between the band and the words about the hole, 0 (top) to 1. */
+  get middle(): number {
+    const intro = this.refs.intro!;
+    return intro.hidden ? 0.5 : (this.el.firstElementChild!.clientHeight + intro.offsetTop) / 2 / innerHeight;
+  }
+
   /** A line that stays for a few seconds. */
   say(text: string, ms = 5200, action?: { label: string; run: () => void }): void {
     const e = this.refs.say!;

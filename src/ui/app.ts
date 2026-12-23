@@ -251,8 +251,8 @@ export class App {
       this.title.render();
       this.hud.hush();
     }
-    this.compose();
     if (s !== 'loading') this.hud.render();
+    this.compose();
     if (s === 'aim') {
       const c = this.game.hud;
       if (c.hole)
@@ -276,6 +276,7 @@ export class App {
     if (!rig) return;
     const sheet = document.querySelector<HTMLElement>('.sheet-holed');
     if (this.game.stage === 'title') rig.middle = this.title.middle;
+    else if (this.game.stage === 'intro') rig.middle = this.hud.middle;
     else if (sheet && sheet.offsetWidth >= innerWidth - 2)
       rig.middle = Math.max(0.22, sheet.offsetTop / 2 / innerHeight + 0.03);
     else rig.middle = 0.5;
