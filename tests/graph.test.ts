@@ -576,6 +576,30 @@ describe('the caddie', () => {
     expect(three.now.evidence.every((e) => e.club === three.club)).toBe(true);
   });
 
+  it('knows what the player did with the other clubs, for when one of them is the one to take', async () => {
+    const hole = content.holes.find((h) => h.par === 3)!.id;
+    const t = tee(hole);
+    const pin = pinOf(hole);
+    const park = parkOf(content, wasm);
+    await park.boot();
+    await park.startRound(setup(1, [hole]));
+    await park.arrive(hole, 0);
+    const first = (await fromTee(park, hole))!;
+    expect(first.memory).toEqual({});
+    const order = content.clubs.map((c) => c.id as ClubId);
+    const longer = order[order.indexOf(first.club) - 1]!;
+    for (let k = 1; k <= 3; k++) await park.shot(record({ hole, stroke: k, club: longer, from: [t.x, t.z], to: [pin[0], pin[1]], target: pin, surface: Surface.tee, endSurface: Surface.green, pin }));
+    const now = (await fromTee(park, hole))!;
+    expect(now.club).toBe(first.club);
+    expect(now.evidence).toEqual([]);
+    expect(now.memory![longer]).toMatch(/^Your last three from here flew \d+/);
+    park.amend(now.ref, 'The longer one.', longer);
+    const why = await park.why(now.ref);
+    expect(why[0]!.text).toBe('The longer one');
+    expect(why.length).toBe(4);
+    fine(park);
+  });
+
   it('takes a longer club into the wind and a shorter one with it', async () => {
     const park = parkOf(content, wasm);
     await park.boot();

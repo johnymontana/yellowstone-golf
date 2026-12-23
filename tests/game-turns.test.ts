@@ -4,6 +4,7 @@ import { noGraph } from '../src/game/graph-null.ts';
 import { rule } from '../src/game/rules.ts';
 import type { HudState } from '../src/game/view.ts';
 import type { CausalStep, GraphApi, HerdState } from '../src/graph/types.ts';
+import { CLUBS } from '../src/physics/clubs.ts';
 import type { ShotResult, V3 } from '../src/physics/types.ts';
 import { PERFECT, Stand } from './stand.ts';
 
@@ -76,6 +77,32 @@ describe('an eruption', () => {
     await s.settled();
     await s.until(() => s.game.hud.geyser?.text === text, 3);
     expect(s.game.hud.geyser).toMatchObject({ state: 'preplay', wait: 'Wait for it' });
+  });
+});
+
+describe('a full swing', () => {
+  it('comes with what the caddie remembers of the club that goes into the hand', async () => {
+    const memory: Record<string, string> = {};
+    for (const c of CLUBS) memory[c.id] = `Your last three from here flew ${c.id}.`;
+    const told: [string, string | null][] = [];
+    const s = new Stand(graph({
+      // A seven-iron does not get there: the game looks for the club that does.
+      advise: async ({ hole, at }) => {
+        const { pins } = s.game.hole!.json;
+        expect(hole).toBe('midway');
+        const [dx, dz] = [pins[0]![0] - at[0], pins[0]![1] - at[2]];
+        const f = 230 / Math.hypot(dx, dz);
+        return { club: '7i', type: 'full', target: [at[0] + dx * f, at[2] + dz * f], line: '7-iron. 250 yards to the fairway. Your last three from here flew 160, a little left.', evidence: [], memory, ref: { label: 'Advice', id: 'a1' } };
+      },
+      amend: (_, line, other) => void told.push([line, other]),
+    }));
+    await s.tee('midway', { seed: 2 });
+    await s.settled();
+    const a = advice(s)!;
+    expect(a.club).not.toBe('7i');
+    expect(a.line).toContain(` ${memory[a.club]}`);
+    expect(a.line.match(/Your last/g)).toHaveLength(1);
+    expect(told.at(-1)).toEqual([a.line, a.club]);
   });
 });
 
