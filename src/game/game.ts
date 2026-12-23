@@ -296,8 +296,6 @@ export class Game {
       this.elsewhere = away;
       this.emit({ type: 'tab', away });
     }
-    if (api.full && !this.full) this.emit({ type: 'say', text: 'This device has no room left. What you do from now on is remembered for this visit only.' });
-    this.full = api.full === true;
     if (!api.ready && !away) {
       // The engine is gone for good. The diary goes on where it stopped, and a new one is sent for.
       this.graphFailed(api as GraphApi & { close?(): Promise<void> });
@@ -307,7 +305,6 @@ export class Game {
     this.emit({ type: 'graph', ready: api.ready });
   }
   private elsewhere = false;
-  private full = false;
 
   /**
    * For the journal and the settings: whether the player's record can be read, is still coming, or could not be fetched.
@@ -738,17 +735,21 @@ export class Game {
     let { club: id, type, line } = a;
     if (type === 'full') {
       const fit = await p.fit(id, a.target, breathe);
-      if (fit.share < 0.95 || late()) return null;
+      if (late()) return null;
+      if (fit.share < 0.95) return this.recalled(p, a);
       if (fit.id !== id) {
         line = named(line, id, fit.id);
-        // What it remembers is about the other club.
+        // What it said it remembers is about the first club; about this one it may know something too.
         line = line.replace(/ Your last [^.]*\./, '');
+        const memory = a.memory?.[fit.id];
+        if (memory) line = `${line.replace(/ There is trouble .*$/, '')} ${memory}`;
       }
       id = fit.id;
     }
     // Never into the room of the animals, unless there is no way round.
     const mine = this.sim!.crowded(p.idea.target) ? Infinity : (await p.value(p.own, p.idea.target, breathe)).value;
-    if (late() || (mine < Infinity && this.sim!.crowded(a.target))) return null;
+    if (late()) return null;
+    if (mine < Infinity && this.sim!.crowded(a.target)) return this.recalled(p, a);
     const idea = await p.appraise(id, type, a.target, breathe);
     if (late()) return null;
     if (idea.value > mine + 0.1) return this.recalled(p, a);
@@ -759,19 +760,20 @@ export class Game {
     } else p.idea = idea;
     if (Math.hypot(a.target[0] - this.pin[0], a.target[1] - this.pin[2]) < 6) line = line.replace(/playing \d+/, `playing ${long(p.plays, this.settings.units).n}`);
     line += this.lead(idea.lead, want);
-    if (line !== a.line) this.graph.amend?.(a.ref, line, id !== a.club);
+    if (line !== a.line) this.graph.amend?.(a.ref, line, id === a.club ? null : id);
     return { ref: a.ref, line, club: id, type, target: a.target };
   }
 
   /** The planner's words, with what the caddie remembers where it is about the same stroke. */
   private recalled(p: Planner, a: Advice): HudState['advice'] {
     const plain = this.plainAdvice(p);
-    const memory = / ((?:From here your|Your?) .*)$/.exec(a.line)?.[1];
-    if (!plain || !memory || !a.evidence.length || a.club !== p.idea.club) return plain;
+    const other = a.club !== p.idea.club;
+    const memory = other ? p.idea.type === 'full' && a.memory?.[p.idea.club] : a.evidence.length > 0 && / ((?:From here your|Your?) .*)$/.exec(a.line)?.[1];
+    if (!plain || !memory) return plain;
     let line = `${plain.line} ${memory}`;
     // Two lines of a phone: the pace can be seen on the grid, the memory cannot.
     if (p.onGreen && line.length > 84) line = `${plain.line.replace(/, and it is [^.]*/, '')} ${memory}`;
-    this.graph.amend?.(a.ref, line, false);
+    this.graph.amend?.(a.ref, line, other ? p.idea.club : null);
     return { ...plain, line, ref: a.ref };
   }
 

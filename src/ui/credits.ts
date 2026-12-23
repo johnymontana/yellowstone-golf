@@ -1,5 +1,5 @@
 /** Credits, gathered from what each part of the game recorded about its sources. */
-import { h } from './dom.ts';
+import { button, h, put, show } from './dom.ts';
 import type { Screens } from './screens.ts';
 
 interface Credit {
@@ -32,13 +32,22 @@ export function openCredits(screens: Screens): void {
         list.append(h('section', null, h('h3', null, title), h('ul', null, items.map((c) => h('li', null, safe(c.url) ? out(safe(c.url), c.what) : c.what, h('span', { class: 'quiet' }, `${c.author}. ${c.license}`))))));
       }
     })();
+    // Shown here and not in a new tab: a page inside another page may not be allowed to open one.
+    const text = h('pre', { class: 'licences', hidden: true, tabindex: 0, 'aria-label': 'Licences' });
+    const terms = async () => {
+      if (!text.hidden) return show(text, false);
+      put(text, await fetch('./licenses.txt').then((r) => (r.ok ? r.text() : Promise.reject(new Error(`${r.status}`)))).catch(() => 'The licences could not be fetched. Try again in a moment.'));
+      show(text, true);
+      text.scrollIntoView({ block: 'start' });
+    };
     return {
       el: h('div', { class: 'page' },
         h('p', { class: 'reading' }, NOTICE),
         h('p', { class: 'reading' }, 'The course is imagined. The ground is not: every hole stands on lidar measurements of the real place, with its real trees, water and skyline.'),
         h('p', { class: 'reading' }, 'The human history of the Yellowstone region goes back more than 11,000 years, and today there are 27 associated Tribes who have ancestral and modern connections to the park. ', out('https://www.nps.gov/yell/learn/historyculture/associatedtribes.htm', 'Associated Tribes, National Park Service')),
         list,
-        h('p', { class: 'reading credits-terms' }, 'The game is built with three.js, meshoptimizer and Relate. ', out('./licenses.txt', 'Their licences'))),
+        h('p', { class: 'reading credits-terms' }, 'The game is built with three.js, meshoptimizer and Relate. ', button('Their licences', () => void terms(), 'text-button')),
+        text),
     };
   });
 }

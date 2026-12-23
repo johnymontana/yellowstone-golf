@@ -129,7 +129,7 @@ export class Park implements GraphApi {
   private readonly erupting = new Map<string, number | null>();
   private readonly closed = new Map<string, string>();
   private readonly lineCause = new Map<string, { text: string; ref: Ref }>();
-  private readonly adviceCause = new Map<string, { line: string; shots: PastShot[]; zone: string | undefined }>();
+  private readonly adviceCause = new Map<string, { line: string; shots: PastShot[]; others?: Map<string, PastShot[]>; zone: string | undefined }>();
 
   constructor(o: ParkOptions) {
     this.o = o;
@@ -733,8 +733,13 @@ export class Park implements GraphApi {
 
   // Journal
 
+  /** Fails when the question does: an empty answer would tell the player that nothing was ever found. */
   journal(): Promise<JournalEntry[]> {
-    return this.ask([], () => this.entries(null));
+    if (!this.ready) return Promise.resolve([]);
+    return this.serial(() => this.entries(null)).catch((e: unknown) => {
+      this.note(e);
+      throw e;
+    });
   }
 
   /** A link as the journal words it, seen from the end that is known. */
@@ -846,7 +851,16 @@ export class Park implements GraphApi {
 
       const full = plays / pick.own > 0.8;
       const type: ShotType = full ? 'full' : ground === 'sand' && plays < 45 ? 'splash' : plays < 22 && (ground === 'fairway' || ground === 'firstCut') ? 'chip' : 'pitch';
-      const evidence = (here.get(pick.id)?.n ?? 0) >= ENOUGH ? here.get(pick.id)! : (past.get(pick.id)?.n ?? 0) >= ENOUGH ? past.get(pick.id)! : null;
+      const told = (id: ClubId) => {
+        const evidence = (here.get(id)?.n ?? 0) >= ENOUGH ? here.get(id)! : (past.get(id)?.n ?? 0) >= ENOUGH ? past.get(id)! : null;
+        if (!evidence) return null;
+        const { shots } = evidence;
+        const carry = shots.reduce((s, x) => s + x.carry, 0) / shots.length;
+        const lean = leaning(shots.reduce((s, x) => s + x.side, 0) / shots.length, carry);
+        const from = evidence === here.get(id) ? 'from here' : FROM_GROUND[ground];
+        return { evidence, shots, lean, words: `Your last ${count(shots.length)} ${from} flew ${far(carry)}${lean ? `, ${lean}` : ''}.` };
+      };
+      const known = full ? told(pick.id) : null;
       const words: string[] = [];
       const club = clubTitle(pick.id);
       const delta = plays - flat;
@@ -860,12 +874,10 @@ export class Park implements GraphApi {
         const what = `Your last ${count(all)} ${clubName(shortest.id)}s from here`;
         const how = turn === 'short' ? 'came up short' : 'went long';
         words.push(missed.length === all ? `${what} all ${how}.` : `${what}: ${count(missed.length)} ${how}.`);
-      } else if (evidence && full) {
-        shots = evidence.shots;
-        const carry = shots.reduce((s, x) => s + x.carry, 0) / shots.length;
-        const lean = leaning(shots.reduce((s, x) => s + x.side, 0) / shots.length, carry);
-        const from = evidence === here.get(pick.id) ? 'from here' : FROM_GROUND[ground];
-        words.push(`Your last ${count(shots.length)} ${from} flew ${far(carry)}${lean ? `, ${lean}` : ''}.`);
+      } else if (known) {
+        const { evidence, lean } = known;
+        shots = known.shots;
+        words.push(known.words);
         // Aim off by half of a habit: all of it would teach the caddie's mistake back to the player.
         if (lean) {
           const off = (-evidence.side / 2) * Math.min(1, evidence.n / 8);
@@ -876,19 +888,27 @@ export class Park implements GraphApi {
       } else if (lines[0] && !green && lines[0].risk > 0.4) words.push('There is trouble on both sides. Commit to it.');
       const text = words.join(' ');
       const id = `a${this.seq().toString(36)}`;
-      this.adviceCause.set(id, { line: text, shots, zone: this.atlas.zoneAt(q.hole, target[0], target[1])?.id });
+      // The game may find that it takes another club today: then what counts is what the player did with that one.
+      const others = new Map<string, PastShot[]>();
+      const memory: Advice['memory'] = {};
+      for (const c of full ? usable : []) {
+        const m = c.id === pick.id ? null : told(c.id);
+        if (m) (others.set(c.id, m.shots), (memory[c.id] = m.words));
+      }
+      this.adviceCause.set(id, { line: text, shots, others, zone: this.atlas.zoneAt(q.hole, target[0], target[1])?.id });
       if (this.adviceCause.size > 40) this.adviceCause.delete(this.adviceCause.keys().next().value!);
       return {
         club: pick.id, type, target, line: text,
         evidence: shots.map((s) => ({ shot: s.id, round: s.round, club: turn ? shortest.id : pick.id, carry: s.carry, side: s.side, surface: s.surface, when: when(s.at, this.now()) })),
+        memory,
         ref: { label: 'Advice', id },
       };
     });
   }
 
-  amend(ref: Ref, line: string, other: boolean): void {
+  amend(ref: Ref, line: string, other: ClubId | null): void {
     const c = this.adviceCause.get(ref.id);
-    if (c) this.adviceCause.set(ref.id, { ...c, line, shots: other ? [] : c.shots });
+    if (c) this.adviceCause.set(ref.id, { ...c, line, shots: other ? (c.others?.get(other) ?? []) : c.shots });
   }
 
   /** How far each club goes for this player from this ground: the book, bent toward their own shots as these add up. */
@@ -914,7 +934,8 @@ export class Park implements GraphApi {
       shots = r.shots;
       const miss = r.along;
       const holed = Math.round(r.made * r.n);
-      line += Math.abs(miss) > Math.max(0.25, toPin * 0.08) ? ` Your last ${count(r.n)} from about here finished ${puttWords(Math.abs(miss))} ${miss < 0 ? 'short' : 'past'}.` : holed ? ` You holed ${count(holed)} of your last ${count(r.n)} from about here.` : ' Your pace from here has been good.';
+      // One bad putt among good ones is no reason to speak of all of them as short.
+      line += Math.abs(miss) > Math.max(0.25, toPin * 0.08) && holed * 2 < r.n ? ` Your last ${count(r.n)} from about here finished ${puttWords(Math.abs(miss))} ${miss < 0 ? 'short' : 'past'}.` : holed ? ` You holed ${holed === r.n ? '' : `${count(holed)} of `}your last ${count(r.n)} from about here.` : ' Your pace from here has been good.';
     }
     const id = `a${this.seq().toString(36)}`;
     this.adviceCause.set(id, { line, shots, zone });

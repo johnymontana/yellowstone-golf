@@ -39,7 +39,8 @@ describe('what the game says about the park', () => {
     }
   });
   it('licence texts go out with the game, and the Credits lead to them', () => {
-    expect(file('src/ui/credits.ts')).toContain('./licenses.txt');
+    // Read out on the spot: a frame may not be allowed to open a page.
+    expect(file('src/ui/credits.ts')).toContain("fetch('./licenses.txt')");
     const t = file('public/licenses.txt');
     for (const w of ['three.js authors', 'Arseny Kapoulkine', 'Apache License', 'END OF TERMS AND CONDITIONS']) expect(t).toContain(w);
     for (const [, p] of t.matchAll(/\b(fonts\/\S+\.txt)/g)) expect(existsSync(new URL(`../public/${p}`, import.meta.url)), p).toBe(true);

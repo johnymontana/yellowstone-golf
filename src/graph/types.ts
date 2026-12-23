@@ -63,6 +63,8 @@ export interface Advice {
   line: string;
   /** Your shots it relied on; empty when it speaks from the yardage book alone. */
   evidence: { shot: string; round: string; club: ClubId; carry: number; side: number; surface: SurfaceId; when: string }[];
+  /** What it remembers of the player's full swings from here with other clubs, in a sentence each. */
+  memory?: Partial<Record<ClubId, string>>;
   ref: Ref;
 }
 
@@ -192,6 +194,7 @@ export interface GraphApi {
   lines(hole: string, from: XZ, closed: { zones?: string[]; herds?: HerdState[]; geysers?: string[] }): Promise<PlayLine[]>;
   /** Empty when there is nothing true to say: offer no "Why?" then. */
   why(ref: Ref): Promise<CausalStep[]>;
+  /** Rejects when it could not be read. */
   journal(): Promise<JournalEntry[]>;
   /** Next holes by road from here, nearest first, and the way there. */
   roads(from: string): Promise<{ hole: string; miles: number; via: string[] }[]>;
@@ -207,8 +210,8 @@ export interface GraphApi {
 
   // Added by the graph module; optional so that a stand-in without them still satisfies the contract.
 
-  /** The game measured the shot and changed what the caddie says; "Why?" then starts from the new words. `other`: it named another club, so the shots no longer speak for it. */
-  amend?(ref: Ref, line: string, other: boolean): void;
+  /** The game measured the shot and changed what the caddie says; "Why?" then starts from the new words. `other`: the club it named instead; the shots with that one then speak for it. */
+  amend?(ref: Ref, line: string, other: ClubId | null): void;
   /** What can be met on a hole, found or not. */
   sights?(hole: string): Promise<Sight[]>;
   /** Forecasts again, after an eruption or a wait. */

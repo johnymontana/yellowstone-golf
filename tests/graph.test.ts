@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Surface } from '../src/course/surfaces.ts';
+import type { Db } from '../src/graph/client.ts';
 import { Atlas, type Content } from '../src/graph/content.ts';
 import { placeHerds } from '../src/graph/herds.ts';
 import type { Park } from '../src/graph/park.ts';
@@ -575,6 +576,30 @@ describe('the caddie', () => {
     expect(three.now.evidence.every((e) => e.club === three.club)).toBe(true);
   });
 
+  it('knows what the player did with the other clubs, for when one of them is the one to take', async () => {
+    const hole = content.holes.find((h) => h.par === 3)!.id;
+    const t = tee(hole);
+    const pin = pinOf(hole);
+    const park = parkOf(content, wasm);
+    await park.boot();
+    await park.startRound(setup(1, [hole]));
+    await park.arrive(hole, 0);
+    const first = (await fromTee(park, hole))!;
+    expect(first.memory).toEqual({});
+    const order = content.clubs.map((c) => c.id as ClubId);
+    const longer = order[order.indexOf(first.club) - 1]!;
+    for (let k = 1; k <= 3; k++) await park.shot(record({ hole, stroke: k, club: longer, from: [t.x, t.z], to: [pin[0], pin[1]], target: pin, surface: Surface.tee, endSurface: Surface.green, pin }));
+    const now = (await fromTee(park, hole))!;
+    expect(now.club).toBe(first.club);
+    expect(now.evidence).toEqual([]);
+    expect(now.memory![longer]).toMatch(/^Your last three from here flew \d+/);
+    park.amend(now.ref, 'The longer one.', longer);
+    const why = await park.why(now.ref);
+    expect(why[0]!.text).toBe('The longer one');
+    expect(why.length).toBe(4);
+    fine(park);
+  });
+
   it('takes a longer club into the wind and a shorter one with it', async () => {
     const park = parkOf(content, wasm);
     await park.boot();
@@ -599,6 +624,11 @@ describe('the caddie', () => {
     expect(await ask()).toMatchObject({ club: 'pt', type: 'putt', line: '20 feet.', evidence: [] });
     for (let k = 1; k <= 4; k++) await park.shot(record({ hole, stroke: k, club: 'pt', from: [pin[0] + 6, pin[1]], to: [pin[0] + 1.2, pin[1]], target: pin, surface: Surface.green, endSurface: Surface.green, pin }));
     expect((await ask())!.line).toBe('20 feet. Your last four from about here finished 4 feet short.');
+    const hole6 = (k: number) => park.shot(record({ hole, stroke: k, club: 'pt', from: [pin[0] + 6, pin[1]], to: pin, target: pin, surface: Surface.green, endSurface: Surface.green, pin, holed: true }));
+    for (let k = 5; k <= 9; k++) await hole6(k);
+    expect((await ask())!.line).toBe('20 feet. You holed five of your last six from about here.');
+    await hole6(10);
+    expect((await ask())!.line).toBe('20 feet. You holed your last six from about here.');
     fine(park);
   });
 });
@@ -746,6 +776,14 @@ describe('the journal', () => {
     expect(new Set(Object.values(NOTHING)).size).toBe(6);
     // "Nothing yet" is said only where that is so.
     for (const k of ['loading', 'failed', 'elsewhere', 'unread'] as const) expect(NOTHING[k]).not.toMatch(/nothing yet/i);
+  });
+
+  it('does not take a question that failed for an empty journal', async () => {
+    const park = parkOf(content, wasm);
+    await park.boot();
+    vi.spyOn(Reflect.get(park, 'conn') as Db, 'query').mockRejectedValueOnce(new Error('busy'));
+    await expect(park.journal()).rejects.toThrow('busy');
+    expect((await park.journal()).length).toBeGreaterThan(0);
   });
 
   it('opens like a map: a find gives clues, and a clue leads to the next find', async () => {
