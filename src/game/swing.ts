@@ -280,10 +280,11 @@ export function oneTap(target: number, putt: boolean, r: Rng): Swing {
   return { power: target * (1 + gauss(r) * 0.01), pathDeg, faceDeg: 0.45 * pathDeg + gauss(r) * 0.36, strikeQ: 1 - Math.abs(gauss(r)) * 0.012, tempo: 0 };
 }
 
-/** What to call the strike. */
-export function strikeWords(s: Swing, putt: boolean): string {
-  if (putt) return Math.abs(s.faceDeg) < 0.4 ? 'Rolled true' : s.faceDeg > 0 ? 'Pushed a little' : 'Pulled a little';
-  const dir = Math.abs(s.faceDeg) < 0.6 ? '' : s.faceDeg > 0 ? 'face open' : 'face closed';
+/** What to call the strike. An open face looks to the right of a right-handed golfer's line, and to the left of a left-handed one's. */
+export function strikeWords(s: Swing, putt: boolean, lefty = false): string {
+  const open = lefty ? -s.faceDeg : s.faceDeg;
+  if (putt) return Math.abs(open) < 0.4 ? 'Rolled true' : open > 0 ? 'Pushed a little' : 'Pulled a little';
+  const dir = Math.abs(open) < 0.6 ? '' : open > 0 ? 'face open' : 'face closed';
   const q = s.strikeQ > 0.985 ? 'Pure' : s.strikeQ > 0.94 ? 'Solid' : s.strikeQ > 0.85 ? 'A little heavy' : 'Mishit';
   const pace = s.tempo < -0.3 ? 'quick' : s.tempo > 0.35 ? 'slow' : '';
   const why = [pace, dir].filter(Boolean).join(', ');
