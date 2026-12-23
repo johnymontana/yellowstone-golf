@@ -63,7 +63,12 @@ vec3 plantLight(vec3 alb, vec3 n, float open, float sun, float sky, float leaf) 
   float nl = dot(n, uSunDir);
   float front = mix(max(nl, 0.0), max(nl * 0.74 + 0.26, 0.0) * 0.92, leaf);
   float toward = max(dot(ray, uSunDir), 0.0);
+#ifdef PLANT_THIN
+  // A broad leaf is thinner than a needle: against the light a whole crown glows, not only what stands before the sun.
+  float thru = leaf * (0.20 + 0.42 * toward * toward + 0.5 * pow(toward, 8.0)) * (1.0 - 0.6 * front);
+#else
   float thru = leaf * (0.10 + 0.6 * pow(toward, 6.0)) * (1.0 - 0.6 * front);
+#endif
   vec3 s = uSunColor * sun * vCloud * 0.31831;
   vec3 c = alb * s * front * (0.35 + 0.65 * open);
   c += alb * vec3(1.14, 1.08, 0.70) * s * thru * open;
@@ -99,6 +104,10 @@ export interface PlantOptions {
   side?: THREE.Side;
   /** Pale gloss at low angles, as the ground has it. */
   sheen?: boolean;
+  /** Broad leaves, which let more light through than needles. */
+  thin?: boolean;
+  /** Mix with what lies behind by diffuseColor.a: for things narrower than a pixel. */
+  blend?: boolean;
 }
 
 const LIVE = /* glsl */ `
@@ -114,18 +123,24 @@ const LIVE = /* glsl */ `
 
 /** A Lambert material whose light comes from plantLight(). Haze is added by attach(). */
 export function plantMaterial(o: PlantOptions): THREE.MeshLambertMaterial {
-  const m = new THREE.MeshLambertMaterial({ side: o.side ?? THREE.DoubleSide });
+  const m = new THREE.MeshLambertMaterial({
+    side: o.side ?? THREE.DoubleSide,
+    transparent: !!o.blend,
+    depthWrite: !o.blend,
+  });
   const coverage = o.alphaTest !== undefined && !!o.msaa;
   m.alphaToCoverage = coverage;
   const cut =
     o.alphaTest === undefined
-      ? 'diffuseColor.a = 1.0;'
+      ? o.blend
+        ? ''
+        : 'diffuseColor.a = 1.0;'
       : coverage
         ? `diffuseColor.a = smoothstep(${o.alphaTest.toFixed(3)} - 0.12, ${o.alphaTest.toFixed(3)} + max(fwidth(diffuseColor.a), 0.05), diffuseColor.a); if (diffuseColor.a < 0.02) discard;`
         : `if (diffuseColor.a < ${o.alphaTest.toFixed(3)}) discard; diffuseColor.a = 1.0;`;
   return attach(m, {
     baked: false,
-    key: `plant:${o.key}:${coverage}:${!!o.sheen}`,
+    key: `plant:${o.key}:${coverage}:${!!o.sheen}${o.thin ? ':thin' : ''}`,
     patch: (s) => {
       Object.assign(s.uniforms, o.uniforms);
       s.vertexShader = s.vertexShader
@@ -138,7 +153,7 @@ export function plantMaterial(o: PlantOptions): THREE.MeshLambertMaterial {
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <clipping_planes_pars_fragment>',
-          `#include <clipping_planes_pars_fragment>\n${o.sheen ? '#define PLANT_SHEEN\n' : ''}${PLANT_FRAGMENT}\n${o.fragmentHead}`,
+          `#include <clipping_planes_pars_fragment>\n${o.sheen ? '#define PLANT_SHEEN\n' : ''}${o.thin ? '#define PLANT_THIN\n' : ''}${PLANT_FRAGMENT}\n${o.fragmentHead}`,
         )
         .replace(
           '#include <map_fragment>',
@@ -363,9 +378,11 @@ export async function cutoutTexture(
   size: number,
   anisotropy: number,
   wrap: THREE.Wrapping,
+  /** Height, where it is not the width. */
+  high = size,
 ): Promise<THREE.WebGLRenderTarget> {
   const [c, a] = await Promise.all([rawTexture(color, true), rawTexture(alpha, false)]);
-  const t = textureTarget(size, size, anisotropy);
+  const t = textureTarget(size, high, anisotropy);
   t.texture.wrapT = wrap;
   const q = new FullScreenQuad(
     new THREE.ShaderMaterial({

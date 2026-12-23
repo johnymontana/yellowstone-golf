@@ -5,6 +5,8 @@
  * z = south, origin at the centre of the hole's square. Headings are compass degrees:
  * 0 = north (−z), 90 = east (+x).
  */
+import type { PlantsDef } from './plants.ts';
+
 export type XZ = [x: number, z: number];
 
 export type TeeId = 'gold' | 'blue' | 'white' | 'red';
@@ -99,6 +101,7 @@ export interface HoleJson {
   falls?: FallsDef[];
   /** Steam sources that are not springs on the map. */
   steam?: { at: XZ; radius: number; rate: number }[];
+  plants?: PlantsDef;
   wildlife?: WildlifeDef[];
   boardwalks: XZ[][];
   roads: { kind: string; pts: XZ[]; bridge: boolean }[];

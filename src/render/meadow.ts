@@ -1,0 +1,133 @@
+/**
+ * What the field `plants` of a hole does to the ground: grass that has turned to straw, sedge in wet meadow, and single plants
+ * that belong to one kind of place (flora-herbs, tools/blender/flora_herbs.py), dealt out by grass-items.ts.
+ */
+import type { Hole } from '../course/hole.ts';
+import { Areas, type PlantsDef } from '../course/plants.ts';
+import { Surface } from '../course/surfaces.ts';
+
+const step = (a: number, b: number, v: number) => {
+  const t = Math.min(Math.max((v - a) / (b - a), 0), 1);
+  return t * t * (3 - 2 * t);
+};
+
+/** Lightness goes into these tones: dry upland grass, and the sedge and willow herb of what was green in July. */
+const STRAW = [1.2, 0.98, 0.62] as const;
+const GOLD = [1.4, 0.96, 0.44] as const;
+const v3 = (c: readonly number[]) => `vec3(${c.join(', ')})`;
+
+/** For terrain.ts. `wild`: share of open ground that nobody waters. Forest is dark in the photo and stays as it is. */
+export const CURED = /* glsl */ `
+uniform float uCured;
+vec3 cured(vec3 c, float wild) {
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float green = smoothstep(0.02, 0.24, (c.g - c.r) / max(c.g, 1e-3));
+  return mix(c, l * mix(${v3(STRAW)}, ${v3(GOLD)}, green), uCured * wild * smoothstep(0.022, 0.06, l) * (0.4 + 0.55 * green));
+}
+`;
+/** The same for the blades of grass. */
+export function cure(c: number[], k: number): void {
+  const l = 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+  const green = step(0.02, 0.24, (c[1]! - c[0]!) / Math.max(c[1]!, 1e-3));
+  const a = k * step(0.022, 0.06, l) * (0.4 + 0.55 * green);
+  for (let i = 0; i < 3; i++) c[i]! += (l * (STRAW[i]! + (GOLD[i]! - STRAW[i]!) * green) - c[i]!) * a;
+}
+
+/** Pictures: x, y, width and height in the atlas of 1024 x 512 px, and height and width in metres. */
+export const PLACE_HERBS = {
+  sedge: [0, 0, 256, 384, 0.686, 0.457],
+  elephant: [256, 0, 128, 384, 0.427, 0.142],
+  rye: [384, 0, 256, 384, 1.1, 0.731],
+  rabbit: [640, 0, 256, 256, 0.61, 0.61],
+  aster: [896, 0, 128, 256, 0.376, 0.188],
+  monkey: [640, 256, 256, 256, 0.284, 0.284],
+  panic: [896, 256, 128, 128, 0.16, 0.16],
+} as const;
+export type PlaceHerb = keyof typeof PLACE_HERBS;
+export const PLACE_ATLAS = [1024, 512] as const;
+/** Fallen aspen leaves from above, twice as long as wide. */
+export const LEAF_LITTER = [0, 384, 256, 128] as const;
+
+const BARE = new Set<number>([Surface.mat, Surface.hotwater, Surface.paved, Surface.boardwalk]);
+
+export class Meadow {
+  readonly cured: number;
+  private readonly springs: number;
+  private readonly hole: Hole;
+  private readonly wetland: Areas;
+  private readonly sand: Areas;
+  /** Month and part of it: 7.5 is the middle of July. */
+  private readonly month: number;
+
+  constructor(hole: Hole, def: PlantsDef) {
+    this.hole = hole;
+    this.cured = def.cured ?? 0;
+    this.springs = def.springs ?? 0;
+    this.wetland = new Areas(
+      (def.wet ?? []).map((w) => w.poly),
+      5,
+    );
+    this.sand = new Areas(
+      (def.dunes ?? []).map((w) => w.poly),
+      4,
+    );
+    const { date } = hole.json.light;
+    this.month = Number(date.slice(0, 2)) + Number(date.slice(3)) / 31;
+  }
+
+  static of(hole: Hole): Meadow | null {
+    return hole.json.plants ? new Meadow(hole, hole.json.plants) : null;
+  }
+
+  /** How wet the ground is, 0-1. `patch`: a noise around 0.5 that frays the border. */
+  wet(x: number, z: number, patch: number): number {
+    return this.wetland.at(x, z, (patch - 0.5) * 14);
+  }
+
+  /**
+   * What single plant stands at a point, if any. `p`: a random number; `at`: the patches a kind keeps to, 0-1;
+   * `bare`: nothing but hot ground around.
+   */
+  pick(
+    x: number,
+    z: number,
+    p: number,
+    at: (kind: number, scale: number, from: number) => number,
+  ): PlaceHerb | null {
+    const h = this.hole;
+    const s = h.natural(x, z);
+    if (BARE.has(s)) return null;
+    const plane = (k: number) => h.plane(h.cover[k]!, x, z) / 255;
+    const water = h.plane(h.light[2]!, x, z) / 255;
+    const flowers = this.month < 8.9;
+    if (water < 0.75) {
+      const wet = this.wet(x, z, 0.35 + 0.3 * at(11, 0.12, 0.42));
+      if (wet > 0.3) {
+        if (p < 0.34 * wet * (0.35 + 0.65 * at(12, 0.16, 0.42)) * (water > 0.35 ? 0.5 : 1)) return 'sedge';
+        if (water > 0.35) return null;
+        if (this.month > 6 && this.month < 8.1 && p > 1 - 0.16 * wet * at(13, 0.13, 0.5)) return 'elephant';
+        if (flowers && water > 0.06 && p > 0.5 && p < 0.72) return 'monkey';
+        return null;
+      }
+    }
+    if (water > 0.35) return null;
+    const heat = plane(2);
+    if (this.springs && heat > 0.06) {
+      // Warm ground: green all winter, bare where it gets hot.
+      const rim = step(0.06, 0.16, heat) * (1 - step(0.45, 0.72, heat)) * this.springs;
+      if (p < 0.55 * rim * (0.2 + 0.8 * at(14, 0.3, 0.42))) return 'panic';
+      if (flowers && water > 0.04 && p > 1 - 0.4 * rim) return 'monkey';
+      return null;
+    }
+    const dune = this.sand.at(x, z);
+    if (dune > 0 && s !== Surface.water) {
+      return p < 0.22 * dune * at(15, 0.14, 0.46) ? 'rye' : null;
+    }
+    // What is still in flower when the grass is straw.
+    if (this.cured && (s === Surface.sage || s === Surface.meadow) && heat < 0.06) {
+      if (p < 0.05 * this.cured * at(16, 0.05, 0.46)) return 'rabbit';
+      if (this.month < 9.9 && p > 1 - 0.07 * this.cured * at(17, 0.11, 0.54)) return 'aster';
+    }
+    return null;
+  }
+}
