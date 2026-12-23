@@ -934,7 +934,8 @@ export class Park implements GraphApi {
       shots = r.shots;
       const miss = r.along;
       const holed = Math.round(r.made * r.n);
-      line += Math.abs(miss) > Math.max(0.25, toPin * 0.08) ? ` Your last ${count(r.n)} from about here finished ${puttWords(Math.abs(miss))} ${miss < 0 ? 'short' : 'past'}.` : holed ? ` You holed ${count(holed)} of your last ${count(r.n)} from about here.` : ' Your pace from here has been good.';
+      // One bad putt among good ones is no reason to speak of all of them as short.
+      line += Math.abs(miss) > Math.max(0.25, toPin * 0.08) && holed * 2 < r.n ? ` Your last ${count(r.n)} from about here finished ${puttWords(Math.abs(miss))} ${miss < 0 ? 'short' : 'past'}.` : holed ? ` You holed ${holed === r.n ? '' : `${count(holed)} of `}your last ${count(r.n)} from about here.` : ' Your pace from here has been good.';
     }
     const id = `a${this.seq().toString(36)}`;
     this.adviceCause.set(id, { line, shots, zone });

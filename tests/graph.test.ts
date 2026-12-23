@@ -624,6 +624,11 @@ describe('the caddie', () => {
     expect(await ask()).toMatchObject({ club: 'pt', type: 'putt', line: '20 feet.', evidence: [] });
     for (let k = 1; k <= 4; k++) await park.shot(record({ hole, stroke: k, club: 'pt', from: [pin[0] + 6, pin[1]], to: [pin[0] + 1.2, pin[1]], target: pin, surface: Surface.green, endSurface: Surface.green, pin }));
     expect((await ask())!.line).toBe('20 feet. Your last four from about here finished 4 feet short.');
+    const hole6 = (k: number) => park.shot(record({ hole, stroke: k, club: 'pt', from: [pin[0] + 6, pin[1]], to: pin, target: pin, surface: Surface.green, endSurface: Surface.green, pin, holed: true }));
+    for (let k = 5; k <= 9; k++) await hole6(k);
+    expect((await ask())!.line).toBe('20 feet. You holed five of your last six from about here.');
+    await hole6(10);
+    expect((await ask())!.line).toBe('20 feet. You holed your last six from about here.');
     fine(park);
   });
 });
