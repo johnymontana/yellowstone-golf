@@ -1,6 +1,7 @@
 /** Between holes: the camera draws back to the park map and the road is inked in. */
 import type { Game } from '../game/game.ts';
 import { isStill } from '../game/settings.ts';
+import { byRoad, prose } from '../game/units.ts';
 import { button, h } from './dom.ts';
 import { parkView } from './maps.ts';
 import type { Screens } from './screens.ts';
@@ -11,7 +12,7 @@ export function openRoad(screens: Screens, game: Game, go: (hole: string) => voi
   screens.open({ title: 'On the road', side: `${r.setup.holes.length - r.index - 1} to play`, full: true, fixed: true, cls: 'sheet-setup' }, () => {
     let chosen = r.setup.holes[r.index + 1]!;
     let raf = 0;
-    const map = parkView(game, (id) => pick(id));
+    const map = parkView(screens, game, (id) => pick(id));
     const list = h('div', { class: 'ways' }, h('p', { class: 'quiet' }, 'Unfolding the map'));
     const blurb = h('div', { class: 'setup-blurb' });
     const next = button('', () => go(chosen));
@@ -39,7 +40,7 @@ export function openRoad(screens: Screens, game: Game, go: (hole: string) => voi
       for (const b of list.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.id === id));
       const c = game.cardMap.get(id)!;
       next.textContent = `Drive to ${c.name}`;
-      blurb.replaceChildren(h('h3', null, h('span', { class: 'num' }, String(c.number)), ' ', c.name), h('p', { class: 'reading' }, c.blurb));
+      blurb.replaceChildren(h('h3', null, h('span', { class: 'num' }, String(c.number)), ' ', c.name), h('p', { class: 'reading' }, prose(c.blurb, game.settings.units)));
       ink();
     };
     void game.ways().then((ways) => {
@@ -48,7 +49,7 @@ export function openRoad(screens: Screens, game: Game, go: (hole: string) => voi
       ids = some.map((w) => w.hole);
       list.replaceChildren(h('ol', { class: 'hole-index' }, some.map((w) => {
         const c = game.cardMap.get(w.hole)!;
-        return h('li', null, h('button', { type: 'button', 'data-id': w.hole, onclick: () => pick(w.hole) }, h('span', { class: 'num' }, String(c.number)), h('span', { class: 'hole-text' }, h('strong', null, c.name), h('span', null, w.via.length ? `By ${w.via.slice(0, 2).join(' and ')}` : c.place)), h('span', { class: 'hole-par' }, `Par ${c.par}`, h('span', null, w.miles !== null ? `${Math.round(w.miles)} miles` : ''))));
+        return h('li', null, h('button', { type: 'button', 'data-id': w.hole, onclick: () => pick(w.hole) }, h('span', { class: 'num' }, String(c.number)), h('span', { class: 'hole-text' }, h('strong', null, c.name), h('span', null, w.via.length ? `By ${w.via.slice(0, 2).join(' and ')}` : c.place)), h('span', { class: 'hole-par' }, `Par ${c.par}`, h('span', { class: 'hole-len' }, w.miles !== null ? byRoad(w.miles, game.settings.units) : ''))));
       })));
       pick(ids.includes(chosen) ? chosen : ids[0]!);
     });
