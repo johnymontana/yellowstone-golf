@@ -1,0 +1,454 @@
+<svg viewBox="-1 -1 1002 996" width="1002" height="996" xmlns="http://www.w3.org/2000/svg" xmlns:nifdi="https://nifdi.app/namespace" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <metadata>
+    <diagram xmlns="https://nifdi.app/namespace">
+      <title>
+        Where the save lives
+      </title>
+      <canvas>
+        <container id="sheet" pos="0 0" size="1000 994" class="frame">
+          <container id="band" pos="0 0" size="1000 62" class="band">
+            <text id="title" pos="28 13" size="277 37" class="title font-14-29-400-inter" wrap-width="800">
+              **Where the save lives**
+            </text>
+            <text id="side" pos="783 20" size="189 22" class="side" wrap-width="460">
+              On the player's device only
+            </text>
+          </container>
+          <container id="play" pos="28 86" size="944 74" class="ink">
+            <text id="play-head" pos="396 13" size="152 24" class="head onink mid font-14-19-400-inter" wrap-width="924">
+              **A stroke is played**
+            </text>
+            <text id="play-body" pos="189 40" size="566 22" class="body onink mid" wrap-width="924">
+              The game tells Relate in its worker. One stroke and all it caused are one commit.
+            </text>
+          </container>
+          <container id="p1" pos="28 216" size="300 166" class="disk">
+            <text id="p1-head" pos="14 13" size="83 24" class="head font-14-19-400-inter" wrap-width="280">
+              **1  On disk**
+            </text>
+            <text id="p1-body" pos="14 40" size="229 110" class="body" xml:space="preserve" wrap-width="280">The worker opens a file of its
+own in OPFS. The stroke is on
+disk when the answer comes.
+A spare copy goes to IndexedDB
+after every round.</text>
+          </container>
+          <container id="p2" pos="350 216" size="300 166" class="disk">
+            <text id="p2-head" pos="14 13" size="218 24" class="head font-14-19-400-inter" wrap-width="280">
+              **2  In memory, with copies**
+            </text>
+            <text id="p2-body" pos="14 40" size="207 88" class="body" xml:space="preserve" wrap-width="280">Where there is no OPFS, as in
+some private windows and in
+old browsers. A copy goes to
+IndexedDB after every hole.</text>
+          </container>
+          <container id="p3" pos="672 216" size="300 166" class="warn">
+            <text id="p3-head" pos="14 13" size="153 24" class="head font-14-19-400-inter" wrap-width="280">
+              **3  In memory only**
+            </text>
+            <text id="p3-body" pos="14 40" size="197 88" class="body" xml:space="preserve" wrap-width="280">Where the browser keeps
+nothing for the page, or the
+disk is full. The save can still
+be downloaded as a file.</text>
+          </container>
+          <container id="p1-l" pos="28 424" size="300 62" class="paper">
+            <text id="p1-l-body" pos="89 9" size="122 44" class="body mid" xml:space="preserve" wrap-width="280">Lost with the tab:
+nothing</text>
+          </container>
+          <container id="p2-l" pos="350 424" size="300 62" class="paper">
+            <text id="p2-l-body" pos="59 9" size="182 44" class="body mid" xml:space="preserve" wrap-width="280">Lost with the tab: the
+strokes since the last hole</text>
+          </container>
+          <container id="p3-l" pos="672 424" size="300 62" class="paper">
+            <text id="p3-l-body" pos="59 9" size="182 44" class="body mid" xml:space="preserve" wrap-width="280">Lost with the tab: all of it,
+unless it was downloaded</text>
+          </container>
+          <text id="wh" pos="30 518" size="352 23" class="zonehead font-14-18-400-inter" wrap-width="400">
+            **What can go wrong, and what happens then**
+          </text>
+          <container id="full" pos="28 550" size="232 64" class="warn">
+            <text id="full-body" pos="14 21" size="107 22" class="body" wrap-width="212">
+              **The disk is full**
+            </text>
+          </container>
+          <container id="full-b" pos="300 550" size="672 64" class="paper">
+            <text id="full-b-body" pos="14 10" size="594 44" class="body" xml:space="preserve" wrap-width="652">The store is opened once more. If it is refused again, everything goes on in memory,
+with all the strokes so far, and the player is told once.</text>
+          </container>
+          <container id="tabs" pos="28 628" size="232 64" class="warn">
+            <text id="tabs-body" pos="14 21" size="96 22" class="body" wrap-width="212">
+              **A second tab**
+            </text>
+          </container>
+          <container id="tabs-b" pos="300 628" size="672 64" class="paper">
+            <text id="tabs-b-body" pos="14 10" size="460 44" class="body" xml:space="preserve" wrap-width="652">It plays in memory and says that its strokes are not remembered.
+"Play here" brings the save over, and the first tab waits.</text>
+          </container>
+          <container id="crash" pos="28 706" size="232 64" class="warn">
+            <text id="crash-body" pos="14 10" size="169 44" class="body" xml:space="preserve" wrap-width="212">**The engine stops, or**
+**is silent for 12 seconds**</text>
+          </container>
+          <container id="crash-b" pos="300 706" size="672 64" class="paper">
+            <text id="crash-b-body" pos="14 10" size="608 44" class="body" xml:space="preserve" wrap-width="652">A new worker opens the store again, or starts from the last copy and what came since.
+After more than five failures in a row it is left alone, and tried again later.</text>
+          </container>
+          <container id="none" pos="28 784" size="232 64" class="warn">
+            <text id="none-body" pos="14 21" size="173 22" class="body" wrap-width="212">
+              **The engine is not there**
+            </text>
+          </container>
+          <container id="none-b" pos="300 784" size="672 64" class="paper">
+            <text id="none-b-body" pos="14 10" size="458 44" class="body" xml:space="preserve" wrap-width="652">A diary in localStorage keeps what happened, and tells the graph
+as soon as it is there, on the next visit if need be.</text>
+          </container>
+          <container id="new" pos="28 862" size="232 64" class="warn">
+            <text id="new-body" pos="14 21" size="192 22" class="body" wrap-width="212">
+              **A new version of the park**
+            </text>
+          </container>
+          <container id="new-b" pos="300 862" size="672 64" class="paper">
+            <text id="new-b-body" pos="14 10" size="436 44" class="body" xml:space="preserve" wrap-width="652">The save is taken out, the new park loaded, the save put back.
+A save that does not fit is set aside, not thrown away.</text>
+          </container>
+          <text id="foot" pos="28 950" size="708 22" class="small" wrap-width="944">
+            Settings, open rounds, best scores and explored holes are not in the graph. They are in localStorage.
+          </text>
+          <path id="l3" segments="500">
+            <from block="#play" attach="bottom"/>
+            <to block="#p2" attach="top"/>
+            <text id="l3t" size="70 22" class="font-15-400-inter m-0 align-middle" place="midpoint" wrap-width="200">
+              otherwise
+            </text>
+          </path>
+          <path id="l1" segments="178">
+            <from block="#play" attach="bottom"/>
+            <to block="#p1" attach="top"/>
+            <text id="l1t" size="50 22" class="font-15-400-inter m-0 align-middle" place="midpoint" wrap-width="200">
+              at best
+            </text>
+          </path>
+          <path id="l5" segments="822">
+            <from block="#play" attach="bottom"/>
+            <to block="#p3" attach="top"/>
+            <text id="l5t" size="78 22" class="font-15-400-inter m-0 align-middle" place="midpoint" wrap-width="200">
+              failing that
+            </text>
+          </path>
+          <path id="l2" segments="178">
+            <from block="#p1" attach="bottom"/>
+            <to block="#p1-l" attach="top"/>
+          </path>
+          <path id="l4" segments="500">
+            <from block="#p2" attach="bottom"/>
+            <to block="#p2-l" attach="top"/>
+          </path>
+          <path id="l6" segments="822">
+            <from block="#p3" attach="bottom"/>
+            <to block="#p3-l" attach="top"/>
+          </path>
+          <path id="l7" segments="582">
+            <from block="#full" attach="right"/>
+            <to block="#full-b" attach="left"/>
+          </path>
+          <path id="l8" segments="660">
+            <from block="#tabs" attach="right"/>
+            <to block="#tabs-b" attach="left"/>
+          </path>
+          <path id="l9" segments="738">
+            <from block="#crash" attach="right"/>
+            <to block="#crash-b" attach="left"/>
+          </path>
+          <path id="l10" segments="816">
+            <from block="#none" attach="right"/>
+            <to block="#none-b" attach="left"/>
+          </path>
+          <path id="l11" segments="894">
+            <from block="#new" attach="right"/>
+            <to block="#new-b" attach="left"/>
+          </path>
+        </container>
+      </canvas>
+      <style>
+        container {
+          mode: open;
+          corner-radius: 3;
+          border-width: 1;
+          border-style: solid;
+          drop-shadow: none;
+          connector-factory: "Blue Arrow";
+          margin-general: 4;
+        }
+        text {
+          text-colour: #1d1a18;
+          font-weight: 400;
+          font-family: "Noto Sans";
+          letter-spacing: 0;
+          connector-factory: "Black Arrow";
+          margin-general: 2;
+          baseline: 17;
+          text-alignment: start;
+        }
+        path {
+          path-corner-radius: 6;
+          path-colour: #1d1a18;
+          path-width: 2;
+          outline-colour: #000000;
+          outline-width: 0;
+          line-style: solid;
+          clearance: 0;
+          path-margin: 0;
+        }
+        path from {
+          marker-start-style: square-cap;
+          marker-start-gap: 0;
+        }
+        path to {
+          marker-end-style: triangle;
+          marker-end-width: 9;
+          marker-end-length: 11;
+          marker-end-gap: 0;
+        }
+        .align-middle {
+          text-alignment: middle;
+        }
+        .band {
+          fill-colour: #0b0a0a;
+          border-colour: #0b0a0a;
+          corner-radius: 0;
+        }
+        .body {
+          font-size: 15;
+        }
+        .disk {
+          fill-colour: #f6e6c2;
+          border-colour: #7d5200;
+        }
+        .font-14-18-400-inter {
+          baseline: 18;
+        }
+        .font-14-19-400-inter {
+          baseline: 19;
+        }
+        .font-14-29-400-inter {
+          baseline: 29;
+        }
+        .font-15-400-inter {
+          font-size: 15;
+        }
+        .frame {
+          fill-colour: #f5f0e4;
+          border-colour: #0b0a0a;
+          corner-radius: 0;
+        }
+        .head {
+          font-size: 17;
+        }
+        .ink {
+          fill-colour: #1d1a18;
+          border-colour: #1d1a18;
+        }
+        .m-0 {
+          margin-general: 0;
+        }
+        .mid {
+          text-alignment: middle;
+        }
+        .onink {
+          text-colour: #ffffff;
+        }
+        .paper {
+          fill-colour: #fffdf7;
+          border-colour: #8d8574;
+        }
+        .side {
+          font-size: 15;
+          text-colour: #ffffff;
+          text-alignment: end;
+        }
+        .small {
+          font-size: 15;
+          text-colour: #544b41;
+        }
+        .title {
+          font-size: 27;
+          text-colour: #ffffff;
+        }
+        .warn {
+          fill-colour: #f8e1d8;
+          border-colour: #9b2c1c;
+        }
+        .zonehead {
+          font-size: 16;
+        }
+      </style>
+    </diagram>
+  </metadata>
+  <style>
+    @font-face { font-family: Noto Sans; font-style: normal; font-weight: 400; src: url(data:font/woff2;base64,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) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: Noto Sans; font-style: normal; font-weight: 700; src: url(data:font/woff2;base64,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) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  </style>
+  <defs/>
+  <rect x="-1" y="-1" width="1002" height="996" fill="#ffffff"/>
+  <rect x="0" y="0" rx="0" ry="0" width="1000" height="994" fill="#f5f0e4" stroke="none"/>
+  <rect x="0" y="0" rx="0" ry="0" width="1000" height="62" fill="#0b0a0a" stroke="none"/>
+  <rect x="28" y="86" rx="2" ry="2" width="944" height="74" fill="#1d1a18" stroke="none"/>
+  <rect x="28" y="216" rx="2" ry="2" width="300" height="166" fill="#f6e6c2" stroke="none"/>
+  <rect x="28" y="424" rx="2" ry="2" width="300" height="62" fill="#fffdf7" stroke="none"/>
+  <rect x="350" y="216" rx="2" ry="2" width="300" height="166" fill="#f6e6c2" stroke="none"/>
+  <rect x="350" y="424" rx="2" ry="2" width="300" height="62" fill="#fffdf7" stroke="none"/>
+  <rect x="672" y="216" rx="2" ry="2" width="300" height="166" fill="#f8e1d8" stroke="none"/>
+  <rect x="672" y="424" rx="2" ry="2" width="300" height="62" fill="#fffdf7" stroke="none"/>
+  <rect x="28" y="550" rx="2" ry="2" width="232" height="64" fill="#f8e1d8" stroke="none"/>
+  <rect x="300" y="550" rx="2" ry="2" width="672" height="64" fill="#fffdf7" stroke="none"/>
+  <rect x="28" y="628" rx="2" ry="2" width="232" height="64" fill="#f8e1d8" stroke="none"/>
+  <rect x="300" y="628" rx="2" ry="2" width="672" height="64" fill="#fffdf7" stroke="none"/>
+  <rect x="28" y="706" rx="2" ry="2" width="232" height="64" fill="#f8e1d8" stroke="none"/>
+  <rect x="300" y="706" rx="2" ry="2" width="672" height="64" fill="#fffdf7" stroke="none"/>
+  <rect x="28" y="784" rx="2" ry="2" width="232" height="64" fill="#f8e1d8" stroke="none"/>
+  <rect x="300" y="784" rx="2" ry="2" width="672" height="64" fill="#fffdf7" stroke="none"/>
+  <rect x="28" y="862" rx="2" ry="2" width="232" height="64" fill="#f8e1d8" stroke="none"/>
+  <rect x="300" y="862" rx="2" ry="2" width="672" height="64" fill="#fffdf7" stroke="none"/>
+  <path d="M -0.5 -0.5 H 1000.5 V 994.5 H -0.5 V -0.5 Z" fill="none" stroke="#0b0a0a" stroke-width="1" stroke-linejoin="miter"/>
+  <path d="M -0.5 -0.5 H 1000.5 V 62.5 H -0.5 V -0.5 Z" fill="none" stroke="#0b0a0a" stroke-width="1" stroke-linejoin="miter"/>
+  <g fill="#ffffff" class="select-none">
+    <text x="28" y="42" font-family="Noto Sans" font-size="27px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">Where the save lives</tspan></text>
+  </g>
+  <g fill="#ffffff" class="select-none">
+    <text x="783" y="37" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>On the player's device only</tspan></text>
+  </g>
+  <g fill="#1d1a18" class="select-none">
+    <text x="153.5" y="194" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>at best</tspan></text>
+  </g>
+  <g fill="#1d1a18" class="select-none">
+    <text x="465" y="194" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>otherwise</tspan></text>
+  </g>
+  <g fill="#1d1a18" class="select-none">
+    <text x="783.5" y="194" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>failing that</tspan></text>
+  </g>
+  <path d="M 28.23223304703363 86.23223304703363 C 28.701073993153717 85.76339210091355 29.33695877540114 85.5 30 85.5 H 970 C 971.380711874577 85.5 972.5 86.619288125423 972.5 87.99999999999996 V 158 C 972.5 159.38071187457697 971.380711874577 160.49999999999997 970 160.5 H 30 C 28.619288125423033 160.5 27.500000000000025 159.380711874577 27.5 158.00000000000003 V 88 C 27.5 87.33695877540114 27.76339210091354 86.70107399315373 28.232233047033617 86.23223304703365 Z" fill="none" stroke="#1d1a18" stroke-width="1" stroke-linejoin="miter"/>
+  <g fill="#ffffff" class="select-none">
+    <text x="424.5" y="118" font-family="Noto Sans" font-size="17px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">A stroke is played</tspan></text>
+  </g>
+  <g fill="#ffffff" class="select-none">
+    <text x="217.5" y="143" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>The game tells Relate in its worker. One stroke and all it caused are one commit.</tspan></text>
+  </g>
+  <path d="M 28.23223304703363 216.23223304703365 C 28.701073993153717 215.76339210091356 29.33695877540114 215.5 30 215.5 H 326 C 327.380711874577 215.5 328.5 216.61928812542303 328.5 218.00000000000003 V 380 C 328.5 381.380711874577 327.380711874577 382.5 326 382.5 H 30 C 28.619288125423033 382.5 27.500000000000025 381.380711874577 27.5 380.00000000000006 V 218 C 27.5 217.33695877540114 27.76339210091354 216.70107399315373 28.232233047033617 216.23223304703365 Z" fill="none" stroke="#7d5200" stroke-width="1" stroke-linejoin="miter"/>
+  <g fill="#1d1a18" class="select-none">
+    <text x="42" y="248" font-family="Noto Sans" font-size="17px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">1  On disk</tspan></text>
+  </g>
+  <g fill="#1d1a18" class="select-none">
+    <text x="42" y="273" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>The worker opens a file of its</tspan></text>
+    <text x="42" y="295" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>own in OPFS. The stroke is on</tspan></text>
+    <text x="42" y="317" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>disk when the answer comes.</tspan></text>
+    <text x="42" y="339" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>A spare copy goes to IndexedDB</tspan></text>
+    <text x="42" y="361" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>after every round.</tspan></text>
+  </g>
+  <path d="M 28.23223304703363 424.2322330470336 C 28.701073993153717 423.7633921009135 29.33695877540114 423.5 30 423.5 H 326 C 327.380711874577 423.5 328.5 424.619288125423 328.5 426 V 484 C 328.5 485.380711874577 327.380711874577 486.5 326 486.5 H 30 C 28.619288125423033 486.5 27.500000000000025 485.380711874577 27.5 484.00000000000006 V 426 C 27.5 425.3369587754012 27.76339210091354 424.7010739931538 28.232233047033617 424.2322330470337 Z" fill="none" stroke="#8d8574" stroke-width="1" stroke-linejoin="miter"/>
+  <g fill="#1d1a18" class="select-none">
+    <text x="117" y="450" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>Lost with the tab:</tspan></text>
+    <text x="150" y="472" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>nothing</tspan></text>
+  </g>
+  <path d="M 350.2322330470336 216.23223304703365 C 350.7010739931537 215.76339210091356 351.3369587754011 215.5 352 215.5 H 648 C 649.380711874577 215.5 650.5 216.61928812542303 650.5 218.00000000000003 V 380 C 650.5 381.380711874577 649.380711874577 382.5 648 382.5 H 352 C 350.61928812542305 382.5 349.5 381.380711874577 349.5 380.00000000000006 V 218 C 349.5 217.33695877540114 349.76339210091356 216.70107399315373 350.2322330470336 216.23223304703365 Z" fill="none" stroke="#7d5200" stroke-width="1" stroke-linejoin="miter"/>
+  <g fill="#1d1a18" class="select-none">
+    <text x="364" y="248" font-family="Noto Sans" font-size="17px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">2  In memory, with copies</tspan></text>
+  </g>
+  <g fill="#1d1a18" class="select-none">
+    <text x="364" y="273" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>Where there is no OPFS, as in</tspan></text>
+    <text x="364" y="295" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>some private windows and in</tspan></text>
+    <text x="364" y="317" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>old browsers. A copy goes to</tspan></text>
+    <text x="364" y="339" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>IndexedDB after every hole.</tspan></text>
+  </g>
+  <path d="M 350.2322330470336 424.2322330470336 C 350.7010739931537 423.7633921009135 351.3369587754011 423.5 352 423.5 H 648 C 649.380711874577 423.5 650.5 424.619288125423 650.5 426 V 484 C 650.5 485.380711874577 649.380711874577 486.5 648 486.5 H 352 C 350.61928812542305 486.5 349.5 485.380711874577 349.5 484.00000000000006 V 426 C 349.5 425.3369587754012 349.76339210091356 424.7010739931538 350.2322330470336 424.2322330470337 Z" fill="none" stroke="#8d8574" stroke-width="1" stroke-linejoin="miter"/>
+  <g fill="#1d1a18" class="select-none">
+    <text x="425.5" y="450" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>Lost with the tab: the</tspan></text>
+    <text x="409" y="472" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>strokes since the last hole</tspan></text>
+  </g>
+  <path d="M 672.2322330470337 216.23223304703365 C 672.7010739931537 215.76339210091356 673.3369587754012 215.5 674 215.5 H 970 C 971.380711874577 215.5 972.5 216.61928812542303 972.5 218.00000000000003 V 380 C 972.5 381.380711874577 971.380711874577 382.5 970 382.5 H 674 C 672.619288125423 382.5 671.5 381.380711874577 671.5 380.00000000000006 V 218 C 671.5 217.33695877540114 671.7633921009135 216.70107399315373 672.2322330470336 216.23223304703365 Z" fill="none" stroke="#9b2c1c" stroke-width="1" stroke-linejoin="miter"/>
+  <g fill="#1d1a18" class="select-none">
+    <text x="686" y="248" font-family="Noto Sans" font-size="17px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">3  In memory only</tspan></text>
+  </g>
+  <g fill="#1d1a18" class="select-none">
+    <text x="686" y="273" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>Where the browser keeps</tspan></text>
+    <text x="686" y="295" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>nothing for the page, or the</tspan></text>
+    <text x="686" y="317" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>disk is full. The save can still</tspan></text>
+    <text x="686" y="339" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>be downloaded as a file.</tspan></text>
+  </g>
+  <path d="M 672.2322330470337 424.2322330470336 C 672.7010739931537 423.7633921009135 673.3369587754012 423.5 674 423.5 H 970 C 971.380711874577 423.5 972.5 424.619288125423 972.5 426 V 484 C 972.5 485.380711874577 971.380711874577 486.5 970 486.5 H 674 C 672.619288125423 486.5 671.5 485.380711874577 671.5 484.00000000000006 V 426 C 671.5 425.3369587754012 671.7633921009135 424.7010739931538 672.2322330470336 424.2322330470337 Z" fill="none" stroke="#8d8574" stroke-width="1" stroke-linejoin="miter"/>
+  <g fill="#1d1a18" class="select-none">
+    <text x="733" y="450" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>Lost with the tab: all of it,</tspan></text>
+    <text x="731" y="472" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>unless it was downloaded</tspan></text>
+  </g>
+  <g fill="#1d1a18" class="select-none">
+    <text x="30" y="536" font-family="Noto Sans" font-size="16px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">What can go wrong, and what happens then</tspan></text>
+  </g>
+  <path d="M 28.23223304703363 550.2322330470337 C 28.701073993153717 549.7633921009136 29.33695877540114 549.5 30 549.5 H 258 C 259.380711874577 549.5 260.5 550.619288125423 260.5 552 V 612 C 260.5 613.380711874577 259.380711874577 614.5 258 614.5 H 30 C 28.619288125423033 614.5 27.500000000000025 613.380711874577 27.5 612 V 552 C 27.5 551.3369587754012 27.76339210091354 550.7010739931537 28.232233047033617 550.2322330470337 Z" fill="none" stroke="#9b2c1c" stroke-width="1" stroke-linejoin="miter"/>
+  <g fill="#1d1a18" class="select-none">
+    <text x="42" y="588" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">The disk is full</tspan></text>
+  </g>
+  <path d="M 300.2322330470336 550.2322330470337 C 300.7010739931537 549.7633921009136 301.3369587754011 549.5 302 549.5 H 970 C 971.380711874577 549.5 972.5 550.619288125423 972.5 552 V 612 C 972.5 613.380711874577 971.380711874577 614.5 970 614.5 H 302 C 300.61928812542305 614.5 299.5 613.380711874577 299.5 612 V 552 C 299.5 551.3369587754012 299.76339210091356 550.7010739931537 300.2322330470336 550.2322330470337 Z" fill="none" stroke="#8d8574" stroke-width="1" stroke-linejoin="miter"/>
+  <g fill="#1d1a18" class="select-none">
+    <text x="314" y="577" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>The store is opened once more. If it is refused again, everything goes on in memory,</tspan></text>
+    <text x="314" y="599" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>with all the strokes so far, and the player is told once.</tspan></text>
+  </g>
+  <path d="M 28.23223304703363 628.2322330470337 C 28.701073993153717 627.7633921009136 29.33695877540114 627.5 30 627.5 H 258 C 259.380711874577 627.5 260.5 628.619288125423 260.5 630 V 690 C 260.5 691.380711874577 259.380711874577 692.5 258 692.5 H 30 C 28.619288125423033 692.5 27.500000000000025 691.380711874577 27.5 690 V 630 C 27.5 629.3369587754012 27.76339210091354 628.7010739931537 28.232233047033617 628.2322330470337 Z" fill="none" stroke="#9b2c1c" stroke-width="1" stroke-linejoin="miter"/>
+  <g fill="#1d1a18" class="select-none">
+    <text x="42" y="666" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">A second tab</tspan></text>
+  </g>
+  <path d="M 300.2322330470336 628.2322330470337 C 300.7010739931537 627.7633921009136 301.3369587754011 627.5 302 627.5 H 970 C 971.380711874577 627.5 972.5 628.619288125423 972.5 630 V 690 C 972.5 691.380711874577 971.380711874577 692.5 970 692.5 H 302 C 300.61928812542305 692.5 299.5 691.380711874577 299.5 690 V 630 C 299.5 629.3369587754012 299.76339210091356 628.7010739931537 300.2322330470336 628.2322330470337 Z" fill="none" stroke="#8d8574" stroke-width="1" stroke-linejoin="miter"/>
+  <g fill="#1d1a18" class="select-none">
+    <text x="314" y="655" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>It plays in memory and says that its strokes are not remembered.</tspan></text>
+    <text x="314" y="677" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>"Play here" brings the save over, and the first tab waits.</tspan></text>
+  </g>
+  <path d="M 28.23223304703363 706.2322330470337 C 28.701073993153717 705.7633921009136 29.33695877540114 705.5 30 705.5 H 258 C 259.380711874577 705.5 260.5 706.619288125423 260.5 708 V 768 C 260.5 769.380711874577 259.380711874577 770.5 258 770.5 H 30 C 28.619288125423033 770.5 27.500000000000025 769.380711874577 27.5 768 V 708 C 27.5 707.3369587754012 27.76339210091354 706.7010739931537 28.232233047033617 706.2322330470337 Z" fill="none" stroke="#9b2c1c" stroke-width="1" stroke-linejoin="miter"/>
+  <g fill="#1d1a18" class="select-none">
+    <text x="42" y="733" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">The engine stops, or</tspan></text>
+    <text x="42" y="755" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">is silent for 12 seconds</tspan></text>
+  </g>
+  <path d="M 300.2322330470336 706.2322330470337 C 300.7010739931537 705.7633921009136 301.3369587754011 705.5 302 705.5 H 970 C 971.380711874577 705.5 972.5 706.619288125423 972.5 708 V 768 C 972.5 769.380711874577 971.380711874577 770.5 970 770.5 H 302 C 300.61928812542305 770.5 299.5 769.380711874577 299.5 768 V 708 C 299.5 707.3369587754012 299.76339210091356 706.7010739931537 300.2322330470336 706.2322330470337 Z" fill="none" stroke="#8d8574" stroke-width="1" stroke-linejoin="miter"/>
+  <g fill="#1d1a18" class="select-none">
+    <text x="314" y="733" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>A new worker opens the store again, or starts from the last copy and what came since.</tspan></text>
+    <text x="314" y="755" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>After more than five failures in a row it is left alone, and tried again later.</tspan></text>
+  </g>
+  <path d="M 28.23223304703363 784.2322330470337 C 28.701073993153717 783.7633921009136 29.33695877540114 783.5 30 783.5 H 258 C 259.380711874577 783.5 260.5 784.619288125423 260.5 786 V 846 C 260.5 847.380711874577 259.380711874577 848.5 258 848.5 H 30 C 28.619288125423033 848.5 27.500000000000025 847.380711874577 27.5 846 V 786 C 27.5 785.3369587754012 27.76339210091354 784.7010739931537 28.232233047033617 784.2322330470337 Z" fill="none" stroke="#9b2c1c" stroke-width="1" stroke-linejoin="miter"/>
+  <g fill="#1d1a18" class="select-none">
+    <text x="42" y="822" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">The engine is not there</tspan></text>
+  </g>
+  <path d="M 300.2322330470336 784.2322330470337 C 300.7010739931537 783.7633921009136 301.3369587754011 783.5 302 783.5 H 970 C 971.380711874577 783.5 972.5 784.619288125423 972.5 786 V 846 C 972.5 847.380711874577 971.380711874577 848.5 970 848.5 H 302 C 300.61928812542305 848.5 299.5 847.380711874577 299.5 846 V 786 C 299.5 785.3369587754012 299.76339210091356 784.7010739931537 300.2322330470336 784.2322330470337 Z" fill="none" stroke="#8d8574" stroke-width="1" stroke-linejoin="miter"/>
+  <g fill="#1d1a18" class="select-none">
+    <text x="314" y="811" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>A diary in localStorage keeps what happened, and tells the graph</tspan></text>
+    <text x="314" y="833" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>as soon as it is there, on the next visit if need be.</tspan></text>
+  </g>
+  <path d="M 28.23223304703363 862.2322330470337 C 28.701073993153717 861.7633921009136 29.33695877540114 861.5 30 861.5 H 258 C 259.380711874577 861.5 260.5 862.619288125423 260.5 864 V 924 C 260.5 925.380711874577 259.380711874577 926.5 258 926.5 H 30 C 28.619288125423033 926.5 27.500000000000025 925.380711874577 27.5 924 V 864 C 27.5 863.3369587754012 27.76339210091354 862.7010739931537 28.232233047033617 862.2322330470337 Z" fill="none" stroke="#9b2c1c" stroke-width="1" stroke-linejoin="miter"/>
+  <g fill="#1d1a18" class="select-none">
+    <text x="42" y="900" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">A new version of the park</tspan></text>
+  </g>
+  <path d="M 300.2322330470336 862.2322330470337 C 300.7010739931537 861.7633921009136 301.3369587754011 861.5 302 861.5 H 970 C 971.380711874577 861.5 972.5 862.619288125423 972.5 864 V 924 C 972.5 925.380711874577 971.380711874577 926.5 970 926.5 H 302 C 300.61928812542305 926.5 299.5 925.380711874577 299.5 924 V 864 C 299.5 863.3369587754012 299.76339210091356 862.7010739931537 300.2322330470336 862.2322330470337 Z" fill="none" stroke="#8d8574" stroke-width="1" stroke-linejoin="miter"/>
+  <g fill="#1d1a18" class="select-none">
+    <text x="314" y="889" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>The save is taken out, the new park loaded, the save put back.</tspan></text>
+    <text x="314" y="911" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>A save that does not fit is set aside, not thrown away.</tspan></text>
+  </g>
+  <g fill="#544b41" class="select-none">
+    <text x="28" y="967" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>Settings, open rounds, best scores and explored holes are not in the graph. They are in localStorage.</tspan></text>
+  </g>
+  <path d="M 261 582 H 288" stroke="#1d1a18" stroke-width="2" stroke-linecap="butt" fill="none" style=""/>
+  <path d="M 0 0 L -11 4.5 L -11 -4.5 Z" transform="translate(299 582) rotate(0 0 0)" fill="#1d1a18" stroke="#1d1a18" stroke-width="0" stroke-linejoin="miter" stroke-miterlimit="1000"/>
+  <path d="M 261 660 H 288" stroke="#1d1a18" stroke-width="2" stroke-linecap="butt" fill="none" style=""/>
+  <path d="M 0 0 L -11 4.5 L -11 -4.5 Z" transform="translate(299 660) rotate(0 0 0)" fill="#1d1a18" stroke="#1d1a18" stroke-width="0" stroke-linejoin="miter" stroke-miterlimit="1000"/>
+  <path d="M 261 738 H 288" stroke="#1d1a18" stroke-width="2" stroke-linecap="butt" fill="none" style=""/>
+  <path d="M 0 0 L -11 4.5 L -11 -4.5 Z" transform="translate(299 738) rotate(0 0 0)" fill="#1d1a18" stroke="#1d1a18" stroke-width="0" stroke-linejoin="miter" stroke-miterlimit="1000"/>
+  <path d="M 261 816 H 288" stroke="#1d1a18" stroke-width="2" stroke-linecap="butt" fill="none" style=""/>
+  <path d="M 0 0 L -11 4.5 L -11 -4.5 Z" transform="translate(299 816) rotate(0 0 0)" fill="#1d1a18" stroke="#1d1a18" stroke-width="0" stroke-linejoin="miter" stroke-miterlimit="1000"/>
+  <path d="M 261 894 H 288" stroke="#1d1a18" stroke-width="2" stroke-linecap="butt" fill="none" style=""/>
+  <path d="M 0 0 L -11 4.5 L -11 -4.5 Z" transform="translate(299 894) rotate(0 0 0)" fill="#1d1a18" stroke="#1d1a18" stroke-width="0" stroke-linejoin="miter" stroke-miterlimit="1000"/>
+  <path d="M 178 383 V 412" stroke="#1d1a18" stroke-width="2" stroke-linecap="butt" fill="none" style=""/>
+  <path d="M 0 0 L -11 4.5 L -11 -4.5 Z" transform="translate(178 423) rotate(90 0 0)" fill="#1d1a18" stroke="#1d1a18" stroke-width="0" stroke-linejoin="miter" stroke-miterlimit="1000"/>
+  <path d="M 500 383 V 412" stroke="#1d1a18" stroke-width="2" stroke-linecap="butt" fill="none" style=""/>
+  <path d="M 0 0 L -11 4.5 L -11 -4.5 Z" transform="translate(500 423) rotate(90 0 0)" fill="#1d1a18" stroke="#1d1a18" stroke-width="0" stroke-linejoin="miter" stroke-miterlimit="1000"/>
+  <path d="M 822 383 V 412" stroke="#1d1a18" stroke-width="2" stroke-linecap="butt" fill="none" style=""/>
+  <path d="M 0 0 L -11 4.5 L -11 -4.5 Z" transform="translate(822 423) rotate(90 0 0)" fill="#1d1a18" stroke="#1d1a18" stroke-width="0" stroke-linejoin="miter" stroke-miterlimit="1000"/>
+  <path d="M 500 161 V 173 M 500 203 V 204" stroke="#1d1a18" stroke-width="2" stroke-linecap="butt" fill="none" style=""/>
+  <path d="M 0 0 L -11 4.5 L -11 -4.5 Z" transform="translate(500 215) rotate(90 0 0)" fill="#1d1a18" stroke="#1d1a18" stroke-width="0" stroke-linejoin="miter" stroke-miterlimit="1000"/>
+  <path d="M 178 161 V 173 M 178 203 V 204" stroke="#1d1a18" stroke-width="2" stroke-linecap="butt" fill="none" style=""/>
+  <path d="M 0 0 L -11 4.5 L -11 -4.5 Z" transform="translate(178 215) rotate(90 0 0)" fill="#1d1a18" stroke="#1d1a18" stroke-width="0" stroke-linejoin="miter" stroke-miterlimit="1000"/>
+  <path d="M 822 161 V 173 M 822 203 V 204" stroke="#1d1a18" stroke-width="2" stroke-linecap="butt" fill="none" style=""/>
+  <path d="M 0 0 L -11 4.5 L -11 -4.5 Z" transform="translate(822 215) rotate(90 0 0)" fill="#1d1a18" stroke="#1d1a18" stroke-width="0" stroke-linejoin="miter" stroke-miterlimit="1000"/>
+</svg>
