@@ -17,7 +17,7 @@ npm run dev        # then open the address it prints
 
 Pull back, then flick through the ball: with a thumb on a phone, with the mouse on a desktop. Settings has a three-tap meter and a one-tap swing instead. The game needs WebGL 2.
 
-`npm run build` writes `dist/`, about 98 MB of static files with relative paths, of which one hole loads about 20 MB. Any web server will do; there is no back end. For hosts that serve only web formats, such as claude.ai artifacts, `npm run build:packed` writes `dist-packed/`, with the terrain and the models as base64 in JSON.
+`npm run build` writes `dist/`, about 98 MB of static files with relative paths. One hole loads 15 to 22 MB of them, depending on the quality, and the engine of the graph 17 MB more, or 6 MB where the server compresses it. Any web server will do; there is no back end. For hosts that serve only web formats, such as claude.ai artifacts, `npm run build:packed` writes `dist-packed/`, with the terrain and the models as base64 in JSON.
 
 ## The graph
 
