@@ -46,7 +46,7 @@ Checks: `npm test`, `npm run graph:validate`, and `npm run e2e` in a browser.
 The results of the pipelines are in the repository, so you only need them to change something. They want Python 3.11 or later with
 
 ```
-pip install numpy scipy pillow rasterio pyproj "laspy[lazrs]" requests shapely pymupdf fonttools brotli bpy
+pip install numpy scipy pillow rasterio pyproj "laspy[lazrs]" requests shapely scikit-image pymupdf fonttools brotli bpy
 export YGOLF_CACHE=/somewhere/with/2-GB
 ```
 
