@@ -421,6 +421,9 @@ async function ask(page) {
 
 /** The window a little higher or lower, so that its edge does not run through a line of text. */
 async function fit(page, { width, height }) {
+  // Lists lay out what can be seen, so it has to be seen first.
+  await page.setViewportSize({ width, height: height + 80 });
+  await page.waitForTimeout(500);
   const h = await page.evaluate((base) => {
     const lines = [];
     const walk = document.createTreeWalker(
