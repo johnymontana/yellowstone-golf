@@ -75,6 +75,8 @@ export class Client implements Db {
   private failures = 0;
   private failedAt = 0;
   private closed = false;
+  /** There is a store on the disk that was left for want of room. */
+  private left = false;
   private hello: ReturnType<typeof setTimeout> | undefined;
   private readonly bus: BroadcastChannel | null;
   private readonly o: ClientOptions;
@@ -120,6 +122,24 @@ export class Client implements Db {
     if (this.worker && !this.paused) await this.send({ op: 'close' }, 3000).catch(() => {});
     this.stopWorker('the engine was closed');
     this.bus?.close();
+  }
+
+  /** Erase the store that a full disk still holds, and begin again there. Throws if it cannot be erased. */
+  async forget(): Promise<void> {
+    if (!this.left) return;
+    this.stopWorker('starting again');
+    const all = await (await navigator.storage.getDirectory()).getDirectoryHandle('relate');
+    for (let i = 0; ; i++)
+      try {
+        await all.removeEntry(this.o.name, { recursive: true });
+        break;
+      } catch (e) {
+        // The worker that has just been stopped lets go of its files a moment later.
+        if (i > PATIENT) throw e;
+        await sleep(150);
+      }
+    this.left = false;
+    await this.openAndPrepare(false, PATIENT);
   }
 
   /**
@@ -179,6 +199,7 @@ export class Client implements Db {
     if (where === 'opfs') {
       await this.o.onFull(this.direct);
       this.stopWorker('the device is full');
+      this.left = true;
       await this.openIn('memory');
       where = 'memory';
     }

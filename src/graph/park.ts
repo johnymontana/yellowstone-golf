@@ -23,6 +23,8 @@ export interface Connection extends Db {
   readonly paused: boolean;
   readonly locked: boolean;
   open(steal?: boolean): Promise<void>;
+  /** Erase what was left behind on a full disk. */
+  forget?(): Promise<void>;
   close(): Promise<void>;
 }
 export interface Hooks {
@@ -1167,8 +1169,16 @@ export class Park implements GraphApi {
   }
 
   reset(): Promise<boolean> {
+    if (this.tab !== 'mine') return Promise.resolve(false);
     return this.ask(false, async () => {
       await this.o.store.clear();
+      if (this.full) {
+        this.full = false;
+        this.last = null;
+        this.since = [];
+        await this.db.forget?.();
+        this.o.onChange?.();
+      }
       await this.replace(null);
       return true;
     });
