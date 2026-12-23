@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { Hole } from '../src/course/hole.ts';
 import type { XZ } from '../src/course/types.ts';
-import { dimples, sample } from '../src/render/ball.ts';
+import { afterglow, dimples, sample, touch } from '../src/render/ball.ts';
 import { flight, travel } from '../src/render/effects.ts';
 import { plan, polyArea } from '../src/render/course-lodges.ts';
 import { fit, lineWidth } from '../src/render/course-sign.ts';
@@ -27,6 +27,16 @@ describe('ball', () => {
     expect(sample(track, 0.5 / 120, v).toArray()).toEqual([1.5, 3, 4.5]);
     expect(sample(track, -1, v).toArray()).toEqual([1, 2, 3]);
     expect(sample(track, 9, v).toArray()).toEqual([2, 4, 6]);
+  });
+
+  it('ends the line in the air at the first touch of the ground and lets go of it at once', () => {
+    const e = (t: number, kind: 'canopy' | 'bounce') => ({ t, kind, at: [0, 0, 0] as [number, number, number], speed: 1, surface: 0 as const });
+    expect(touch({ duration: 9, events: [e(0.05, 'bounce'), e(1, 'canopy'), e(4, 'bounce'), e(5, 'bounce')] })).toBe(4);
+    expect(touch({ duration: 3, events: [] })).toBe(3);
+    expect(afterglow(-2)).toBe(1);
+    expect(afterglow(0)).toBe(1);
+    // By the second bounce it would stand beside the ball like a stick.
+    expect(afterglow(0.4)).toBe(0);
   });
 });
 

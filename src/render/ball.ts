@@ -1,6 +1,6 @@
 /**
  * The ball: 332 dimples in icosahedral order, a maker's stamp so that spin shows, contact shade and its own small
- * sun shadow (the shadow map is too coarse for 43 mm), a tee peg, and the tracer.
+ * sun shadow (the shadow map is too coarse for 43 mm), a tee peg, and the line it draws in the air.
  */
 import * as THREE from 'three';
 import type { World } from './world.ts';
@@ -12,8 +12,9 @@ import { cup, CUP_RADIUS, deckHeight } from './course.ts';
 import { stroke } from './course-sign.ts';
 
 export const RADIUS = 0.02135;
-/** Never smaller than this on screen, in CSS pixels, or it is lost beyond a chip's length. */
-const MIN_PX = 3.4;
+/** Never smaller than this on screen, in CSS pixels, or it is lost beyond a chip's length; larger in the air. */
+const MIN_PX = 4;
+const AIR_PX = 6.6;
 /** How far a tee peg lifts the ball. */
 const PEG = 0.024;
 const HZ = 120;
@@ -183,7 +184,7 @@ function ballMaterial(rich: boolean): THREE.MeshStandardMaterial {
            reflectedLight.indirectSpecular *= open * mix(1.0, smoothstep(-0.7, 0.2, upN), uLow);
            // Sunlit turf shines up under it.
            reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.030, 0.042, 0.012) * uSunColor * uSunDir.y * (0.5 - 0.5 * upN) * mix(0.35, 0.75, uLow) * mix(bakedL.r, 1.0, liveL);
-           reflectedLight.directDiffuse = max(reflectedLight.directDiffuse, diffuseColor.rgb * uSunColor * 0.20 * uDot * max(bakedL.r, 0.35));`,
+           reflectedLight.directDiffuse = max(reflectedLight.directDiffuse, diffuseColor.rgb * uSunColor * 0.30 * uDot * max(bakedL.r, 0.35));`,
         );
     },
   });
@@ -237,6 +238,19 @@ function shadeMaterial(): THREE.MeshLambertMaterial {
 const shadeAt = { from: { value: new THREE.Vector3() }, size: { value: RADIUS } };
 
 const TRACE = 320;
+const premultiplied = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
+
+/**
+ * How strongly the line shows at a point of the flight. The lens follows the ball, so the line comes from below it
+ * and straight at the ball: it has to thin out with its length on the screen and toward the lens.
+ */
+const STRENGTH = /* glsl */ `
+uniform vec3 uView; uniform vec2 uEye; uniform float uShow;
+/** \`px\`: CSS pixels from the ball; \`near\`: distance from the lens; \`turn\`: sine of the angle to the line of sight. */
+float strength(float px, float near, float turn) {
+  float s = px / (uView.y / uView.z);
+  return uShow * (0.80 * exp(-s * 6.5) + 0.20 * exp(-s * 2.2)) * smoothstep(0.22, 0.9, near / uEye.x) * mix(0.45, 1.0, smoothstep(0.08, 0.4, turn));
+}`;
 
 /** A ribbon through the whole flight, laid down once; the head time decides how much of it shows. */
 class Tracer {
@@ -259,40 +273,48 @@ class Tracer {
     g.setAttribute('aAt', this.at);
     g.setIndex(idx);
     const m = new THREE.ShaderMaterial({
-      uniforms: { ...shared, uHead: { value: new THREE.Vector4() }, uView: { value: new THREE.Vector3(1280, 720, 1) }, uShow: { value: 0 } },
+      uniforms: { ...shared, uHead: { value: new THREE.Vector4() }, uView: { value: new THREE.Vector3(1280, 720, 1) }, uEye: { value: new THREE.Vector2(1, 2) }, uShow: { value: 0 } },
       vertexShader: /* glsl */ `
+        ${STRENGTH}
         attribute vec3 aDir; attribute vec2 aAt;
-        uniform vec4 uHead; uniform vec3 uView; uniform float uShow;
-        varying float vSide; varying float vAge; varying vec3 vRay;
+        uniform vec4 uHead;
+        varying vec2 vSide; varying float vTurn; varying vec3 vRay; flat varying vec2 vHead;
         void main() {
           vec3 p = aAt.x > uHead.w ? uHead.xyz : position;
-          vAge = uHead.w - min(aAt.x, uHead.w);
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           vRay = mv.xyz * mat3(viewMatrix);
           vec4 a = projectionMatrix * mv;
           vec4 b = projectionMatrix * (modelViewMatrix * vec4(p + aDir * 0.4, 1.0));
+          vec4 h = projectionMatrix * (modelViewMatrix * vec4(uHead.xyz, 1.0));
+          vHead = (h.xy / max(h.w, 0.05) * 0.5 + 0.5) * uView.xy;
+          vTurn = length(cross(normalize(vRay), normalize(aDir + 1e-5)));
           vec2 d = (b.xy / max(b.w, 0.05) - a.xy / max(a.w, 0.05)) * uView.xy;
           d = dot(d, d) > 1e-8 ? normalize(d) : vec2(1.0, 0.0);
-          // Widest just behind the ball, a hair at the tee.
-          float w = uView.z * (1.5 + 3.6 * exp(-vAge * 0.8)) * smoothstep(0.0, 0.25, aAt.x + 0.02);
-          vSide = aAt.y;
-          a.xy += vec2(-d.y, d.x) * aAt.y * w / uView.xy * a.w;
+          float px = distance((a.xy / max(a.w, 0.05) * 0.5 + 0.5) * uView.xy, vHead) / uView.z;
+          // Half its width in pixels, and room for a smooth edge and the shade beside it.
+          float w = 0.5 * uView.z * mix(1.1, 2.6, strength(px, length(vRay), vTurn)), wide = w + 1.0 + 1.6 * uView.z;
+          vSide = vec2(aAt.y * wide, w);
+          a.xy += vec2(-d.y, d.x) * aAt.y * wide * 2.0 / uView.xy * a.w;
           gl_Position = a;
         }`,
       fragmentShader: /* glsl */ `
         ${COMMON_GLSL}
-        uniform float uShow;
-        varying float vSide; varying float vAge; varying vec3 vRay;
+        ${STRENGTH}
+        varying vec2 vSide; varying float vTurn; varying vec3 vRay; flat varying vec2 vHead;
         void main() {
-          float e = abs(vSide);
-          float a = (1.0 - smoothstep(0.35, 1.0, e)) * uShow * (0.16 + 0.70 * exp(-vAge * 0.75)) * smoothstep(1.2, 5.0, length(vRay));
-          if (a < 0.004) discard;
+          float px = distance(gl_FragCoord.xy, vHead) / uView.z;
+          float out_ = abs(vSide.x) - vSide.y;
+          // It ends a little before the ball, which is never behind it.
+          float k = strength(px, length(vRay), vTurn) * smoothstep(uEye.y + 1.0, uEye.y + 9.0, px) * smoothstep(0.8, 4.0, length(vRay));
+          float a = k * clamp(0.5 - out_, 0.0, 1.0);
+          // White on snow, sinter or cloud shows only by its shade.
+          float dark = k * 0.4 * (1.0 - a) * smoothstep(1.6, 0.0, out_ / uView.z);
+          if (a + dark < 0.004) discard;
           vec3 sky = textureLod(uSkyMap, vec2(0.5, 0.9), 6.0).rgb;
-          vec3 c = vec3(0.92, 0.91, 0.86) * (0.318 * uSunColor * 0.85 + sky);
-          gl_FragColor = vec4(aerial(c, vRay), a);
+          vec3 c = vec3(0.95, 0.94, 0.90) * (0.318 * uSunColor * 0.95 + sky);
+          gl_FragColor = vec4(aerial(c, vRay) * a, a + dark);
         }`,
-      transparent: true,
-      depthWrite: false,
+      ...premultiplied,
       side: THREE.DoubleSide,
     });
     this.mesh = new THREE.Mesh(g, m);
@@ -305,8 +327,7 @@ class Tracer {
   load(r: ShotResult): void {
     const k = r.track;
     const n = k.length / 4;
-    const land = r.events.find((e) => e.t > 0.15 && e.kind !== 'trunk' && e.kind !== 'canopy');
-    this.end = Math.min(land?.t ?? r.duration, r.duration);
+    this.end = touch(r);
     this.mesh.position.set(k[1]!, k[2]!, k[3]!);
     const p = this.pos.array as Float32Array;
     const d = this.dir.array as Float32Array;
@@ -330,19 +351,53 @@ class Tracer {
     this.pos.needsUpdate = this.dir.needsUpdate = this.at.needsUpdate = true;
   }
 
-  head(at: THREE.Vector3, t: number, duration: number): void {
+  head(at: THREE.Vector3, t: number): void {
     const u = this.mesh.material.uniforms;
     const o = this.mesh.position;
     (u.uHead!.value as THREE.Vector4).set(at.x - o.x, at.y - o.y, at.z - o.z, Math.min(t, this.end));
-    // Gone a second and a half after landing, or with the shot.
-    const left = Math.max(1 - Math.max(t - this.end, 0) / 1.5, 0) * Math.min(Math.max((duration - t) / 0.25, 0), 1);
-    u.uShow!.value = left * left;
+    const left = afterglow(t - this.end);
+    u.uShow!.value = left;
     this.mesh.visible = left > 0.01 && this.end > 0.2;
   }
 
-  view(w: number, h: number, dpr: number): void {
-    (this.mesh.material.uniforms.uView!.value as THREE.Vector3).set(w, h, dpr);
+  /** Size of the picture, pixels to a CSS pixel; how far the ball is, and its radius on the screen. */
+  view(w: number, h: number, dpr: number, dist: number, radius: number): void {
+    const u = this.mesh.material.uniforms;
+    (u.uView!.value as THREE.Vector3).set(w, h, dpr);
+    (u.uEye!.value as THREE.Vector2).set(Math.max(dist, 1), radius);
   }
+}
+
+/** Seconds from the strike to the first touch of the ground, or of water or an animal; leaves do not end a flight. */
+export function touch(r: Pick<ShotResult, 'events' | 'duration'>): number {
+  const land = r.events.find((e) => e.t > 0.15 && e.kind !== 'trunk' && e.kind !== 'canopy');
+  return Math.min(land?.t ?? r.duration, r.duration);
+}
+
+/** What is left of the line `s` seconds after landing: gone before the ball has bounced twice. */
+export const afterglow = (s: number): number => Math.max(1 - Math.max(s, 0) / 0.3, 0) ** 2;
+
+/** A thin dark edge and a breath of light round a ball too small to show its own shape. */
+function rimMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...shared, uBall: { value: new THREE.Vector4() } }, // radius and reach, metres; radius, CSS pixels; strength
+    vertexShader: /* glsl */ `
+      uniform vec4 uBall; varying vec2 vAt;
+      void main() {
+        vAt = position.xy * uBall.y / uBall.x * uBall.z;
+        vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        gl_Position = projectionMatrix * (mv + vec4(position.xy * uBall.y, 0.0, 0.0));
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec4 uBall; uniform vec3 uSunColor; varying vec2 vAt;
+      void main() {
+        float d = length(vAt) - uBall.z;
+        float edge = 0.85 * exp(-max(d, 0.0) * 0.6) * smoothstep(-1.2, 0.0, d) * smoothstep(9.0, 4.0, d);
+        float glow = 0.016 * exp(-max(d, 0.0) * 0.35) * smoothstep(9.0, 4.0, d);
+        gl_FragColor = vec4(uSunColor * glow, edge) * uBall.w;
+      }`,
+    ...premultiplied,
+  });
 }
 
 /** Position on a 120 Hz track, straight between samples. */
@@ -383,7 +438,10 @@ export async function create(w: World): Promise<BallActor> {
   peg.receiveShadow = true;
   peg.visible = false;
   const tracer = new Tracer();
-  group.add(shade, mesh, peg, tracer.mesh);
+  const rim = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), rimMaterial());
+  rim.frustumCulled = false;
+  rim.renderOrder = 7;
+  group.add(shade, mesh, peg, tracer.mesh, rim);
 
   const at = new THREE.Vector3(0, -1e4, 0);
   const prev = new THREE.Vector3();
@@ -401,6 +459,9 @@ export async function create(w: World): Promise<BallActor> {
   let teed = 0;
   let lift = 0;
   let on = true;
+  /** 1 while a full shot is under way: the ball is drawn larger, with a rim. */
+  let air = 0;
+  let peak = 0;
 
   /** Height of whatever the ball would lie on: turf, or a deck above it. */
   const floorAt = (x: number, z: number, y: number): number => {
@@ -423,6 +484,7 @@ export async function create(w: World): Promise<BallActor> {
 
   const place = (p: V3) => {
     shot = null;
+    air = 0;
     tracer.mesh.visible = false;
     const g = ground.height(p[0], p[2]);
     const x = p[0] - cup.at.x;
@@ -484,6 +546,8 @@ export async function create(w: World): Promise<BallActor> {
       if (fresh) {
         shot = r;
         tracer.load(r);
+        peak = 0;
+        for (let i = 2; i < r.track.length; i += 4) peak = Math.max(peak, r.track[i]! - r.start[1]);
         peg.visible = hole.surfaceAt(r.start[0], r.start[2]) === Surface.tee;
         teed = peg.visible ? PEG : 0;
         peg.position.set(r.start[0], ground.height(r.start[0], r.start[2]), r.start[2]);
@@ -495,17 +559,20 @@ export async function create(w: World): Promise<BallActor> {
       time = t;
       if (dt > 0 && dt < 0.3) spin(dt);
       if (t > 0) teed *= Math.exp(-Math.max(dt, 0) * 40);
-      if (on) tracer.head(at, t, r.duration);
+      if (on) tracer.head(at, t);
+      // Not from the first moment: at the club it is still close to the lens and has its true size.
+      const flown = peak > 0.6 && t < r.duration - 0.05 ? 1 : 0;
+      air = dt > 0 ? air + (flown - air) * (1 - Math.exp(-dt * (flown ? 6 : 3))) : 0;
     },
     update(_dt, world) {
       const cam = world.camera;
       const size = world.post.target;
       const css = Math.max(world.renderer.domElement.clientHeight, 1);
       const per = size.height / css;
-      tracer.view(size.width, size.height, Math.max(per, 0.6));
       const dist = cam.position.distanceTo(at);
       const px = (2 * dist * Math.tan((cam.fov * Math.PI) / 360)) / css;
-      const R = Math.max(RADIUS, (MIN_PX / 2) * px);
+      const R = Math.max(RADIUS, ((MIN_PX + (AIR_PX - MIN_PX) * air) / 2) * px);
+      tracer.view(size.width, size.height, Math.max(per, 0.6), dist, R / px);
 
       // Inside the cup the hole's own shader draws it, below turf that is not really cut.
       const cx = at.x - cup.at.x;
@@ -518,12 +585,16 @@ export async function create(w: World): Promise<BallActor> {
       own.uDot.value = Math.min(Math.max((R / RADIUS - 0.8) / 0.6, 0), 1);
 
       const f = floorAt(at.x, at.z, at.y);
-      const high = Math.max(at.y - f - RADIUS, 0);
-      const low = Math.exp(-high / 0.06);
+      const up = Math.max(at.y - f - RADIUS, 0);
+      const low = Math.exp(-up / 0.06);
       own.uLow.value = low;
       mesh.position.copy(at);
-      mesh.position.y += teed + (R - RADIUS) * Math.exp(-high / (R * 3));
+      mesh.position.y += teed + (R - RADIUS) * Math.exp(-up / (R * 3));
       mesh.scale.setScalar(R);
+
+      rim.visible = mesh.visible && air > 0.02 && own.uDot.value > 0;
+      rim.position.copy(mesh.position);
+      rim.material.uniforms.uBall!.value.set(R, R + 9 * px, R / px, air * own.uDot.value);
 
       if (!shade.visible) return;
       const y0 = mesh.position.y;
@@ -532,7 +603,7 @@ export async function create(w: World): Promise<BallActor> {
       if (f > ground.height(at.x, at.z) + 0.01) nor.set(0, 1, 0);
       // Where the sun's ray through the ball meets the ground plane under it.
       const run = Math.min((y0 - f) / Math.max(s.dot(nor), 0.06) / 1, 60);
-      const far = high > 0.4;
+      const far = up > 0.4;
       e1.set(-s.x * run, 0, -s.z * run);
       const reach = e1.length();
       const pad = R * 3.4 + 0.0047 * run;
@@ -541,7 +612,7 @@ export async function create(w: World): Promise<BallActor> {
         c.set(at.x + e1.x, 0, at.z + e1.z);
         c.y = floorAt(c.x, c.z, at.y);
         ground.normal(c.x, c.z, nor);
-        shade.visible = high < 12 && ground.contains(c.x, c.z, 2);
+        shade.visible = up < 12 && ground.contains(c.x, c.z, 2);
       } else {
         c.set(at.x + e1.x / 2, f, at.z + e1.z / 2);
         c.y -= ((c.x - at.x) * nor.x + (c.z - at.z) * nor.z) / nor.y;
@@ -561,7 +632,7 @@ export async function create(w: World): Promise<BallActor> {
       cube.dispose();
       sphere.dispose();
       mat.dispose();
-      for (const o of [shade, peg, tracer.mesh] as THREE.Mesh[]) {
+      for (const o of [shade, peg, tracer.mesh, rim] as THREE.Mesh[]) {
         o.geometry.dispose();
         (o.material as THREE.Material).dispose();
       }
