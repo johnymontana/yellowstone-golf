@@ -272,6 +272,15 @@ vec4 bladesAt(vec2 p, vec2 run, vec2 across, float tall, float tile) {
   }
   return vec4(c * SLICE_GAIN, stop);
 }
+/** Detail seen from the side, along x and along z. Most faces look one way or the other: only the axis in use is read. */
+void sideways(vec2 u, vec2 v, float tile, float layer, float kx, out vec4 c, out vec4 nx, out vec4 nz) {
+  vec2 ux = dFdx(u) / tile, uy = dFdy(u) / tile, vx = dFdx(v) / tile, vy = dFdy(v) / tile;
+  vec4 cx = vec4(0.5), cz = vec4(0.5);
+  nx = nz = vec4(0.5, 0.5, 0.9, 1.0);
+  if (kx > 0.0) { cx = textureGrad(uDetail, vec3(u / tile, layer), ux, uy); nx = textureGrad(uDetailN, vec3(u / tile, layer), ux, uy); }
+  if (kx < 1.0) { cz = textureGrad(uDetail, vec3(v / tile, layer), vx, vy); nz = textureGrad(uDetailN, vec3(v / tile, layer), vx, vy); }
+  c = mix(cz, cx, kx);
+}
 #endif
 `;
 
@@ -352,8 +361,9 @@ const HOLE_COLOR = /* glsl */ `
   else if (soil > 0.1) { la = 0.0; lb = 0.0; }
   if (sandM > 0.5) { la = 6.0; lb = 6.0; }
   float near = uGrade.w * exp(-dist / 55.0);
+  const float CLOSE = 0.015; // from about 230 m on, detail a hand wide is lost
   float bl = 0.0;
-  vec4 da, na = vec4(0.5, 0.5, 0.9, 1.0);
+  vec4 da = vec4(0.5), na = vec4(0.5, 0.5, 0.9, 1.0);
   vec2 dx = dFdx(vXZ), dy = dFdy(vXZ);
   float stop = 1.0;
   if (la < 0.5) {
@@ -361,7 +371,6 @@ const HOLE_COLOR = /* glsl */ `
     float tile = mix(fair > 0.5 || fringe > 0.5 || teeM > 0.5 ? 0.5 : 0.85, 0.2, green);
     float fine = length(dx);
     float seen = uGrade.w * (1.0 - smoothstep(0.35, 1.0, fine / mix(0.017, 0.012, green)));
-    da = vec4(0.5, 0.5, 0.5, 0.5);
     if (seen > 0.0) {
       vec3 eye = normalize(ray0);
       vec2 run = eye.xz / max(-eye.y, 0.16);
@@ -372,6 +381,8 @@ const HOLE_COLOR = /* glsl */ `
       stop = mix(1.0, bd.a, seen);
     }
     near = 1.0;
+  } else if (near < CLOSE) {
+    bl = smoothstep(-0.12, 0.12, (wb / max(wa + wb, 1e-3) - 0.5) * 1.4) * step(0.5, abs(la - lb));
   } else {
     float scaleA = 2.6;
     dx /= scaleA; dy /= scaleA;
@@ -401,15 +412,12 @@ const HOLE_COLOR = /* glsl */ `
   // Steep faces: the same rock seen from the side, so that it does not smear down the slope.
   vec3 cliffN = vec3(0.0);
   float cliff = smoothstep(0.26, 0.44, 1.0 - groundN.y) * (1.0 - max(mown, sandM));
-  if (cliff > 0.0) {
-    vec3 wp = cameraPosition + vRay;
-    float rockL = a == 3 ? 4.0 : 5.0;
-    float kx = smoothstep(0.35, 0.65, abs(groundN.x) / (abs(groundN.x) + abs(groundN.z) + 1e-4));
-    vec4 cx = textureGrad(uDetail, vec3(wp.zy / 3.4, rockL), dFdx(wp.zy) / 3.4, dFdy(wp.zy) / 3.4);
-    vec4 cz = textureGrad(uDetail, vec3(wp.xy / 3.4, rockL), dFdx(wp.xy) / 3.4, dFdy(wp.xy) / 3.4);
-    vec4 ox = textureGrad(uDetailN, vec3(wp.zy / 3.4, rockL), dFdx(wp.zy) / 3.4, dFdy(wp.zy) / 3.4);
-    vec4 oz = textureGrad(uDetailN, vec3(wp.xy / 3.4, rockL), dFdx(wp.xy) / 3.4, dFdy(wp.xy) / 3.4);
-    da = mix(da, mix(cz, cx, kx), cliff);
+  vec3 wp = cameraPosition + vRay;
+  float kx = smoothstep(0.35, 0.65, abs(groundN.x) / (abs(groundN.x) + abs(groundN.z) + 1e-4));
+  if (cliff > 0.0 && near >= CLOSE) {
+    vec4 side, ox, oz;
+    sideways(wp.zy, wp.xy, 3.4, a == 3 ? 4.0 : 5.0, kx, side, ox, oz);
+    da = mix(da, side, cliff);
     vec4 on = mix(oz, ox, kx);
     cliffN = mix(vec3(oz.r * 2.0 - 1.0, oz.g * 2.0 - 1.0, 0.0), vec3(0.0, ox.g * 2.0 - 1.0, ox.r * 2.0 - 1.0), kx) * cliff;
     na = mix(na, vec4(0.5, 0.5, on.b, on.a), cliff);
@@ -418,15 +426,10 @@ const HOLE_COLOR = /* glsl */ `
   float steep = smoothstep(0.20, 0.30, 1.0 - groundN.y) * (1.0 - max(mown, sandM)), crag = 1.0;
   vec3 cragN = vec3(0.0);
   if (steep > 0.0) {
-    vec3 wp = cameraPosition + vRay;
-    float kx = smoothstep(0.35, 0.65, abs(groundN.x) / (abs(groundN.x) + abs(groundN.z) + 1e-4));
-    const float WALL = 46.0;
-    vec4 cx = textureGrad(uDetail, vec3(wp.yz / WALL, 5.0), dFdx(wp.yz) / WALL, dFdy(wp.yz) / WALL);
-    vec4 cz = textureGrad(uDetail, vec3(wp.yx / WALL, 5.0), dFdx(wp.yx) / WALL, dFdy(wp.yx) / WALL);
-    vec4 ox = textureGrad(uDetailN, vec3(wp.yz / WALL, 5.0), dFdx(wp.yz) / WALL, dFdy(wp.yz) / WALL);
-    vec4 oz = textureGrad(uDetailN, vec3(wp.yx / WALL, 5.0), dFdx(wp.yx) / WALL, dFdy(wp.yx) / WALL);
+    vec4 side, ox, oz;
+    sideways(wp.yz, wp.yx, 46.0, 5.0, kx, side, ox, oz);
     float gap = mix(oz.a, ox.a, kx);
-    crag = (0.5 + 1.05 * mix(cz.a, cx.a, kx)) * gap * gap * 1.08;
+    crag = (0.5 + 1.05 * side.a) * gap * gap * 1.08;
     cragN = mix(vec3(oz.g * 2.0 - 1.0, oz.r * 2.0 - 1.0, 0.0), vec3(0.0, ox.r * 2.0 - 1.0, ox.g * 2.0 - 1.0), kx) * steep * 1.5;
   }
   // Sinter is a fine pale crust; the source photo is far more broken than the real terrace.
