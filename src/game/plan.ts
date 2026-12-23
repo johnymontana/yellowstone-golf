@@ -60,6 +60,8 @@ export class Planner {
   touched = false;
   /** What is suggested from here, whatever the player makes of it: the planner's own idea, or the caddie's once it was taken. */
   idea: Idea;
+  /** The safe side of the flag, where the planner prefers it to the flag itself. */
+  private side: XZ | null = null;
   /** The planner's own, ready to be played out. */
   readonly own: ShotPlan;
   readonly ball: V3;
@@ -131,6 +133,11 @@ export class Planner {
     return this.idea.lead;
   }
 
+  /** Whether the idea is to stay on the safe side of the flag. */
+  get aside(): boolean {
+    return this.side !== null && this.idea.target === this.side;
+  }
+
   /** The distance to a spot that asks for the same swing on the level, in still air. */
   playsTo(at: XZ): number {
     if (at[0] === this.pin[0] && at[1] === this.pin[2]) return this.plays;
@@ -191,7 +198,9 @@ export class Planner {
     const spots: { at: XZ; v: number }[] = [];
     if (this.plays <= range && !this.sim.crowded(pin)) {
       const a = along(bearing);
-      spots.push({ at: pin, v: 0 }, { at: [pin[0] + a[0] * 6, pin[1] + a[1] * 6], v: 0.1 });
+      this.side = this.beside();
+      if (this.side) spots.push({ at: this.side, v: 0 });
+      else spots.push({ at: pin, v: 0 }, { at: [pin[0] + a[0] * 6, pin[1] + a[1] * 6], v: 0.1 });
     }
     const weigh = (p: XZ) => {
       const d = Math.hypot(p[0] - here[0], p[1] - here[1]);
@@ -271,6 +280,28 @@ export class Planner {
     const y = (m: number) => g.height(at[0] + ((p[0] - at[0]) / d) * m, at[1] + ((p[1] - at[1]) / d) * m);
     for (let m = d % 4; m <= d; m += 4) if (y(m) - y(m + 8) > 3.2 && y(0) - y(m + 8) > 3.2) return true;
     return false;
+  }
+
+  /** The safe side of a flag that stands close to water or to an edge. Null: straight at it is as good. From far away a few metres to one side change nothing. */
+  private beside(): XZ | null {
+    const pin: XZ = [this.pin[0], this.pin[2]];
+    const cost = (at: XZ) => {
+      const o = this.odds(at);
+      return { lost: o.lost, all: o.strokes + o.lost };
+    };
+    const flag = cost(pin);
+    if (this.toPin > 200 || flag.lost < 0.2) return null;
+    let best: XZ | null = null;
+    let least = flag.all - 0.15;
+    for (const r of [4, 7, 10]) {
+      for (let k = 0; k < 8; k++) {
+        const a = along(k * 45);
+        const at: XZ = [pin[0] + a[0] * r, pin[1] + a[1] * r];
+        const c = this.sim.hole.surfaceAt(at[0], at[1]) === Surface.green ? cost(at) : null;
+        if (c && c.all < least) [best, least] = [at, c.all];
+      }
+    }
+    return best;
   }
 
   /** A ball can be meant for here. */

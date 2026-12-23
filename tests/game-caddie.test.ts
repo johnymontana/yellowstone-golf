@@ -91,6 +91,26 @@ describe('the caddie', () => {
     expect(seen).toBeGreaterThan(5);
   });
 
+  it('stays on the safe side of a flag at the edge of the canyon', async () => {
+    for (const seed of [1, 8, 9]) {
+      await s.tee('lower-falls', { tee: 'white', seed });
+      const p = s.planner;
+      const a = advice(s)!;
+      expect(a.line).toMatch(/to the safe side of the flag/);
+      expect(p.plan.club, a.line).toBe(a.club);
+      expect(p.odds(a.target).lost).toBeLessThan(p.odds([p.pin[0], p.pin[2]]).lost - 0.1);
+      // At the flag is still there for whoever wants it.
+      const [own, flag] = s.game.lines;
+      expect([own!.kind, flag!.kind]).toEqual(['smart', 'bold']);
+      expect(own!.expected).toBeLessThan(flag!.expected);
+      expect(apart(own!.points[1]!, a.target)).toBeLessThan(1);
+      expect(apart(flag!.points[1]!, [p.pin[0], p.pin[2]])).toBeLessThan(1);
+    }
+    // Where nothing is near the flag, straight at it.
+    await s.tee('west-thumb', { tee: 'white', seed: 1 });
+    expect(advice(s)!.line).toMatch(/to the flag/);
+  });
+
   it('says where to start a line taken on the map, and on Casual aims there', async () => {
     for (const difficulty of ['standard', 'casual'] as const) {
       await s.tee('hayden', { tee: 'gold', seed: 1, difficulty, condition: 'south-wind' });

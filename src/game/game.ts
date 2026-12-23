@@ -732,6 +732,8 @@ export class Game {
    */
   private async checked(p: Planner, a: Advice, late: () => boolean): Promise<HudState['advice']> {
     const want = Math.hypot(a.target[0] - p.ball[0], a.target[1] - p.ball[2]);
+    // It would go straight at a flag that is better left alone.
+    if (p.aside && flat(a.target, this.pin) < 6) return this.recalled(p, a);
     let { club: id, type, line } = a;
     if (type === 'full') {
       const fit = await p.fit(id, a.target, breathe);
@@ -808,7 +810,7 @@ export class Game {
     }
     // With the longer club two lines can turn out to be one; the open one is the one to talk about.
     const real = out.filter((l, i) => !out.some((x, k) => x.name === l.name && (k < i ? x.open || !l.open : x.open && !l.open)));
-    return p.lie.surface === Surface.tee && this.hole!.json.par > 3 ? this.another(p, real, lines) : real;
+    return p.aside || (p.lie.surface === Surface.tee && this.hole!.json.par > 3) ? this.another(p, real, lines) : real;
   }
 
   /**
@@ -823,11 +825,11 @@ export class Game {
     for (let i = 0; i < 2 && lines.length < 4; i++) {
       const open = lines.filter((l) => l.open);
       const { idea } = p;
-      const own = idea.type === 'full' && open.every((l) => flat(spot(l), idea.target) > APART);
+      const own = p.aside ? !i : idea.type === 'full' && open.every((l) => flat(spot(l), idea.target) > APART);
       const alone = open.every((l) => flat(spot(l), spot(open[0]!)) < APART);
       const far = open.map((l) => flat(p.ball, spot(l)));
       const wild = Math.min(...far) > Math.max(...far) * 0.8 && open.every((l) => p.odds(spot(l)).lost > 0.05);
-      const way = own ? { club: idea.club, at: idea.target, lead: idea.lead } : open.length && (alone || wild) ? await p.other(open.map(spot), !alone, breathe) : null;
+      const way = own ? { club: idea.club, at: idea.target, lead: idea.lead } : open.length && !p.aside && (alone || wild) ? await p.other(open.map(spot), !alone, breathe) : null;
       if (!way) break;
       const { club: id, at, lead } = way;
       const left = flat(at, pin);
@@ -836,12 +838,12 @@ export class Game {
       const near = known.reduce<PlayLine | null>((n, l) => (n && flat(spot(n), at) <= flat(spot(l), at) ? n : l), null);
       const line: PlayLine = {
         id: `own${i}`, kind: own ? 'smart' : beside(open[0]!) === 'safe' ? 'bold' : 'safe',
-        name: left < 1 ? `${nameOf(id)}, straight at the green` : left < 75 ? `${nameOf(id)} toward the green` : `${nameOf(id)} to the ${SURFACE_LABEL[surfaceName(this.hole!.surfaceAt(...at))].toLowerCase()}`,
+        name: own && p.aside ? `${nameOf(id)} to the safe side of the flag` : left < 1 ? `${nameOf(id)}, straight at the green` : left < 75 ? `${nameOf(id)} toward the green` : `${nameOf(id)} to the ${SURFACE_LABEL[surfaceName(this.hole!.surfaceAt(...at))].toLowerCase()}`,
         points: [[p.ball[0], p.ball[2]], at, ...(left < 1 ? [] : [pin])], clubs: [id], strokes: left < 1 ? 1 : 2,
-        expected: p.odds(at).strokes + (near ? clamp(near.expected - p.odds(spot(near)).strokes, -0.15, 0.15) : 0), open: true, closedBy: null, lead,
+        expected: p.odds(at).strokes + (near ? clamp(near.expected - p.odds(spot(near)).strokes, p.aside ? -1 : -0.15, 0.15) : 0), open: true, closedBy: null, lead,
       };
       // Sensible is what the caddie says, safe the shorter one. What was called so before is the safer or the bolder of the two today.
-      const others = lines.map((l) => (l.open && (own ? l.kind === 'smart' : l.kind === 'safe' && line.kind === 'safe') ? { ...l, kind: beside(l) } : l));
+      const others = lines.map((l) => (l.open && (own ? l.kind === 'smart' : l.kind === 'safe' && line.kind === 'safe') ? { ...l, kind: p.aside ? 'bold' : beside(l) } : l));
       lines = [...others, line].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || Number(b.open) - Number(a.open));
     }
     return lines;
@@ -889,7 +891,7 @@ export class Game {
     const diff = Math.round((plays - d) / 0.9144);
     const reason = this.reason(p, target);
     const why = Math.abs(diff) < 4 ? '' : ` It plays ${text(long(plays, u))}${reason && `, ${reason}`}.`;
-    return { ...base, line: (pinShot ? `${shot}. ${text(long(d, u))} to the flag.${why}` : `${shot} to the ${SURFACE_LABEL[surfaceName(this.hole!.surfaceAt(...target))].toLowerCase()}, ${text(long(d, u))}. ${text(long(flat(target, this.pin), u))} will be left.`) + this.lead(p.lead, d) };
+    return { ...base, line: (p.aside ? `${shot} to the safe side of the flag, ${text(long(d, u))}.${why}` : pinShot ? `${shot}. ${text(long(d, u))} to the flag.${why}` : `${shot} to the ${SURFACE_LABEL[surfaceName(this.hole!.surfaceAt(...target))].toLowerCase()}, ${text(long(d, u))}. ${text(long(flat(target, this.pin), u))} will be left.`) + this.lead(p.lead, d) };
   }
 
   private reason(p: Planner, target: XZ): string {
