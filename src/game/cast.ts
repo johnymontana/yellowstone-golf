@@ -4,6 +4,7 @@ import type { ShotEvent, ShotResult, V3 } from '../physics/types.ts';
 import type { Actor, BallActor, CourseActor, EffectsActor, GeyserActor, GolferActor, GuidesActor, WildlifeActor } from '../render/types.ts';
 import type { ForestActor } from '../render/forest.ts';
 import type { GrassActor } from '../render/grass.ts';
+import type { SteamActor } from '../render/steam.ts';
 import type { World } from '../render/world.ts';
 import { attempt, report, sceneModule } from './modules.ts';
 
@@ -17,7 +18,7 @@ interface Parts {
   wildlife: WildlifeActor;
   forest: ForestActor;
   grass: GrassActor;
-  steam: Actor;
+  steam: SteamActor;
   falls: Actor;
   birds: Actor;
 }

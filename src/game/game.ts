@@ -641,6 +641,8 @@ export class Game {
     const p = this.planner!;
     const show = this.stage === 'aim' || this.stage === 'swing' || this.stage === 'intro';
     const l = p.landing();
+    // Asked by the steam each frame, so that it closes again as soon as the ball is away.
+    this.cast.ask('steam', (s) => s.sight(() => (this.stage === 'aim' || this.stage === 'swing' ? (this.planner?.target ?? null) : null)));
     this.cast.ask('guides', (g) => {
       if (p.plan.type === 'putt') {
         g.preview(null);
