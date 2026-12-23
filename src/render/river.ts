@@ -183,9 +183,11 @@ function shore(hole: Hole, n: number, cell: number): Float32Array {
   const wet = new Uint8Array(n * n);
   const half = hole.json.size / 2;
   const mask = hole.light[2]!;
+  // The last posts of the mask are dry, but only the square ends there, not the lake.
+  const spot = (i: number) => (Math.min(Math.max(i, 3), n - 4) + 0.5) * cell - half;
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
-      const v = hole.plane(mask, (i + 0.5) * cell - half, (j + 0.5) * cell - half) / 255 - 0.5;
+      const v = hole.plane(mask, spot(i), spot(j)) / 255 - 0.5;
       wet[j * n + i] = v > 0 ? 1 : 0;
       d[j * n + i] = Math.abs(v) < 0.45 ? Math.abs(v) * cell : FAR;
     }
@@ -198,10 +200,6 @@ function shore(hole: Hole, n: number, cell: number): Float32Array {
       if ((j && wet[o] !== wet[o - n]) || (j < n - 1 && wet[o] !== wet[o + n]))
         d[o] = Math.min(d[o]!, cell / 2);
     }
-  // The square ends there, not the lake.
-  for (let k = 0; k < n; k++)
-    for (let r = 0; r < 3; r++)
-      for (const o of [r * n + k, (n - 1 - r) * n + k, k * n + r, k * n + n - 1 - r]) d[o] = FAR;
   const slant = cell * Math.SQRT2;
   const pass = (o: number, i: number, j: number, k: 1 | -1) => {
     const up = k > 0 ? j > 0 : j < n - 1;

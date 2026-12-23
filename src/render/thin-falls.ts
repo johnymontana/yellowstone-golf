@@ -30,7 +30,8 @@ const FALL_LIGHT = /* glsl */ `
 vec3 fallLight(vec3 rd, float lit, float dense, float vis) {
   vec3 sky = textureLod(uSkyMap, vec2(0.5, 0.86), 6.0).rgb;
   vec3 far = vec3(0.36, 0.34, 0.31) * uSunColor * max(uSunDir.y, 0.05) * 0.318;
-  vec3 all = mix(sky, vec3(dot(sky, vec3(0.3, 0.5, 0.2))), 0.78) + far;
+  vec3 all = sky + far;
+  all = mix(all, dot(all, vec3(0.3, 0.5, 0.2)) * vec3(0.97, 1.0, 1.03), 0.8);
   return whitewater(rd, lit, dense, vis) - sky * (0.95 - 0.4 * dense) + all * (1.35 - 0.35 * dense) * (0.45 + 0.65 * lit);
 }`;
 

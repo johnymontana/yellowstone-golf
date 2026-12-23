@@ -105,6 +105,8 @@ export const WATER_OUT = /* glsl */ `
       s += ripples(r1 * vXZ / 47.0 - vec2(uTime * 0.052, 0.0), r1 * px / 47.0, r1 * py / 47.0, amp * 0.55, lost, crest) * r1;
       s += ripples(r2 * vXZ / 13.3 - vec2(uTime * 0.098, 0.3), r2 * px / 13.3, r2 * py / 13.3, amp * 0.62, lost, crest) * r2;
       s += ripples(r3 * vXZ / 3.7 - vec2(uTime * 0.19, 0.7), r3 * px / 3.7, r3 * py / 3.7, amp * 0.56, lost, crest) * r3;
+      // Cat's paws, seen only by one who stands at the water.
+      s += ripples(r2 * vXZ / 0.83 + vec2(uTime * 0.31, 0.2), r2 * px / 0.83, r2 * py / 0.83, amp * 0.5, lost, crest) * r2;
       g += s;
     }
     #ifdef FLOW
@@ -156,7 +158,7 @@ export const WATER_OUT = /* glsl */ `
       vec3 deep = mix(texture2D(uPhoto, vec2(fuv.x, 1.0 - fuv.y), 3.5).rgb * uGrade.x * vec3(0.50, 0.66, 0.60), uCurrent.rgb, uCurrent.a);
       deep *= 0.86 + 0.5 * boil * smoothstep(0.0, 1.0, v - 0.6) + 0.35 * (well - 0.5);
       // Over the shallows along the bank the bed shines through: stones, and long weed that lies with the current.
-      float depth = min(fl.w * mix(0.20, 0.07, uStream.y), mix(2.5, 0.55, uStream.y));
+      float depth = min(max(fl.w, 0.0) * mix(0.20, 0.07, uStream.y), mix(2.5, 0.55, uStream.y));
       vec2 wob = q * 1.6;
       float stones = texture2D(uWaves, (vXZ + wob) / 2.9).a;
       #ifndef LITE
@@ -183,10 +185,10 @@ export const WATER_OUT = /* glsl */ `
       float near = smoothstep(16.0, 3.0, d) * exp(-foot * 0.5);
       float hump = bell((k - 0.5) / 0.16);
       g += inn * hump * (k - 0.5) * 5.5 * near * set * 0.55;
-      float lace = texture2D(uWaves, vXZ / 3.3 + inn * uTime * 0.05).a * 0.6 + texture2D(uWaves, vXZ / 1.3).a * 0.4;
+      float lace = texture2D(uWaves, vXZ / 3.3 + inn * uTime * 0.05).a * 0.45 + texture2D(uWaves, vXZ / 1.3 - inn * uTime * 0.04).a * 0.35 + texture2D(uWaves, vXZ / 0.47).a * 0.2;
       float brk = smoothstep(4.2, 1.6, d) * smoothstep(0.62, 0.48, k) * smoothstep(0.1, 0.45, k) * set;
       float wash = smoothstep(2.4, 0.2, d) * (0.45 + 0.55 * smoothstep(0.9, 0.3, k));
-      foam = max(foam, smoothstep(0.35, 0.8, brk * 1.15 + wash * 0.55 + (lace - 0.5) * 0.9 - 0.12) * mix(1.0, 0.6, smoothstep(0.5, 3.0, foot)));
+      foam = max(foam, smoothstep(0.40, 1.15, brk * 1.1 + wash * 0.55 + (lace - 0.5) * 1.5) * mix(0.92, 0.6, smoothstep(0.5, 3.0, foot)));
       milk = max(milk, wash * 0.5);
     }
     #endif

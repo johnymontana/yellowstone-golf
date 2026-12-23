@@ -92,7 +92,7 @@ const JETS: Record<string, Partial<Jet>> = {
     rate: [130, 46, 48, 84],
     spray: 0.62,
     surge: 0.3,
-    steam: 2.4,
+    steam: 1.7,
   },
   castle: { fan: 0.05, mouth: 0.6, gout: 0.42, swell: 2.6, rate: [80, 30, 44, 20], steam: 1.8 },
   lion: { fan: 0.02, mouth: 0.2, gout: 0.3, swell: 2, steam: 1 },
@@ -169,11 +169,11 @@ export const WATER_LIGHT = /* glsl */ `
 /** Light on white, broken water. \`lit\`: how much of the light from the sun's side gets through to here. */
 vec3 whitewater(vec3 rd, float lit, float dense, float vis) {
   float mu = dot(rd, uSunDir);
-  vec3 sun = mix(uSunColor, dot(uSunColor, vec3(0.3, 0.5, 0.2)) * vec3(0.98, 1.0, 1.04), 0.85) * vis;
+  vec3 sun = mix(uSunColor, dot(uSunColor, vec3(0.3, 0.5, 0.2)) * vec3(0.98, 1.0, 1.05), 0.95) * vis;
   // Seen against the sun, thin edges blaze and the thick core turns grey.
   float glow = pow(max(mu, 0.0), 5.0) * (1.0 - dense) * (1.0 - dense) * 0.6;
   vec3 sky = textureLod(uSkyMap, vec2(0.5, 0.86), 6.0).rgb;
-  return sun * ((mu < 0.0 ? 0.36 - 0.12 * mu : 0.36) * lit + glow) + sky * (0.95 - 0.4 * dense);
+  return sun * ((mu < 0.0 ? 0.36 - 0.3 * mu : 0.36) * lit + glow) + sky * (0.95 - 0.4 * dense);
 }
 /** Primary rainbow: 42 degrees around the point opposite the sun, red outside. */
 vec3 rainbow(vec3 rd) {
@@ -270,6 +270,7 @@ uniform vec4 uPlume;       // radius at the vent, how fast it spreads; lean of t
 uniform highp sampler2D uPast; // how high the water stood, by time
 uniform float uHead;        // seconds since the start, in texels of uPast
 uniform float uClock;
+uniform float uJetNow;      // how high it throws now, of its full height
 const float SLOT = 0.75;
 float vapor(vec3 p, float lod, bool fine, out float h) {
   vec3 q = toFrame(p - vec3(uFrame.x, 0.0, uFrame.y));
@@ -287,7 +288,7 @@ float vapor(vec3 p, float lod, bool fine, out float h) {
   float r0 = uPlume.x;
   float R = r0 + pow(age, 0.9) * (0.12 + 0.032 * H) * uPlume.y;
   float lift = (0.8 + 0.1 * H) * (1.0 - exp(-age / 4.0)) + (0.45 + 0.018 * H) * age;
-  float top = past * H * mix(0.78, 1.0, smoothstep(0.0, 2.5, age)) + lift + R * 0.4, low = lift * 0.75 * smoothstep(1.0, 12.0, age);
+  float top = past * H * mix(0.6, 1.0, smoothstep(0.0, 3.5, age)) + lift + R * 0.4, low = lift * 0.75 * smoothstep(1.0, 12.0, age);
   float g = exp(-(q.z * q.z) / (R * R)) * (q.x < 0.0 ? exp(-(q.x * q.x) / (r0 * r0)) : 1.0);
   g *= smoothstep(low - R * 0.6, low + R * 0.5, y) * smoothstep(top, top - max(past * H * 0.5, R), y);
   // Hot water gives off its steam as it breaks up: the jet stands clear of its own cloud.
@@ -310,12 +311,18 @@ void shade(vec3 p, float h, out float sun, out vec3 bounce) {
   vec2 l = bakedLight(p.xz).rg;
   // With the sun behind the viewer a deep cloud throws back nearly all it gets.
   float back = smoothstep(0.3, -0.6, dot(normalize(p - cameraPosition), uSunDir));
-  sun = mix(l.r, 1.0, smoothstep(2.0, 20.0, h)) * mix(1.4, 2.1, back);
+  sun = mix(l.r, 1.0, smoothstep(2.0, 20.0, h)) * mix(1.3, 1.6, back);
 #if SUN_TAPS > 1
   // So large a cloud shades itself: one side blazes, folds and the far side go blue.
   float hh;
   sun *= exp(-vapor(p + uSunDir * (5.0 + uJet.y * 0.3), 3.0, false, hh) * (4.0 + uJet.y * 0.22));
 #endif
+  // The water itself stands between the sun and the steam behind it, which goes grey: against it the jet shines.
+  vec3 q = toFrame(p - vec3(uFrame.x, 0.0, uFrame.y)), s = toFrame(uSunDir);
+  q.xz -= uPlume.zw * clamp(h, 0.0, uJet.y);
+  float flat2 = max(length(s.xz), 0.05), to = -dot(q.xz, s.xz) / flat2, up = (h + to * s.y / flat2) / uJet.y;
+  float off = abs(q.x * s.z - q.z * s.x) / flat2 / (0.5 + 0.13 * uJet.y * max(1.05 - up, 0.1));
+  sun *= 1.0 - 0.62 * smoothstep(1.5, 0.4, off) * smoothstep(-0.5, 1.5, to) * smoothstep(1.05, 0.8, up) * smoothstep(0.1, 0.5, uJetNow);
   bounce = vec3(0.5, 0.47, 0.42) * (uSunColor * max(uSunDir.y, 0.0) * 0.318 * l.r) * exp(-max(h, 0.0) / 14.0);
 }`;
 
@@ -459,6 +466,7 @@ class Geyser {
     uPlume: { value: new THREE.Vector4() },
     uHead: { value: 0 },
     uClock: { value: 0 },
+    uJetNow: { value: 0 },
   };
   private readonly wetU: { uSoak: { value: number }; uWet: { value: number }; uNow: { value: number } };
   private readonly min = new THREE.Vector3();
@@ -612,7 +620,7 @@ class Geyser {
       Math.sin(t * 6.1 + 1.7) * 0.45 +
       Math.sin(t * 13.7) * 0.25 +
       Math.sin(t * 0.63 + 0.4) * 0.3;
-    return this.level * (1 - this.look.surge * (1.05 - s));
+    return this.level * (1 + this.look.surge * (s - 0.25));
   }
 
   private pulse(gapMin: number, gapMax: number, power: number, low: number): void {
@@ -633,7 +641,7 @@ class Geyser {
     const slug = kind === 'slug';
     const rain = kind === 'rain';
     const k = slug ? DRAG.slug : rain ? DRAG.rain : DRAG.spray;
-    const wide = look.fan * (slug ? 1 : kind === 'burst' ? 1.3 : rain ? 2.1 : 1.6);
+    const wide = look.fan * (slug ? 1 : kind === 'burst' ? 1.3 : rain ? 1.8 : 1.6);
     // Most of the water goes nearly all the way; the rest falls back early and thickens the foot.
     const share = slug ? 1 - look.taper * rnd() ** (0.92 / look.taper) : 0.5 + 0.5 * rnd() ** 0.7;
     const v0 = launchSpeed(h * share, k);
@@ -699,6 +707,7 @@ class Geyser {
       }
     }
     this.jetU.uNow.value = this.now;
+    this.plumeU.uJetNow.value = reach;
     this.jet.visible = this.now < this.last;
 
     // Memory of the last 48 seconds: the cloud downwind is the eruption as it was.
