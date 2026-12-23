@@ -3,21 +3,22 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { Quality } from './quality.ts';
 import { shared } from './shared.ts';
 
-/** Sky moods. `cover` 0-1 is cumulus cover, `cirrus` 0-1 high streaks, `haze` scales aerosols, `mist` ground mist per metre. */
+/** Sky moods. `cover` 0-1 is cumulus cover, `cirrus` 0-1 high streaks, `haze` scales aerosols, `mist`: see uMist. */
 export interface Mood {
   cover: number;
   cirrus: number;
   haze: number;
-  mist: number;
+  mist: readonly [density: number, height: number, banks: number];
   exposure: number;
 }
+const NONE = [0, 40, 0] as const;
 export const MOODS: Record<string, Mood> = {
-  clear: { cover: 0.12, cirrus: 0.25, haze: 0.8, mist: 0, exposure: 1 },
-  fair: { cover: 0.38, cirrus: 0.3, haze: 1, mist: 0, exposure: 1 },
-  steamy: { cover: 0.25, cirrus: 0.45, haze: 1.3, mist: 0.0011, exposure: 1.05 },
-  dramatic: { cover: 0.62, cirrus: 0.35, haze: 1.2, mist: 0, exposure: 1.1 },
-  golden: { cover: 0.32, cirrus: 0.6, haze: 1.7, mist: 0.0003, exposure: 1.1 },
-  smoky: { cover: 0.1, cirrus: 0.2, haze: 4, mist: 0, exposure: 1.1 },
+  clear: { cover: 0.12, cirrus: 0.25, haze: 0.8, mist: NONE, exposure: 1 },
+  fair: { cover: 0.38, cirrus: 0.3, haze: 1, mist: NONE, exposure: 1 },
+  steamy: { cover: 0.25, cirrus: 0.45, haze: 0.9, mist: [0.0007, 26, 1], exposure: 1.05 },
+  dramatic: { cover: 0.62, cirrus: 0.35, haze: 1.2, mist: NONE, exposure: 1.1 },
+  golden: { cover: 0.32, cirrus: 0.6, haze: 1.7, mist: [0.0003, 40, 0], exposure: 1.1 },
+  smoky: { cover: 0.1, cirrus: 0.2, haze: 4, mist: NONE, exposure: 1.1 },
 };
 
 /**
@@ -356,7 +357,7 @@ export class Atmosphere {
       3.4e-5 + 0.65e-5 * mood.haze,
     );
     shared.uHazeBase.value = elevation;
-    shared.uMist.value = mood.mist;
+    shared.uMist.value.set(...mood.mist);
     this.exposure = mood.exposure;
     const u = this.bake.uniforms;
     u.uAlt!.value = elevation;
