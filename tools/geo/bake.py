@@ -578,7 +578,7 @@ def main():
     (out / "surface.bin").write_bytes(pack8(surf))
     np.save(c / "far_trees.npy", rest)  # the game leaves these out, the map does not
     (out / "trees.bin").write_bytes(gzip.compress(rec.tobytes(), 9, mtime=0))
-    ground = wood.swept(q["ground"].astype("f4"))
+    ground = wood.scoured(wood.swept(q["ground"].astype("f4")))
     litter = nd.zoom(sown, 2, order=1)[..., None]  # the same for the photo: keep its light and dark, change its hue
     grass = (nd.zoom(wt["meadow"] - sown, 2, order=1) > 0.8) & (q["cover"] == COVER["meadow"])
     if grass.sum() > 2000 and litter.max() > 0.2:

@@ -1055,17 +1055,20 @@ function skirt(s: Shades, hole: Hole, poly: XZ[], height: number): void {
     const m = Math.max(1, Math.ceil(l / 3));
     const inner: P3[] = [];
     const outer: P3[] = [];
-    const cast: P3[] = [];
+    // In rows a stride apart: over a rounded summit one long patch would dive into the ground and come up again.
+    const rows = Math.ceil((reach * Math.hypot(sun.x, sun.z)) / 1.5);
+    const cast: P3[][] = Array.from({ length: rows + 1 }, () => []);
     for (let k = 0; k <= m; k++) {
       const x = ax + ((bx - ax) * k) / m;
       const z = az + ((bz - az) * k) / m;
       inner.push(g(x - nx * 0.1, z - nz * 0.1));
       outer.push(g(x + nx * 1.3, z + nz * 1.3));
-      cast.push(g(x - sun.x * reach, z - sun.z * reach));
+      cast.forEach((r, j) => r.push(g(x - (sun.x * reach * j) / rows, z - (sun.z * reach * j) / rows)));
     }
     s.strip(inner, outer, [0.6, 0], [0, 0]);
     // Only walls facing away from the sun throw their shade outward.
-    if (nx * sun.x + nz * sun.z < -0.05) s.strip(inner, cast, [0, 1], [0, 1]);
+    if (nx * sun.x + nz * sun.z < -0.05)
+      for (let j = 0; j < rows; j++) s.strip(cast[j]!, cast[j + 1]!, [0, 1], [0, j + 1 < rows ? 1 : 0]);
   }
 }
 

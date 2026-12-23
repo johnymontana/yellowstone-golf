@@ -89,7 +89,7 @@ const REACH: Record<Tier, Reach> = {
 export class Scatter {
   private readonly ground: Ground;
   private readonly hole: Hole;
-  private readonly r: Reach;
+  readonly r: Reach;
   private readonly g: Growth = { y: 0, length: 0, density: 0, dry: 0, rgb: [0, 0, 0], stripe: 0 };
   /** Share of the ground under aspens that is covered with their leaves. */
   readonly fall: number;
@@ -98,7 +98,9 @@ export class Scatter {
   constructor(ground: Ground, tier: Tier) {
     this.ground = ground;
     this.hole = ground.hole;
-    this.r = REACH[tier];
+    const { meadow } = ground;
+    // On open plains there is nothing else to see at two hundred metres.
+    this.r = meadow?.cured ? { ...REACH[tier], far: REACH[tier].far * 1.6 } : REACH[tier];
     const { aspen, shed } = autumn(this.hole.json.light.date);
     this.fall = this.hole.trees.kind.includes(TreeKind.aspen) ? Math.max(0.6 * aspen, shed) : 0;
   }
@@ -176,18 +178,22 @@ export class Scatter {
 
   private bushes(x0: number, z0: number, out: number[][]): void {
     const h = this.hole;
+    const m = this.ground.meadow;
     const far = this.r.far;
     const plane = (k: number, x: number, z: number) => h.plane(h.cover[k]!, x, z) / 255;
     for (const [x, z] of this.grid(x0, z0, 12)) {
       const s = h.natural(x, z);
       const r = this.next();
-      if (s !== Surface.sage && s !== Surface.meadow) continue;
+      const thin = !!m?.thin(x, z);
+      if (s !== Surface.sage && s !== Surface.meadow && !thin) continue;
       // Sagebrush grows in drifts with bare lanes between; a few bushes stray into dry meadow.
       const drift = fbm(x * 0.075 + 11, z * 0.075 + 5);
       const want =
         s === Surface.sage
           ? step(0.3, 0.62, drift) * 0.62 + 0.05
-          : 0.035 * step(0.5, 0.7, drift) * (1 - plane(1, x, z));
+          : 0.035 * step(0.5, 0.7, drift) * (1 - plane(1, x, z)) +
+            // Where the grass cures by September, the valley floor is dry enough for a bush here and there.
+            (m ? 0.26 * m.cured * step(0.42, 0.68, drift) + (thin ? 0.05 : 0) : 0);
       if (r > want || this.clear(x, z) < 6.4 || plane(2, x, z) > 0.25 || this.baked(x, z)) continue;
       const size = 0.34 + 0.62 * step(0.3, 0.8, drift) * (0.55 + 0.45 * this.next()) + 0.14 * this.next();
       this.put(
@@ -503,7 +509,7 @@ interface Cell {
 export class Items {
   readonly object = new THREE.Group();
   readonly textureBytes: number;
-  private readonly r: Reach;
+  readonly r: Reach;
   private readonly q: Quality;
   private readonly scatter: Scatter;
   private readonly hole: Hole;
@@ -533,7 +539,7 @@ export class Items {
   ) {
     const q = (this.q = w.quality);
     this.hole = w.hole!;
-    this.r = REACH[q.tier];
+    this.r = scatter.r;
     this.scatter = scatter;
     this.tall = tall;
     const pixels = (t: THREE.Texture | null) =>

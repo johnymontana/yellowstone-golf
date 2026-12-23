@@ -229,6 +229,9 @@ export interface Parts {
   clubs: GLTF;
 }
 
+/** Depth of the water a step from the bank, metres. */
+const WADE = 0.2;
+
 export class Golfer implements GolferActor {
   readonly object = new THREE.Group();
   /** Joints by name, for tests and close-ups. */
@@ -620,10 +623,11 @@ export class Golfer implements GolferActor {
     g.visible = true;
   }
 
-  /** Height of what one can stand on. */
+  /** Height of what one can stand on. The survey ends at the surface of a river: whoever plays from its edge has his shoes in it. */
   private floor(x: number, z: number): number {
     const d = deckHeight(x, z);
-    const g = this.hole.ground.height(x, z);
+    const { ground, light } = this.hole;
+    const g = ground.height(x, z) - (WADE * this.hole.plane(light[2]!, x, z)) / 255;
     return d > g ? d : g;
   }
 

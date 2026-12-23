@@ -52,6 +52,29 @@ const patch = (x: number, z: number, kind: number, scale: number, from: number) 
 
 const BARE = new Set<number>([Surface.mat, Surface.hotwater, Surface.paved, Surface.boardwalk]);
 
+function worn(hole: Hole): Uint8Array {
+  const n = hole.n;
+  const out = new Uint8Array(n * n);
+  const stamp = (pts: readonly (readonly number[])[], r: number) => {
+    for (let k = 1; k < pts.length; k++) {
+      const [ax, az] = pts[k - 1]!;
+      const [bx, bz] = pts[k]!;
+      const steps = Math.ceil(Math.hypot(bx! - ax!, bz! - az!) / (r * 0.7)) || 1;
+      for (let t = 0; t <= steps; t++) {
+        const x = ax! + ((bx! - ax!) * t) / steps + n / 2;
+        const z = az! + ((bz! - az!) * t) / steps + n / 2;
+        for (let j = Math.max(Math.ceil(z - r), 0); j <= Math.min(z + r, n - 1); j++)
+          for (let i = Math.max(Math.ceil(x - r), 0); i <= Math.min(x + r, n - 1); i++)
+            if ((i - x) ** 2 + (j - z) ** 2 < r * r) out[j * n + i] = 1;
+      }
+    }
+  };
+  for (const r of hole.json.roads)
+    stamp(r.pts, r.width ? r.width / 2 + 1 : /path|track|foot/.test(r.kind) ? 2 : 5.5);
+  for (const c of hole.json.streams) stamp(c.pts, c.kind === 'river' ? 26 : 14);
+  return out;
+}
+
 export class Meadow {
   readonly cured: number;
   private readonly springs: number;
@@ -59,6 +82,8 @@ export class Meadow {
   private readonly marsh: Uint8Array | null;
   private readonly sand: Areas;
   private readonly groves: Areas;
+  /** 1 on roads, trails and the bars of rivers, a byte a metre: the gravel where nothing grows. */
+  private readonly worn: Uint8Array | null;
   /** Month and part of it: 7.5 is the middle of July. */
   private readonly month: number;
 
@@ -75,12 +100,21 @@ export class Meadow {
       (hole.json.aspens ?? []).map((a) => a.poly),
       8,
     );
+    this.worn = this.cured ? worn(hole) : null;
     const { date } = hole.json.light;
     this.month = Number(date.slice(0, 2)) + Number(date.slice(3)) / 31;
   }
 
   static of(hole: Hole): Meadow | null {
     return hole.json.plants ? new Meadow(hole, hole.json.plants) : null;
+  }
+
+  /** Pale slopes that the survey takes for gravel are thin grassland, unless they are a trail, a river bar or the beach. */
+  thin(x: number, z: number): boolean {
+    const { hole: h, worn } = this;
+    if (!worn || h.natural(x, z) !== Surface.gravel) return false;
+    const half = h.n / 2;
+    return !worn[Math.floor(z + half) * h.n + Math.floor(x + half)] && !this.sand.at(x, z, 18);
   }
 
   /** Light falls through aspens, so grass grows under them: 0-1. */
@@ -130,8 +164,13 @@ export class Meadow {
       return p < 0.22 * dune * at(15, 0.14, 0.46) ? 'rye' : null;
     }
     // What is still in flower when the grass is straw.
-    if (this.cured && (s === Surface.sage || s === Surface.meadow) && heat < 0.06 && water < 0.01) {
-      if (p < 0.05 * this.cured * at(16, 0.05, 0.46)) return 'rabbit';
+    if (
+      this.cured &&
+      (s === Surface.sage || s === Surface.meadow || this.thin(x, z)) &&
+      heat < 0.06 &&
+      water < 0.01
+    ) {
+      if (p < 0.06 * this.cured * at(16, 0.05, 0.42)) return 'rabbit';
       if (this.month < 9.9 && p > 1 - 0.07 * this.cured * at(17, 0.11, 0.54)) return 'aster';
     }
     return null;

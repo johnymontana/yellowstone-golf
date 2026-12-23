@@ -4,8 +4,9 @@ The laser gives every tree a place, a height and a crown; what kind it is, is re
 from the design:
   aspens     [{poly, share, per_ha?}]    the greenest crowns inside become aspens; per_ha plants more where there are too few
   willows    [{poly, per_ha}]            shrubs, thickest where the ground is low and green
-  burnt      [{poly, standing, down}]    per hectare: fire-killed trunks. The survey's own come first: bare trunks that the
-                                         laser met, and fallen ones that the photo shows as pale lines, where they really lie
+  burnt      [{poly, standing, down, young?}]  per hectare: fire-killed trunks. The survey's own come first: bare trunks that
+                                         the laser met, and fallen ones that the photo shows as pale lines, where they really
+                                         lie. `young` plants knee-high to man-high lodgepoles, which the laser took for grass
   driftwood  [{line, per_100m}]          bleached trunks along a shore
   trees_first [[x, z, radius], ...]      when there are more trees than `max_trees`, these areas keep theirs
   plants     {wet: [{poly, pools}]}      `pools` is the share of a wet meadow under standing water
@@ -20,7 +21,7 @@ import numpy as np
 from scipy import ndimage as nd
 from scipy.fft import irfft2, rfft2
 
-from derive import COVER, straighten
+from derive import COVER, pull_push, straighten
 
 # Keep in step with src/course/trees.ts.
 KIND = dict(lodgepole=0, spruce=1, snag=2, young=3, aspen=4, willow=5, burnt=6)
@@ -208,6 +209,11 @@ class Wood:
             tall = np.r_[sh, h[dead]]
             tall = tall[(tall > 5) & (tall < 24)] if len(tall) > 30 else np.array([7, 9, 11, 12, 13, 14, 15, 16, 18.0])
             self.plant(*add.T, rng.choice(tall, len(add)) * rng.uniform(0.75, 1.05, len(add)), np.full(len(add), 0.5), KIND["burnt"])
+        if b.get("young"):  # they came up from the cones of the trees that burned, thick here and none there
+            patchy = smooth(0.42, 0.7, noise(*(np.mgrid[0 : here.shape[0], 0 : here.shape[1]] / 2 - self.half)[::-1], 21, 12)) + 0.03
+            add = scatter(rng, self.room(b["poly"]), b["young"] * here.sum() / 4e4, self.half, 2, 1.3, patchy)
+            tall = 0.7 + 2.3 * rng.random(len(add)) ** 1.5
+            self.plant(*add.T, tall, tall * rng.uniform(0.22, 0.32, len(add)), KIND["young"])
         return kind
 
     def broad(self, x, z, green):
@@ -426,6 +432,30 @@ class Wood:
         grain = np.random.default_rng(17).normal(size=lum.shape)
         fill = fill * (1 + 0.1 * (nd.gaussian_filter(grain, 0.8) + nd.gaussian_filter(grain, 2.5) * 2))[..., None]
         return ground + (fill - ground) * (line * here * 0.92)[..., None]
+
+    def scoured(self, ground):
+        """derive.py paints forest floor where it takes a crown and its shade out of the photo. On a wall of pale rock no
+        needles lie, and the brown shows as a grey smear: there the rock beside it goes on."""
+        if "rock" not in self.d:
+            return ground
+        up = lambda m: np.repeat(np.repeat(m, 2, 0), 2, 1)
+        slope = nd.gaussian_filter(np.hypot(*np.gradient(self.ground[:-1, :-1])), 2.5)
+        wall = up(smooth(0.5, 0.75, slope) * smooth(-7, -11, self.clear))
+        # A closed wood has its floor on any slope.
+        wall *= smooth(0.62, 0.4, nd.gaussian_filter((self.q["chm"] > 1.3).astype("f4"), 28))
+        lum = ground.mean(-1)
+        crown = nd.binary_dilation(self.q["chm"] > 1.3, iterations=4)
+        blur = lambda v: nd.gaussian_filter(v, 20)
+        open_ = ~crown & (wall > 0.3)
+        usual = blur(np.where(open_, lum, 0)) / np.maximum(blur(open_.astype("f4")), 1e-3)
+        dull = (lum < 0.86 * usual) & nd.binary_dilation(crown, iterations=22)
+        hide = crown | nd.binary_opening(dull, iterations=1)
+        rock = pull_push(ground, hide | (up(slope) < 0.45) | (lum < 0.8 * usual))
+        fine = ground - nd.gaussian_filter(ground, (3, 3, 0))
+        rng = np.random.default_rng(19)
+        grain = sum(nd.gaussian_filter(rng.normal(size=lum.shape), k) * k * w for k, w in ((0.7, 7), (2, 9), (6, 9)))
+        w = (nd.gaussian_filter(hide.astype("f4"), 1.5) * wall)[..., None]
+        return (ground + (rock + 0.5 * fine + grain[..., None] - ground) * w).clip(0, 255)
 
     # ------------------------------------------------------------ standing water
     def pools(self):

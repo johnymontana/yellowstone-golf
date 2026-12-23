@@ -177,7 +177,8 @@ export class Ground {
     }
     if (green > -0.12 || sand > -0.08 || water > 0.35 || boards) return;
     const under = h.natural(x, z);
-    if (mown < 0.5 && cut < 0.5 && (thermal > 0.45 || BARE.has(under))) {
+    const thin = !!meadow?.thin(x, z);
+    if (mown < 0.5 && cut < 0.5 && !thin && (thermal > 0.45 || BARE.has(under))) {
       // Mown turf is laid over anything, even sinter; nothing else grows there but dry bunches in the soil round it.
       if (soil < 0.3 || under !== Surface.sinter) return;
       g.density = soil * step(0.3, 0.6, hand);
@@ -203,7 +204,7 @@ export class Ground {
       (1 - cut) *
       (1 - mown);
     if (meadow && mown < 0.5 && cut < 0.5)
-      this.place(meadow, x, z, g, tall, rough, wet, Math.min(bare + lush, 1));
+      this.place(meadow, x, z, g, tall, rough, wet, Math.min(bare + lush, 1) * (thin ? 0.7 : 1));
     if (fair > 0) {
       const s = Math.sin(((x * -this.mow[1] + z * this.mow[0] + (place - 0.5) * 0.4) * Math.PI) / 5.5);
       g.stripe = step(-0.12, 0.12, s) * 2 - 1;
