@@ -224,7 +224,9 @@ export class Planner {
     if (!spots.length) return pin;
     let best = pin;
     let value = Infinity;
-    for (const { at } of spots.sort((a, b) => a.v - b.v).slice(0, 4)) {
+    for (const [i, { at, v }] of spots.sort((a, b) => a.v - b.v).slice(0, 7).entries()) {
+      // More than four only where all of these come to grief.
+      if (i > 3 && value - v < 0.45) break;
       const plan = this.sim.best(this.ball, at, this.lie);
       const w = this.worth(plan) * 0.6 + this.worth({ ...plan, power: plan.power * 0.94 }) * 0.4;
       if (w < value - 0.02) {
@@ -333,20 +335,33 @@ export class Planner {
   private after(r: ShotResult, miss: number): number {
     if (this.lost(r)) return strokesFrom(this.toPin, this.lie.surface) + 1.4;
     const animals = r.events.some((e) => e.kind === 'herd') ? 1.2 : this.sim.crowded([r.end[0], r.end[2]]) ? 0.4 : 0;
-    return strokesFrom(Math.hypot(r.end[0] - this.pin[0], r.end[2] - this.pin[2], miss), r.endSurface) + animals;
+    return strokesFrom(Math.hypot(r.end[0] - this.pin[0], r.end[2] - this.pin[2], miss), r.endSurface) + animals + this.astray(r) * 1.4;
   }
 
-  /** Strokes still to come after a shot at this target, struck well and struck a little short. Whether the ball is gone then, too. */
-  async value(plan: ShotPlan, target: XZ, rest: Rest): Promise<{ value: number; lost: boolean; close: boolean }> {
+  /** The share of shots like this one that end in water or on thermal ground: a long ball lands well short of where it stops, and runs on. */
+  private astray(r: ShotResult): number {
+    const at = r.events[0]?.at;
+    if (!at || !(r.carry > 0)) return 0;
+    const [x, z] = [at[0] - this.ball[0], at[2] - this.ball[2]];
+    let gone = 0;
+    for (const [share, right, on] of SCATTER) {
+      const p: XZ = [at[0] + x * on - z * right, at[2] + z * on + x * right];
+      if ([0, 0.33, 0.67, 1].some((k) => this.barred([p[0] + (r.end[0] - at[0]) * k, p[1] + (r.end[2] - at[2]) * k]))) gone += share;
+    }
+    return gone;
+  }
+
+  /** Strokes still to come after a shot at this target, struck well and struck a little short. Whether the ball is gone then, and how far off it ends. */
+  async value(plan: ShotPlan, target: XZ, rest: Rest): Promise<{ value: number; lost: boolean; close: boolean; off: number }> {
     const miss = to(this.ball, target) * 0.05;
     const well = this.sim.preview(plan, this.ball, this.lie);
     await rest();
     const short = this.sim.preview({ ...plan, power: plan.power * 0.94 }, this.ball, this.lie);
-    return { value: this.after(well, miss) * 0.6 + this.after(short, miss) * 0.4, lost: this.lost(well), close: this.lost(short) };
+    return { value: this.after(well, miss) * 0.6 + this.after(short, miss) * 0.4, lost: this.lost(well), close: this.lost(short), off: to(well.end, target) };
   }
 
   /** Somebody else's idea, looked at as the planner looks at its own. */
-  async appraise(id: ClubId, type: ShotType, target: XZ, rest: Rest): Promise<Idea & { power: number; value: number; lost: boolean; close: boolean }> {
+  async appraise(id: ClubId, type: ShotType, target: XZ, rest: Rest): Promise<Idea & { power: number; value: number; lost: boolean; close: boolean; off: number }> {
     const straight = heading([this.ball[0], this.ball[2]], target);
     const plan: ShotPlan = { club: id, type, aimDeg: straight, power: 1, shape: 0, height: 0 };
     let lead = 0;
@@ -427,7 +442,7 @@ export class Planner {
       if (k < 1 && !good(spot)) continue;
       // Played out, too: well struck, a little short, and a little to either side.
       const idea = await this.appraise(f.id, 'full', spot, rest);
-      if (idea.lost || idea.close || (kindOf(spot) === 'safe' && idea.value > strokesFrom(to(this.pin, spot), this.sim.hole.surfaceAt(spot[0], spot[1])) + 0.45)) continue;
+      if (idea.lost || idea.close || idea.off > APART || (kindOf(spot) === 'safe' && idea.value > strokesFrom(to(this.pin, spot), this.sim.hole.surfaceAt(spot[0], spot[1])) + 0.8)) continue;
       let held = true;
       for (const turn of [-2, 2]) {
         await rest();

@@ -91,6 +91,21 @@ describe('the caddie', () => {
     expect(seen).toBeGreaterThan(5);
   });
 
+  it('looks at where the ball comes down, not only at where it stops', async () => {
+    // The hot spring of the first hole lies beside the landing, 30 m before the spot that the driver and the woods run on to.
+    for (const [tee, seed] of [['blue', 3], ['blue', 5], ['gold', 2]] as const) {
+      await s.tee('upper-basin', { tee, seed });
+      const p = s.planner;
+      const { sim } = s.inside;
+      let lost = 0;
+      for (const k of [0.95, 0.97, 1]) {
+        for (let turn = -5; turn <= 5; turn++) if (sim.relief(sim.preview({ ...p.own, power: p.own.power * k, aimDeg: p.own.aimDeg + turn }, p.ball, p.lie)).penalty) lost++;
+      }
+      // Of 33.
+      expect(lost, advice(s)!.line).toBeLessThan(6);
+    }
+  });
+
   it('stays on the safe side of a flag at the edge of the canyon', async () => {
     for (const seed of [1, 8, 9]) {
       await s.tee('lower-falls', { tee: 'white', seed });
