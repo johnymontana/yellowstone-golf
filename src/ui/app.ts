@@ -118,7 +118,8 @@ export class App {
           break;
         case 'found': {
           const found = e.entries.filter((x) => x.state === 'found');
-          if (found.length) this.hud.say(`In your journal: ${found.map((x) => x.name).join(', ')}`, 5200, { label: 'Read', run: () => this.journal(found[0]!.id) });
+          // A tab that does not keep the journal has not written it down; there the way back is worth more.
+          if (found.length && !this.elsewhere) this.hud.say(`In your journal: ${found.map((x) => x.name).join(', ')}`, 5200, { label: 'Read', run: () => this.journal(found[0]!.id) });
           break;
         }
         case 'say':
@@ -162,6 +163,7 @@ export class App {
         case 'tab':
           this.elsewhere = e.away;
           if (e.away) this.away();
+          else this.hud.hush();
           break;
       }
     });
