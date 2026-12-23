@@ -15,13 +15,12 @@ const zone = (): number => (innerHeight > innerWidth ? 0.52 : 0.66);
 /** Presses this close to the side edges belong to the phone's own gestures. */
 const EDGE = 20;
 const TAP_MS = 320;
+const TAP_PX = 9;
 /** A thumb that takes longer than this on the way up is putting the club back. */
 const IDLE = 2600;
 export const FASTER = 'Flick up faster';
 export const FURTHER = 'Flick up past the ring';
 export const HOW = 'Pull down, then flick up';
-
-const TAP_PX = 9;
 
 /**
  * What to tell somebody whose gesture was not a swing, judged by what the thumb did. Null where the swing was called off

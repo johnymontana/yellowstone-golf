@@ -299,6 +299,8 @@ export class Game {
     this.isFree = false;
     this.result = null;
     this.cast.ask('golfer', (g) => g.setVisible(false));
+    this.flagIsOut = false;
+    this.cast.ask('course', (c) => c.flagOut(false));
     this.cast.ask('guides', (g) => {
       g.preview(null);
       g.grid(null);
