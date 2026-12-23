@@ -5,7 +5,16 @@ const pickUp = (page: import('@playwright/test').Page) => page.evaluate(() => wi
 
 test('a round closed on the card is carried on with its card and its choice of road', async ({ page }) => {
   await open(page);
-  await page.evaluate(() => void window.__game.game.begin({ mode: 'loop', holes: window.__game.game.cards.map((c) => c.id), tee: 'white', difficulty: 'standard', seed: 3 }));
+  await page.evaluate(
+    () =>
+      void window.__game.game.begin({
+        mode: 'loop',
+        holes: window.__game.game.cards.map((c) => c.id),
+        tee: 'white',
+        difficulty: 'standard',
+        seed: 3,
+      }),
+  );
   await expect.poll(() => stage(page), { timeout: 40_000 }).toBe('intro');
   const name = await page.evaluate(() => window.__game.game.hole!.json.name);
   await page.evaluate(() => window.__game.game.skip());
@@ -125,16 +134,29 @@ test('a hole that cannot be loaded is tried again, or left for the start', async
 test('what is played before the graph can be fetched is remembered', async ({ page, context }) => {
   await context.route('**/graph/content*.json', (r) => r.abort());
   await open(page);
-  await expect.poll(() => page.evaluate(() => window.__game.game.graphState), { timeout: 40_000 }).toBe('failed');
+  await expect
+    .poll(() => page.evaluate(() => window.__game.game.graphState), { timeout: 40_000 })
+    .toBe('failed');
   await teeOff(page);
   await page.evaluate(() => window.__game.swing({ power: 0.7 }));
   await settle(page, true);
   await context.unroute('**/graph/content*.json');
   await page.evaluate(() => dispatchEvent(new Event('online')));
-  await expect.poll(() => page.evaluate(() => window.__game.game.graphState), { timeout: 60_000 }).toBe('ready');
-  const rows = await page.evaluate(async () => (await window.__game.game.graph.cypher('MATCH (r:Round)-[:HAS_SHOT]->(s:Shot) RETURN count(r) AS n, min(s.k) AS first')).rows);
+  await expect
+    .poll(() => page.evaluate(() => window.__game.game.graphState), { timeout: 60_000 })
+    .toBe('ready');
+  const rows = await page.evaluate(
+    async () =>
+      (
+        await window.__game.game.graph.cypher(
+          'MATCH (r:Round)-[:HAS_SHOT]->(s:Shot) RETURN count(r) AS n, min(s.k) AS first',
+        )
+      ).rows,
+  );
   expect(rows).toEqual([{ n: 1, first: 1 }]);
-  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('waiting')))).toEqual([]);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('waiting')))).toEqual(
+    [],
+  );
 });
 
 test('the golfer chosen last plays, also on a hole that is already there', async ({ page }) => {

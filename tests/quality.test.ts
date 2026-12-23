@@ -4,7 +4,8 @@ import { tierFor, type Device, type Tier } from '../src/render/quality.ts';
 const angle = (maker: string, name: string) => `ANGLE (${maker}, ${name} Direct3D11 vs_5_0 ps_5_0, D3D11)`;
 
 describe('first guess at the picture', () => {
-  const desk = (gpu: string, o: Partial<Device> = {}): Tier => tierFor({ touch: false, cores: 8, memory: 8, screen: [1920, 1080], ratio: 1, gpu, ...o });
+  const desk = (gpu: string, o: Partial<Device> = {}): Tier =>
+    tierFor({ touch: false, cores: 8, memory: 8, screen: [1920, 1080], ratio: 1, gpu, ...o });
 
   it.each<[string, Tier]>([
     [angle('NVIDIA', 'NVIDIA GeForce RTX 3060 Laptop GPU (0x00002560)'), 'high'],
@@ -53,7 +54,8 @@ describe('first guess at the picture', () => {
     expect(desk(card, { memory: undefined })).toBe('high');
   });
 
-  const phone = (screen: [number, number], ratio: number, o: Partial<Device> = {}): Tier => tierFor({ touch: true, cores: 4, screen, ratio, gpu: 'Apple GPU', ...o });
+  const phone = (screen: [number, number], ratio: number, o: Partial<Device> = {}): Tier =>
+    tierFor({ touch: true, cores: 4, screen, ratio, gpu: 'Apple GPU', ...o });
   it.each<[string, [number, number], number, Tier]>([
     ['iPhone SE, 1st', [320, 568], 2, 'low'],
     ['iPhone 8', [375, 667], 2, 'low'],

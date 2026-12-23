@@ -69,9 +69,28 @@ const KIND: Record<Synth, [gain: number, half: number]> = {
 };
 
 /** Species of hole.json to the recordings there are. Hoofed ones are also heard running. */
-const VOICE: Record<string, Voice> = { bison: 'bison', elk: 'elk', crane: 'crane', raven: 'raven', coyote: 'coyote', wolf: 'wolf', squirrel: 'squirrel' };
+const VOICE: Record<string, Voice> = {
+  bison: 'bison',
+  elk: 'elk',
+  crane: 'crane',
+  raven: 'raven',
+  coyote: 'coyote',
+  wolf: 'wolf',
+  squirrel: 'squirrel',
+};
 /** The recordings are all equally loud; the animals are not. */
-const LOUD: Record<Voice, number> = { elk: 1.2, bison: 1.1, raven: 0.6, crane: 0.95, coyote: 1, wolf: 1.1, meadowlark: 0.5, robin: 0.38, solitaire: 0.4, squirrel: 0.2 };
+const LOUD: Record<Voice, number> = {
+  elk: 1.2,
+  bison: 1.1,
+  raven: 0.6,
+  crane: 0.95,
+  coyote: 1,
+  wolf: 1.1,
+  meadowlark: 0.5,
+  robin: 0.38,
+  solitaire: 0.4,
+  squirrel: 0.2,
+};
 const HOOFED = new Set(['bison', 'elk', 'pronghorn', 'bighorn', 'moose', 'deer', 'mule-deer']);
 
 /** Trim of each place against the others, and what plays it. */
@@ -171,7 +190,10 @@ interface Vent {
 }
 
 /** `make` and `random` are for tests. */
-export function createSound(make: () => AudioContext = () => new AudioContext({ latencyHint: 'interactive' }), random: () => number = Math.random): Sound {
+export function createSound(
+  make: () => AudioContext = () => new AudioContext({ latencyHint: 'interactive' }),
+  random: () => number = Math.random,
+): Sound {
   const volume = { master: 1, ambience: 1 };
   let ctx: AudioContext | null = null;
   let master!: GainNode;
@@ -205,7 +227,8 @@ export function createSound(make: () => AudioContext = () => new AudioContext({ 
 
   function build(): void {
     ctx = make();
-    const session = (globalThis.navigator as (Navigator & { audioSession?: { type: string } }) | undefined)?.audioSession;
+    const session = (globalThis.navigator as (Navigator & { audioSession?: { type: string } }) | undefined)
+      ?.audioSession;
     // Play alongside the listener's own music rather than stop it.
     if (session) session.type = 'ambient';
     master = ctx.createGain();
@@ -241,7 +264,10 @@ export function createSound(make: () => AudioContext = () => new AudioContext({ 
       for (let i = 0; i < n; i++) {
         const t = i / c.sampleRate;
         // Slopes at a few distances return the sound one after another, over a thin tail.
-        const slopes = Math.exp(-(((t - 0.19 - ch * 0.02) / 0.05) ** 2)) + 0.6 * Math.exp(-(((t - 0.46 + ch * 0.03) / 0.09) ** 2)) + 0.35 * Math.exp(-(((t - 0.95) / 0.16) ** 2));
+        const slopes =
+          Math.exp(-(((t - 0.19 - ch * 0.02) / 0.05) ** 2)) +
+          0.6 * Math.exp(-(((t - 0.46 + ch * 0.03) / 0.09) ** 2)) +
+          0.35 * Math.exp(-(((t - 0.95) / 0.16) ** 2));
         const k = 0.35 * Math.exp(-t / 0.5) + 0.08;
         low += k * ((Math.random() * 2 - 1) * (slopes * 0.8 + 0.12 * Math.exp(-t / 0.55)) - low);
         d[i] = low;
@@ -274,7 +300,27 @@ export function createSound(make: () => AudioContext = () => new AudioContext({ 
 
   /** Makes the sounds of a shot one by one while nothing happens, so that none is made in the middle of a swing. */
   function* rehearse(): Generator<void> {
-    const often: Synth[] = ['ui-tick', 'strike-wood', 'strike-iron', 'strike-wedge', 'strike-putter', 'bounce', 'holed', 'sand', 'hard', 'splash', 'trunk', 'canopy', 'lip', 'flagstick', 'ui-page', 'found', 'geyser', 'scald', 'hooves'];
+    const often: Synth[] = [
+      'ui-tick',
+      'strike-wood',
+      'strike-iron',
+      'strike-wedge',
+      'strike-putter',
+      'bounce',
+      'holed',
+      'sand',
+      'hard',
+      'splash',
+      'trunk',
+      'canopy',
+      'lip',
+      'flagstick',
+      'ui-page',
+      'found',
+      'geyser',
+      'scald',
+      'hooves',
+    ];
     for (let v = 0; v < VARIANTS; v++) {
       for (const k of often) {
         if (v >= variants(k)) continue;
@@ -299,7 +345,20 @@ export function createSound(make: () => AudioContext = () => new AudioContext({ 
   }
 
   /** One clip at a place: later, duller and to one side as distance and direction ask. */
-  function shoot(b: AudioBuffer, at: V3 | null, gain: number, half: number, o: { bright?: number; rate?: number; send?: number; offset?: number; length?: number; bus?: AudioNode } = {}): void {
+  function shoot(
+    b: AudioBuffer,
+    at: V3 | null,
+    gain: number,
+    half: number,
+    o: {
+      bright?: number;
+      rate?: number;
+      send?: number;
+      offset?: number;
+      length?: number;
+      bus?: AudioNode;
+    } = {},
+  ): void {
     const c = ctx!;
     let level = gain;
     let delay = 0;
@@ -314,7 +373,7 @@ export function createSound(make: () => AudioContext = () => new AudioContext({ 
       level *= half / (half + d);
       delay = Math.min(d / SPEED, 3);
       // Close to the ears there is no side.
-      pan = flat > 0.01 ? (((z * Math.sin(a) + x * Math.cos(a)) / flat) * Math.min(1, flat / 4)) * 0.85 : 0;
+      pan = flat > 0.01 ? ((z * Math.sin(a) + x * Math.cos(a)) / flat) * Math.min(1, flat / 4) * 0.85 : 0;
       const behind = flat > 3 && x * Math.sin(a) - z * Math.cos(a) < 0;
       top = (behind ? 11000 : 18000) / (1 + d / 170);
     }
@@ -331,7 +390,10 @@ export function createSound(make: () => AudioContext = () => new AudioContext({ 
     g.gain.value = level;
     const p = c.createStereoPanner();
     p.pan.value = clamp(pan, -1, 1);
-    s.connect(f).connect(g).connect(p).connect(o.bus ?? effects);
+    s.connect(f)
+      .connect(g)
+      .connect(p)
+      .connect(o.bus ?? effects);
     let wet: GainNode | null = null;
     if (o.send) {
       wet = c.createGain();
@@ -352,7 +414,13 @@ export function createSound(make: () => AudioContext = () => new AudioContext({ 
     const clips = BANK.calls[voice].clips;
     const [start, length] = clips[Math.floor(random() * clips.length)]!;
     const rate = 0.96 + random() * 0.08;
-    shoot(b, at, gain * LOUD[voice], 70, { offset: Math.max(0, start - 0.03), length: length + 0.1, rate, send: 0.55, bus: ambience });
+    shoot(b, at, gain * LOUD[voice], 70, {
+      offset: Math.max(0, start - 0.03),
+      length: length + 0.1,
+      rate,
+      send: 0.55,
+      bus: ambience,
+    });
     return true;
   }
 
@@ -394,7 +462,14 @@ export function createSound(make: () => AudioContext = () => new AudioContext({ 
       layer(p, o.loop, level, heard.pan * 0.9, top, p === 'pines');
     }
     // Wind over open ground: the same air without the needles.
-    layer('open', 'pines', Math.min(0.9, (wind / 9) ** 1.4) * (1 - 0.6 * sheltered), 0, 260 + 70 * wind, true);
+    layer(
+      'open',
+      'pines',
+      Math.min(0.9, (wind / 9) ** 1.4) * (1 - 0.6 * sheltered),
+      0,
+      260 + 70 * wind,
+      true,
+    );
     if (birds > 0) layer('birds', 'birds', birds * 0.3 * (0.8 + 0.2 * swell), 0, 9000, true);
   }
 
@@ -524,7 +599,14 @@ export function createSound(make: () => AudioContext = () => new AudioContext({ 
       if (!v) {
         if (power <= 0) return;
         const def = hole?.json.geysers?.find((g) => g.id === id);
-        v = { at: [at[0], at[1], at[2]], loud: clamp(((def?.height ?? 15) / 45) ** 0.8, 0.12, 1.5), fountain: def?.style === 'fountain', power: 0, coming: [], voicing: null };
+        v = {
+          at: [at[0], at[1], at[2]],
+          loud: clamp(((def?.height ?? 15) / 45) ** 0.8, 0.12, 1.5),
+          fountain: def?.style === 'fountain',
+          power: 0,
+          coming: [],
+          voicing: null,
+        };
         vents.set(id, v);
       }
       const last = v.coming.length ? v.coming[v.coming.length - 1]![1] : v.power;
@@ -533,7 +615,11 @@ export function createSound(make: () => AudioContext = () => new AudioContext({ 
       const d = Math.hypot(at[0] - ear[0], at[1] - ear[1], at[2] - ear[2]);
       if (last === 0 && ctx?.state === 'running') {
         const b = sample('geyser');
-        if (b) shoot(b, at, KIND.geyser[0] * v.loud * (0.4 + 0.6 * p), KIND.geyser[1], { send: 0.15, bus: ambience });
+        if (b)
+          shoot(b, at, KIND.geyser[0] * v.loud * (0.4 + 0.6 * p), KIND.geyser[1], {
+            send: 0.15,
+            bus: ambience,
+          });
       }
       v.coming.push([clock + d / SPEED, p]);
       if (v.coming.length > 200) v.coming.shift();
@@ -543,7 +629,11 @@ export function createSound(make: () => AudioContext = () => new AudioContext({ 
       if (!ctx || ctx.state !== 'running') return;
       if (HOOFED.has(species)) {
         const b = sample('hooves');
-        if (b) shoot(b, at, KIND.hooves[0], KIND.hooves[1], { bright: 5000, rate: species === 'bison' ? 0.8 : 1.05 });
+        if (b)
+          shoot(b, at, KIND.hooves[0], KIND.hooves[1], {
+            bright: 5000,
+            rate: species === 'bison' ? 0.8 : 1.05,
+          });
       }
       const v = VOICE[species];
       if (v) call(v, at, 1.1);

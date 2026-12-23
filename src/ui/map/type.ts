@@ -233,7 +233,9 @@ export class Lettering {
     const slack = was && this.view.moving;
     if (cam.k < l.from * (was ? 0.97 : 1) || cam.k > (l.to ?? Infinity)) return null;
     const first = l.side ? SIDES.indexOf(l.side) : 0;
-    const tries = l.dot ? [first, first ^ 1, first ^ 2, first ^ 3] : [0, ...(l.or ?? []).map((_, i) => i + 1)];
+    const tries = l.dot
+      ? [first, first ^ 1, first ^ 2, first ^ 3]
+      : [0, ...(l.or ?? []).map((_, i) => i + 1)];
     if (was && s.side > 0) tries.unshift(s.side);
     let out = false;
     if (l.line) {

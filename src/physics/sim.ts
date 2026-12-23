@@ -90,7 +90,16 @@ export function inside(poly: readonly (readonly [number, number])[], x: number, 
 }
 
 function solid(o: Obstacle): Solid {
-  const s: Solid = { o, x: o.at[0], z: o.at[2], r: o.radius, low: o.at[1], high: o.at[1] + o.height, walls: null, seen: false };
+  const s: Solid = {
+    o,
+    x: o.at[0],
+    z: o.at[2],
+    r: o.radius,
+    low: o.at[1],
+    high: o.at[1] + o.height,
+    walls: null,
+    seen: false,
+  };
   const p = o.poly;
   if (o.kind !== 'building' || !p || p.length < 3) return s;
   let area = 0;
@@ -203,7 +212,12 @@ class Shot extends Ball {
     this.solids = [];
     for (const o of env.obstacles) {
       // The stick in the hole is part of the hole for a rolling ball.
-      if (o.kind === 'flagstick' && this.pin && Math.hypot(o.at[0] - this.pin[0], o.at[2] - this.pin[2]) < 0.1) stick = o;
+      if (
+        o.kind === 'flagstick' &&
+        this.pin &&
+        Math.hypot(o.at[0] - this.pin[0], o.at[2] - this.pin[2]) < 0.1
+      )
+        stick = o;
       this.solids.push(solid(o));
     }
     this.stick = stick;
@@ -257,7 +271,13 @@ class Shot extends Ball {
   }
 
   log(kind: ShotEventKind, ref?: string): void {
-    const e: ShotEvent = { t: this.t, kind, at: [this.x, this.y, this.z], speed: this.speed(), surface: this.surf };
+    const e: ShotEvent = {
+      t: this.t,
+      kind,
+      at: [this.x, this.y, this.z],
+      speed: this.speed(),
+      surface: this.surf,
+    };
     if (ref !== undefined) e.ref = ref;
     this.events.push(e);
   }
@@ -347,7 +367,12 @@ class Shot extends Ball {
 
   /** Height of the ball above the ground at fraction f of the step. */
   private gap(f: number): number {
-    return this.ay + this.dy * f - RADIUS - this.site.ground.sample(this.ax + this.dx * f, this.az + this.dz * f)[0];
+    return (
+      this.ay +
+      this.dy * f -
+      RADIUS -
+      this.site.ground.sample(this.ax + this.dx * f, this.az + this.dz * f)[0]
+    );
   }
 
   /** The ball meets the ground at height gy with slope (gx, gz). */
@@ -615,7 +640,8 @@ class Shot extends Ball {
   }
 
   private moved = false;
-  private readonly push = (i: number): void => this.shove(this.woods!.trees.x[i]!, this.woods!.trees.z[i]!, this.woods!.trunk[i]!);
+  private readonly push = (i: number): void =>
+    this.shove(this.woods!.trees.x[i]!, this.woods!.trees.z[i]!, this.woods!.trunk[i]!);
 
   private shove(cx: number, cz: number, r: number): void {
     const ox = this.x - cx;
@@ -835,7 +861,12 @@ class Shot extends Ball {
     } else if (w && this.ay < w.top) {
       this.rolling = false;
       this.leafy = 0;
-      w.trees.near(this.ax + this.dx / 2, this.az + this.dz / 2, Math.max(0.6, w.reach) + this.len / 2, this.tree);
+      w.trees.near(
+        this.ax + this.dx / 2,
+        this.az + this.dz / 2,
+        Math.max(0.6, w.reach) + this.len / 2,
+        this.tree,
+      );
       if (this.leafy > 0 && this.hit === 'none') {
         this.leaves += this.leafy * this.len;
         if (this.leaves >= this.enough) this.rustle();
@@ -1088,11 +1119,22 @@ class Shot extends Ball {
 export type Flown = Omit<ShotResult, 'penalty' | 'next'>;
 
 /** Play a shot on any site. `hole` brings the trees and the wind's profile. */
-export function play(site: Site, hole: Hole | null, env: Env, from: V3, launch: Launch, opts: SimOptions = {}): Flown {
+export function play(
+  site: Site,
+  hole: Hole | null,
+  env: Env,
+  from: V3,
+  launch: Launch,
+  opts: SimOptions = {},
+): Flown {
   const b = new Shot(site, hole, env, opts);
-  const speed = opts.putt ? (launch.speed * puttSpeed(1, env.stimp)) / puttSpeed(1, STIMP) : launch.speed * (env.air.ball ?? 1);
+  const speed = opts.putt
+    ? (launch.speed * puttSpeed(1, env.stimp)) / puttSpeed(1, STIMP)
+    : launch.speed * (env.air.ball ?? 1);
   const [gy, gx, gz] = site.ground.sample(from[0], from[2]);
-  const slope = opts.putt ? Math.atan(gx * Math.sin(launch.azDeg * RAD) - gz * Math.cos(launch.azDeg * RAD)) / RAD : 0;
+  const slope = opts.putt
+    ? Math.atan(gx * Math.sin(launch.azDeg * RAD) - gz * Math.cos(launch.azDeg * RAD)) / RAD
+    : 0;
   strike(b, from, speed, launch.launchDeg + slope, launch.azDeg, launch.spinRpm, launch.axisDeg);
   b.y = opts.putt ? gy + RADIUS : Math.max(b.y, gy + RADIUS);
   const start: V3 = [b.x, b.y, b.z];
@@ -1113,7 +1155,12 @@ export function play(site: Site, hole: Hole | null, env: Env, from: V3, launch: 
     start,
     end,
     endSurface: b.surf,
-    carry: opts.putt ? NaN : Math.hypot((Number.isNaN(b.landX) ? end[0] : b.landX) - start[0], (Number.isNaN(b.landZ) ? end[2] : b.landZ) - start[2]),
+    carry: opts.putt
+      ? NaN
+      : Math.hypot(
+          (Number.isNaN(b.landX) ? end[0] : b.landX) - start[0],
+          (Number.isNaN(b.landZ) ? end[2] : b.landZ) - start[2],
+        ),
     total: Math.hypot(dx, dz),
     side: dx * Math.cos(a) + dz * Math.sin(a),
     apex: b.apex,

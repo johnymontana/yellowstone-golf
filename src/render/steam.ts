@@ -29,7 +29,10 @@ const MARCH: Record<Tier, March> = {
 };
 
 export async function pixels(path: string): Promise<ImageData> {
-  const b = await createImageBitmap(await load(path, (r) => r.blob()), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const b = await createImageBitmap(await load(path, (r) => r.blob()), {
+    colorSpaceConversion: 'none',
+    premultiplyAlpha: 'none',
+  });
   const g = new OffscreenCanvas(b.width, b.height).getContext('2d', { willReadFrequently: true })!;
   g.drawImage(b, 0, 0);
   const d = g.getImageData(0, 0, b.width, b.height);
@@ -260,7 +263,9 @@ export class Volume {
     g.setAttribute('position', box.getAttribute('position'));
     g.setIndex(box.getIndex());
     const attr = (name: string, n: number) => {
-      const a = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
+      const a = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n).setUsage(
+        THREE.DynamicDrawUsage,
+      ) as THREE.InstancedBufferAttribute;
       g.setAttribute(name, a);
       return a;
     };
@@ -272,7 +277,17 @@ export class Volume {
       vertexShader: BOX_VERT,
       fragmentShader: march(body),
       defines: { SUN_TAPS: v.march.sun },
-      uniforms: { ...shared, uPuff: { value: v.puff }, uForward: v.forward, uReach: { value: v.reach.texture }, uGround: { value: v.ground }, uBase: { value: v.base }, uFrame: this.frame, uSight: v.sight, ...uniforms },
+      uniforms: {
+        ...shared,
+        uPuff: { value: v.puff },
+        uForward: v.forward,
+        uReach: { value: v.reach.texture },
+        uGround: { value: v.ground },
+        uBase: { value: v.base },
+        uFrame: this.frame,
+        uSight: v.sight,
+        ...uniforms,
+      },
       side: THREE.BackSide,
       depthTest: false,
       depthWrite: false,
@@ -327,7 +342,13 @@ export class Vapor implements Actor {
   /** Ground height above `base` on a 2 m grid. */
   readonly ground: THREE.DataTexture;
   readonly base: number;
-  readonly reach = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RedFormat, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  readonly reach = new THREE.WebGLRenderTarget(4, 4, {
+    type: THREE.HalfFloatType,
+    format: THREE.RedFormat,
+    depthBuffer: false,
+    minFilter: THREE.NearestFilter,
+    magFilter: THREE.NearestFilter,
+  });
   readonly forward = { value: new THREE.Vector3() };
   readonly sight = { value: new THREE.Vector4() };
   /** Where the player aims, or null while the ball is on its way. */
@@ -372,15 +393,36 @@ export class Vapor implements Actor {
         glslVersion: THREE.GLSL3,
         vertexShader: LAY_VERT,
         fragmentShader: REACH,
-        uniforms: { uGround: { value: this.ground }, uBase: { value: this.base }, uHoleSize: shared.uHoleSize, uTop: { value: hole.ground.max }, uUnproject: { value: this.unproject }, cameraAt: { value: this.eye } },
+        uniforms: {
+          uGround: { value: this.ground },
+          uBase: { value: this.base },
+          uHoleSize: shared.uHoleSize,
+          uTop: { value: hole.ground.max },
+          uUnproject: { value: this.unproject },
+          cameraAt: { value: this.eye },
+        },
         depthTest: false,
         depthWrite: false,
       }),
     );
-    const target = () => new THREE.WebGLRenderTarget(4, 4, { count: 2, type: THREE.HalfFloatType, depthBuffer: false });
+    const target = () =>
+      new THREE.WebGLRenderTarget(4, 4, { count: 2, type: THREE.HalfFloatType, depthBuffer: false });
     this.targets = [target(), target()];
-    const read = (t: THREE.WebGLRenderTarget) => ({ uColor: { value: t.textures[0] }, uDepth: { value: t.textures[1] }, uPx: this.px });
-    this.smooth = new FullScreenQuad(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: LAY_VERT, fragmentShader: SMOOTH, uniforms: read(this.targets[0]), depthTest: false, depthWrite: false }));
+    const read = (t: THREE.WebGLRenderTarget) => ({
+      uColor: { value: t.textures[0] },
+      uDepth: { value: t.textures[1] },
+      uPx: this.px,
+    });
+    this.smooth = new FullScreenQuad(
+      new THREE.ShaderMaterial({
+        glslVersion: THREE.GLSL3,
+        vertexShader: LAY_VERT,
+        fragmentShader: SMOOTH,
+        uniforms: read(this.targets[0]),
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
     const m = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
       vertexShader: LAY_VERT,
@@ -397,7 +439,13 @@ export class Vapor implements Actor {
     this.object.renderOrder = 40;
     this.object.visible = false;
     // The pass runs once per drawn frame, just before the frame's own first draw call.
-    const first = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+    const first = new THREE.Mesh(
+      new THREE.BufferGeometry().setAttribute(
+        'position',
+        new THREE.Float32BufferAttribute(new Float32Array(9), 3),
+      ),
+      new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
+    );
     first.frustumCulled = false;
     first.renderOrder = -1000;
     first.onBeforeRender = (r, _s, cam) => this.draw(r, cam as THREE.PerspectiveCamera);
@@ -571,7 +619,11 @@ function pool(hole: Hole, at: XZ, reach: number): Set<number> | null {
 }
 
 /** A square half-float map with mipmaps, of one channel or two. */
-function halfMap(n: number, at: (i: number, j: number) => number, second?: (i: number, j: number) => number): THREE.DataTexture {
+function halfMap(
+  n: number,
+  at: (i: number, j: number) => number,
+  second?: (i: number, j: number) => number,
+): THREE.DataTexture {
   const c = second ? 2 : 1;
   const d = new Uint16Array(n * n * c);
   for (let j = 0, o = 0; j < n; j++) {
@@ -612,7 +664,9 @@ export function breath(at: XZ, area: number, name = ''): Breath {
   const v = chance(at[1] + 31.7, at[0] - 8.3);
   if (area > 300) return { rate: 0.85 + 0.3 * u, tall: 1 };
   if (area > 12) return { rate: 0.3 + 1.1 * u * u, tall: 0.55 + 0.8 * v };
-  return u < 0.4 ? { rate: 0, tall: 1 } : { rate: 0.35 + 1.8 * ((u - 0.4) / 0.6) ** 2, tall: 0.4 + 1.4 * v * v };
+  return u < 0.4
+    ? { rate: 0, tall: 1 }
+    : { rate: 0.35 + 1.8 * ((u - 0.4) / 0.6) ** 2, tall: 0.4 + 1.4 * v * v };
 }
 /** A small vent is hotter than its area says; mist over wide water is not. `r`: its radius in metres. */
 export const lone = (r: number): number => 1.5 - 0.5 * THREE.MathUtils.smoothstep(r, 2, 12);
@@ -631,7 +685,8 @@ export function sources(hole: Hole): { heat: Float32Array; tall: Float32Array } 
   const tall = new Float32Array(n * n).fill(1);
   const s = hole.surface;
   for (let j = 0; j < hole.n; j++) {
-    for (let i = 0; i < hole.n; i++) if (s[j * hole.n + i] === Surface.hotwater) heat[(j >> 1) * n + (i >> 1)]! += 1 / (CELL * CELL);
+    for (let i = 0; i < hole.n; i++)
+      if (s[j * hole.n + i] === Surface.hotwater) heat[(j >> 1) * n + (i >> 1)]! += 1 / (CELL * CELL);
   }
   const add = (x: number, z: number, r: number, v: number, high: number) => {
     if (v <= 0) return;
@@ -661,7 +716,10 @@ export function sources(hole: Hole): { heat: Float32Array; tall: Float32Array } 
   for (const p of hole.json.springs) {
     if (p.poly && /features|basin|group/i.test(p.name ?? '')) {
       // The outline of a whole basin: most of it is dry ground.
-      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (heat[j * n + i]! && inside(p.poly, (i + 0.5 - n / 2) * CELL, (j + 0.5 - n / 2) * CELL)) heat[j * n + i]! *= 0.12;
+      for (let j = 0; j < n; j++)
+        for (let i = 0; i < n; i++)
+          if (heat[j * n + i]! && inside(p.poly, (i + 0.5 - n / 2) * CELL, (j + 0.5 - n / 2) * CELL))
+            heat[j * n + i]! *= 0.12;
     }
   }
   // Every pool of hot water, joined cells of the map, has its own way of steaming.
@@ -674,34 +732,52 @@ export function sources(hole: Hole): { heat: Float32Array; tall: Float32Array } 
     }
     const at: XZ = [(x / cells.length) * CELL, (z / cells.length) * CELL];
     const hotter = lone(Math.sqrt(area / Math.PI));
-    const b = breath(at, area, hole.json.springs.find((p) => p.name && Math.hypot(p.at[0] - at[0], p.at[1] - at[1]) < 3)?.name ?? '');
+    const b = breath(
+      at,
+      area,
+      hole.json.springs.find((p) => p.name && Math.hypot(p.at[0] - at[0], p.at[1] - at[1]) < 3)?.name ?? '',
+    );
     for (const o of cells) {
       heat[o]! *= b.rate * hotter;
       tall[o] = b.tall;
     }
   });
   const water = hole.surface;
-  const isHot = (x: number, z: number) => water[Math.floor(z + hole.n / 2) * hole.n + Math.floor(x + hole.n / 2)] === Surface.hotwater;
+  const isHot = (x: number, z: number) =>
+    water[Math.floor(z + hole.n / 2) * hole.n + Math.floor(x + hole.n / 2)] === Surface.hotwater;
   for (const p of hole.json.springs) {
     if (hot(p.at[0], p.at[1]) > 0.1 || isHot(p.at[0], p.at[1])) continue;
     // A pool that the map takes for plain water. A vent on the shore of a lake does not make the lake steam.
     const wet = hole.natural(p.at[0], p.at[1]) === Surface.water ? pool(hole, p.at, 45) : null;
     if (wet) {
-      for (const o of wet) heat[(Math.floor(o / hole.n) >> 1) * n + ((o % hole.n) >> 1)]! += 1 / (CELL * CELL);
+      for (const o of wet)
+        heat[(Math.floor(o / hole.n) >> 1) * n + ((o % hole.n) >> 1)]! += 1 / (CELL * CELL);
       continue;
     }
-    const a = p.poly ? Math.abs(p.poly.reduce((q, [x, z], i) => q + x * p.poly![(i + 1) % p.poly!.length]![1] - p.poly![(i + 1) % p.poly!.length]![0] * z, 0)) / 2 : 0;
+    const a = p.poly
+      ? Math.abs(
+          p.poly.reduce(
+            (q, [x, z], i) =>
+              q + x * p.poly![(i + 1) % p.poly!.length]![1] - p.poly![(i + 1) % p.poly!.length]![0] * z,
+            0,
+          ),
+        ) / 2
+      : 0;
     // Large outlines without water in them are whole basins, not pools.
     if (a >= 2500) continue;
     const b = breath(p.at, a, p.name ?? '');
-    if (p.poly) add(p.at[0], p.at[1], Math.max(1.2, Math.sqrt(a / Math.PI)), (a < 60 ? 2 : 1) * b.rate, b.tall);
+    if (p.poly)
+      add(p.at[0], p.at[1], Math.max(1.2, Math.sqrt(a / Math.PI)), (a < 60 ? 2 : 1) * b.rate, b.tall);
     else add(p.at[0], p.at[1], 1.6, 2 * b.rate, b.tall);
   }
   // Near a waterfall it is spray, which falls.ts draws.
-  const spray = (at: XZ) => hole.json.falls?.some((f) => Math.hypot(f.bottom[0] - at[0], f.bottom[1] - at[1]) < 80);
+  const spray = (at: XZ) =>
+    hole.json.falls?.some((f) => Math.hypot(f.bottom[0] - at[0], f.bottom[1] - at[1]) < 80);
   for (const p of hole.json.steam ?? []) {
     if (spray(p.at)) continue;
-    const name = hole.json.springs.find((q) => q.name && Math.hypot(q.at[0] - p.at[0], q.at[1] - p.at[1]) < 3)?.name ?? '';
+    const name =
+      hole.json.springs.find((q) => q.name && Math.hypot(q.at[0] - p.at[0], q.at[1] - p.at[1]) < 3)?.name ??
+      '';
     const known = KNOWN.find(([k]) => k.test(name))?.[1];
     add(p.at[0], p.at[1], p.radius, p.rate * Math.min(known?.rate ?? 1, 1), known?.tall ?? 1);
   }
@@ -722,7 +798,12 @@ function pools(heat: Float32Array, n: number, visit: (cells: number[]) => void):
     for (let k = 0; k < cells.length; k++) {
       const o = cells[k]!;
       const i = o % n;
-      for (const [q, ok] of [[o - 1, i > 0], [o + 1, i < n - 1], [o - n, o >= n], [o + n, o < heat.length - n]] as const) {
+      for (const [q, ok] of [
+        [o - 1, i > 0],
+        [o + 1, i < n - 1],
+        [o - n, o >= n],
+        [o + n, o < heat.length - n],
+      ] as const) {
         if (!ok || seen[q] || !heat[q]) continue;
         seen[q] = 1;
         cells.push(q);
@@ -771,13 +852,22 @@ class Steam implements SteamActor {
     const n = hole.n / CELL;
     const from = sources(hole);
     this.heat = from.heat;
-    this.map = halfMap(n, (i, j) => from.heat[j * n + i]!, (i, j) => from.heat[j * n + i]! * from.tall[j * n + i]!);
-    this.volume = new Volume(v, STEAM_BODY, {
-      uHeat: { value: this.map },
-      uTint: { value: tint },
-      uCold: { value: this.cold },
-      uDrift: { value: this.drift },
-    }, (hole.n / TILE) ** 2);
+    this.map = halfMap(
+      n,
+      (i, j) => from.heat[j * n + i]!,
+      (i, j) => from.heat[j * n + i]! * from.tall[j * n + i]!,
+    );
+    this.volume = new Volume(
+      v,
+      STEAM_BODY,
+      {
+        uHeat: { value: this.map },
+        uTint: { value: tint },
+        uCold: { value: this.cold },
+        uDrift: { value: this.drift },
+      },
+      (hole.n / TILE) ** 2,
+    );
     v.add(this.volume);
   }
 
@@ -800,9 +890,14 @@ class Steam implements SteamActor {
         // Mark the tiles under the plume, from the water to where it has thinned out.
         for (let s = 0; s <= 1; s += 0.25) {
           const a = 26 * s;
-          const lean = (a * a) / (a + 3) * LEAN + 4 * (1 - s);
+          const lean = ((a * a) / (a + 3)) * LEAN + 4 * (1 - s);
           const o = 5 + a * 0.4;
-          for (const [ex, ez] of [[-o, -o], [o, -o], [-o, o], [o, o]] as const) {
+          for (const [ex, ez] of [
+            [-o, -o],
+            [o, -o],
+            [-o, o],
+            [o, o],
+          ] as const) {
             const x = Math.floor((i + 0.5 + (w.x * lean + ex) / CELL) / k);
             const z = Math.floor((j + 0.5 + (w.z * lean + ez) / CELL) / k);
             if (x >= 0 && z >= 0 && x < t && z < t) reach[z * t + x]! += q;
@@ -829,7 +924,13 @@ class Steam implements SteamActor {
         }
         // A few small vents fill only the lowest metres.
         const top = (q > 400 ? 40 : 9 + 1.5 * Math.sqrt(q)) * Math.min(1.2, this.cold);
-        this.tiles.push({ box: new THREE.Box3(new THREE.Vector3(x, lo - 0.5, z), new THREE.Vector3(x + TILE, hi + top, z + TILE)), near: 0 });
+        this.tiles.push({
+          box: new THREE.Box3(
+            new THREE.Vector3(x, lo - 0.5, z),
+            new THREE.Vector3(x + TILE, hi + top, z + TILE),
+          ),
+          near: 0,
+        });
       }
     }
   }
@@ -843,19 +944,28 @@ class Steam implements SteamActor {
     this.drift.x += Math.hypot(wind.x, wind.z) * dt;
     this.drift.y += 0.9 * dt;
     const cam = w.camera;
-    this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    this.frustum.setFromProjectionMatrix(
+      this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
+    );
     const p = cam.position;
     const v = this.volume;
     v.begin();
     // Grid order from the camera's own cell outward is a correct depth order for boxes on a grid.
     const cx = Math.floor(p.x / TILE);
     const cz = Math.floor(p.z / TILE);
-    for (const t of this.tiles) t.near = Math.abs(Math.floor(t.box.min.x / TILE + 0.5) - cx) + Math.abs(Math.floor(t.box.min.z / TILE + 0.5) - cz);
+    for (const t of this.tiles)
+      t.near =
+        Math.abs(Math.floor(t.box.min.x / TILE + 0.5) - cx) +
+        Math.abs(Math.floor(t.box.min.z / TILE + 0.5) - cz);
     this.tiles.sort((a, b) => b.near - a.near);
     const m = this.vapor.march;
     for (const t of this.tiles) {
       if (!this.frustum.intersectsBox(t.box)) continue;
-      v.push(t.box.min, t.box.max, Math.round(THREE.MathUtils.lerp(m.near, m.far, Math.min(1, t.box.distanceToPoint(p) / 420))));
+      v.push(
+        t.box.min,
+        t.box.max,
+        Math.round(THREE.MathUtils.lerp(m.near, m.far, Math.min(1, t.box.distanceToPoint(p) / 420))),
+      );
     }
     v.end();
   }

@@ -12,9 +12,20 @@ import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 
 const TYPES = {
-  '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.txt': 'text/plain; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8', '.svg': 'image/svg+xml', '.wasm': 'application/wasm',
-  '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary',
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.wasm': 'application/wasm',
+  '.webp': 'image/webp',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.mp3': 'audio/mpeg',
+  '.woff2': 'font/woff2',
+  '.glb': 'model/gltf-binary',
 };
 /** https://vercel.com/docs/how-vercel-cdn-works/compression */
 const SMALLER = /^(text\/|application\/(json|javascript|manifest\+json|wasm)|image\/svg)/;
@@ -22,23 +33,47 @@ const SMALLER = /^(text\/|application\/(json|javascript|manifest\+json|wasm)|ima
 /** The rules of vercel.json as [pattern, headers]. Groups, * and | mean there what they mean in a regular expression; named parts and dots do not, so they are refused. */
 export function rules(config) {
   return (config.headers ?? []).map(({ source, headers, has, missing }) => {
-    if (/:\w|\.(?!\*)/.test(source) || has || missing) throw new Error(`vercel.json: ${source} is more than this preview understands`);
+    if (/:\w|\.(?!\*)/.test(source) || has || missing)
+      throw new Error(`vercel.json: ${source} is more than this preview understands`);
     return [new RegExp(`^${source}$`), headers];
   });
 }
 
-export const headersFor = (config, path) => Object.fromEntries(rules(config).flatMap(([re, headers]) => (re.test(path) ? headers.map((h) => [h.key, h.value]) : [])));
+export const headersFor = (config, path) =>
+  Object.fromEntries(
+    rules(config).flatMap(([re, headers]) => (re.test(path) ? headers.map((h) => [h.key, h.value]) : [])),
+  );
 
 /** Resolves with the server once it listens; `log` hears of every request. */
-export async function serve({ dir = 'dist', port = 0, config = JSON.parse(readFileSync('vercel.json', 'utf8')), log = () => {} } = {}) {
+export async function serve({
+  dir = 'dist',
+  port = 0,
+  config = JSON.parse(readFileSync('vercel.json', 'utf8')),
+  log = () => {},
+} = {}) {
   /** Compressed once, until the file changes. */
   const kept = new Map();
   const body = (file, type, accept) => {
-    const how = SMALLER.test(type) ? (/\bbr\b/.test(accept) ? 'br' : /\bgzip\b/.test(accept) ? 'gzip' : '') : '';
+    const how = SMALLER.test(type)
+      ? /\bbr\b/.test(accept)
+        ? 'br'
+        : /\bgzip\b/.test(accept)
+          ? 'gzip'
+          : ''
+      : '';
     const key = `${file} ${how} ${statSync(file).mtimeMs}`;
     if (!kept.has(key)) {
       const raw = readFileSync(file);
-      kept.set(key, { how, tag: `"${createHash('md5').update(raw).digest('hex')}"`, bytes: how === 'br' ? brotliCompressSync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }) : how ? gzipSync(raw) : raw });
+      kept.set(key, {
+        how,
+        tag: `"${createHash('md5').update(raw).digest('hex')}"`,
+        bytes:
+          how === 'br'
+            ? brotliCompressSync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } })
+            : how
+              ? gzipSync(raw)
+              : raw,
+      });
     }
     return kept.get(key);
   };
@@ -72,6 +107,10 @@ export async function serve({ dir = 'dist', port = 0, config = JSON.parse(readFi
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const opt = (k, d) => process.argv[process.argv.indexOf(`--${k}`) + 1 || Infinity] ?? d;
-  const server = await serve({ dir: opt('dir', 'dist'), port: Number(opt('port', 4173)), log: ({ path, status, bytes }) => console.log(status, path, bytes) });
+  const server = await serve({
+    dir: opt('dir', 'dist'),
+    port: Number(opt('port', 4173)),
+    log: ({ path, status, bytes }) => console.log(status, path, bytes),
+  });
   console.log(`http://localhost:${server.address().port}/`);
 }

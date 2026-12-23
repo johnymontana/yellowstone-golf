@@ -16,7 +16,13 @@ const TURN = 2 * Math.PI;
  * drops and turns a little over the hour, never to a new draw, so nobody can wait for better numbers. Same seed, same
  * clock: same wind for everyone.
  */
-export function windAt(seed: number, hole: string, usual: { from: number; min: number; max: number }, c: Condition | null, clock: number): Wind {
+export function windAt(
+  seed: number,
+  hole: string,
+  usual: { from: number; min: number; max: number },
+  c: Condition | null,
+  clock: number,
+): Wind {
   const q = rng(hash(`${seed}/${hole}/wind/0`));
   const from = (c?.windFrom ?? usual.from) + (q() - 0.5) * 50;
   const speed = (usual.min + (usual.max - usual.min) * q() ** 1.3) * (c?.windScale ?? 1);

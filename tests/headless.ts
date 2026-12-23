@@ -49,9 +49,21 @@ export async function visit(first = 'norris', get: Fetcher = diskFetcher): Promi
   game.cards = await loadCards(diskFetcher);
   game.cardMap = new Map(game.cards.map((c) => [c.id, c]));
   const world = {
-    hole: null as unknown, time: 0, camera: new THREE.PerspectiveCamera(46, 0.5), focus: new THREE.Vector3(), post: { fade: 1 }, quality: { tier: 'low' },
-    setHole: async (h: unknown) => void (world.hole = h), update: () => {}, render: () => {}, setScale: () => {}, add: () => {}, remove: () => {},
-    sharpen: async () => {}, prepare: async () => {}, rehearse: () => {},
+    hole: null as unknown,
+    time: 0,
+    camera: new THREE.PerspectiveCamera(46, 0.5),
+    focus: new THREE.Vector3(),
+    post: { fade: 1 },
+    quality: { tier: 'low' },
+    setHole: async (h: unknown) => void (world.hole = h),
+    update: () => {},
+    render: () => {},
+    setScale: () => {},
+    add: () => {},
+    remove: () => {},
+    sharpen: async () => {},
+    prepare: async () => {},
+    rehearse: () => {},
   };
   game.world = world as unknown as Game['world'];
   await (game as unknown as { loadHole(id: string): Promise<void> }).loadHole(first);
@@ -66,7 +78,10 @@ export async function visit(first = 'norris', get: Fetcher = diskFetcher): Promi
   };
   const hits: Record<string, number> = {};
   return {
-    game, events, settle, hits,
+    game,
+    events,
+    settle,
+    hits,
     next: (hole) => {
       const p = game.next(hole);
       game.advance(600);

@@ -6,7 +6,17 @@ import { isThermal, isWater, Surface } from '../course/surfaces.ts';
 import * as P from '../physics/index.ts';
 import { play } from '../physics/sim.ts';
 import { RUN } from '../physics/solve.ts';
-import type { ClubId, Difficulty, Env, Lie, Obstacle, ShotPlan, ShotResult, Swing, V3 } from '../physics/types.ts';
+import type {
+  ClubId,
+  Difficulty,
+  Env,
+  Lie,
+  Obstacle,
+  ShotPlan,
+  ShotResult,
+  Swing,
+  V3,
+} from '../physics/types.ts';
 import { clamp } from './random.ts';
 import { herdGap, type Found } from './rules.ts';
 
@@ -52,11 +62,30 @@ export class Sim {
     const y = (p: XZ) => h.ground.height(p[0], p[1]);
     const obstacles: Obstacle[] = [
       ...this.walls,
-      ...l.herds.map((x): Obstacle => ({ id: x.id, kind: 'herd', at: [x.at[0], y(x.at), x.at[1]], radius: x.radius, height: 1.7, keep: x.keep })),
-      ...l.geysers.map((g): Obstacle => ({ id: g.def.id, kind: 'geyser', at: [g.def.at[0], y(g.def.at), g.def.at[1]], radius: g.radius, height: g.def.height })),
+      ...l.herds.map((x): Obstacle => ({
+        id: x.id,
+        kind: 'herd',
+        at: [x.at[0], y(x.at), x.at[1]],
+        radius: x.radius,
+        height: 1.7,
+        keep: x.keep,
+      })),
+      ...l.geysers.map((g): Obstacle => ({
+        id: g.def.id,
+        kind: 'geyser',
+        at: [g.def.at[0], y(g.def.at), g.def.at[1]],
+        radius: g.radius,
+        height: g.def.height,
+      })),
     ];
     if (l.flag) obstacles.push(...P.fixtures(h, this.pin).filter((o) => o.kind === 'flagstick'));
-    this.env = { air: P.airFor(this.pin[1], c.tempC), wind: P.makeWind(c.wind), obstacles, stimp: c.stimp, wet: c.wet };
+    this.env = {
+      air: P.airFor(this.pin[1], c.tempC),
+      wind: P.makeWind(c.wind),
+      obstacles,
+      stimp: c.stimp,
+      wet: c.wet,
+    };
     this.calm = P.steady(this.env);
   }
 
@@ -69,7 +98,12 @@ export class Sim {
 
   /** What the player's hands did to the plan. */
   shoot(plan: ShotPlan, swing: Swing, from: V3, lie: Lie, seed: number): ShotResult {
-    const r = P.simulate(this.hole, this.env, from, P.launchFor(plan, lie, swing), { pin: this.pin, seed, putt: plan.type === 'putt', mercy: this.difficulty === 'casual' ? 1.15 : 1 });
+    const r = P.simulate(this.hole, this.env, from, P.launchFor(plan, lie, swing), {
+      pin: this.pin,
+      seed,
+      putt: plan.type === 'putt',
+      mercy: this.difficulty === 'casual' ? 1.15 : 1,
+    });
     return r.holed ? this.falling(r) : r;
   }
 
@@ -84,14 +118,25 @@ export class Sim {
     for (let i = 1; i <= n; i++) {
       const t = i / 120;
       const k = Math.min(1, t / 0.12) * 0.7;
-      track.set([track[at - 4]! + t, x + (this.pin[0] - x) * k, Math.max(floor, y - 4.9 * t * t), z + (this.pin[2] - z) * k], at + (i - 1) * 4);
+      track.set(
+        [
+          track[at - 4]! + t,
+          x + (this.pin[0] - x) * k,
+          Math.max(floor, y - 4.9 * t * t),
+          z + (this.pin[2] - z) * k,
+        ],
+        at + (i - 1) * 4,
+      );
     }
     return { ...r, track, duration: r.duration + n / 120 };
   }
 
   /** The same shot struck perfectly, without gusts or luck. */
   preview(plan: ShotPlan, from: V3, lie: Lie): ShotResult {
-    const f = play(this.hole, this.hole, this.calm, from, P.launchFor(plan, lie, P.perfect(plan)), { pin: this.pin, putt: plan.type === 'putt' });
+    const f = play(this.hole, this.hole, this.calm, from, P.launchFor(plan, lie, P.perfect(plan)), {
+      pin: this.pin,
+      putt: plan.type === 'putt',
+    });
     return { ...f, penalty: null, next: f.end };
   }
 
@@ -100,7 +145,9 @@ export class Sim {
    * physics/solve.ts: otherwise a tap over the edge of a canyon goes farther than a full swing.
    */
   private endOf(plan: ShotPlan, from: V3, lie: Lie): V3 {
-    const f = play(this.hole, this.hole, this.calm, from, P.launchFor(plan, lie, P.perfect(plan)), { trees: false });
+    const f = play(this.hole, this.hole, this.calm, from, P.launchFor(plan, lie, P.perfect(plan)), {
+      trees: false,
+    });
     return this.ranAway(plan, f) ? f.events[0]!.at : f.end;
   }
 
@@ -142,7 +189,14 @@ export class Sim {
    * Power that brings this shot to rest `want` metres away, and what a full swing would reach. On broken ground several
    * powers may do; `near` is one that did before, and is kept if it still does, so that the mark does not jump about.
    */
-  solve(plan: ShotPlan, from: V3, lie: Lie, want: number, rounds: number, near?: number): { power: number; reach: number } {
+  solve(
+    plan: ShotPlan,
+    from: V3,
+    lie: Lie,
+    want: number,
+    rounds: number,
+    near?: number,
+  ): { power: number; reach: number } {
     const s = this.solving(plan, from, lie, want, rounds, near);
     for (;;) {
       const n = s.next();
@@ -151,7 +205,14 @@ export class Sim {
   }
 
   /** The same with a stop after every flight, for work that must not hold up a frame. */
-  *solving(plan: ShotPlan, from: V3, lie: Lie, want: number, rounds: number, near?: number): Generator<void, { power: number; reach: number }> {
+  *solving(
+    plan: ShotPlan,
+    from: V3,
+    lie: Lie,
+    want: number,
+    rounds: number,
+    near?: number,
+  ): Generator<void, { power: number; reach: number }> {
     const at = (power: number) => this.reachOf({ ...plan, power }, from, lie);
     const reach = at(1);
     yield;
@@ -161,12 +222,18 @@ export class Sim {
     let hi = 1;
     let dlo = -want;
     let dhi = reach - want;
-    const cost = (p: number, miss: number) => Math.abs(miss) + (near === undefined ? 0 : Math.abs(p - near) * want * 0.15);
+    const cost = (p: number, miss: number) =>
+      Math.abs(miss) + (near === undefined ? 0 : Math.abs(p - near) * want * 0.15);
     let best = { power: 1, miss: dhi };
     const known = near !== undefined && near < 1 ? 1 : 0;
     if (near === 1 && dhi < close * 2) return { power: 1, reach };
     for (let i = 0; i < rounds + known; i++) {
-      const p = i < known ? near! : (i - known) % 3 === 2 ? (lo + hi) / 2 : lo + (hi - lo) * clamp(-dlo / (dhi - dlo), 0.06, 0.94);
+      const p =
+        i < known
+          ? near!
+          : (i - known) % 3 === 2
+            ? (lo + hi) / 2
+            : lo + (hi - lo) * clamp(-dlo / (dhi - dlo), 0.06, 0.94);
       const e = at(p) - want;
       yield;
       if (cost(p, e) < cost(best.power, best.miss)) best = { power: p, miss: e };
@@ -214,7 +281,9 @@ export class Sim {
 
   /** The building or the pillar of rock next to a spot. */
   private beside(x: number, z: number): string | undefined {
-    const near = this.walls.map((o) => ({ o, d: Math.hypot(x - o.at[0], z - o.at[2]) - o.radius })).sort((a, b) => a.d - b.d)[0];
+    const near = this.walls
+      .map((o) => ({ o, d: Math.hypot(x - o.at[0], z - o.at[2]) - o.radius }))
+      .sort((a, b) => a.d - b.d)[0];
     if (!near || near.d > 3) return undefined;
     return this.hole.json.landmarks?.find((k) => k.name === near.o.id)?.name ?? 'a building';
   }
@@ -223,7 +292,8 @@ export class Sim {
   relief(r: ShotResult): Found {
     const [x, y, z] = r.end;
     const floor = Math.min(r.start[1], this.pin[1]);
-    if (r.holed || y > floor - EDGE || r.events.some((e) => e.kind === 'out')) return { ...P.relief(this.hole, this.env, r), herds: this.herds, beside: this.beside(x, z) };
+    if (r.holed || y > floor - EDGE || r.events.some((e) => e.kind === 'out'))
+      return { ...P.relief(this.hole, this.env, r), herds: this.herds, beside: this.beside(x, z) };
     // Down the canyon wall or off the mountain: nobody climbs after it. Dropped on the fairway beside its way, or else on
     // the last level ground it passed over.
     const t = r.track;
@@ -236,7 +306,13 @@ export class Sim {
         const turf = this.turfNear(px, pz);
         if (turf) return { penalty: 'unplayable', strokes: 1, free: false, next: turf, edge: true };
       }
-      if (g > floor - EDGE / 3 && Math.hypot(px - x, pz - z) > 3 && Math.hypot(px - this.pin[0], pz - this.pin[2]) > 4 && this.hole.surfaceAt(px, pz) !== Surface.green && P.playable(this.hole, this.env, px, pz)) {
+      if (
+        g > floor - EDGE / 3 &&
+        Math.hypot(px - x, pz - z) > 3 &&
+        Math.hypot(px - this.pin[0], pz - this.pin[2]) > 4 &&
+        this.hole.surfaceAt(px, pz) !== Surface.green &&
+        P.playable(this.hole, this.env, px, pz)
+      ) {
         return { penalty: 'unplayable', strokes: 1, free: false, next: [px, g + BALL, pz], edge: true };
       }
     }
@@ -252,7 +328,11 @@ export class Sim {
         const p: XZ = [x + r * Math.cos(a * DEG), z + r * Math.sin(a * DEG)];
         if (this.hole.surfaceAt(...p) !== Surface.fairway || !P.playable(this.hole, this.env, ...p)) continue;
         const g = this.hole.ground;
-        const slope = Math.hypot(g.height(p[0] + 1, p[1]) - g.height(p[0] - 1, p[1]), g.height(p[0], p[1] + 1) - g.height(p[0], p[1] - 1)) / 2;
+        const slope =
+          Math.hypot(
+            g.height(p[0] + 1, p[1]) - g.height(p[0] - 1, p[1]),
+            g.height(p[0], p[1] + 1) - g.height(p[0], p[1] - 1),
+          ) / 2;
         if (slope < flattest) [flattest, best] = [slope, [p[0], g.height(...p) + BALL, p[1]]];
       }
       if (best) return best;

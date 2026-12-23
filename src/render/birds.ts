@@ -8,7 +8,16 @@ import { Surface } from '../course/surfaces.ts';
 import type { XZ } from '../course/types.ts';
 import { loadModel } from './models.ts';
 import { COMMON_GLSL, shared } from './shared.ts';
-import { animalDepth, animalMaterial, assemble, Pack, ROW, SKIN, SKIN_HEAD, type CoatUniforms } from './wildlife-body.ts';
+import {
+  animalDepth,
+  animalMaterial,
+  assemble,
+  Pack,
+  ROW,
+  SKIN,
+  SKIN_HEAD,
+  type CoatUniforms,
+} from './wildlife-body.ts';
 import { coatTexture } from './wildlife-coat.ts';
 import { AMBIENT, Underfoot } from './wildlife-ground.ts';
 import { random, site, type Site } from './wildlife-herd.ts';
@@ -37,7 +46,14 @@ const R = new Float64Array(BONES * 9);
 const P = new Float64Array(BONES * 3);
 
 function euler(yaw: number, pitch: number, roll: number, o: number): void {
-  const [cy, sy, cp, sp, cr, sr] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch), Math.cos(roll), Math.sin(roll)];
+  const [cy, sy, cp, sp, cr, sr] = [
+    Math.cos(yaw),
+    Math.sin(yaw),
+    Math.cos(pitch),
+    Math.sin(pitch),
+    Math.cos(roll),
+    Math.sin(roll),
+  ];
   R[o] = cy * cp;
   R[o + 1] = -cy * sp * cr + sy * sr;
   R[o + 2] = cy * sp * sr + sy * cr;
@@ -72,7 +88,10 @@ class Pose {
     // The turn is built in this bone's own place, then the parent's comes in front of it.
     euler(yaw, pitch, roll, o);
     for (let i = 0; i < 9; i++) L[i] = R[o + i]!;
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) R[o + i * 3 + j] = R[a + i * 3]! * L[j]! + R[a + i * 3 + 1]! * L[3 + j]! + R[a + i * 3 + 2]! * L[6 + j]!;
+    for (let i = 0; i < 3; i++)
+      for (let j = 0; j < 3; j++)
+        R[o + i * 3 + j] =
+          R[a + i * 3]! * L[j]! + R[a + i * 3 + 1]! * L[3 + j]! + R[a + i * 3 + 2]! * L[6 + j]!;
     this.hang(b);
   }
 
@@ -81,7 +100,9 @@ class Pose {
     const j = this.J[b]!;
     const q = this.J[p]!;
     const [x, y, z] = [(j[0]! - q[0]!) * this.size, (j[1]! - q[1]!) * this.size, (j[2]! - q[2]!) * this.size];
-    for (let i = 0; i < 3; i++) P[b * 3 + i] = P[p * 3 + i]! + R[p * 9 + i * 3]! * x + R[p * 9 + i * 3 + 1]! * y + R[p * 9 + i * 3 + 2]! * z;
+    for (let i = 0; i < 3; i++)
+      P[b * 3 + i] =
+        P[p * 3 + i]! + R[p * 9 + i * 3]! * x + R[p * 9 + i * 3 + 1]! * y + R[p * 9 + i * 3 + 2]! * z;
   }
 
   /** Leg with the joint bending backward, its foot at (x, y, z). `side` 0 = left, 1 = right. */
@@ -93,7 +114,8 @@ class Pose {
     const hx = P[h * 3]!;
     const hy = P[h * 3 + 1]!;
     const hz = P[h * 3 + 2]!;
-    const len = (a: number, b: number) => Math.hypot(J[a]![0]! - J[b]![0]!, J[a]![1]! - J[b]![1]!) * this.size;
+    const len = (a: number, b: number) =>
+      Math.hypot(J[a]![0]! - J[b]![0]!, J[a]![1]! - J[b]![1]!) * this.size;
     const a = len(h, h + 1);
     const b = len(h + 1, h + 2);
     // In the plane of travel; the sideways lean is small and goes into the roll.
@@ -168,8 +190,30 @@ interface Flight {
   hand: number;
 }
 const FLIGHT: Record<string, Flight> = {
-  osprey: { speed: 10.5, circle: 34, above: 26, roam: 14, beat: 2.7, stroke: 0.46, glide: [4, 11], flap: [1.4, 3.4], arm: 0.06, hand: -0.1 },
-  raven: { speed: 9, circle: 24, above: 14, roam: 12, beat: 3.7, stroke: 0.5, glide: [2, 6], flap: [1.2, 4], arm: 0.05, hand: 0.06 },
+  osprey: {
+    speed: 10.5,
+    circle: 34,
+    above: 26,
+    roam: 14,
+    beat: 2.7,
+    stroke: 0.46,
+    glide: [4, 11],
+    flap: [1.4, 3.4],
+    arm: 0.06,
+    hand: -0.1,
+  },
+  raven: {
+    speed: 9,
+    circle: 24,
+    above: 14,
+    roam: 12,
+    beat: 3.7,
+    stroke: 0.5,
+    glide: [2, 6],
+    flap: [1.2, 4],
+    arm: 0.05,
+    hand: 0.06,
+  },
 };
 
 /** Circles over a place, leaning into the turn, beating its wings now and then. */
@@ -198,7 +242,13 @@ class Flyer implements Bird {
   private tumble = -1;
   private next: number;
 
-  constructor(kind: string, home: XZ, reach: number, floor: (x: number, z: number) => number, rnd: () => number) {
+  constructor(
+    kind: string,
+    home: XZ,
+    reach: number,
+    floor: (x: number, z: number) => number,
+    rnd: () => number,
+  ) {
     this.f = FLIGHT[kind]!;
     this.raven = kind === 'raven';
     this.rnd = rnd;
@@ -230,7 +280,11 @@ class Flyer implements Bird {
     const d = Math.hypot(dx, dz);
     const inward = Math.atan2(-dz, dx);
     const want = inward - this.side * (Math.PI / 2) * clamp(2 - d / f.circle, 0, 1.35);
-    const turn = clamp(wrap(want - this.psi) * 0.8, -f.speed / (f.circle * 0.55), f.speed / (f.circle * 0.55));
+    const turn = clamp(
+      wrap(want - this.psi) * 0.8,
+      -f.speed / (f.circle * 0.55),
+      f.speed / (f.circle * 0.55),
+    );
     this.psi = wrap(this.psi + turn * dt);
     this.roll = ease(this.roll, -Math.atan((turn * f.speed) / 9.81), dt, 0.55);
 
@@ -243,7 +297,8 @@ class Flyer implements Bird {
     const c = Math.cos(this.psi);
     const s = -Math.sin(this.psi);
     let floor = this.floor(this.x, this.z);
-    for (let k = 1; k <= 4; k++) floor = Math.max(floor, this.floor(this.x + c * f.speed * k * 1.1, this.z + s * f.speed * k * 1.1));
+    for (let k = 1; k <= 4; k++)
+      floor = Math.max(floor, this.floor(this.x + c * f.speed * k * 1.1, this.z + s * f.speed * k * 1.1));
     const high = floor + f.above + (0.5 + 0.5 * Math.sin(t * 0.11)) * f.roam;
     // Along a cliff the wind carries it up as fast as it needs.
     const lift = clamp((high - this.y) * 0.22, -1.6, 2.6 + clamp((floor + 12 - this.y) * 0.8, 0, 6));
@@ -272,7 +327,14 @@ class Flyer implements Bird {
     const t = this.time;
     const sway = Math.sin(t * 1.3) * 0.03 + Math.sin(t * 2.9) * 0.015;
     // The body is pushed up on the downstroke.
-    p.root(this.x, this.y - Math.sin(ph + 0.4) * 0.035 * k, this.z, this.psi, clamp(this.climb / f.speed, -0.2, 0.25) + 0.03 * k, this.roll + sway + over * this.side);
+    p.root(
+      this.x,
+      this.y - Math.sin(ph + 0.4) * 0.035 * k,
+      this.z,
+      this.psi,
+      clamp(this.climb / f.speed, -0.2, 0.25) + 0.03 * k,
+      this.roll + sway + over * this.side,
+    );
     const up = (a: number) => f.stroke * k * Math.sin(ph - a);
     const arm = f.arm + 0.1 * k + up(0) + sway * 0.4;
     const fore = up(0.55) * 0.35;
@@ -294,7 +356,12 @@ class Flyer implements Bird {
     p.bone(TAIL, 0, 0.04 + 0.05 * Math.sin(t * 0.9), -this.roll * 0.45 + 0.05 * Math.sin(t * 1.7));
     for (let b = NECK; b < HEAD; b++) p.bone(b, 0, 0, 0);
     // The head stays level and looks down now and then.
-    p.bone(HEAD, 0.3 * Math.sin(t * 0.47) * Math.sin(t * 0.21), -0.12 - 0.2 * Math.max(0, Math.sin(t * 0.33)), -this.roll * 0.8);
+    p.bone(
+      HEAD,
+      0.3 * Math.sin(t * 0.47) * Math.sin(t * 0.21),
+      -0.12 - 0.2 * Math.max(0, Math.sin(t * 0.33)),
+      -this.roll * 0.8,
+    );
   }
 }
 
@@ -327,7 +394,15 @@ class Swimmer implements Bird {
   private look = 0;
   private turnTo = 0;
 
-  constructor(kind: string, at: XZ, home: XZ, reach: number, water: Water, flock: Swimmer[], rnd: () => number) {
+  constructor(
+    kind: string,
+    at: XZ,
+    home: XZ,
+    reach: number,
+    water: Water,
+    flock: Swimmer[],
+    rnd: () => number,
+  ) {
     this.pelican = kind === 'pelican';
     this.x = at[0];
     this.z = at[1];
@@ -351,9 +426,17 @@ class Swimmer implements Bird {
       const x = this.x + Math.cos(a) * d;
       const z = this.z - Math.sin(a) * d;
       if (Math.hypot(x - this.home[0], z - this.home[1]) > this.reach) continue;
-      if (this.flock.some((o) => o !== this && (Math.hypot(o.x - x, o.z - z) < 1.7 || (o.to && Math.hypot(o.to[0] - x, o.to[1] - z) < 1.7)))) continue;
+      if (
+        this.flock.some(
+          (o) =>
+            o !== this &&
+            (Math.hypot(o.x - x, o.z - z) < 1.7 || (o.to && Math.hypot(o.to[0] - x, o.to[1] - z) < 1.7)),
+        )
+      )
+        continue;
       let clear = true;
-      for (let k = 1; k <= 6 && clear; k++) clear = this.water.open(this.x + ((x - this.x) * k) / 6, this.z + ((z - this.z) * k) / 6);
+      for (let k = 1; k <= 6 && clear; k++)
+        clear = this.water.open(this.x + ((x - this.x) * k) / 6, this.z + ((z - this.z) * k) / 6);
       if (!clear) continue;
       this.to = [x, z];
       return;
@@ -369,7 +452,8 @@ class Swimmer implements Bird {
       if (this.pelican) this.left = this.feeding ? 1.3 + this.rnd() * 0.8 : 12 + this.rnd() * 14;
       else this.left = this.feeding ? 4 + this.rnd() * 7 : 7 + this.rnd() * 20;
       // Pelicans fish together: one goes down, the rest follow within a second.
-      if (this.pelican && this.feeding && this === lead) for (const o of this.flock) if (o !== this && !o.feeding) o.left = this.rnd() * 0.8;
+      if (this.pelican && this.feeding && this === lead)
+        for (const o of this.flock) if (o !== this && !o.feeding) o.left = this.rnd() * 0.8;
       this.turnTo = (this.rnd() - 0.5) * 1.8;
     }
     this.dip = clamp(this.dip + (this.feeding ? dt : -dt) / (this.pelican ? 0.55 : 1.1), 0, 1);
@@ -381,7 +465,8 @@ class Swimmer implements Bird {
       const d = Math.hypot(dx, dz);
       const off = wrap(Math.atan2(-dz, dx) - this.psi);
       this.psi = wrap(this.psi + clamp(off * 0.6, -0.45, 0.45) * dt);
-      want = d < 0.5 ? 0 : (this.pelican ? 0.34 : 0.28) * Math.max(0.15, Math.cos(off)) * (1 - this.dip * 0.7);
+      want =
+        d < 0.5 ? 0 : (this.pelican ? 0.34 : 0.28) * Math.max(0.15, Math.cos(off)) * (1 - this.dip * 0.7);
       if (d < 0.5) {
         this.to = null;
         this.wait = 2 + this.rnd() * 16;
@@ -406,7 +491,14 @@ class Swimmer implements Bird {
     const t = this.time;
     const d = smooth(this.dip);
     const bob = Math.sin(t * 1.7) * 0.006 + Math.sin(t * 2.6 + 1) * 0.004;
-    p.root(this.x, this.y + bob, this.z, this.psi, Math.sin(t * 1.3) * 0.012 - 0.1 * d, Math.sin(t * 1.1 + 2) * 0.018);
+    p.root(
+      this.x,
+      this.y + bob,
+      this.z,
+      this.psi,
+      Math.sin(t * 1.3) * 0.012 - 0.1 * d,
+      Math.sin(t * 1.1 + 2) * 0.018,
+    );
     const work = d * Math.sin(t * 3.1) * 0.05;
     const nod = Math.sin(t * 5.2) * 0.02 * Math.min(1, this.speed * 4) * (1 - d);
     const y = this.look;
@@ -448,7 +540,15 @@ class Wader implements Bird {
   private look = 0;
   private lookTo = 0;
   /** Per foot: where it stands or comes from, where it goes, how far the step is (1 = standing). */
-  private readonly feet: { x: number; z: number; tx: number; tz: number; k: number; yaw: number; tyaw: number }[];
+  private readonly feet: {
+    x: number;
+    z: number;
+    tx: number;
+    tz: number;
+    k: number;
+    yaw: number;
+    tyaw: number;
+  }[];
   /** Half the distance between the feet; foot height of the model. */
   private readonly wide = 0.05;
 
@@ -508,7 +608,12 @@ class Wader implements Bird {
         const d = 1.5 + this.rnd() * 5;
         const x = this.x + Math.cos(a) * d;
         const z = this.z - Math.sin(a) * d;
-        if (Math.hypot(x - this.home[0], z - this.home[1]) < this.reach && this.land.worth(x, z, 0.35) > 0 && !(this.mate && Math.hypot(this.mate.x - x, this.mate.z - z) < 1.6)) this.to = [x, z];
+        if (
+          Math.hypot(x - this.home[0], z - this.home[1]) < this.reach &&
+          this.land.worth(x, z, 0.35) > 0 &&
+          !(this.mate && Math.hypot(this.mate.x - x, this.mate.z - z) < 1.6)
+        )
+          this.to = [x, z];
       }
       if (!this.to) this.wait = 4;
     }
@@ -545,7 +650,12 @@ class Wader implements Bird {
         f.yaw = f.tyaw;
       }
     }
-    this.y = ease(this.y, (this.land.y(this.feet[0]!.x, this.feet[0]!.z) + this.land.y(this.feet[1]!.x, this.feet[1]!.z)) / 2, dt, 0.25);
+    this.y = ease(
+      this.y,
+      (this.land.y(this.feet[0]!.x, this.feet[0]!.z) + this.land.y(this.feet[1]!.x, this.feet[1]!.z)) / 2,
+      dt,
+      0.25,
+    );
   }
 
   pose(p: Pose): void {
@@ -633,11 +743,20 @@ function floors(hole: Hole): (x: number, z: number) => number {
 }
 
 /** Places on open water around `at`, further out if there is none within `reach`. */
-function onWater(at: XZ, reach: number, count: number, water: Water, rnd: () => number): { home: XZ; spots: XZ[] } | null {
+function onWater(
+  at: XZ,
+  reach: number,
+  count: number,
+  water: Water,
+  rnd: () => number,
+): { home: XZ; spots: XZ[] } | null {
   let home: XZ = at;
   if (!water.open(at[0], at[1])) {
     let best: XZ | null = null;
-    for (let r = 3; r < reach + 60 && !best; r += 3) for (let a = 0; a < 6.28 && !best; a += 0.4) if (water.open(at[0] + Math.cos(a) * r, at[1] + Math.sin(a) * r)) best = [at[0] + Math.cos(a) * r, at[1] + Math.sin(a) * r];
+    for (let r = 3; r < reach + 60 && !best; r += 3)
+      for (let a = 0; a < 6.28 && !best; a += 0.4)
+        if (water.open(at[0] + Math.cos(a) * r, at[1] + Math.sin(a) * r))
+          best = [at[0] + Math.cos(a) * r, at[1] + Math.sin(a) * r];
     if (!best) return null;
     home = best;
   }
@@ -665,7 +784,12 @@ export function flocks(hole: Hole): Flock[] {
     y: (x, z) => g.height(x, z),
     open: (x, z) => wet(x, z) && wet(x + 1.7, z) && wet(x - 1.7, z) && wet(x, z + 1.7) && wet(x, z - 1.7),
   };
-  const list = (hole.json.wildlife ?? []).map((h) => ({ species: h.species as string, at: h.at, radius: h.radius, count: h.count }));
+  const list = (hole.json.wildlife ?? []).map((h) => ({
+    species: h.species as string,
+    at: h.at,
+    radius: h.radius,
+    count: h.count,
+  }));
   if (!list.some((h) => FLIGHT[h.species])) {
     const path = hole.json.path;
     const mid = path?.[Math.floor(path.length / 2)] ?? [0, 0];
@@ -673,18 +797,22 @@ export function flocks(hole: Hole): Flock[] {
   }
   const out: Flock[] = [];
   // Not down in a canyon where nobody would see them: about level with the golfers, or higher.
-  const ends = [hole.json.path?.[0], hole.json.path?.at(-1)].map((p) => (p ? g.height(p[0], p[1]) : -Infinity));
+  const ends = [hole.json.path?.[0], hole.json.path?.at(-1)].map((p) =>
+    p ? g.height(p[0], p[1]) : -Infinity,
+  );
   const eye = Math.max(...ends) - 24;
   const top = floors(hole);
   const floor = (x: number, z: number) => Math.max(top(x, z), eye);
   list.forEach((h, i) => {
     const rnd = random(`${hole.json.id}/${h.species}-${i}`);
     const birds: Bird[] = [];
-    if (FLIGHT[h.species]) for (let k = 0; k < h.count; k++) birds.push(new Flyer(h.species, h.at, h.radius, floor, rnd));
+    if (FLIGHT[h.species])
+      for (let k = 0; k < h.count; k++) birds.push(new Flyer(h.species, h.at, h.radius, floor, rnd));
     else if (h.species === 'swan' || h.species === 'pelican') {
       const w = onWater(h.at, h.radius, h.count, water, rnd);
       const flock: Swimmer[] = [];
-      for (const s of w?.spots ?? []) flock.push(new Swimmer(h.species, s, w!.home, h.radius, water, flock, rnd));
+      for (const s of w?.spots ?? [])
+        flock.push(new Swimmer(h.species, s, w!.home, h.radius, water, flock, rnd));
       birds.push(...flock);
     } else if (h.species === 'crane') {
       let last: Wader | null = null;
@@ -720,7 +848,10 @@ export async function create(w: World): Promise<Birds> {
   const group = new THREE.Group();
   group.name = 'birds';
   const all = flocks(hole);
-  const total = Math.max(1, all.reduce((n, f) => n + f.birds.length, 0));
+  const total = Math.max(
+    1,
+    all.reduce((n, f) => n + f.birds.length, 0),
+  );
   const px = new Float32Array(ROW * 4 * total);
   const pose = new THREE.DataTexture(px, ROW, total, THREE.RGBAFormat, THREE.FloatType);
   pose.minFilter = pose.magFilter = THREE.NearestFilter;
@@ -741,7 +872,12 @@ export async function create(w: World): Promise<Birds> {
       loadModel(`animal-${f.kind}`).then(
         ({ scene }) => {
           const near = scene.getObjectByName(`${f.kind}_0`) as THREE.Mesh;
-          return { lod: [near, scene.getObjectByName(`${f.kind}_1`) as THREE.Mesh].map((m) => assemble(m, undefined, 0, 1)), rig: near.userData.rig as RigData };
+          return {
+            lod: [near, scene.getObjectByName(`${f.kind}_1`) as THREE.Mesh].map((m) =>
+              assemble(m, undefined, 0, 1),
+            ),
+            rig: near.userData.rig as RigData,
+          };
         },
         // A bird less in the sky is no reason to stop.
         (e: unknown) => (console.warn(`No ${f.kind}:`, e), null),

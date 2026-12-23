@@ -17,7 +17,21 @@ export const puttWords = (m: number): string => {
   return feet === 1 ? 'one foot' : `${feet} feet`;
 };
 
-const SMALL = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const SMALL = [
+  'no',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+  'eleven',
+  'twelve',
+];
 export const count = (n: number): string => SMALL[n] ?? String(n);
 export const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -26,7 +40,8 @@ export const clubTitle = (id: ClubId): string => club(id).name;
 export const clubName = (id: ClubId): string => club(id).name.toLowerCase();
 
 /** Kinds of ground that play alike, so a handful of shots is enough to say something. */
-export type GroundKind = 'tee' | 'fairway' | 'firstCut' | 'rough' | 'sage' | 'trees' | 'sand' | 'green' | 'hard';
+export type GroundKind =
+  'tee' | 'fairway' | 'firstCut' | 'rough' | 'sage' | 'trees' | 'sand' | 'green' | 'hard';
 const GROUND: Record<SurfaceName, GroundKind> = {
   tee: 'tee',
   fairway: 'fairway',
@@ -87,13 +102,16 @@ export const ended = (s: SurfaceId): string => ENDED[surfaceName(s)];
 export const goal = (place: string): string => (/^(the|a) /.test(place) ? place : `a spot ${place}`);
 
 /** How much something was worth: "0.4 of a stroke", "one stroke", "1.3 strokes". */
-export const strokeWords = (n: number): string => (n.toFixed(1) === '1.0' ? 'one stroke' : n < 1 ? `${n.toFixed(1)} of a stroke` : `${n.toFixed(1)} strokes`);
+export const strokeWords = (n: number): string =>
+  n.toFixed(1) === '1.0' ? 'one stroke' : n < 1 ? `${n.toFixed(1)} of a stroke` : `${n.toFixed(1)} strokes`;
 
 /** A herd on one of its grounds: "on the left side of the fairway", "in the meadow on the right". */
-export const standing = (ground: string): string => `${/ side of the fairway$|^the (fairway|warm ground) /.test(ground) ? 'on ' : /^the edge/.test(ground) ? 'at ' : /^(the|a) /.test(ground) ? 'in ' : ''}${ground}`;
+export const standing = (ground: string): string =>
+  `${/ side of the fairway$|^the (fairway|warm ground) /.test(ground) ? 'on ' : /^the edge/.test(ground) ? 'at ' : /^(the|a) /.test(ground) ? 'in ' : ''}${ground}`;
 
 /** Shown once, when `full` turns true. */
-export const FULL = 'There is no room left on this device. The game remembers what you do until you close it. To keep it, save a copy in Settings.';
+export const FULL =
+  'There is no room left on this device. The game remembers what you do until you close it. To keep it, save a copy in Settings.';
 
 const DAY = 86_400_000;
 /** "today", "yesterday", "on Tuesday", "on 3 May" */
@@ -121,7 +139,18 @@ export function toParWords(n: number): string {
 }
 export function scoreName(strokes: number, par: number): string {
   if (strokes === 1) return 'a hole in one';
-  return ({ [-3]: 'an albatross', [-2]: 'an eagle', [-1]: 'a birdie', 0: 'par', 1: 'a bogey', 2: 'a double bogey' } as Record<number, string>)[strokes - par] ?? `a ${count(strokes)}`;
+  return (
+    (
+      {
+        [-3]: 'an albatross',
+        [-2]: 'an eagle',
+        [-1]: 'a birdie',
+        0: 'par',
+        1: 'a bogey',
+        2: 'a double bogey',
+      } as Record<number, string>
+    )[strokes - par] ?? `a ${count(strokes)}`
+  );
 }
 export const minutes = (seconds: number): string => {
   const m = Math.round(seconds / 60);

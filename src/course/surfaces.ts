@@ -23,7 +23,10 @@ export const Surface = {
 export type SurfaceName = keyof typeof Surface;
 export type SurfaceId = (typeof Surface)[SurfaceName];
 
-const NAMES = Object.fromEntries(Object.entries(Surface).map(([k, v]) => [v, k])) as Record<SurfaceId, SurfaceName>;
+const NAMES = Object.fromEntries(Object.entries(Surface).map(([k, v]) => [v, k])) as Record<
+  SurfaceId,
+  SurfaceName
+>;
 export const surfaceName = (id: SurfaceId): SurfaceName => NAMES[id];
 
 /** What a player calls it. */
@@ -50,5 +53,6 @@ export const SURFACE_LABEL: Record<SurfaceName, string> = {
 };
 
 /** Thermal ground is out of play: the ball is never fetched from it and nobody walks on it. */
-export const isThermal = (s: SurfaceId) => s === Surface.sinter || s === Surface.mat || s === Surface.hotwater;
+export const isThermal = (s: SurfaceId) =>
+  s === Surface.sinter || s === Surface.mat || s === Surface.hotwater;
 export const isWater = (s: SurfaceId) => s === Surface.water || s === Surface.hotwater;

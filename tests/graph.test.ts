@@ -15,10 +15,18 @@ import { lie, parkOf, play, record } from '../tools/graph/golfer.ts';
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
 const wasm = readFileSync(new URL('../node_modules/@relate/relate-wasm/relate_bg.wasm', import.meta.url));
-const content = JSON.parse(readFileSync(new URL('../public/graph/content.json', import.meta.url), 'utf8')) as Content;
+const content = JSON.parse(
+  readFileSync(new URL('../public/graph/content.json', import.meta.url), 'utf8'),
+) as Content;
 const atlas = new Atlas(content);
 const holes = content.holes.map((h) => h.id);
-const setup = (seed: number, list = holes): RoundSetup => ({ mode: 'loop', holes: list, tee: 'white', difficulty: 'standard', seed });
+const setup = (seed: number, list = holes): RoundSetup => ({
+  mode: 'loop',
+  holes: list,
+  tee: 'white',
+  difficulty: 'standard',
+  seed,
+});
 const tee = (hole: string) => atlas.zones.get(hole)![0]!;
 const pinOf = (hole: string) => atlas.holes.get(hole)!.pins[0]!;
 
@@ -31,12 +39,32 @@ const fine = (p: Park) => expect(p.trouble).toBeNull();
 const fromTee = (park: Park, hole: string, wind = { speed: 0, from: 0 }): Promise<Advice | null> => {
   const t = tee(hole);
   const pin = pinOf(hole);
-  return park.advise({ hole, at: [t.x, t.y, t.z], surface: Surface.tee, toPin: Math.hypot(pin[0] - t.x, pin[1] - t.z), wind, lie: lie(Surface.tee) });
+  return park.advise({
+    hole,
+    at: [t.x, t.y, t.z],
+    surface: Surface.tee,
+    toPin: Math.hypot(pin[0] - t.x, pin[1] - t.z),
+    wind,
+    lie: lie(Surface.tee),
+  });
 };
 /** One ball from the tee into a herd, sent back to the tee by the rules. */
 const intoHerd = (park: Park, hole: string, q: HerdState) => {
   const t = tee(hole);
-  return park.shot(record({ hole, stroke: 1, club: '7i', from: [t.x, t.z], to: [q.at[0] + 3, q.at[1]], surface: Surface.tee, endSurface: Surface.meadow, pin: pinOf(hole), penalty: 'wildlife', next: [t.x, t.z] }));
+  return park.shot(
+    record({
+      hole,
+      stroke: 1,
+      club: '7i',
+      from: [t.x, t.z],
+      to: [q.at[0] + 3, q.at[1]],
+      surface: Surface.tee,
+      endSurface: Surface.meadow,
+      pin: pinOf(hole),
+      penalty: 'wildlife',
+      next: [t.x, t.z],
+    }),
+  );
 };
 
 describe('a new player', () => {
@@ -95,7 +123,7 @@ describe('a new player', () => {
     expect(await park.why({ label: 'Shot', id: 'nothing' })).toEqual([]);
   });
 
-  it('knows why every herd is where it is, from the park\'s own pages', async () => {
+  it("knows why every herd is where it is, from the park's own pages", async () => {
     for (const hole of holes)
       for (const h of (await park.arrive(hole, 0)).herds) {
         const why = await park.why({ label: 'Herd', id: h.id });
@@ -120,7 +148,8 @@ describe('a new player', () => {
         expect(why.at(-1)!.rel).toBeNull();
         for (const s of why.slice(1)) expect(s.source, s.text).toBeTruthy();
       }
-    const said = async (id: string) => (await park.why({ label: 'Feature', id })).map((s) => s.text).join(' ');
+    const said = async (id: string) =>
+      (await park.why({ label: 'Feature', id })).map((s) => s.text).join(' ');
     expect(await said('old-faithful')).toMatch(/long eruption uses up more water and heat/);
     expect(await said('grand')).toMatch(/Turban/);
     expect(await said('steamboat')).toMatch(/Nobody can predict it/);
@@ -162,7 +191,19 @@ describe('before the engine is there', () => {
     await park.arrive(holes[0]!, 0);
     const t = tee(holes[0]!);
     const pin = pinOf(holes[0]!);
-    await park.shot(record({ hole: holes[0]!, stroke: 1, club: 'dr', from: [t.x, t.z], to: pin, surface: Surface.tee, endSurface: Surface.green, pin, holed: true }));
+    await park.shot(
+      record({
+        hole: holes[0]!,
+        stroke: 1,
+        club: 'dr',
+        from: [t.x, t.z],
+        to: pin,
+        surface: Surface.tee,
+        endSurface: Surface.green,
+        pin,
+        holed: true,
+      }),
+    );
     await park.finishHole(holes[0]!, 1, 0);
     expect(await park.boot()).toBe(true);
     expect(await park.best(holes[0]!)).toMatchObject({ strokes: 1 });
@@ -174,7 +215,10 @@ describe('before the engine is there', () => {
   it('writes down a whole round played before it came, in order, through a boot that failed', async () => {
     let online = false;
     const time = clock();
-    const early = parkOf(content, wasm, { now: time.now, content: () => (online ? Promise.resolve(content) : Promise.reject(new Error('offline'))) });
+    const early = parkOf(content, wasm, {
+      now: time.now,
+      content: () => (online ? Promise.resolve(content) : Promise.reject(new Error('offline'))),
+    });
     const live = parkOf(content, wasm, { now: clock().now });
     await live.boot();
     const three = holes.slice(0, 3);
@@ -211,7 +255,11 @@ describe('before the engine is there', () => {
     await during(live, 3);
     await live.finishRound();
     const story = async (p: Park) =>
-      (await p.cypher(`MATCH (r:Round)-[:HAS_CARD]->(c:Card) MATCH (r)-[:HAS_SHOT]->(s:Shot {hole: c.hole}) WITH r, c, s ORDER BY s.k RETURN r.done AS done, c.k AS card, c.hole AS hole, c.strokes AS strokes, collect(s.k) AS ks, collect(s.club) AS clubs ORDER BY card`)).rows;
+      (
+        await p.cypher(
+          `MATCH (r:Round)-[:HAS_CARD]->(c:Card) MATCH (r)-[:HAS_SHOT]->(s:Shot {hole: c.hole}) WITH r, c, s ORDER BY s.k RETURN r.done AS done, c.k AS card, c.hole AS hole, c.strokes AS strokes, collect(s.k) AS ks, collect(s.club) AS clubs ORDER BY card`,
+        )
+      ).rows;
     expect((await story(early)).map((x) => x['hole'])).toEqual(three);
     expect(await story(early)).toEqual(await story(live));
   });
@@ -220,7 +268,19 @@ describe('before the engine is there', () => {
     const park = parkOf(content, wasm, { now: clock().now });
     const hole = holes[0]!;
     const t = tee(hole);
-    const swing = (stroke: number) => park.shot(record({ hole, stroke, club: '7i', from: [t.x, t.z], to: [t.x + stroke, t.z + 9], surface: Surface.tee, endSurface: Surface.rough, pin: pinOf(hole) }));
+    const swing = (stroke: number) =>
+      park.shot(
+        record({
+          hole,
+          stroke,
+          club: '7i',
+          from: [t.x, t.z],
+          to: [t.x + stroke, t.z + 9],
+          surface: Surface.tee,
+          endSurface: Surface.rough,
+          pin: pinOf(hole),
+        }),
+      );
     await park.startRound(setup(4));
     await park.arrive(hole, 0);
     for (const k of [1, 2, 3]) await swing(k);
@@ -229,7 +289,9 @@ describe('before the engine is there', () => {
     await swing(4);
     await up;
     fine(park);
-    expect((await park.cypher('MATCH (s:Shot) RETURN s.k AS k, s.stroke AS stroke ORDER BY s.k')).rows).toEqual([1, 2, 3, 4].map((k) => ({ k, stroke: k })));
+    expect(
+      (await park.cypher('MATCH (s:Shot) RETURN s.k AS k, s.stroke AS stroke ORDER BY s.k')).rows,
+    ).toEqual([1, 2, 3, 4].map((k) => ({ k, stroke: k })));
   });
 });
 
@@ -248,7 +310,13 @@ describe('a player with a past', () => {
     let clock = 0;
     for (const hole of holes) {
       const a = await park.arrive(hole, clock);
-      const met = home ? undefined : a.herds.find((h) => atlas.herds.get(h.id)!.range.some((r) => r.hole !== hole && r.seasons.includes(atlas.holes.get(r.hole)!.season)));
+      const met = home
+        ? undefined
+        : a.herds.find((h) =>
+            atlas.herds
+              .get(h.id)!
+              .range.some((r) => r.hole !== hole && r.seasons.includes(atlas.holes.get(r.hole)!.season)),
+          );
       if (met) {
         where = atlas.herds.get(met.id)!;
         home = hole;
@@ -294,7 +362,9 @@ describe('a player with a past', () => {
     const found = await find();
     expect(found.moved).toBeTruthy();
     // The recap speaks of one herd: it is where the recap said.
-    const [, name, place] = /moved (the .*?)\. Next time, look for them on (.*?)\./.exec(recap.lines.map((l) => l.text).join(' '))!;
+    const [, name, place] = /moved (the .*?)\. Next time, look for them on (.*?)\./.exec(
+      recap.lines.map((l) => l.text).join(' '),
+    )!;
     const named = await find(content.herds.find((h) => h.name === name)!.id);
     expect(atlas.holes.get(named.hole!)!.name).toBe(place);
     const why = await park.why(found.moved!);
@@ -316,13 +386,27 @@ describe('a player with a past', () => {
     expect(await find()).toEqual(stays);
     await park.arrive(home, 0);
     const t = tee(home);
-    await park.shot(record({ hole: home, stroke: 1, club: '9i', from: [t.x, t.z], to: [t.x + 1, t.z + 1], surface: Surface.tee, endSurface: Surface.tee, pin: pinOf(home) }));
+    await park.shot(
+      record({
+        hole: home,
+        stroke: 1,
+        club: '9i',
+        from: [t.x, t.z],
+        to: [t.x + 1, t.z + 1],
+        surface: Surface.tee,
+        endSurface: Surface.tee,
+        pin: pinOf(home),
+      }),
+    );
     await park.finishHole(home, 9, 2);
     await park.finishRound();
     await park.startRound(setup(15));
     const p = await find();
     const ground = placeHerds(atlas, 15).find((q) => q.herd === where.id)!.ground;
-    expect([p.hole, ...p.at]).toEqual([ground.split('/')[0], ...[atlas.ground(ground)!].flatMap((g) => [g.x, g.z])]);
+    expect([p.hole, ...p.at]).toEqual([
+      ground.split('/')[0],
+      ...[atlas.ground(ground)!].flatMap((g) => [g.x, g.z]),
+    ]);
     expect((await park.why({ label: 'Herd', id: where.id })).at(-1)!.ref.label).toBe('Reason');
     fine(park);
   });
@@ -344,7 +428,19 @@ describe('a round that was left', () => {
     const hole = holes[0]!;
     const t = tee(hole);
     const pin = pinOf(hole);
-    const swing = (stroke: number) => park.shot(record({ hole, stroke, club: '7i', from: [t.x, t.z], to: [t.x + stroke, t.z + 9], surface: Surface.tee, endSurface: Surface.rough, pin }));
+    const swing = (stroke: number) =>
+      park.shot(
+        record({
+          hole,
+          stroke,
+          club: '7i',
+          from: [t.x, t.z],
+          to: [t.x + stroke, t.z + 9],
+          surface: Surface.tee,
+          endSurface: Surface.rough,
+          pin,
+        }),
+      );
     const id = await park.startRound(setup(77));
     await park.arrive(hole, 0);
     await swing(1);
@@ -365,11 +461,28 @@ describe('a round that was left', () => {
     const park = parkOf(content, wasm, { now: time.now });
     await park.boot();
     const [a, b] = holes as [string, string];
-    const day: RoundSetup = { mode: 'expedition', holes: [a, b], tee: 'white', difficulty: 'standard', seed: 4242 };
+    const day: RoundSetup = {
+      mode: 'expedition',
+      holes: [a, b],
+      tee: 'white',
+      difficulty: 'standard',
+      seed: 4242,
+    };
     const card = async (hole: string, strokes: number) => {
       await park.arrive(hole, 0);
       const t = tee(hole);
-      await park.shot(record({ hole, stroke: 1, club: '7i', from: [t.x, t.z], to: [t.x, t.z + 9], surface: Surface.tee, endSurface: Surface.rough, pin: pinOf(hole) }));
+      await park.shot(
+        record({
+          hole,
+          stroke: 1,
+          club: '7i',
+          from: [t.x, t.z],
+          to: [t.x, t.z + 9],
+          surface: Surface.tee,
+          endSurface: Surface.rough,
+          pin: pinOf(hole),
+        }),
+      );
       await park.finishHole(hole, strokes, 1);
     };
     const first = await park.startRound(day);
@@ -383,7 +496,9 @@ describe('a round that was left', () => {
     const recap = (await park.finishRound())!;
     fine(park);
     const over = 11 - par;
-    expect(recap.title).toBe(`${['Level par', 'One over', 'Two over', 'Three over', 'Four over'][over]} through two holes`);
+    expect(recap.title).toBe(
+      `${['Level par', 'One over', 'Two over', 'Three over', 'Four over'][over]} through two holes`,
+    );
     expect(recap.firsts).toContain('Your first round');
     expect((await park.best(a))!.strokes).toBe(5);
     time.later(1);
@@ -398,7 +513,8 @@ describe('a round that was left', () => {
 
 describe('where the herds stand', () => {
   const seeds = Array.from({ length: 600 }, (_, i) => i * 7919 + 1);
-  const shuts = (id: string) => atlas.holes.get(id.split('/')[0]!)!.grounds.find((g) => g[0] === id.split('/')[1])![6] === 1;
+  const shuts = (id: string) =>
+    atlas.holes.get(id.split('/')[0]!)!.grounds.find((g) => g[0] === id.split('/')[1])![6] === 1;
 
   it('is in the way of a line on about one hole in three, and never the same for long', () => {
     const closed = new Map(holes.map((h) => [h, 0]));
@@ -408,13 +524,18 @@ describe('where the herds stand', () => {
       expect(p.map((q) => q.herd).sort()).toEqual(content.herds.map((h) => h.id).sort());
       expect(new Set(p.map((q) => q.ground)).size).toBe(p.length);
       for (const q of p) used.set(q.ground, (used.get(q.ground) ?? 0) + 1);
-      for (const h of new Set(p.filter((q) => shuts(q.ground)).map((q) => q.ground.split('/')[0]!))) closed.set(h, closed.get(h)! + 1);
+      for (const h of new Set(p.filter((q) => shuts(q.ground)).map((q) => q.ground.split('/')[0]!)))
+        closed.set(h, closed.get(h)! + 1);
       // Animals in their season only, and not two herds in the way of one hole.
       for (const q of p) {
         const hole = atlas.holes.get(q.ground.split('/')[0]!)!;
-        expect(atlas.herds.get(q.herd)!.range.some((r) => r.hole === hole.id && r.seasons.includes(hole.season))).toBe(true);
+        expect(
+          atlas.herds.get(q.herd)!.range.some((r) => r.hole === hole.id && r.seasons.includes(hole.season)),
+        ).toBe(true);
       }
-      expect(new Set(p.filter((q) => shuts(q.ground)).map((q) => q.ground.split('/')[0])).size).toBe(p.filter((q) => shuts(q.ground)).length);
+      expect(new Set(p.filter((q) => shuts(q.ground)).map((q) => q.ground.split('/')[0])).size).toBe(
+        p.filter((q) => shuts(q.ground)).length,
+      );
     }
     const share = [...closed.values()].reduce((s, n) => s + n, 0) / seeds.length / holes.length;
     expect(share).toBeGreaterThan(0.27);
@@ -429,7 +550,8 @@ describe('where the herds stand', () => {
   it('is the same for everyone with the same seed', async () => {
     const at = async (park: Park) => {
       const out: unknown[] = [];
-      for (const hole of holes) for (const h of (await park.arrive(hole, 0)).herds) out.push([h.id, h.hole, h.at]);
+      for (const hole of holes)
+        for (const h of (await park.arrive(hole, 0)).herds) out.push([h.id, h.hole, h.at]);
       return out;
     };
     const [a, b] = [parkOf(content, wasm), parkOf(content, wasm)];
@@ -454,12 +576,21 @@ describe('where the herds stand', () => {
   it('brings elk near the line of play in the rut', () => {
     const elk = content.herds.filter((h) => h.model === 'elk');
     expect(elk.length).toBeGreaterThan(0);
-    const off = (id: string) => atlas.holes.get(id.split('/')[0]!)!.grounds.find((g) => g[0] === id.split('/')[1])![7];
-    const far = (rut: boolean, herd: string) => seeds.reduce((s, n) => s + off(placeHerds(atlas, n, new Map(), rut).find((p) => p.herd === herd)!.ground), 0) / seeds.length;
+    const off = (id: string) =>
+      atlas.holes.get(id.split('/')[0]!)!.grounds.find((g) => g[0] === id.split('/')[1])![7];
+    const far = (rut: boolean, herd: string) =>
+      seeds.reduce(
+        (s, n) => s + off(placeHerds(atlas, n, new Map(), rut).find((p) => p.herd === herd)!.ground),
+        0,
+      ) / seeds.length;
     for (const h of elk) {
       const g = atlas.holes.get(h.home.split('/')[0]!)!.grounds;
       expect(far(true, h.id)).toBeLessThan(far(false, h.id));
-      if (g.some((x) => x[6])) for (const n of seeds.slice(0, 60)) expect(shuts(placeHerds(atlas, n, new Map(), true).find((p) => p.herd === h.id)!.ground)).toBe(true);
+      if (g.some((x) => x[6]))
+        for (const n of seeds.slice(0, 60))
+          expect(shuts(placeHerds(atlas, n, new Map(), true).find((p) => p.herd === h.id)!.ground)).toBe(
+            true,
+          );
     }
   });
 
@@ -471,7 +602,17 @@ describe('where the herds stand', () => {
       if (!h.grounds.length) continue;
       await park.arrive(h.id, 0);
       const herd = content.herds.find((q) => q.range.some((r) => r.hole === h.id))!;
-      const on = (g: (typeof h.grounds)[number]): HerdState => ({ id: herd.id, species: herd.model, name: herd.name, count: herd.count, hole: h.id, at: [g[1], g[2]], radius: g[3], keep: herd.keep, moved: null });
+      const on = (g: (typeof h.grounds)[number]): HerdState => ({
+        id: herd.id,
+        species: herd.model,
+        name: herd.name,
+        count: herd.count,
+        hole: h.id,
+        at: [g[1], g[2]],
+        radius: g[3],
+        keep: herd.keep,
+        moved: null,
+      });
       const beside = h.grounds.filter((g) => !g[6]).map(on);
       for (const t of atlas.zones.get(h.id)!.filter((z) => z.kind === 'tee')) {
         const free = await park.lines(h.id, [t.x, t.z], { herds: [] });
@@ -480,13 +621,21 @@ describe('where the herds stand', () => {
           const now = await park.lines(h.id, [t.x, t.z], { herds: g[6] ? [on(g), ...beside] : beside });
           const open = now.filter((l) => l.open);
           expect(open.length, `${h.id}/${g[0]} from ${t.id}`).toBeGreaterThan(0);
-          expect(Math.min(...open.map((l) => l.expected)) - best, `${h.id}/${g[0]} from ${t.id}`).toBeLessThan(0.8);
-          if (t.id.endsWith('tee-white')) expect(now.some((l) => !l.open), `${h.id}/${g[0]} closes a line`).toBe(g[6] === 1);
-          for (const l of now) if (!l.open) {
-            const why = await park.why({ label: 'Line', id: l.id });
-            expect(why[0]!.text).toBe(`${l.name} is closed`);
-            expect(why[1]!.ref).toEqual({ label: 'Herd', id: herd.id });
-          }
+          expect(
+            Math.min(...open.map((l) => l.expected)) - best,
+            `${h.id}/${g[0]} from ${t.id}`,
+          ).toBeLessThan(0.8);
+          if (t.id.endsWith('tee-white'))
+            expect(
+              now.some((l) => !l.open),
+              `${h.id}/${g[0]} closes a line`,
+            ).toBe(g[6] === 1);
+          for (const l of now)
+            if (!l.open) {
+              const why = await park.why({ label: 'Line', id: l.id });
+              expect(why[0]!.text).toBe(`${l.name} is closed`);
+              expect(why[1]!.ref).toEqual({ label: 'Herd', id: herd.id });
+            }
         }
       }
     }
@@ -503,7 +652,17 @@ describe('animals the graph does not know', () => {
     await park.arrive(hole, 0);
     const t = tee(hole);
     const smart = (await park.lines(hole, [t.x, t.z], { herds: [] })).find((l) => l.kind === 'smart')!;
-    const ghost: HerdState = { id: `${hole}/bison-0`, species: 'bison', name: 'the bison', count: 9, hole, at: smart.points[1]!, radius: 30, keep: 23, moved: null };
+    const ghost: HerdState = {
+      id: `${hole}/bison-0`,
+      species: 'bison',
+      name: 'the bison',
+      count: 9,
+      hole,
+      at: smart.points[1]!,
+      radius: 30,
+      keep: 23,
+      moved: null,
+    };
     expect((await park.lines(hole, [t.x, t.z], { herds: [ghost] })).every((l) => l.open)).toBe(true);
     const r = await intoHerd(park, hole, ghost);
     expect(r.id).toBeTruthy();
@@ -529,7 +688,19 @@ describe('the caddie', () => {
       await park.startRound(setup(30 + k, [hole]));
       await park.arrive(hole, 0);
       const to: [number, number] = [t.x + (pin[0] - t.x) * 0.8, t.z + (pin[1] - t.z) * 0.8];
-      await park.shot(record({ hole, stroke: 1, club: first.club, from: [t.x, t.z], to, target: pin, surface: Surface.tee, endSurface: Surface.rough, pin }));
+      await park.shot(
+        record({
+          hole,
+          stroke: 1,
+          club: first.club,
+          from: [t.x, t.z],
+          to,
+          target: pin,
+          surface: Surface.tee,
+          endSurface: Surface.rough,
+          pin,
+        }),
+      );
       await park.finishHole(hole, 4, 1);
       await park.finishRound();
     }
@@ -561,7 +732,20 @@ describe('the caddie', () => {
       await park.startRound(setup(1, [hole]));
       await park.arrive(hole, 0);
       const { club } = (await fromTee(park, hole))!;
-      for (const [i, f] of shares.entries()) await park.shot(record({ hole, stroke: i + 1, club, from: [t.x, t.z], to: [t.x + (pin[0] - t.x) * f, t.z + (pin[1] - t.z) * f], target: pin, surface: Surface.tee, endSurface: Surface.rough, pin }));
+      for (const [i, f] of shares.entries())
+        await park.shot(
+          record({
+            hole,
+            stroke: i + 1,
+            club,
+            from: [t.x, t.z],
+            to: [t.x + (pin[0] - t.x) * f, t.z + (pin[1] - t.z) * f],
+            target: pin,
+            surface: Surface.tee,
+            endSurface: Surface.rough,
+            pin,
+          }),
+        );
       const now = (await fromTee(park, hole))!;
       fine(park);
       return { now, club };
@@ -588,7 +772,20 @@ describe('the caddie', () => {
     expect(first.memory).toEqual({});
     const order = content.clubs.map((c) => c.id as ClubId);
     const longer = order[order.indexOf(first.club) - 1]!;
-    for (let k = 1; k <= 3; k++) await park.shot(record({ hole, stroke: k, club: longer, from: [t.x, t.z], to: [pin[0], pin[1]], target: pin, surface: Surface.tee, endSurface: Surface.green, pin }));
+    for (let k = 1; k <= 3; k++)
+      await park.shot(
+        record({
+          hole,
+          stroke: k,
+          club: longer,
+          from: [t.x, t.z],
+          to: [pin[0], pin[1]],
+          target: pin,
+          surface: Surface.tee,
+          endSurface: Surface.green,
+          pin,
+        }),
+      );
     const now = (await fromTee(park, hole))!;
     expect(now.club).toBe(first.club);
     expect(now.evidence).toEqual([]);
@@ -608,7 +805,11 @@ describe('the caddie', () => {
     await park.arrive(hole, 0);
     const order = content.clubs.map((c) => c.id as ClubId);
     const line = (Math.atan2(pinOf(hole)[0] - tee(hole).x, -(pinOf(hole)[1] - tee(hole).z)) * 180) / Math.PI;
-    const [calm, into, help] = [await fromTee(park, hole), await fromTee(park, hole, { speed: 9, from: line }), await fromTee(park, hole, { speed: 9, from: line + 180 })];
+    const [calm, into, help] = [
+      await fromTee(park, hole),
+      await fromTee(park, hole, { speed: 9, from: line }),
+      await fromTee(park, hole, { speed: 9, from: line + 180 }),
+    ];
     expect(order.indexOf(into!.club)).toBeLessThan(order.indexOf(calm!.club));
     expect(order.indexOf(help!.club)).toBeGreaterThan(order.indexOf(calm!.club));
   });
@@ -620,11 +821,46 @@ describe('the caddie', () => {
     const pin = pinOf(hole);
     await park.startRound(setup(1, [hole]));
     await park.arrive(hole, 0);
-    const ask = () => park.advise({ hole, at: [pin[0] + 6, 0, pin[1]], surface: Surface.green, toPin: 6, wind: { speed: 0, from: 0 }, lie: lie(Surface.green) });
+    const ask = () =>
+      park.advise({
+        hole,
+        at: [pin[0] + 6, 0, pin[1]],
+        surface: Surface.green,
+        toPin: 6,
+        wind: { speed: 0, from: 0 },
+        lie: lie(Surface.green),
+      });
     expect(await ask()).toMatchObject({ club: 'pt', type: 'putt', line: '20 feet.', evidence: [] });
-    for (let k = 1; k <= 4; k++) await park.shot(record({ hole, stroke: k, club: 'pt', from: [pin[0] + 6, pin[1]], to: [pin[0] + 1.2, pin[1]], target: pin, surface: Surface.green, endSurface: Surface.green, pin }));
+    for (let k = 1; k <= 4; k++)
+      await park.shot(
+        record({
+          hole,
+          stroke: k,
+          club: 'pt',
+          from: [pin[0] + 6, pin[1]],
+          to: [pin[0] + 1.2, pin[1]],
+          target: pin,
+          surface: Surface.green,
+          endSurface: Surface.green,
+          pin,
+        }),
+      );
     expect((await ask())!.line).toBe('20 feet. Your last four from about here finished 4 feet short.');
-    const hole6 = (k: number) => park.shot(record({ hole, stroke: k, club: 'pt', from: [pin[0] + 6, pin[1]], to: pin, target: pin, surface: Surface.green, endSurface: Surface.green, pin, holed: true }));
+    const hole6 = (k: number) =>
+      park.shot(
+        record({
+          hole,
+          stroke: k,
+          club: 'pt',
+          from: [pin[0] + 6, pin[1]],
+          to: pin,
+          target: pin,
+          surface: Surface.green,
+          endSurface: Surface.green,
+          pin,
+          holed: true,
+        }),
+      );
     for (let k = 5; k <= 9; k++) await hole6(k);
     expect((await ask())!.line).toBe('20 feet. You holed five of your last six from about here.');
     await hole6(10);
@@ -686,16 +922,28 @@ describe('lines of play', () => {
       const there: HerdState = { ...herds.find((h) => h.id === herd.id)!, at: smart.points[1]! };
       const now = await park.lines(hole, at, { herds: [there] });
       const shut = now.find((l) => !l.open)!;
-      expect(shut.closedBy).toMatchObject({ text: expect.stringMatching(/ are standing there$/) as string, ref: { label: 'Herd', id: herd.id } });
+      expect(shut.closedBy).toMatchObject({
+        text: expect.stringMatching(/ are standing there$/) as string,
+        ref: { label: 'Herd', id: herd.id },
+      });
       // Beside the place the ball goes to, but nearer than one may come: then it is not said to be there.
       const [x, z] = smart.points[1]!;
       const beside: [number, number] = [x + there.radius + 5, z];
-      for (const l of (await park.lines(hole, at, { herds: [{ ...there, at: beside }] })).filter((q) => !q.open)) {
-        const d = l.points.slice(1).map((q) => Math.hypot(q[0] - beside[0], q[1] - beside[1])).find((q) => q < there.radius + there.keep)!;
+      for (const l of (await park.lines(hole, at, { herds: [{ ...there, at: beside }] })).filter(
+        (q) => !q.open,
+      )) {
+        const d = l.points
+          .slice(1)
+          .map((q) => Math.hypot(q[0] - beside[0], q[1] - beside[1]))
+          .find((q) => q < there.radius + there.keep)!;
         expect(l.closedBy!.text).toMatch(d < there.radius ? / are standing there$/ : / are too close to it$/);
         if (d >= there.radius) near++;
       }
-      for (const l of now) if (l.open) expect(Math.hypot(l.points[1]![0] - there.at[0], l.points[1]![1] - there.at[1])).toBeGreaterThan(there.radius + there.keep);
+      for (const l of now)
+        if (l.open)
+          expect(Math.hypot(l.points[1]![0] - there.at[0], l.points[1]![1] - there.at[1])).toBeGreaterThan(
+            there.radius + there.keep,
+          );
       // On any of the places where herds really stand there is still a way.
       for (const g of atlas.holes.get(hole)!.grounds) {
         const open = await park.lines(hole, at, { herds: [{ ...there, at: [g[1], g[2]], radius: g[3] }] });
@@ -729,7 +977,9 @@ describe('the list of lines', () => {
       await park.arrive(h.id, 0);
       for (const z of atlas.zones.get(h.id)!.filter((q) => q.kind === 'tee' || q.kind === 'fairway')) {
         const lines = await park.lines(h.id, [z.x, z.z], { herds: [] });
-        expect(new Set(lines.map((l) => l.name)).size, lines.map((l) => l.name).join(' | ')).toBe(lines.length);
+        expect(new Set(lines.map((l) => l.name)).size, lines.map((l) => l.name).join(' | ')).toBe(
+          lines.length,
+        );
         // "Driver to a spot short of the green", not "Driver to short of the green".
         for (const l of lines) expect(l.name).not.toMatch(/ to (?!the |a )/);
         if (lines.some((l) => /, \d+ yards$/.test(l.name))) far++;
@@ -748,13 +998,18 @@ describe('geysers', () => {
     const hole = atlas.features.get(pair!.to)!.seen[0]!.hole;
     await park.startRound(setup(1));
     const a = await park.arrive(hole, 0);
-    expect(a.forecasts.find((f) => f.geyser === pair!.to)).toMatchObject({ next: null, signs: [expect.objectContaining({ geyser: pair!.from })] });
+    expect(a.forecasts.find((f) => f.geyser === pair!.to)).toMatchObject({
+      next: null,
+      signs: [expect.objectContaining({ geyser: pair!.from })],
+    });
     await park.eruption(pair!.from, hole, 600, 'began');
     const f = (await park.forecasts(hole, 700)).find((x) => x.geyser === pair!.to)!;
     expect(f.next! - f.window!).toBe(600 + pair!.lag![0] * 60);
     expect(f.text).toMatch(/is running/);
     await park.eruption(pair!.to, hole, 900, 'began');
-    const id = (await park.cypher(`MATCH (e:Eruption {clock: 900}) RETURN e.id AS id`)).rows[0]!['id'] as string;
+    const id = (await park.cypher(`MATCH (e:Eruption {clock: 900}) RETURN e.id AS id`)).rows[0]![
+      'id'
+    ] as string;
     const why = await park.why({ label: 'Eruption', id });
     expect(why.map((s) => s.rel)[0]).toBe('after');
     expect((await park.see(pair!.to, hole, 'eruption'))[0]).toMatchObject({ id: pair!.to, state: 'found' });
@@ -765,7 +1020,11 @@ describe('geysers', () => {
 
 describe('the journal', () => {
   it('says what is the matter when it has nothing to show', () => {
-    const say = (graphState: 'loading' | 'ready' | 'failed', graph: { ready: boolean; tab?: 'mine' | 'held' | 'paused'; full?: boolean }, failed = false): JournalState => journalState({ graphState, graph }, failed);
+    const say = (
+      graphState: 'loading' | 'ready' | 'failed',
+      graph: { ready: boolean; tab?: 'mine' | 'held' | 'paused'; full?: boolean },
+      failed = false,
+    ): JournalState => journalState({ graphState, graph }, failed);
     expect(say('loading', { ready: false })).toBe('loading');
     expect(say('failed', { ready: false })).toBe('failed');
     expect(say('ready', { ready: false, tab: 'held' })).toBe('elsewhere');
@@ -775,7 +1034,8 @@ describe('the journal', () => {
     expect(say('ready', { ready: true, tab: 'mine' })).toBe('empty');
     expect(new Set(Object.values(NOTHING)).size).toBe(6);
     // "Nothing yet" is said only where that is so.
-    for (const k of ['loading', 'failed', 'elsewhere', 'unread'] as const) expect(NOTHING[k]).not.toMatch(/nothing yet/i);
+    for (const k of ['loading', 'failed', 'elsewhere', 'unread'] as const)
+      expect(NOTHING[k]).not.toMatch(/nothing yet/i);
   });
 
   it('does not take a question that failed for an empty journal', async () => {
@@ -818,12 +1078,24 @@ describe('the journal', () => {
         const before = await found();
         await park.arrive(hole, 0);
         // Somebody who goes to look at everything and stops at every eruption.
-        for (const f of await park.sights(hole)) if (f.how === 'eruption' && !f.found) await park.see(f.id, hole, 'eruption');
+        for (const f of await park.sights(hole))
+          if (f.how === 'eruption' && !f.found) await park.see(f.id, hole, 'eruption');
         const seen = await found();
         for (const f of await park.sights(hole)) {
           const x = f.at ?? [tee(hole).x, tee(hole).z];
           const on = content.features.find((q) => q.id === f.id)!.on?.[0] ?? Surface.fairway;
-          await park.shot(record({ hole, stroke: 1, club: '9i', from: x, to: x, surface: on, endSurface: on, pin: pinOf(hole) }));
+          await park.shot(
+            record({
+              hole,
+              stroke: 1,
+              club: '9i',
+              from: x,
+              to: x,
+              surface: on,
+              endSurface: on,
+              pin: pinOf(hole),
+            }),
+          );
         }
         most = Math.max(most, (await found()) - seen);
         expect(before).toBeLessThanOrEqual(seen);

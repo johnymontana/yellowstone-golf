@@ -18,7 +18,12 @@ export interface Placement {
 }
 
 /** `held`: herds that stay where they are, with their ground. `rut`: elk stand near the line of play. */
-export function placeHerds(atlas: Atlas, seed: number, held: ReadonlyMap<string, string> = new Map(), rut = false): Placement[] {
+export function placeHerds(
+  atlas: Atlas,
+  seed: number,
+  held: ReadonlyMap<string, string> = new Map(),
+  rut = false,
+): Placement[] {
   // A generator for each question: an answer that a held herd changes must not shift all the others.
   const roll = (what: string) => rng(hash(`${seed}/${what}`));
   const out: Placement[] = [];
@@ -29,7 +34,9 @@ export function placeHerds(atlas: Atlas, seed: number, held: ReadonlyMap<string,
 
   for (const hole of atlas.content.holes) {
     if (!hole.grounds.length || [...atlas.herds.values()].some((h) => homeOf(h) === hole.id)) continue;
-    const guests = free.filter((h) => !away.has(h.id) && h.range.some((r) => r.hole === hole.id && r.seasons.includes(hole.season)));
+    const guests = free.filter(
+      (h) => !away.has(h.id) && h.range.some((r) => r.hole === hole.id && r.seasons.includes(hole.season)),
+    );
     const r = roll(`${hole.id}/visit`);
     const comes = r() < VISIT;
     // A herd that leaves others behind comes more often than one that leaves a hole empty.
@@ -39,14 +46,22 @@ export function placeHerds(atlas: Atlas, seed: number, held: ReadonlyMap<string,
     if (comes && guest) away.set(guest.id, guest);
     if (comes && guest) stand(hole.id, [guest], 1);
   }
-  for (const hole of atlas.content.holes) stand(hole.id, free.filter((h) => homeOf(h) === hole.id && !away.has(h.id)), IN_THE_WAY);
+  for (const hole of atlas.content.holes)
+    stand(
+      hole.id,
+      free.filter((h) => homeOf(h) === hole.id && !away.has(h.id)),
+      IN_THE_WAY,
+    );
   return out;
 
   function stand(id: string, herds: HerdRow[], often: number): void {
     const hole = atlas.holes.get(id)!;
     if (!herds.length) return;
     const r = roll(id);
-    const open = () => hole.grounds.map((g) => ({ id: `${id}/${g[0]}`, shuts: g[6] === 1, off: g[7] })).filter((g) => !taken.has(g.id));
+    const open = () =>
+      hole.grounds
+        .map((g) => ({ id: `${id}/${g[0]}`, shuts: g[6] === 1, off: g[7] }))
+        .filter((g) => !taken.has(g.id));
     const put = (h: HerdRow, g: { id: string } | undefined): void => {
       if (!g) return;
       taken.add(g.id);
@@ -58,8 +73,13 @@ export function placeHerds(atlas: Atlas, seed: number, held: ReadonlyMap<string,
     const closes = r() < often;
     const chosen = elk ?? any(herds)!;
     const ways = open().filter((g) => g.shuts);
-    const first = shut ? undefined : elk || closes ? (any(ways) ?? (elk ? open().sort((a, b) => a.off - b.off)[0] : undefined)) : undefined;
+    const first = shut
+      ? undefined
+      : elk || closes
+        ? (any(ways) ?? (elk ? open().sort((a, b) => a.off - b.off)[0] : undefined))
+        : undefined;
     if (first) put(chosen, first);
-    for (const h of herds) if (!first || h !== chosen) put(h, any(open().filter((g) => !g.shuts)) ?? any(open()));
+    for (const h of herds)
+      if (!first || h !== chosen) put(h, any(open().filter((g) => !g.shuts)) ?? any(open()));
   }
 }

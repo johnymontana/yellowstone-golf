@@ -13,7 +13,17 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const graph = (o: Partial<GraphApi>): GraphApi => ({ ...noGraph, ready: true, ...o });
 const advice = (s: Stand): HudState['advice'] => (s.game as unknown as { advice: HudState['advice'] }).advice;
-const herd = (id: string, at: [number, number]): HerdState => ({ id, species: 'elk', name: 'The elk', count: 5, hole: 'x', at, radius: 12, keep: 23, moved: null });
+const herd = (id: string, at: [number, number]): HerdState => ({
+  id,
+  species: 'elk',
+  name: 'The elk',
+  count: 5,
+  hole: 'x',
+  at,
+  radius: 12,
+  keep: 23,
+  moved: null,
+});
 
 describe('waiting and dropping', () => {
   it('lets the clock run and the wind drift, not draw again', async () => {
@@ -68,13 +78,17 @@ describe('waiting and dropping', () => {
 });
 
 describe('an eruption', () => {
-  const chain: CausalStep[] = [{ text: 'a', ref: { label: 'Feature', id: 'a' }, rel: 'because' }, { text: 'b', ref: { label: 'Feature', id: 'b' }, rel: null }];
+  const chain: CausalStep[] = [
+    { text: 'a', ref: { label: 'Feature', id: 'a' }, rel: 'because' },
+    { text: 'b', ref: { label: 'Feature', id: 'b' }, rel: null },
+  ];
   const watched = async (why: GraphApi['why']) => {
     const s = new Stand(graph({ why }));
     await s.tee('upper-basin', { seed: 4 });
     const up = () => s.said.find((e) => e.type === 'say' && / is going up\.$/.test(e.text));
     await s.until(() => {
-      if (s.game.stage === 'aim' && !up()) s.game.round = { ...s.game.round!, clock: s.game.round!.clock + 5 };
+      if (s.game.stage === 'aim' && !up())
+        s.game.round = { ...s.game.round!, clock: s.game.round!.clock + 5 };
       return !!up();
     }, 120);
     return up() as { ref?: unknown };
@@ -87,7 +101,18 @@ describe('an eruption', () => {
   });
   it("puts the sign of the big one on the strip, with the graph's words", async () => {
     const text = "Beehive's Indicator is running. Beehive follows a few minutes later.";
-    const forecasts: GraphApi['forecasts'] = async () => [{ geyser: 'beehive', name: 'Beehive', hole: 'upper-basin', next: null, window: null, text: '', signs: [{ geyser: 'beehives-indicator', name: '', text }], ref: { label: 'Feature', id: 'beehive' } }];
+    const forecasts: GraphApi['forecasts'] = async () => [
+      {
+        geyser: 'beehive',
+        name: 'Beehive',
+        hole: 'upper-basin',
+        next: null,
+        window: null,
+        text: '',
+        signs: [{ geyser: 'beehives-indicator', name: '', text }],
+        ref: { label: 'Feature', id: 'beehive' },
+      },
+    ];
     const s = new Stand(graph({ forecasts }));
     await s.tee('upper-basin', { seed: 4 });
     const clock = (s.game as unknown as { geysers: { erupting(t: number): { id: string }[] } }).geysers;
@@ -106,17 +131,27 @@ describe('a full swing', () => {
     const memory: Record<string, string> = {};
     for (const c of CLUBS) memory[c.id] = `Your last three from here flew ${c.id}.`;
     const told: [string, string | null][] = [];
-    const s = new Stand(graph({
-      // A seven-iron does not get there: the game looks for the club that does.
-      advise: async ({ hole, at }) => {
-        const { pins } = s.game.hole!.json;
-        expect(hole).toBe('midway');
-        const [dx, dz] = [pins[0]![0] - at[0], pins[0]![1] - at[2]];
-        const f = 230 / Math.hypot(dx, dz);
-        return { club: '7i', type: 'full', target: [at[0] + dx * f, at[2] + dz * f], line: '7-iron. 250 yards to the fairway. Your last three from here flew 160, a little left.', evidence: [], memory, ref: { label: 'Advice', id: 'a1' } };
-      },
-      amend: (_, line, other) => void told.push([line, other]),
-    }));
+    const s = new Stand(
+      graph({
+        // A seven-iron does not get there: the game looks for the club that does.
+        advise: async ({ hole, at }) => {
+          const { pins } = s.game.hole!.json;
+          expect(hole).toBe('midway');
+          const [dx, dz] = [pins[0]![0] - at[0], pins[0]![1] - at[2]];
+          const f = 230 / Math.hypot(dx, dz);
+          return {
+            club: '7i',
+            type: 'full',
+            target: [at[0] + dx * f, at[2] + dz * f],
+            line: '7-iron. 250 yards to the fairway. Your last three from here flew 160, a little left.',
+            evidence: [],
+            memory,
+            ref: { label: 'Advice', id: 'a1' },
+          };
+        },
+        amend: (_, line, other) => void told.push([line, other]),
+      }),
+    );
     await s.tee('midway', { seed: 2 });
     await s.settled();
     const a = advice(s)!;
@@ -132,7 +167,8 @@ describe('a vent that splashes', () => {
     const s = new Stand();
     const splashing = new Map<string, boolean>();
     const geysers = { setPower: () => {}, setPreplay: (id: string, on: boolean) => splashing.set(id, on) };
-    (s.game as unknown as { cast: { ask: unknown } }).cast.ask = (part: string, f: (a: unknown) => unknown) => part === 'geysers' && f(geysers);
+    (s.game as unknown as { cast: { ask: unknown } }).cast.ask = (part: string, f: (a: unknown) => unknown) =>
+      part === 'geysers' && f(geysers);
     await s.tee('upper-basin', { seed: 4 });
     const { geysers: clock } = s.game as unknown as { geysers: GeyserClock };
     const id = 'old-faithful';
@@ -151,7 +187,9 @@ describe('a vent that splashes', () => {
 
     splashing.set(id, true);
     await s.tee('upper-basin', { seed: 5 });
-    expect(splashing.get(id)).toBe((s.game as unknown as { geysers: GeyserClock }).geysers.preplay(id, s.game.round!.clock));
+    expect(splashing.get(id)).toBe(
+      (s.game as unknown as { geysers: GeyserClock }).geysers.preplay(id, s.game.round!.clock),
+    );
   });
 });
 
@@ -160,13 +198,29 @@ describe('a putt', () => {
     await s.tee('norris', { seed: 2, difficulty });
     const [x, , z] = s.inside.pin;
     const hole = s.game.hole!;
-    const at = [[6, 0], [0, 6], [-6, 0], [0, -6]].map(([a, b]) => [x + a!, z + b!] as [number, number]).find((p) => hole.surfaceAt(...p) === Surface.green)!;
+    const at = [
+      [6, 0],
+      [0, 6],
+      [-6, 0],
+      [0, -6],
+    ]
+      .map(([a, b]) => [x + a!, z + b!] as [number, number])
+      .find((p) => hole.surfaceAt(...p) === Surface.green)!;
     await s.at(at);
   };
   const memory = 'Your last four from about here finished 3 feet short.';
   const told: string[] = [];
   const wise = graph({
-    advise: async () => ({ club: 'pt', type: 'putt', target: [0, 0], line: `20 feet. ${memory}`, evidence: [{ shot: 'a', round: 'r', club: 'pt', carry: 0, side: 0, surface: Surface.green, when: 'today' }], ref: { label: 'Advice', id: 'a1' } }),
+    advise: async () => ({
+      club: 'pt',
+      type: 'putt',
+      target: [0, 0],
+      line: `20 feet. ${memory}`,
+      evidence: [
+        { shot: 'a', round: 'r', club: 'pt', carry: 0, side: 0, surface: Surface.green, when: 'today' },
+      ],
+      ref: { label: 'Advice', id: 'a1' },
+    }),
     amend: (_, line) => void told.push(line),
   });
 
@@ -196,7 +250,9 @@ describe('a putt', () => {
     const straight = (Math.atan2(s.inside.pin[0] - p.ball[0], p.ball[2] - s.inside.pin[2]) * 180) / Math.PI;
     const said: string[] = [];
     for (let cups = 0; cups < 8; cups += 0.1) {
-      Object.assign(p, { read: { ...p.read!, aimDeg: straight + (Math.atan((cups * 0.108) / p.toPin) * 180) / Math.PI } });
+      Object.assign(p, {
+        read: { ...p.read!, aimDeg: straight + (Math.atan((cups * 0.108) / p.toPin) * 180) / Math.PI },
+      });
       said.push((s.game as unknown as { plainAdvice(p: unknown): { line: string } }).plainAdvice(p).line);
     }
     expect(said.some((l) => l.startsWith('Aim a cup right'))).toBe(true);
@@ -224,7 +280,16 @@ describe('animals and buildings', () => {
       await new Promise((done) => setTimeout(done, 200));
       return a;
     };
-    const s = new Stand(new Proxy(park, { get: (t, k) => (k === 'shot' ? shot : typeof Reflect.get(t, k) === 'function' ? (Reflect.get(t, k) as () => unknown).bind(t) : Reflect.get(t, k)) }));
+    const s = new Stand(
+      new Proxy(park, {
+        get: (t, k) =>
+          k === 'shot'
+            ? shot
+            : typeof Reflect.get(t, k) === 'function'
+              ? (Reflect.get(t, k) as () => unknown).bind(t)
+              : Reflect.get(t, k),
+      }),
+    );
     await s.tee('hayden', { seed: 1, difficulty: 'standard' });
     const g = s.game;
     const herd = g.herds[0]!;
@@ -246,8 +311,13 @@ describe('animals and buildings', () => {
     const turf = () => Surface.fairway;
     const [then, now] = [herd('a', [10, 0]), herd('a', [200, 0])];
     // The elk have walked on by the time the player is told.
-    expect(rule({ ...free, herds: [then] }, end, Surface.rough, [now], turf)).toMatchObject({ kind: 'room', herd: 'a' });
-    expect(rule({ ...free, beside: 'Liberty Cap' }, end, Surface.rough, [], turf)!.text).toContain('by Liberty Cap');
+    expect(rule({ ...free, herds: [then] }, end, Surface.rough, [now], turf)).toMatchObject({
+      kind: 'room',
+      herd: 'a',
+    });
+    expect(rule({ ...free, beside: 'Liberty Cap' }, end, Surface.rough, [], turf)!.text).toContain(
+      'by Liberty Cap',
+    );
     expect(rule(free, end, Surface.rough, [], turf)!.text).not.toContain('building');
     expect(rule(free, end, Surface.paved, [], turf)!.text).toContain('by the road');
   });

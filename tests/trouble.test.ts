@@ -60,7 +60,12 @@ describe('a picture that was too much', () => {
 describe('without storage', () => {
   it('carries what was written over a reload of the page', () => {
     let state: unknown = null;
-    vi.stubGlobal('history', { get state() { return state; }, replaceState: (s: unknown) => (state = structuredClone(s)) });
+    vi.stubGlobal('history', {
+      get state() {
+        return state;
+      },
+      replaceState: (s: unknown) => (state = structuredClone(s)),
+    });
     write('settings', '{"quality":"low"}');
     write('gone', '1');
     write('gone', null);
@@ -90,7 +95,16 @@ describe('a lost picture', () => {
     const canvas = new EventTarget();
     const page = Object.assign(new EventTarget(), { hidden: false });
     const log: string[] = [];
-    watchPicture(canvas, page, { lost: () => (log.push('lost'), answer), offer: () => log.push('offer'), reload: () => log.push('reload') }, 4000);
+    watchPicture(
+      canvas,
+      page,
+      {
+        lost: () => (log.push('lost'), answer),
+        offer: () => log.push('offer'),
+        reload: () => log.push('reload'),
+      },
+      4000,
+    );
     const lose = () => {
       const e = new Event('webglcontextlost', { cancelable: true });
       canvas.dispatchEvent(e);

@@ -14,12 +14,27 @@ import type { Wind } from './wind.ts';
 
 const RAD = Math.PI / 180;
 /** A perfect lie, for shots worked out on paper. */
-const LEVEL: Lie = { surface: Surface.tee, quality: 'tee', up: 0, side: 0, speed: 1, launch: 0, spin: 1, error: 1, blocked: false, label: '' };
+const LEVEL: Lie = {
+  surface: Surface.tee,
+  quality: 'tee',
+  up: 0,
+  side: 0,
+  speed: 1,
+  launch: 0,
+  spin: 1,
+  error: 1,
+  blocked: false,
+  label: '',
+};
 /** Longest first, without the putter. */
 const BAG = CLUBS.filter((c) => c.id !== 'pt');
 
 /** A quiet world for planning: the mean wind, nothing in the way. */
-const quiet = (env: Env): Env => ({ ...env, wind: (env.wind as Partial<Wind>).steady ?? env.wind, obstacles: [] });
+const quiet = (env: Env): Env => ({
+  ...env,
+  wind: (env.wind as Partial<Wind>).steady ?? env.wind,
+  obstacles: [],
+});
 
 /** Carry of a full swing from a clean lie over flat ground in still air, metres: the number beside a club. */
 const carries = new Map<string, number>();
@@ -38,7 +53,13 @@ export function carryOf(id: ClubId, air: Air): number {
 
 /** Would a golfer take this club from this lie? */
 export function usable(id: ClubId, lie: Lie): boolean {
-  if (id === 'pt') return lie.surface === Surface.green || lie.surface === Surface.fringe || lie.surface === Surface.fairway || lie.surface === Surface.tee;
+  if (id === 'pt')
+    return (
+      lie.surface === Surface.green ||
+      lie.surface === Surface.fringe ||
+      lie.surface === Surface.fairway ||
+      lie.surface === Surface.tee
+    );
   const loft = clubOf(id).loft;
   if (id === 'dr') return lie.surface === Surface.tee;
   if (lie.quality === 'plugged') return loft >= 50;
@@ -69,13 +90,31 @@ interface Solution {
 }
 
 /** The most a shot may run after landing, as a share of its length: more than that is a ball falling down a hill. */
-export const RUN: Record<ShotType, number> = { full: 0.2, knockdown: 0.35, stinger: 0.45, pitch: 0.5, chip: Infinity, flop: 0.4, splash: 0.6, putt: Infinity };
+export const RUN: Record<ShotType, number> = {
+  full: 0.2,
+  knockdown: 0.35,
+  stinger: 0.45,
+  pitch: 0.5,
+  chip: Infinity,
+  flop: 0.4,
+  splash: 0.6,
+  putt: Infinity,
+};
 
 /**
  * Aim and power of one club that finish at the target, as near as it can. A ball that runs away down a slope is
  * judged by where it landed, which is all a golfer can choose there. `once`: only see whether full power gets there.
  */
-function solve(hole: Hole, env: Env, from: V3, target: XZ, lie: Lie, id: ClubId, type: ShotType, once = false): Solution {
+function solve(
+  hole: Hole,
+  env: Env,
+  from: V3,
+  target: XZ,
+  lie: Lie,
+  id: ClubId,
+  type: ShotType,
+  once = false,
+): Solution {
   const want = Math.hypot(target[0] - from[0], target[1] - from[2]);
   const bearing = heading([from[0], from[2]], target);
   const tol = Math.max(0.25, 0.004 * want);
@@ -89,7 +128,8 @@ function solve(hole: Hole, env: Env, from: V3, target: XZ, lie: Lie, id: ClubId,
     const l = launchFor(plan, lie, perfect(plan));
     const shot = play(hole, hole, env, from, l, { trees: false });
     const land = shot.events[0]!.at;
-    const lost = Math.hypot(shot.end[0] - land[0], shot.end[2] - land[2]) > 8 + run * Math.max(want, shot.carry);
+    const lost =
+      Math.hypot(shot.end[0] - land[0], shot.end[2] - land[2]) > 8 + run * Math.max(want, shot.carry);
     const [along, right] = split(from, lost ? land : shot.end, bearing);
     const miss = Math.hypot(along - want, right) + (lost ? 4 : 0);
     if (!best || miss < best.miss) best = { plan, shot, miss, over: 0 };
@@ -98,7 +138,13 @@ function solve(hole: Hole, env: Env, from: V3, target: XZ, lie: Lie, id: ClubId,
   };
 
   // A tilted lie starts the ball off to one side: allow for that before the first try.
-  const start = launchFor({ club: id, type, aimDeg: 0, power: 1, shape: 0, height: 0 }, lie, { power: 1, pathDeg: 0, faceDeg: 0, strikeQ: 1, tempo: 0 }).azDeg;
+  const start = launchFor({ club: id, type, aimDeg: 0, power: 1, shape: 0, height: 0 }, lie, {
+    power: 1,
+    pathDeg: 0,
+    faceDeg: 0,
+    strikeQ: 1,
+    tempo: 0,
+  }).azDeg;
   aim = wrap(bearing - start);
   const over = shoot(1);
   if (!once && over > 0) {
@@ -108,7 +154,10 @@ function solve(hole: Hole, env: Env, from: V3, target: XZ, lie: Lie, id: ClubId,
     let above = over;
     for (let i = 0; i < 16 && best!.miss > tol && hi - lo > 5e-4; i++) {
       // False position, pulled toward the middle so that a bounce that jumps does not stall it.
-      const p = i % 3 === 2 ? (lo + hi) / 2 : lo + (hi - lo) * Math.min(0.92, Math.max(0.08, -below / (above - below)));
+      const p =
+        i % 3 === 2
+          ? (lo + hi) / 2
+          : lo + (hi - lo) * Math.min(0.92, Math.max(0.08, -below / (above - below)));
       const e = shoot(p);
       if (e < 0) {
         lo = p;
@@ -125,9 +174,22 @@ function solve(hole: Hole, env: Env, from: V3, target: XZ, lie: Lie, id: ClubId,
 
 /** Short shots to try before a full swing, nearest first. */
 function short(lie: Lie, want: number): [ClubId, ShotType][] {
-  if (lie.surface === Surface.sand) return want < 50 ? [['lw', 'splash'], ['sw', 'splash'], ['gw', 'splash'], ['sw', 'pitch'], ['gw', 'pitch']] : [];
+  if (lie.surface === Surface.sand)
+    return want < 50
+      ? [
+          ['lw', 'splash'],
+          ['sw', 'splash'],
+          ['gw', 'splash'],
+          ['sw', 'pitch'],
+          ['gw', 'pitch'],
+        ]
+      : [];
   const list: [ClubId, ShotType][] = [];
-  if (want < 14 && (lie.surface === Surface.fringe || lie.surface === Surface.fairway || lie.surface === Surface.firstCut)) list.push(['pw', 'chip']);
+  if (
+    want < 14 &&
+    (lie.surface === Surface.fringe || lie.surface === Surface.fairway || lie.surface === Surface.firstCut)
+  )
+    list.push(['pw', 'chip']);
   if (want < 70) list.push(['lw', 'pitch'], ['sw', 'pitch'], ['gw', 'pitch'], ['pw', 'pitch']);
   return list;
 }
@@ -147,14 +209,32 @@ function typeFor(id: ClubId, lie: Lie, want: number, air: Air): ShotType {
 export function planTo(hole: Hole, env: Env, from: V3, target: XZ, lie: Lie, club?: ClubId): ShotPlan {
   const calm = quiet(env);
   const want = Math.hypot(target[0] - from[0], target[1] - from[2]);
-  if (club === 'pt' || (!club && lie.surface === Surface.green) || (!club && lie.surface === Surface.fringe && want < 12)) {
+  if (
+    club === 'pt' ||
+    (!club && lie.surface === Surface.green) ||
+    (!club && lie.surface === Surface.fringe && want < 12)
+  ) {
     // At the flag a putt should have the pace to drop; anywhere else it should die there.
     const [px, pz] = pinOf(hole, env);
-    const p = stroke(hole, calm, from, target, Math.hypot(target[0] - px, target[1] - pz) < 0.3 ? holePace(env) : 0.12);
+    const p = stroke(
+      hole,
+      calm,
+      from,
+      target,
+      Math.hypot(target[0] - px, target[1] - pz) < 0.3 ? holePace(env) : 0.12,
+    );
     const bearing = heading([from[0], from[2]], target);
     const d = p ? p.length : want;
     const puttRange = puttRangeFor(d);
-    return { club: 'pt', type: 'putt', aimDeg: p ? p.aimDeg : bearing, power: Math.min(1, d / puttRange), shape: 0, height: 0, puttRange };
+    return {
+      club: 'pt',
+      type: 'putt',
+      aimDeg: p ? p.aimDeg : bearing,
+      power: Math.min(1, d / puttRange),
+      shape: 0,
+      height: 0,
+      puttRange,
+    };
   }
   if (club) return solve(hole, calm, from, target, lie, club, typeFor(club, lie, want, env.air)).plan;
   for (const [id, type] of short(lie, want)) {
@@ -168,7 +248,8 @@ export function planTo(hole: Hole, env: Env, from: V3, target: XZ, lie: Lie, clu
   const tries = new Map<number, number>();
   const over = (i: number): number => {
     let o = tries.get(i);
-    if (o === undefined) tries.set(i, (o = solve(hole, calm, from, target, lie, bag[i]!.id, 'full', true).over));
+    if (o === undefined)
+      tries.set(i, (o = solve(hole, calm, from, target, lie, bag[i]!.id, 'full', true).over));
     return o;
   };
   let i = bag.length - 1;
@@ -209,7 +290,8 @@ export function playsLike(hole: Hole, env: Env, from: V3, pin: V3): number {
 
 /** Putting gauges, metres on flat ground at full pull. The first that leaves some pull to spare. */
 export const PUTT_RANGES = [3.75, 7.5, 15, 31.25, 50];
-export const puttRangeFor = (d: number): number => PUTT_RANGES.find((r) => d <= 0.9 * r) ?? PUTT_RANGES[PUTT_RANGES.length - 1]!;
+export const puttRangeFor = (d: number): number =>
+  PUTT_RANGES.find((r) => d <= 0.9 * r) ?? PUTT_RANGES[PUTT_RANGES.length - 1]!;
 
 interface Stroke {
   aimDeg: number;
@@ -242,8 +324,19 @@ function stroke(hole: Hole, env: Env, from: V3, target: XZ, pace: number): Strok
   let angle = 0;
   let e = 0;
   const roll = (): void => {
-    const plan: ShotPlan = { club: 'pt', type: 'putt', aimDeg: aim, power: 1, shape: 0, height: 0, puttRange: length };
-    const shot = play(hole, hole, env, from, launchFor(plan, LEVEL, perfect(plan)), { putt: true, trees: false });
+    const plan: ShotPlan = {
+      club: 'pt',
+      type: 'putt',
+      aimDeg: aim,
+      power: 1,
+      shape: 0,
+      height: 0,
+      puttRange: length,
+    };
+    const shot = play(hole, hole, env, from, launchFor(plan, LEVEL, perfect(plan)), {
+      putt: true,
+      trees: false,
+    });
     const t = shot.track;
     let near = Infinity;
     let at = 0;
@@ -277,7 +370,8 @@ function stroke(hole: Hole, env: Env, from: V3, target: XZ, pace: number): Strok
     roll();
     if (best!.miss < 0.006 && Math.abs(e) < 0.05) return best;
     // How much the finish answers to the aim: more than one to one where the green falls away.
-    if (k > 0 && Math.abs(aim - lastAim) > 0.02) turn = Math.min(4, Math.max(0.6, (angle - lastOff) / (aim - lastAim)));
+    if (k > 0 && Math.abs(aim - lastAim) > 0.02)
+      turn = Math.min(4, Math.max(0.6, (angle - lastOff) / (aim - lastAim)));
     lastAim = aim;
     lastOff = angle;
     aim -= Math.min(12, Math.max(-12, angle / turn));
@@ -311,7 +405,12 @@ const PAST = 0.45;
 const holePace = (env: Env): number => Math.sqrt(2 * greenRoll(env.stimp) * G * PAST);
 
 /** The read: line, pace and path of a putt that drops, or null when nothing gets near. */
-export function puttLine(hole: Hole, env: Env, from: V3, pin: V3): { aimDeg: number; power: number; puttRange: number; points: V3[] } | null {
+export function puttLine(
+  hole: Hole,
+  env: Env,
+  from: V3,
+  pin: V3,
+): { aimDeg: number; power: number; puttRange: number; points: V3[] } | null {
   const calm = quiet(env);
   const s = stroke(hole, calm, from, [pin[0], pin[2]], holePace(env));
   if (!s || s.miss > 0.3) return null;
@@ -336,7 +435,12 @@ const POWER: Record<Difficulty, number> = { casual: 0.01, standard: 0.015, pro: 
  * One standard deviation of where the ball lands, metres along and across the line. Give `plan` for a shot other
  * than the full swing of the club.
  */
-export function spread(id: ClubId, lie: Lie, difficulty: Difficulty, plan?: ShotPlan): { along: number; across: number } {
+export function spread(
+  id: ClubId,
+  lie: Lie,
+  difficulty: Difficulty,
+  plan?: ShotPlan,
+): { along: number; across: number } {
   const w = WINDOWS[difficulty];
   if (id === 'pt') {
     const d = plan ? plan.power * (plan.puttRange ?? 10) : 10;
@@ -363,7 +467,7 @@ export function spread(id: ClubId, lie: Lie, difficulty: Difficulty, plan?: Shot
   let sum = 0;
   for (let i = -40; i <= 40; i++) {
     const t = i / 10;
-    const g = Math.exp(-t * t / 2);
+    const g = Math.exp((-t * t) / 2);
     const e = Math.max(0, Math.abs(t) * THUMB.tempo - w.tempoPerfect);
     const q = 0.1 * e + 0.35 * Math.max(0, Math.abs(t) * THUMB.tempo - w.tempoGood);
     sum += g;
@@ -385,4 +489,5 @@ export function spread(id: ClubId, lie: Lie, difficulty: Difficulty, plan?: Shot
 }
 
 /** Speed at which a putt of this plan leaves on a green of the given stimp, m/s. For sounds and read-outs. */
-export const puttPace = (plan: ShotPlan, stimp = STIMP): number => puttSpeed(plan.power * (plan.puttRange ?? 10), stimp);
+export const puttPace = (plan: ShotPlan, stimp = STIMP): number =>
+  puttSpeed(plan.power * (plan.puttRange ?? 10), stimp);

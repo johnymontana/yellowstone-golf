@@ -3,12 +3,19 @@ import { FOOT, YARD } from '../course/hole.ts';
 
 export type Units = 'yards' | 'metres';
 
-export const long = (m: number, u: Units): { n: string; unit: string } => ({ n: String(Math.round(u === 'yards' ? m / YARD : m)), unit: u === 'yards' ? 'yd' : 'm' });
+export const long = (m: number, u: Units): { n: string; unit: string } => ({
+  n: String(Math.round(u === 'yards' ? m / YARD : m)),
+  unit: u === 'yards' ? 'yd' : 'm',
+});
 /** Putting distances: feet, or metres with one decimal. */
-export const short = (m: number, u: Units): { n: string; unit: string } => (u === 'yards' ? { n: String(Math.max(1, Math.round(m / FOOT))), unit: 'ft' } : { n: m < 10 ? m.toFixed(1) : String(Math.round(m)), unit: 'm' });
+export const short = (m: number, u: Units): { n: string; unit: string } =>
+  u === 'yards'
+    ? { n: String(Math.max(1, Math.round(m / FOOT))), unit: 'ft' }
+    : { n: m < 10 ? m.toFixed(1) : String(Math.round(m)), unit: 'm' };
 export const text = (d: { n: string; unit: string }): string => `${d.n} ${d.unit}`;
 /** A length on the course: "437 yd", or "437 yards" where a sentence has room for the word. */
-export const length = (m: number, u: Units, word = false): string => text({ ...long(m, u), ...(word ? { unit: u } : {}) });
+export const length = (m: number, u: Units, word = false): string =>
+  text({ ...long(m, u), ...(word ? { unit: u } : {}) });
 /** The same from the yards that a hole's card holds. */
 export const holeLength = (yards: number, u: Units, word = false): string => length(yards * YARD, u, word);
 /** A way by road, from miles. */
@@ -18,9 +25,18 @@ export function byRoad(miles: number, u: Units): string {
 }
 /** Feet and yards inside a written sentence. */
 export const prose = (s: string, u: Units): string =>
-  u === 'yards' ? s : s.replace(/(\d[\d,]*) (feet|yards)\b/g, (_, n: string, unit: string) => `${Math.round(Number(n.replace(/,/g, '')) * (unit === 'feet' ? FOOT : YARD))} metres`);
+  u === 'yards'
+    ? s
+    : s.replace(
+        /(\d[\d,]*) (feet|yards)\b/g,
+        (_, n: string, unit: string) =>
+          `${Math.round(Number(n.replace(/,/g, '')) * (unit === 'feet' ? FOOT : YARD))} metres`,
+      );
 
-export const windSpeed = (ms: number, u: Units): { n: string; unit: string } => (u === 'yards' ? { n: String(Math.round(ms / 0.44704)), unit: 'mph' } : { n: ms.toFixed(ms < 10 ? 1 : 0), unit: 'm/s' });
+export const windSpeed = (ms: number, u: Units): { n: string; unit: string } =>
+  u === 'yards'
+    ? { n: String(Math.round(ms / 0.44704)), unit: 'mph' }
+    : { n: ms.toFixed(ms < 10 ? 1 : 0), unit: 'm/s' };
 
 const POINTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 export const compass = (deg: number): string => POINTS[Math.round((((deg % 360) + 360) % 360) / 45) % 8]!;
@@ -28,7 +44,7 @@ export const compass = (deg: number): string => POINTS[Math.round((((deg % 360) 
 /** Wind as it meets the shot: "helping, from the left". */
 export function windWords(from: number, aim: number, ms: number): string {
   if (ms < 0.7) return 'Calm';
-  const a = (((from - aim) % 360) + 540) % 360 - 180;
+  const a = ((((from - aim) % 360) + 540) % 360) - 180;
   const along = Math.abs(a) < 35 ? 'in your face' : Math.abs(a) > 145 ? 'behind you' : null;
   if (along) return along;
   const side = a < 0 ? 'from the left' : 'from the right';
@@ -49,7 +65,20 @@ export function clockTime(start: string, plus: number): string {
   return `${hh % 12 || 12}:${String(t % 60).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`;
 }
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 /** "09-18" as "18 September" */
 export const dayText = (mmdd: string): string => {
   const [m, d] = mmdd.split('-').map(Number) as [number, number];

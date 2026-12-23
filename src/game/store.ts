@@ -47,7 +47,8 @@ export function keys(): string[] {
  * Everything written in this visit, for a host that swaps in a new version of the page. Not `boot`: it says that this
  * page is running, and the next one would read it as a crash.
  */
-export const kept = (): Record<string, string> => Object.fromEntries([...memory].filter(([k]) => k !== 'boot'));
+export const kept = (): Record<string, string> =>
+  Object.fromEntries([...memory].filter(([k]) => k !== 'boot'));
 
 let carrying = false;
 function carry(): void {

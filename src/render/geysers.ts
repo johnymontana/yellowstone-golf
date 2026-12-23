@@ -56,25 +56,75 @@ export interface Jet {
  * Steamboat: two mouths side by side, over 90 m.
  */
 const JETS: Record<string, Partial<Jet>> = {
-  beehive: { fan: 0.011, mouth: 0.16, gout: 0.34, swell: 2, rate: [120, 20, 26], spray: 0.4, surge: 0.06, steam: 0.95, spread: 0.72 },
+  beehive: {
+    fan: 0.011,
+    mouth: 0.16,
+    gout: 0.34,
+    swell: 2,
+    rate: [120, 20, 26],
+    spray: 0.4,
+    surge: 0.06,
+    steam: 0.95,
+    spread: 0.72,
+  },
   'beehives-indicator': { fan: 0.03, mouth: 0.08, gout: 0.1, spray: 0.5, steam: 0.4, spread: 0.6 },
-  'old-faithful': { fan: 0.032, mouth: 0.5, gout: 0.62, swell: 2.6, rate: [105, 40, 48], spray: 0.62, steam: 2.4 },
+  'old-faithful': {
+    fan: 0.032,
+    mouth: 0.5,
+    gout: 0.62,
+    swell: 2.6,
+    rate: [105, 40, 48],
+    spray: 0.62,
+    steam: 2.4,
+  },
   castle: { fan: 0.05, mouth: 0.6, gout: 0.42, swell: 2.6, rate: [80, 30, 44], steam: 1.8 },
   lion: { fan: 0.02, mouth: 0.2, gout: 0.3, swell: 2, steam: 1 },
-  steamboat: { fan: 0.036, mouth: 1.5, gout: 1.15, swell: 2.4, rate: [130, 50, 60], spray: 0.7, steam: 4.4, spread: 1 },
+  steamboat: {
+    fan: 0.036,
+    mouth: 1.5,
+    gout: 1.15,
+    swell: 2.4,
+    rate: [130, 50, 60],
+    spray: 0.7,
+    steam: 4.4,
+    spread: 1,
+  },
   grand: { fan: 0.055, mouth: 1.4, gout: 1, swell: 2.1, steam: 2.8 },
 };
 
 export function jet(id: string, height: number, fountain: boolean): Jet {
   const tall = Math.min(1.7, 0.45 + height / 60);
   const plain: Jet = fountain
-    ? { bursts: true, fan: 0.07, mouth: 0.4 + height * 0.022, gout: 0.13 + height * 0.02, swell: 2, rate: [78 * tall, 26 * tall, 44 * tall], spray: 0.6, surge: 0.17, steam: 0.5 + height * 0.045, spread: 0.9 }
-    : { bursts: false, fan: 0.026, mouth: 0.12 + height * 0.006, gout: 0.12 + height * 0.011, swell: 2.2, rate: [78 * tall, 26 * tall, 40 * tall], spray: 0.55, surge: 0.17, steam: 0.4 + height * 0.04, spread: 0.9 };
+    ? {
+        bursts: true,
+        fan: 0.07,
+        mouth: 0.4 + height * 0.022,
+        gout: 0.13 + height * 0.02,
+        swell: 2,
+        rate: [78 * tall, 26 * tall, 44 * tall],
+        spray: 0.6,
+        surge: 0.17,
+        steam: 0.5 + height * 0.045,
+        spread: 0.9,
+      }
+    : {
+        bursts: false,
+        fan: 0.026,
+        mouth: 0.12 + height * 0.006,
+        gout: 0.12 + height * 0.011,
+        swell: 2.2,
+        rate: [78 * tall, 26 * tall, 40 * tall],
+        spray: 0.55,
+        surge: 0.17,
+        steam: 0.4 + height * 0.04,
+        spread: 0.9,
+      };
   return { ...plain, ...JETS[id] };
 }
 
 /** Radius of the cloud `age` seconds downwind. The shader of the plume does the same. */
-export const cloudRadius = (age: number, j: Pick<Jet, 'steam' | 'spread'>, height: number): number => j.steam + age ** 0.9 * (0.12 + 0.032 * height) * j.spread;
+export const cloudRadius = (age: number, j: Pick<Jet, 'steam' | 'spread'>, height: number): number =>
+  j.steam + age ** 0.9 * (0.12 + 0.032 * height) * j.spread;
 
 function random(seed: number): () => number {
   let a = seed >>> 0;
@@ -359,7 +409,12 @@ class Geyser {
   private readonly vapor: Vapor;
   private readonly past: THREE.DataTexture;
   private readonly jetU: { uNow: { value: number }; uVeil: { value: number } };
-  private readonly plumeU = { uJet: { value: new THREE.Vector4() }, uPlume: { value: new THREE.Vector2() }, uHead: { value: 0 }, uClock: { value: 0 } };
+  private readonly plumeU = {
+    uJet: { value: new THREE.Vector4() },
+    uPlume: { value: new THREE.Vector2() },
+    uHead: { value: 0 },
+    uClock: { value: 0 },
+  };
   private readonly wetU: { uSoak: { value: number }; uWet: { value: number }; uNow: { value: number } };
   private readonly min = new THREE.Vector3();
   private readonly max = new THREE.Vector3();
@@ -401,7 +456,14 @@ class Geyser {
     for (let i = 0; i < this.cap; i++) this.attrs[0]!.setW(i, -1e6);
     g.instanceCount = this.cap;
     const vent = { value: new THREE.Vector3(...this.vent) };
-    const jetU = { uNow: { value: 0 }, uVent: vent, uSpan: { value: 2 * (mouth + gout * (1 + swell)) }, uDrift: { value: thick }, uSpray: { value: spray }, uVeil: { value: 1 } };
+    const jetU = {
+      uNow: { value: 0 },
+      uVent: vent,
+      uSpan: { value: 2 * (mouth + gout * (1 + swell)) },
+      uDrift: { value: thick },
+      uSpray: { value: spray },
+      uVeil: { value: 1 },
+    };
     this.jetU = jetU;
     this.jet = new THREE.Mesh(
       g,
@@ -430,9 +492,20 @@ class Geyser {
       const x = pos.getX(i);
       const z = pos.getZ(i);
       uv.setXY(i, x / size + 0.5, z / size + 0.5);
-      pos.setXYZ(i, this.vent[0] + x, hole.ground.height(this.vent[0] + x, this.vent[2] + z) + 0.015, this.vent[2] + z);
+      pos.setXYZ(
+        i,
+        this.vent[0] + x,
+        hole.ground.height(this.vent[0] + x, this.vent[2] + z) + 0.015,
+        this.vent[2] + z,
+      );
     }
-    const wetU = { uSoak: { value: 0 }, uWet: { value: 0 }, uNow: { value: 0 }, uVent: vent, uRuns: { value: runoff(hole, this.vent, size, this.rnd) } };
+    const wetU = {
+      uSoak: { value: 0 },
+      uWet: { value: 0 },
+      uNow: { value: 0 },
+      uVent: vent,
+      uRuns: { value: runoff(hole, this.vent, size, this.rnd) },
+    };
     this.wetU = wetU;
     this.ground = new THREE.Mesh(
       patch,
@@ -480,7 +553,11 @@ class Geyser {
       const k = (t - b.start) / b.span;
       return this.level * (0.26 + 0.74 * b.power * (k > 0 && k < 1 ? 1 - k * k : 0));
     }
-    const s = Math.sin(t * 2.3) * 0.4 + Math.sin(t * 6.1 + 1.7) * 0.45 + Math.sin(t * 13.7) * 0.25 + Math.sin(t * 0.63 + 0.4) * 0.3;
+    const s =
+      Math.sin(t * 2.3) * 0.4 +
+      Math.sin(t * 6.1 + 1.7) * 0.45 +
+      Math.sin(t * 13.7) * 0.25 +
+      Math.sin(t * 0.63 + 0.4) * 0.3;
     return this.level * (1 - this.look.surge * (1.05 - s));
   }
 
@@ -518,7 +595,13 @@ class Geyser {
     this.next = (this.next + 1) % this.cap;
     this.attrs[0]!.setXYZW(i, gauss() * pool, 0, gauss() * pool, t);
     this.attrs[1]!.setXYZW(i, vx, v0, vz, life);
-    this.attrs[2]!.setXYZW(i, width, grow, slug ? Math.floor(rnd() * 4) : kind === 'burst' ? 4 + Math.floor(rnd() * 2) : 6 + Math.floor(rnd() * 2), rnd());
+    this.attrs[2]!.setXYZW(
+      i,
+      width,
+      grow,
+      slug ? Math.floor(rnd() * 4) : kind === 'burst' ? 4 + Math.floor(rnd() * 2) : 6 + Math.floor(rnd() * 2),
+      rnd(),
+    );
     this.last = Math.max(this.last, t + life);
   }
 
@@ -532,7 +615,9 @@ class Geyser {
     const from = this.next;
     let made = 0;
     if (reach > 0.005) {
-      const rate = this.look.rate.map((r) => r * this.density * (this.look.bursts ? 0.5 + reach / Math.max(this.level, 0.2) : 1));
+      const rate = this.look.rate.map(
+        (r) => r * this.density * (this.look.bursts ? 0.5 + reach / Math.max(this.level, 0.2) : 1),
+      );
       (['slug', 'burst', 'veil'] as const).forEach((kind, k) => {
         this.due[k]! += rate[k]! * dt;
         while (this.due[k]! >= 1) {
@@ -568,8 +653,12 @@ class Geyser {
 
     const u = this.wetU;
     const pouring = Math.min(1, reach * 3);
-    u.uSoak.value = pouring > 0.05 ? Math.min(1, u.uSoak.value + dt * 0.045 * (0.4 + pouring)) : u.uSoak.value * Math.exp(-dt / 600);
-    u.uWet.value += (pouring > 0.05 ? 1 - u.uWet.value : -u.uWet.value) * (1 - Math.exp(-dt / (pouring > 0.05 ? 1.5 : 90)));
+    u.uSoak.value =
+      pouring > 0.05
+        ? Math.min(1, u.uSoak.value + dt * 0.045 * (0.4 + pouring))
+        : u.uSoak.value * Math.exp(-dt / 600);
+    u.uWet.value +=
+      (pouring > 0.05 ? 1 - u.uWet.value : -u.uWet.value) * (1 - Math.exp(-dt / (pouring > 0.05 ? 1.5 : 90)));
     u.uNow.value = this.now;
     this.ground.visible = u.uWet.value > 0.02;
   }
@@ -601,16 +690,26 @@ class Geyser {
       const start = Math.max(0, young - 1.5) * SLOT * speed * 0.6;
       this.min.set(young < 2 ? -r0 * 2.2 : start, y - 1, -R * 1.9);
       this.max.set(speed * age, y + tall * H + 0.8 + 0.1 * H + (0.45 + 0.018 * H) * age + R * 0.4, R * 1.9);
-      v.frame.value.set(x, z, wind.x / Math.hypot(wind.x, wind.z) || 1, wind.z / Math.hypot(wind.x, wind.z) || 0);
+      v.frame.value.set(
+        x,
+        z,
+        wind.x / Math.hypot(wind.x, wind.z) || 1,
+        wind.z / Math.hypot(wind.x, wind.z) || 0,
+      );
       const m = this.vapor.march;
-      v.push(this.min, this.max, Math.round(THREE.MathUtils.lerp(m.near * 2.4, m.near * 1.4, Math.min(1, far / 500))));
+      v.push(
+        this.min,
+        this.max,
+        Math.round(THREE.MathUtils.lerp(m.near * 2.4, m.near * 1.4, Math.min(1, far / 500))),
+      );
       this.plumeU.uJet.value.set(y, H, speed, this.cold);
       this.plumeU.uHead.value = head;
       this.plumeU.uClock.value = this.now;
       // Water stands at the upwind edge of its own cloud: only from downwind is it seen through steam.
       const c = w.camera.position;
       const down = ((c.x - x) * wind.x + (c.z - z) * wind.z) / (far * Math.hypot(wind.x, wind.z) + 1e-3);
-      this.jetU.uVeil.value = 1 - (0.5 + 0.3 * THREE.MathUtils.smoothstep(H, 30, 80)) * THREE.MathUtils.smoothstep(down, 0.2, 0.95);
+      this.jetU.uVeil.value =
+        1 - (0.5 + 0.3 * THREE.MathUtils.smoothstep(H, 30, 80)) * THREE.MathUtils.smoothstep(down, 0.2, 0.95);
     }
     v.end(far);
   }

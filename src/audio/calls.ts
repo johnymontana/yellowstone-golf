@@ -20,7 +20,8 @@ export function country(hole: Hole): { grass: number; wood: number } {
   let grass = 0;
   let all = 0;
   const step = Math.max(1, Math.floor(hole.surface.length / 4096));
-  for (let i = 0; i < hole.surface.length; i += step, all++) if (hole.surface[i] === Surface.meadow || hole.surface[i] === Surface.sage) grass++;
+  for (let i = 0; i < hole.surface.length; i += step, all++)
+    if (hole.surface[i] === Surface.meadow || hole.surface[i] === Surface.sage) grass++;
   return { grass: grass / all, wood: Math.min(1, hole.trees.count / (hole.json.size ** 2 * 0.02)) };
 }
 
@@ -41,9 +42,18 @@ export function singers(hole: Hole): Singer[] {
   const out: Singer[] = [{ voice: 'raven', every: 80, near: 50, far: 320 }];
   if (rut) out.push({ voice: 'elk', every: low ? 48 : 170, near: 180, far: 620, at: stands('elk') });
   const bison = stands('bison');
-  if (bison || (valley && (month === 7 || month === 8))) out.push({ voice: 'bison', every: month === 7 || month === 8 ? 40 : 100, near: 120, far: 380, at: bison });
-  if (month >= 4 && month <= 10 && stands('crane')) out.push({ voice: 'crane', every: 85, near: 150, far: 500, at: stands('crane') });
-  else if (month >= 4 && month <= 9 && grass > 0.45) out.push({ voice: 'crane', every: 260, near: 350, far: 800 });
+  if (bison || (valley && (month === 7 || month === 8)))
+    out.push({
+      voice: 'bison',
+      every: month === 7 || month === 8 ? 40 : 100,
+      near: 120,
+      far: 380,
+      at: bison,
+    });
+  if (month >= 4 && month <= 10 && stands('crane'))
+    out.push({ voice: 'crane', every: 85, near: 150, far: 500, at: stands('crane') });
+  else if (month >= 4 && month <= 9 && grass > 0.45)
+    out.push({ voice: 'crane', every: 260, near: 350, far: 800 });
   if (low) out.push({ voice: 'coyote', every: 300, near: 450, far: 1000 });
   if (valley && low) out.push({ voice: 'wolf', every: 420, near: 800, far: 1500 });
   if (spring && hour < 13 && grass > 0.25) out.push({ voice: 'meadowlark', every: 24, near: 25, far: 130 });

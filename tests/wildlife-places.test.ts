@@ -7,7 +7,17 @@ import { Herd, site, SPECIES } from '../src/render/wildlife-herd.ts';
 import { Rig, type RigData } from '../src/render/wildlife-motion.ts';
 
 const root = new URL('../public/', import.meta.url);
-const holes = ['hayden', 'lamar', 'lower-falls', 'mammoth', 'upper-basin', 'washburn', 'west-thumb', 'midway', 'norris'].filter((h) => existsSync(new URL(`holes/${h}/hole.json`, root)));
+const holes = [
+  'hayden',
+  'lamar',
+  'lower-falls',
+  'mammoth',
+  'upper-basin',
+  'washburn',
+  'west-thumb',
+  'midway',
+  'norris',
+].filter((h) => existsSync(new URL(`holes/${h}/hole.json`, root)));
 const load = (id: string) =>
   Hole.load(id, (p) => {
     const b = readFileSync(new URL(p, root));
@@ -15,10 +25,21 @@ const load = (id: string) =>
   });
 function rigs(species: string): Rig[] {
   const b = readFileSync(new URL(`models/animal-${species}.glb`, root));
-  const j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()) as { nodes: { name: string; extras?: { rig?: RigData } }[] };
-  return SPECIES[species]!.kinds.map((k) => new Rig(j.nodes.find((n) => n.name === `${k.name}_0`)!.extras!.rig!));
+  const j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()) as {
+    nodes: { name: string; extras?: { rig?: RigData } }[];
+  };
+  return SPECIES[species]!.kinds.map(
+    (k) => new Rig(j.nodes.find((n) => n.name === `${k.name}_0`)!.extras!.rig!),
+  );
 }
-const shut = new Set<number>([Surface.green, Surface.tee, Surface.sand, Surface.hotwater, Surface.mat, Surface.boardwalk]);
+const shut = new Set<number>([
+  Surface.green,
+  Surface.tee,
+  Surface.sand,
+  Surface.hotwater,
+  Surface.mat,
+  Surface.boardwalk,
+]);
 
 describe.each(holes)('%s', (id) => {
   it('has its herds on grass, apart from each other, the same every time', async () => {
@@ -26,7 +47,8 @@ describe.each(holes)('%s', (id) => {
     const land = site(hole);
     (hole.json.wildlife ?? []).forEach((h, i) => {
       if (!SPECIES[h.species]) return;
-      const make = () => new Herd(`${id}/${h.species}-${i}`, h.species, h.count, h.at, h.radius, rigs(h.species), land);
+      const make = () =>
+        new Herd(`${id}/${h.species}-${i}`, h.species, h.count, h.at, h.radius, rigs(h.species), land);
       const herd = make();
       expect(herd.animals.length).toBeGreaterThan(h.count * 0.7);
       const again = make();
@@ -36,7 +58,8 @@ describe.each(holes)('%s', (id) => {
         expect(shut.has(hole.surfaceAt(b.x, b.z))).toBe(false);
         expect(hole.surfaceAt(b.x, b.z)).not.toBe(Surface.water);
         expect(Math.hypot(b.x - h.at[0], b.z - h.at[1])).toBeLessThan(h.radius * 1.6 + 6);
-        for (const o of herd.animals) if (o !== a) expect(Math.hypot(o.body.x - b.x, o.body.z - b.z)).toBeGreaterThan(0.7);
+        for (const o of herd.animals)
+          if (o !== a) expect(Math.hypot(o.body.x - b.x, o.body.z - b.z)).toBeGreaterThan(0.7);
       });
     });
   });
@@ -44,7 +67,9 @@ describe.each(holes)('%s', (id) => {
   it('keeps swimmers on the water, fliers in the air and cranes on their feet', async () => {
     const hole = await load(id);
     for (const f of flocks(hole)) {
-      const want = (hole.json.wildlife ?? []).filter((h) => h.species === (f.kind as string)).reduce((n, h) => n + h.count, 0);
+      const want = (hole.json.wildlife ?? [])
+        .filter((h) => h.species === (f.kind as string))
+        .reduce((n, h) => n + h.count, 0);
       if (want) expect(f.birds.length).toBe(want);
       for (let t = 0; t < 180; t += 1 / 20) {
         for (const b of f.birds) {

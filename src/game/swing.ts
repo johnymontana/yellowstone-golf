@@ -35,7 +35,8 @@ export const CANCEL = 0.12;
 const SLOP = 6;
 
 /** Thumb travel for a full swing, CSS px. */
-export const pullLength = (vw: number, vh: number, mouse: boolean): number => (mouse ? Math.min(220, vh * 0.42) : vh >= vw ? clamp(0.26 * vh, 150, 230) : clamp(0.42 * vh, 120, 180));
+export const pullLength = (vw: number, vh: number, mouse: boolean): number =>
+  mouse ? Math.min(220, vh * 0.42) : vh >= vw ? clamp(0.26 * vh, 150, 230) : clamp(0.42 * vh, 120, 180);
 
 export interface Stroke extends Swing {
   backMs: number;
@@ -119,7 +120,14 @@ export function learnRhythm(rhythm: number, raw: number, swings: number): number
 }
 
 /** `pts`: pointerdown up to the first sample past the ball. Null when the swing was called off. */
-export function evaluateSwing(pts: readonly Sample[], L: number, d: Assist, target = 1, lefty = false, rhythm = RHYTHM): Stroke | null {
+export function evaluateSwing(
+  pts: readonly Sample[],
+  L: number,
+  d: Assist,
+  target = 1,
+  lefty = false,
+  rhythm = RHYTHM,
+): Stroke | null {
   const p = readPull(pts, L);
   if (!p || p.downMs > LAZY) return null;
   const rawTempo = Math.log(p.downMs / reference(p.backMs));
@@ -128,7 +136,11 @@ export function evaluateSwing(pts: readonly Sample[], L: number, d: Assist, targ
   const pathDeg = clamp(0.4 * p.slope, -7, 7) * d.err;
   const faceDeg = 0.45 * pathDeg + d.err * clamp(38 * p.lateral + (lefty ? -4 : 4) * off, -8, 8);
   const power = snap(p.power, target, d.powerSnap);
-  const strikeQ = clamp(1 - 0.1 * Math.abs(off) - 0.35 * Math.max(0, Math.abs(tempo) - d.tempoGood) - Math.max(0, power - 1), 0.7, 1);
+  const strikeQ = clamp(
+    1 - 0.1 * Math.abs(off) - 0.35 * Math.max(0, Math.abs(tempo) - d.tempoGood) - Math.max(0, power - 1),
+    0.7,
+    1,
+  );
   return { power, pathDeg, faceDeg, strikeQ, tempo, rawTempo, backMs: p.backMs, downMs: p.downMs };
 }
 
@@ -137,7 +149,16 @@ export function evaluatePutt(pts: readonly Sample[], L: number, d: Assist, targe
   const p = readPull(pts, L);
   if (!p || p.downMs > LAZY * 1.6) return null;
   const faceDeg = clamp(d.putt * p.lateral, -12, 12);
-  return { power: snap(p.power, target, d.powerSnap), pathDeg: faceDeg, faceDeg, strikeQ: 1, tempo: 0, rawTempo: 0, backMs: p.backMs, downMs: p.downMs };
+  return {
+    power: snap(p.power, target, d.powerSnap),
+    pathDeg: faceDeg,
+    faceDeg,
+    strikeQ: 1,
+    tempo: 0,
+    rawTempo: 0,
+    backMs: p.backMs,
+    downMs: p.downMs,
+  };
 }
 
 /** Follows one pointer from the ball to the ball. Feed it samples; it reports the backswing and the strike. */
@@ -185,7 +206,11 @@ export class PullFlick {
 /** Every position the browser saw since the last event, with its own time. */
 export function samples(e: PointerEvent): Sample[] {
   const list = e.getCoalescedEvents?.() ?? [];
-  return (list.length ? list : [e]).map((c) => ({ x: c.clientX, y: c.clientY, t: c.timeStamp || e.timeStamp }));
+  return (list.length ? list : [e]).map((c) => ({
+    x: c.clientX,
+    y: c.clientY,
+    t: c.timeStamp || e.timeStamp,
+  }));
 }
 
 /** Rise to full power, then to 108 %, then the fall to the impact mark. Milliseconds. */
@@ -261,7 +286,11 @@ export function meterSwing(power: number, late: number, d: Assist, target: numbe
   const miss = Math.sign(late) * Math.max(0, Math.abs(late) - d.meterPerfect);
   const faceDeg = clamp((lefty ? -1 : 1) * d.err * 6 * (miss / 80), -8, 8);
   const bad = Math.max(0, Math.abs(late) - d.meterGood);
-  const strikeQ = clamp(1 - (0.04 * Math.abs(miss)) / Math.max(1, d.meterGood - d.meterPerfect) - bad / 700 - Math.max(0, p - 1), 0.7, 1);
+  const strikeQ = clamp(
+    1 - (0.04 * Math.abs(miss)) / Math.max(1, d.meterGood - d.meterPerfect) - bad / 700 - Math.max(0, p - 1),
+    0.7,
+    1,
+  );
   return { power: p, pathDeg: 0, faceDeg, strikeQ, tempo: late / 1000 };
 }
 export const meterPutt = (power: number, late: number, d: Assist, target: number): Swing => {
@@ -281,7 +310,13 @@ export function oneTap(target: number, putt: boolean, r: Rng, difficulty: Diffic
     return { power: target * (1 + gauss(r) * 0.02 * k), pathDeg: f, faceDeg: f, strikeQ: 1, tempo: 0 };
   }
   const pathDeg = gauss(r) * 0.5 * k;
-  return { power: target * (1 + gauss(r) * 0.01 * k), pathDeg, faceDeg: 0.45 * pathDeg + gauss(r) * 0.36 * k, strikeQ: 1 - Math.abs(gauss(r)) * 0.012 * k, tempo: 0 };
+  return {
+    power: target * (1 + gauss(r) * 0.01 * k),
+    pathDeg,
+    faceDeg: 0.45 * pathDeg + gauss(r) * 0.36 * k,
+    strikeQ: 1 - Math.abs(gauss(r)) * 0.012 * k,
+    tempo: 0,
+  };
 }
 
 /** What to call the strike. An open face looks to the right of a right-handed golfer's line, and to the left of a left-handed one's. */
@@ -291,7 +326,16 @@ export function strikeWords(s: Swing, putt: boolean, lefty = false): string {
   const dir = Math.abs(open) < 0.6 ? '' : open > 0 ? 'face open' : 'face closed';
   // From here a drive ends twenty metres or more off the line, however well it was met.
   const wide = Math.abs(open) > 2.5;
-  const q = wide && s.strikeQ > 0.94 ? 'Crooked' : s.strikeQ > 0.985 ? 'Pure' : s.strikeQ > 0.94 ? 'Solid' : s.strikeQ > 0.85 ? 'A little heavy' : 'Mishit';
+  const q =
+    wide && s.strikeQ > 0.94
+      ? 'Crooked'
+      : s.strikeQ > 0.985
+        ? 'Pure'
+        : s.strikeQ > 0.94
+          ? 'Solid'
+          : s.strikeQ > 0.85
+            ? 'A little heavy'
+            : 'Mishit';
   const pace = s.tempo < -0.3 ? 'quick' : s.tempo > 0.35 ? 'slow' : '';
   const why = [pace, dir].filter(Boolean).join(', ');
   return why ? `${q}: ${why}` : q;

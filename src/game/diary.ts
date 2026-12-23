@@ -20,18 +20,27 @@ const KEY = 'waiting/';
 const MOST = 600;
 
 /** What can be found by standing here. */
-export const nearby = (sights: Sight[], at: XZ): Sight[] => sights.filter((s) => !s.found && s.how === 'near' && s.at && Math.hypot(at[0] - s.at[0], at[1] - s.at[1]) <= s.r);
+export const nearby = (sights: Sight[], at: XZ): Sight[] =>
+  sights.filter(
+    (s) => !s.found && s.how === 'near' && s.at && Math.hypot(at[0] - s.at[0], at[1] - s.at[1]) <= s.r,
+  );
 
 async function tell(g: GraphApi, e: Entry): Promise<unknown> {
   if (e[0] !== 'stood') return (g[e[0]] as (...a: unknown[]) => Promise<unknown>)(...e.slice(1));
   const found = [];
-  for (const s of nearby((await g.sights?.(e[1])) ?? [], e[2])) found.push(...(await g.see(s.id, e[1], 'near')));
+  for (const s of nearby((await g.sights?.(e[1])) ?? [], e[2]))
+    found.push(...(await g.see(s.id, e[1], 'near')));
   return found;
 }
 
 const parse = (key: string): Entry[] => {
   const list = readJson<unknown>(key, null);
-  return Array.isArray(list) ? list.filter((e): e is Entry => Array.isArray(e) && (e[0] === 'stood' || (TOLD as readonly unknown[]).includes(e[0]))) : [];
+  return Array.isArray(list)
+    ? list.filter(
+        (e): e is Entry =>
+          Array.isArray(e) && (e[0] === 'stood' || (TOLD as readonly unknown[]).includes(e[0])),
+      )
+    : [];
 };
 const keep = (key: string, list: Entry[]): void => write(key, list.length ? JSON.stringify(list) : null);
 
@@ -49,7 +58,15 @@ function heading(list: Entry[]): Entry[] {
 }
 
 export class Diary {
-  readonly graph: GraphApi = { ...noGraph, ...Object.fromEntries(TOLD.map((k) => [k, (...a: unknown[]) => (this.add([k, ...a] as Entry), (noGraph[k] as () => unknown)())])) };
+  readonly graph: GraphApi = {
+    ...noGraph,
+    ...Object.fromEntries(
+      TOLD.map((k) => [
+        k,
+        (...a: unknown[]) => (this.add([k, ...a] as Entry), (noGraph[k] as () => unknown)()),
+      ]),
+    ),
+  };
   private entries: Entry[] = [];
   /** One list for each visit: two tabs must not write over each other's. */
   private readonly key: string;
@@ -67,7 +84,14 @@ export class Diary {
       this.entries.splice(i, 1);
     }
     // The flight in full is large, and only the game looks at it.
-    this.entries.push(e[0] === 'shot' ? ['shot', { ...e[1], result: { ...e[1].result, track: [] as unknown as ShotRecord['result']['track'] } }] : e);
+    this.entries.push(
+      e[0] === 'shot'
+        ? [
+            'shot',
+            { ...e[1], result: { ...e[1].result, track: [] as unknown as ShotRecord['result']['track'] } },
+          ]
+        : e,
+    );
     keep(this.key, this.entries);
   }
 
@@ -78,7 +102,8 @@ export class Diary {
 
   stood(hole: string, at: V3): void {
     const last = this.entries[this.entries.length - 1];
-    if (last?.[0] !== 'stood' || last[2][0] !== at[0] || last[2][1] !== at[2]) this.add(['stood', hole, [at[0], at[2]]]);
+    if (last?.[0] !== 'stood' || last[2][0] !== at[0] || last[2][1] !== at[2])
+      this.add(['stood', hole, [at[0], at[2]]]);
   }
 
   /**
@@ -86,14 +111,22 @@ export class Diary {
    * told as well; `done` runs in the same breath as the last of it. False when the graph went away before the end.
    */
   async into(g: GraphApi, heard: (e: Entry, answer: unknown) => void, done: () => void): Promise<boolean> {
-    for (const key of keys().filter((k) => k.startsWith(KEY) && k !== this.key).sort()) if (!(await this.read(g, key, parse(key), heard))) return false;
+    for (const key of keys()
+      .filter((k) => k.startsWith(KEY) && k !== this.key)
+      .sort())
+      if (!(await this.read(g, key, parse(key), heard))) return false;
     this.forget();
     if (!(await this.read(g, this.key, this.entries, heard))) return false;
     done();
     return true;
   }
 
-  private async read(g: GraphApi, key: string, list: Entry[], heard: (e: Entry, answer: unknown) => void): Promise<boolean> {
+  private async read(
+    g: GraphApi,
+    key: string,
+    list: Entry[],
+    heard: (e: Entry, answer: unknown) => void,
+  ): Promise<boolean> {
     let told: Entry[] = [];
     while (list.length) {
       const e = list[0]!;

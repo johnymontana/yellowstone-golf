@@ -10,7 +10,8 @@ const marks: Record<string, string> = typeof __MARKS__ === 'undefined' ? {} : __
 const marked = (path: string): boolean => path in marks;
 
 /** Address of a file under public/, e.g. "holes/x/hole.json". */
-export const fileUrl = (path: string): URL => new URL(marked(path) ? `data/${path.replace(/(?=\.[^.]+$)/, `-${marks[path]}`)}` : path, document.baseURI);
+export const fileUrl = (path: string): URL =>
+  new URL(marked(path) ? `data/${path.replace(/(?=\.[^.]+$)/, `-${marks[path]}`)}` : path, document.baseURI);
 
 /** A fault that asking again will not mend. */
 class Refused extends Error {}
@@ -24,7 +25,10 @@ let replaced = false;
 export const outdated = (): boolean => replaced;
 
 /** Phones lose their connection for a moment all the time: what failed is asked for twice more. `turn` counts from 0. */
-export async function again<T>(f: (turn: number) => Promise<T>, pauses: readonly number[] = PAUSES): Promise<T> {
+export async function again<T>(
+  f: (turn: number) => Promise<T>,
+  pauses: readonly number[] = PAUSES,
+): Promise<T> {
   for (const [turn, pause] of pauses.entries()) {
     try {
       return await f(turn);
@@ -45,11 +49,14 @@ async function ask(path: string, turn: number): Promise<Response> {
   if (r.ok) return r;
   const gone = r.status === 404 && marked(path);
   if (gone && turn === PAUSES.length) replaced = true;
-  throw new (r.status < 500 && !BUSY.includes(r.status) && !gone ? Refused : Error)(`${path}: HTTP ${r.status}`);
+  throw new (r.status < 500 && !BUSY.includes(r.status) && !gone ? Refused : Error)(
+    `${path}: HTTP ${r.status}`,
+  );
 }
 
 /** A file under public/, read as `read` says; the connection may also break while reading. */
-export const load = <T>(path: string, read: (r: Response) => Promise<T>): Promise<T> => again(async (turn) => read(await ask(path, turn)));
+export const load = <T>(path: string, read: (r: Response) => Promise<T>): Promise<T> =>
+  again(async (turn) => read(await ask(path, turn)));
 
 /** The same for what fetches by address itself, as three.js does with pictures. It does not say why it failed, so the second turn finds out. */
 export const loadBy = <T>(path: string, f: (url: string) => Promise<T>): Promise<T> =>

@@ -8,7 +8,21 @@ import type { SwingView } from '../ui/swingview.ts';
 import type { Game } from './game.ts';
 import { rng } from './random.ts';
 import { write } from './store.ts';
-import { CANCEL, MAX_POWER, METER, Meter, PullFlick, evaluatePutt, evaluateSwing, meterPutt, meterSwing, oneTap, pullLength, samples, type Sample } from './swing.ts';
+import {
+  CANCEL,
+  MAX_POWER,
+  METER,
+  Meter,
+  PullFlick,
+  evaluatePutt,
+  evaluateSwing,
+  meterPutt,
+  meterSwing,
+  oneTap,
+  pullLength,
+  samples,
+  type Sample,
+} from './swing.ts';
 
 /** Share of the screen, from the bottom, where a press can start a swing. A phone on its side has less room to pull. */
 const zone = (): number => (innerHeight > innerWidth ? 0.52 : 0.66);
@@ -43,8 +57,14 @@ export function missed(pts: readonly Sample[], L: number, learner: boolean): str
 }
 
 /** Whether a press at (x, y) is on the player or close to him, on a screen held upright. */
-export const onPlayer = (x: number, y: number, w: number, h: number, putt: boolean, lefty: boolean): boolean =>
-  h > w && y > h * (putt ? 0.16 : 0.36) && Math.abs(x / w - (lefty ? 0.62 : 0.38)) < 0.34;
+export const onPlayer = (
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  putt: boolean,
+  lefty: boolean,
+): boolean => h > w && y > h * (putt ? 0.16 : 0.36) && Math.abs(x / w - (lefty ? 0.62 : 0.38)) < 0.34;
 
 /** Clubs from a wheel: one for each notch of a mouse, one or two for a whole swipe on a trackpad, which sends events for a second or more. */
 export class ClubWheel {
@@ -100,10 +120,14 @@ export class Input {
     addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
     addEventListener('blur', () => this.keys.clear());
     // A button that was clicked gives the keys back to the game; one that was reached with the keys keeps them.
-    addEventListener('click', (e) => {
-      const b = e.detail > 0 && e.target instanceof Element ? e.target.closest('.layers button') : null;
-      if (b && b === document.activeElement) (b as HTMLElement).blur();
-    }, { capture: true });
+    addEventListener(
+      'click',
+      (e) => {
+        const b = e.detail > 0 && e.target instanceof Element ? e.target.closest('.layers button') : null;
+        if (b && b === document.activeElement) (b as HTMLElement).blur();
+      },
+      { capture: true },
+    );
   }
 
   private get canSwing(): boolean {
@@ -157,7 +181,8 @@ export class Input {
       if (this.grip === 'undecided') this.decide(s, e.pointerType === 'mouse');
       if (this.grip === 'swing' && !this.swinging(s)) return;
       if (this.grip === 'aim') this.aiming(s);
-      else if (this.grip === 'look') this.game.orbit(((s.x - this.at.x) / innerWidth) * 220, ((s.y - this.at.y) / innerHeight) * 1.8, 1);
+      else if (this.grip === 'look')
+        this.game.orbit(((s.x - this.at.x) / innerWidth) * 220, ((s.y - this.at.y) / innerHeight) * 1.8, 1);
       this.at = s;
     }
   }
@@ -167,16 +192,35 @@ export class Input {
     const dy = s.y - this.start.y;
     if (Math.hypot(dx, dy) < TAP_PX) return;
     const low = this.start.y > innerHeight * (1 - zone());
-    const down = low ? dy > Math.abs(dx) * 0.8 : dy > Math.abs(dx) * 1.7 && onPlayer(this.start.x, this.start.y, innerWidth, innerHeight, this.game.hud.putting, this.game.settings.lefty);
+    const down = low
+      ? dy > Math.abs(dx) * 0.8
+      : dy > Math.abs(dx) * 1.7 &&
+        onPlayer(
+          this.start.x,
+          this.start.y,
+          innerWidth,
+          innerHeight,
+          this.game.hud.putting,
+          this.game.settings.lefty,
+        );
     // Whoever has not learnt the swing yet and only swipes up wants to strike: it is to say how, not to move the target.
     const swipe = low && this.game.hud.teach && -dy > Math.abs(dx) * 1.7;
     if (((dy > 0 && down) || swipe) && this.game.settings.swing === 'flick' && this.canSwing) {
       this.grip = 'swing';
       // Started low, the pull is shortened so that full power still fits on the screen.
       const room = (innerHeight - 16 - this.start.y) / MAX_POWER;
-      const L = Math.max(84, Math.min(room, pullLength(innerWidth, innerHeight, mouse) * (this.game.settings.large ? 1.12 : 1)));
+      const L = Math.max(
+        84,
+        Math.min(room, pullLength(innerWidth, innerHeight, mouse) * (this.game.settings.large ? 1.12 : 1)),
+      );
       this.pull.begin(this.start, L);
-      this.view.begin(this.start.x, this.start.y, L, this.game.planner!.scale(this.game.settings.units, this.game.settings.difficulty), this.game.settings.lefty ? 1 : -1);
+      this.view.begin(
+        this.start.x,
+        this.start.y,
+        L,
+        this.game.planner!.scale(this.game.settings.units, this.game.settings.difficulty),
+        this.game.settings.lefty ? 1 : -1,
+      );
       this.game.backswing(0.01);
     } else this.grip = 'aim';
   }
@@ -204,7 +248,9 @@ export class Input {
     const g = this.game;
     const target = g.planner!.plan.power;
     const putt = g.hud.putting;
-    const r = putt ? evaluatePutt(this.pull.pts, this.pull.L, g.assist, target) : evaluateSwing(this.pull.pts, this.pull.L, g.assist, target, g.settings.lefty, g.tempo);
+    const r = putt
+      ? evaluatePutt(this.pull.pts, this.pull.L, g.assist, target)
+      : evaluateSwing(this.pull.pts, this.pull.L, g.assist, target, g.settings.lefty, g.tempo);
     this.grip = null;
     this.pull.end();
     if (!r) {
@@ -230,7 +276,8 @@ export class Input {
     const grip = this.grip;
     const quick = e.timeStamp - this.start.t < TAP_MS;
     if (grip === 'swing') {
-      for (const s of samples(e)) if (this.grip === 'swing' && s.t > this.pull.pts[this.pull.pts.length - 1]!.t) this.swinging(s);
+      for (const s of samples(e))
+        if (this.grip === 'swing' && s.t > this.pull.pts[this.pull.pts.length - 1]!.t) this.swinging(s);
       if (this.grip === 'swing') this.finish();
     } else if (grip === 'undecided' && quick) this.tap(e);
     this.grip = null;
@@ -244,7 +291,8 @@ export class Input {
       this.swingByTap(e.timeStamp);
       return;
     }
-    if (!g.hud.putting && !low) g.aimAtScreen((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
+    if (!g.hud.putting && !low)
+      g.aimAtScreen((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
     else if (low) this.view.hint();
   }
 
@@ -294,7 +342,11 @@ export class Input {
     this.meter = new Meter({ rise: METER.rise * k, over: METER.over * k, fall: METER.fall * k });
     this.meter.start(t);
     const fall = METER.fall * k;
-    this.view.meter(p.scale(g.settings.units, g.settings.difficulty), g.assist.meterPerfect / fall, g.assist.meterGood / fall);
+    this.view.meter(
+      p.scale(g.settings.units, g.settings.difficulty),
+      g.assist.meterPerfect / fall,
+      g.assist.meterGood / fall,
+    );
   }
 
   private meterTap(t: number): void {
@@ -309,7 +361,9 @@ export class Input {
     const m = this.meter!;
     this.meter = null;
     const target = g.planner!.plan.power;
-    const s = g.hud.putting ? meterPutt(m.power, late, g.assist, target) : meterSwing(m.power, late, g.assist, target, g.settings.lefty);
+    const s = g.hud.putting
+      ? meterPutt(m.power, late, g.assist, target)
+      : meterSwing(m.power, late, g.assist, target, g.settings.lefty);
     if (m.power < 0.02 || !this.hit(s)) {
       this.view.end(null);
       g.cancelSwing();
@@ -341,14 +395,25 @@ export class Input {
     if (!turn && !far) return;
     const slow = this.keys.has('shift') ? 0.25 : 1;
     if (this.game.free) this.game.orbit(turn * dt * 70, -far * dt * 0.7, 1);
-    else this.game.nudge(turn * dt * (this.game.hud.putting ? 4 : 18) * slow, this.game.hud.putting ? 0 : far * dt * 45 * slow);
+    else
+      this.game.nudge(
+        turn * dt * (this.game.hud.putting ? 4 : 18) * slow,
+        this.game.hud.putting ? 0 : far * dt * 45 * slow,
+      );
   }
 
   /** Set by the interface: map, journal and the lens. */
   onKey: (key: string) => boolean = () => false;
 
   private key(e: KeyboardEvent): void {
-    if (!this.enabled || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
+    if (
+      !this.enabled ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      (e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))
+    )
+      return;
     const g = this.game;
     const k = e.key.toLowerCase();
     if (k === ' ' || k === 'enter') {

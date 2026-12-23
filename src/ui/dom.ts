@@ -2,7 +2,11 @@
 type Child = Node | string | number | null | undefined | false | Child[];
 type Props = Record<string, unknown>;
 
-export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props?: Props | null, ...kids: Child[]): HTMLElementTagNameMap[K] {
+export function h<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  props?: Props | null,
+  ...kids: Child[]
+): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props ?? {})) {
     if (v === null || v === undefined || v === false) continue;
@@ -43,10 +47,40 @@ const PATHS = {
 export type IconName = keyof typeof PATHS;
 
 export const icon = (name: IconName, size = 24): SVGElement =>
-  svg('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'square', 'stroke-linejoin': 'miter', 'aria-hidden': 'true', class: 'icon' }, svg('path', { d: PATHS[name] }));
+  svg(
+    'svg',
+    {
+      viewBox: '0 0 24 24',
+      width: size,
+      height: size,
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': 1.8,
+      'stroke-linecap': 'square',
+      'stroke-linejoin': 'miter',
+      'aria-hidden': 'true',
+      class: 'icon',
+    },
+    svg('path', { d: PATHS[name] }),
+  );
 
-export const iconButton = (name: IconName, label: string, onclick: (e: Event) => void, cls = ''): HTMLButtonElement => h('button', { type: 'button', class: `icon-button ${cls}`, 'aria-label': label, title: label, onclick }, icon(name));
-export const button = (label: Child, onclick: (e: Event) => void, cls = 'button', props: Props = {}): HTMLButtonElement => h('button', { type: 'button', class: cls, onclick, ...props }, label);
+export const iconButton = (
+  name: IconName,
+  label: string,
+  onclick: (e: Event) => void,
+  cls = '',
+): HTMLButtonElement =>
+  h(
+    'button',
+    { type: 'button', class: `icon-button ${cls}`, 'aria-label': label, title: label, onclick },
+    icon(name),
+  );
+export const button = (
+  label: Child,
+  onclick: (e: Event) => void,
+  cls = 'button',
+  props: Props = {},
+): HTMLButtonElement => h('button', { type: 'button', class: cls, onclick, ...props }, label);
 
 /** Set text only when it changed, so nothing is laid out for no reason. */
 export function put(e: HTMLElement, s: string): void {
@@ -60,7 +94,13 @@ let n = 0;
 export const uid = (p = 'u'): string => `${p}${++n}`;
 
 /** A choice of a few, as plain words in a row: radio buttons underneath, so keys and screen readers work. */
-export function choice<T extends string | number>(label: string, options: readonly { value: T; label: string; note?: string }[], value: T, onPick: (v: T) => void, cls = ''): HTMLFieldSetElement {
+export function choice<T extends string | number>(
+  label: string,
+  options: readonly { value: T; label: string; note?: string }[],
+  value: T,
+  onPick: (v: T) => void,
+  cls = '',
+): HTMLFieldSetElement {
   const name = uid('c');
   const note = h('p', { class: 'choice-note', id: `${name}n` });
   const say = (v: T) => {
@@ -77,20 +117,45 @@ export function choice<T extends string | number>(label: string, options: readon
       'div',
       { class: 'choice-row' },
       options.map((o) =>
-        h('label', null,
-          h('input', { type: 'radio', name, value: String(o.value), checked: o.value === value, onchange: () => { say(o.value); onPick(o.value); } }),
-          h('span', null, o.label)),
+        h(
+          'label',
+          null,
+          h('input', {
+            type: 'radio',
+            name,
+            value: String(o.value),
+            checked: o.value === value,
+            onchange: () => {
+              say(o.value);
+              onPick(o.value);
+            },
+          }),
+          h('span', null, o.label),
+        ),
       ),
     ),
     note,
   );
 }
 
-export const toggle = (label: string, note: string, on: boolean, set: (v: boolean) => void): HTMLLabelElement =>
-  h('label', { class: 'toggle' },
+export const toggle = (
+  label: string,
+  note: string,
+  on: boolean,
+  set: (v: boolean) => void,
+): HTMLLabelElement =>
+  h(
+    'label',
+    { class: 'toggle' },
     h('span', { class: 'toggle-text' }, h('span', null, label), note && h('small', null, note)),
-    h('input', { type: 'checkbox', role: 'switch', checked: on, onchange: (e: Event) => set((e.target as HTMLInputElement).checked) }),
-    h('span', { class: 'toggle-mark', 'aria-hidden': 'true' }));
+    h('input', {
+      type: 'checkbox',
+      role: 'switch',
+      checked: on,
+      onchange: (e: Event) => set((e.target as HTMLInputElement).checked),
+    }),
+    h('span', { class: 'toggle-mark', 'aria-hidden': 'true' }),
+  );
 
 /** Say something to a screen reader. */
 export function announce(s: string): void {

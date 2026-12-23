@@ -7,7 +7,18 @@ import { Vector3 } from 'three';
 import { Hole, heading, httpFetcher, type Fetcher } from '../course/hole.ts';
 import { Surface, SURFACE_LABEL, surfaceName } from '../course/surfaces.ts';
 import type { GeyserDef, TeeId, XZ } from '../course/types.ts';
-import type { Advice, Forecast, GraphApi, HerdState, JournalEntry, PastTrace, PlayLine, Ref, RoundSetup, ShotRecord } from '../graph/types.ts';
+import type {
+  Advice,
+  Forecast,
+  GraphApi,
+  HerdState,
+  JournalEntry,
+  PastTrace,
+  PlayLine,
+  Ref,
+  RoundSetup,
+  ShotRecord,
+} from '../graph/types.ts';
 import type { ClubId, Lie, ShotPlan, ShotResult, ShotType, Swing, V3 } from '../physics/types.ts';
 import { landOf, type Land } from '../render/assets.ts';
 import type { Quality, Tier } from '../render/quality.ts';
@@ -39,23 +50,34 @@ import { windAt } from './weather.ts';
 import type { GameEvent, HudState, Stage } from './view.ts';
 
 const STEP = 1 / 60;
-const flat = (a: V3 | XZ, b: V3 | XZ): number => Math.hypot(b[0] - a[0], (b.length === 3 ? b[2] : b[1]) - (a.length === 3 ? a[2] : a[1]));
+const flat = (a: V3 | XZ, b: V3 | XZ): number =>
+  Math.hypot(b[0] - a[0], (b.length === 3 ? b[2] : b[1]) - (a.length === 3 ? a[2] : a[1]));
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Keep-away distances by kind of animal, metres (NPS: 25 and 100 yards). */
 const KEEP: Record<string, number> = { bear: 91, grizzly: 91, 'black-bear': 91, wolf: 91 };
 /** They fly or stand in the river: render/birds.ts draws them, and nobody has to play around them. */
 const BIRDS = new Set(['osprey', 'raven', 'eagle', 'crane', 'swan', 'pelican']);
-const HERD_NAME: Record<string, string> = { bison: 'the bison', elk: 'the elk', wolf: 'the wolves', bear: 'the bear', pronghorn: 'the pronghorn' };
+const HERD_NAME: Record<string, string> = {
+  bison: 'the bison',
+  elk: 'the elk',
+  wolf: 'the wolves',
+  bear: 'the bear',
+  pronghorn: 'the pronghorn',
+};
 
 /** Pauses before the graph is asked for again by itself, ms. After that the player asks, or the connection comes back. */
 const RETRY = [10_000, 60_000, 300_000];
 
 const nameOf = (id: ClubId): string => club(id).name;
 /** A sentence with one club put in the place of another. */
-const named = (line: string, id: ClubId, by: ClubId): string => line.replace(new RegExp(nameOf(id), 'i'), (m) => (m[0] === m[0]!.toUpperCase() ? nameOf(by) : nameOf(by).toLowerCase()));
+const named = (line: string, id: ClubId, by: ClubId): string =>
+  line.replace(new RegExp(nameOf(id), 'i'), (m) =>
+    m[0] === m[0]!.toUpperCase() ? nameOf(by) : nameOf(by).toLowerCase(),
+  );
 /** "The 5-wood to the fairway is closed: the bison are standing there." */
-const closedWords = (line: string, by: string): string => `The ${line.replace(/^\D/, (c) => c.toLowerCase()).replace(',', '')} is closed: ${by.replace(/^The /, 'the ')}.`;
+const closedWords = (line: string, by: string): string =>
+  `The ${line.replace(/^\D/, (c) => c.toLowerCase()).replace(',', '')} is closed: ${by.replace(/^The /, 'the ')}.`;
 /** Time for a frame between two pieces of work. */
 const breathe = (): Promise<void> => sleep(0);
 
@@ -154,7 +176,15 @@ export class Game {
     // The world and its first hole come over the line together.
     const world = World.create(this.canvas, tier).then((w) => {
       this.world = w;
-      watchPicture(this.canvas, document, { lost: () => this.lostPicture(), offer: () => this.emit({ type: 'fail', message: 'The picture was lost and did not come back. Your place is saved.' }), reload: () => location.reload() });
+      watchPicture(this.canvas, document, {
+        lost: () => this.lostPicture(),
+        offer: () =>
+          this.emit({
+            type: 'fail',
+            message: 'The picture was lost and did not come back. Your place is saved.',
+          }),
+        reload: () => location.reload(),
+      });
     });
     Cast.fetch();
     this.governor.onScale = (s) => this.world.setScale(s);
@@ -268,7 +298,8 @@ export class Game {
       this.roundStarted = false;
       this.carried = true;
     }
-    if (!this.round || this.round.phase === 'finished' || this.stage === 'title' || this.stage === 'loading') return;
+    if (!this.round || this.round.phase === 'finished' || this.stage === 'title' || this.stage === 'loading')
+      return;
     await this.tellGraph();
     if (this.stage === 'aim') void this.think();
   }
@@ -367,7 +398,8 @@ export class Game {
     const name = this.cardMap.get(id)?.name ?? id;
     let done = 0;
     let steps = 15 + PARTS.view + (first ? 1 : PARTS.rest);
-    const tell = (note = `Laying out ${name}`) => this.emit({ type: 'load', note, fraction: clamp(++done / steps, 0.06, 0.98) });
+    const tell = (note = `Laying out ${name}`) =>
+      this.emit({ type: 'load', note, fraction: clamp(++done / steps, 0.06, 0.98) });
     this.setStage('loading');
     const get: Fetcher = async (p) => {
       const b = await this.get(p);
@@ -399,12 +431,24 @@ export class Game {
     this.cast = new Cast(this.world, this.settings.golfer);
     // Enough to play with comes first; the rest may arrive while the camera is still flying over.
     const { view, whole } = this.cast.load(!!first, (part) => {
-      tell(({ forest: 'Planting the trees', grass: 'Letting the grass grow', golfer: 'Finding your clubs', course: 'Cutting the hole', wildlife: 'Counting the herds' } as Record<string, string>)[part]);
+      tell(
+        (
+          {
+            forest: 'Planting the trees',
+            grass: 'Letting the grass grow',
+            golfer: 'Finding your clubs',
+            course: 'Cutting the hole',
+            wildlife: 'Counting the herds',
+          } as Record<string, string>
+        )[part],
+      );
       this.dressed(part);
     });
-    const arriving = whole.catch((e) => report('part of the scenery', e)).then(() => {
-      if (this.arriving === arriving) this.arriving = null;
-    });
+    const arriving = whole
+      .catch((e) => report('part of the scenery', e))
+      .then(() => {
+        if (this.arriving === arriving) this.arriving = null;
+      });
     this.arriving = arriving;
     await Promise.race([first ? view : whole, sleep(25_000)]);
     // Whoever starts on this hole before the rest is in waits for that alone.
@@ -424,10 +468,11 @@ export class Game {
       });
       this.stand();
     }
-    if (part === 'course') c.ask('course', (a) => {
-      a.setPin(this.pinIndex);
-      a.units(this.settings.units);
-    });
+    if (part === 'course')
+      c.ask('course', (a) => {
+        a.setPin(this.pinIndex);
+        a.units(this.settings.units);
+      });
     if (part === 'wildlife') c.herds(this.herds);
     if (part === 'ball' && this.round && this.hole) c.place(this.round.ball);
     if (part === 'guides') this.planner?.touch();
@@ -522,7 +567,8 @@ export class Game {
     const me = ++this.entered;
     const gone = () => me !== this.entered || !this.round;
     const cur = S.current(this.round!);
-    if (this.hole && this.hole.json.id !== cur.hole && this.stage !== 'title' && this.stage !== 'loading') await this.fadeOut();
+    if (this.hole && this.hole.json.id !== cur.hole && this.stage !== 'title' && this.stage !== 'loading')
+      await this.fadeOut();
     if (gone()) return;
     await this.loadHole(cur.hole);
     if (gone()) return;
@@ -586,7 +632,26 @@ export class Game {
     const start: V3 = [this.pin[0] - Math.sin(a) * 3, this.pin[1], this.pin[2] + Math.cos(a) * 3];
     this.cast.ask('golfer', (g) => g.setVisible(false));
     this.rig.address(start, aim, true);
-    this.rig.follow({ track: new Float32Array([0, ...start, 1, ...this.pin]), duration: 1, events: [], start, end: this.pin, endSurface: Surface.green, carry: NaN, total: 3, side: 0, apex: 0, landDeg: 0, holed: true, penalty: null, next: this.pin }, aim, true);
+    this.rig.follow(
+      {
+        track: new Float32Array([0, ...start, 1, ...this.pin]),
+        duration: 1,
+        events: [],
+        start,
+        end: this.pin,
+        endSurface: Surface.green,
+        carry: NaN,
+        total: 3,
+        side: 0,
+        apex: 0,
+        landDeg: 0,
+        holed: true,
+        penalty: null,
+        next: this.pin,
+      },
+      aim,
+      true,
+    );
     this.rig.setShotTime(1);
     this.rig.cut();
   }
@@ -604,16 +669,38 @@ export class Game {
 
   private usualHerds(): HerdState[] {
     const j = this.hole!.json;
-    return (j.wildlife ?? []).map((w, i) => ({ id: `${j.id}/${w.species}-${i}`, species: w.species, name: HERD_NAME[w.species] ?? `the ${w.species}`, count: w.count, hole: j.id, at: w.at, radius: w.radius, keep: KEEP[w.species] ?? 23, moved: null })).filter((h) => !BIRDS.has(h.species));
+    return (j.wildlife ?? [])
+      .map((w, i) => ({
+        id: `${j.id}/${w.species}-${i}`,
+        species: w.species,
+        name: HERD_NAME[w.species] ?? `the ${w.species}`,
+        count: w.count,
+        hole: j.id,
+        at: w.at,
+        radius: w.radius,
+        keep: KEEP[w.species] ?? 23,
+        moved: null,
+      }))
+      .filter((h) => !BIRDS.has(h.species));
   }
 
   /** The wind of this moment, and the simulation set for it. */
   private weather(): void {
     const r = this.round!;
     const j = this.hole!.json;
-    this.wind = windAt(r.setup.seed, j.id, j.wind ?? { from: 250, min: 1, max: 4 }, S.conditionOf(r.condition), r.clock);
+    this.wind = windAt(
+      r.setup.seed,
+      j.id,
+      j.wind ?? { from: 250, min: 1, max: 4 },
+      S.conditionOf(r.condition),
+      r.clock,
+    );
     const a = (this.wind.from * Math.PI) / 180;
-    shared.uWind.value.set(-Math.sin(a) * this.wind.speed, clamp(this.wind.speed / 8, 0.1, 1), Math.cos(a) * this.wind.speed);
+    shared.uWind.value.set(
+      -Math.sin(a) * this.wind.speed,
+      clamp(this.wind.speed / 8, 0.1, 1),
+      Math.cos(a) * this.wind.speed,
+    );
     this.setEnv();
   }
 
@@ -629,13 +716,22 @@ export class Game {
     const hour = Number(this.hole!.json.light.time.slice(0, 2));
     // Mild afternoons, cold mornings: near the park's normals at 2,300 m.
     const temp = ({ 5: 9, 6: 14, 7: 19, 8: 18, 9: 12, 10: 5 } as Record<number, number>)[month] ?? 10;
-    return { wind: { ...this.wind, seed: this.chance('gusts') }, tempC: temp - (hour < 9 ? 8 : 0) + (c?.warmth ?? 0), stimp: c?.stimp ?? 10, wet: c?.wet ?? 0.35 };
+    return {
+      wind: { ...this.wind, seed: this.chance('gusts') },
+      tempC: temp - (hour < 9 ? 8 : 0) + (c?.warmth ?? 0),
+      stimp: c?.stimp ?? 10,
+      wet: c?.wet ?? 0.35,
+    };
   }
 
   private setEnv(): void {
     if (!this.sim || !this.hole) return;
     const on = this.geysers?.erupting(this.round?.clock ?? 0) ?? [];
-    this.sim.set(this.conditions(), { herds: this.herds, flag: !this.flagIsOut, geysers: on.map((def) => ({ def, radius: splashRadius(def) * 0.4 })) });
+    this.sim.set(this.conditions(), {
+      herds: this.herds,
+      flag: !this.flagIsOut,
+      geysers: on.map((def) => ({ def, radius: splashRadius(def) * 0.4 })),
+    });
     this.planner?.touch();
   }
   private flagIsOut = false;
@@ -649,7 +745,9 @@ export class Game {
       if (!this.roundStarted) {
         this.roundStarted = true;
         // Not waited for: a stroke must never come between the round and the hole.
-        void this.graph.startRound(this.round.setup, this.carried).catch((e: unknown) => report('the graph', e));
+        void this.graph
+          .startRound(this.round.setup, this.carried)
+          .catch((e: unknown) => report('the graph', e));
       }
       if (me === this.entered) await this.arrived();
     } catch (e) {
@@ -673,8 +771,10 @@ export class Game {
 
   /** The animals of today. While somebody watches they do not jump there: they wait until the picture is dark. */
   private meet(herds: HerdState[]): void {
-    const same = herds.length === this.herds.length && herds.every((h) => this.herds.some((o) => o.id === h.id));
-    const watched = this.stage !== 'intro' && this.stage !== 'title' && !this.covered && this.world.post.fade > 0.05;
+    const same =
+      herds.length === this.herds.length && herds.every((h) => this.herds.some((o) => o.id === h.id));
+    const watched =
+      this.stage !== 'intro' && this.stage !== 'title' && !this.covered && this.world.post.fade > 0.05;
     if (watched && !same) {
       this.due = herds;
       return;
@@ -705,8 +805,20 @@ export class Game {
     try {
       const hole = this.hole!.json.id;
       const [a, lines] = await Promise.all([
-        p.putting && !p.onGreen ? null : this.graph.advise({ hole, at: p.ball, surface: p.lie.surface, toPin: p.toPin, wind: { speed: this.wind.speed, from: this.wind.from }, lie: p.lie }),
-        this.graph.lines(hole, [p.ball[0], p.ball[2]], { geysers: this.erupting().map((g) => g.id), ...(this.known && { herds: this.due ?? this.herds }) }),
+        p.putting && !p.onGreen
+          ? null
+          : this.graph.advise({
+              hole,
+              at: p.ball,
+              surface: p.lie.surface,
+              toPin: p.toPin,
+              wind: { speed: this.wind.speed, from: this.wind.from },
+              lie: p.lie,
+            }),
+        this.graph.lines(hole, [p.ball[0], p.ball[2]], {
+          geysers: this.erupting().map((g) => g.id),
+          ...(this.known && { herds: this.due ?? this.herds }),
+        }),
       ]);
       if (late()) return;
       const said = a && (p.onGreen ? this.recalled(p, a) : await this.checked(p, a, late));
@@ -750,7 +862,9 @@ export class Game {
       id = fit.id;
     }
     // Never into the room of the animals, unless there is no way round.
-    const mine = this.sim!.crowded(p.idea.target) ? Infinity : (await p.value(p.own, p.idea.target, breathe)).value;
+    const mine = this.sim!.crowded(p.idea.target)
+      ? Infinity
+      : (await p.value(p.own, p.idea.target, breathe)).value;
     if (late()) return null;
     if (mine < Infinity && this.sim!.crowded(a.target)) return this.recalled(p, a);
     const idea = await p.appraise(id, type, a.target, breathe);
@@ -761,7 +875,8 @@ export class Game {
       p.take(idea);
       if (moved) this.changed();
     } else p.idea = idea;
-    if (Math.hypot(a.target[0] - this.pin[0], a.target[1] - this.pin[2]) < 6) line = line.replace(/playing \d+/, `playing ${long(p.plays, this.settings.units).n}`);
+    if (Math.hypot(a.target[0] - this.pin[0], a.target[1] - this.pin[2]) < 6)
+      line = line.replace(/playing \d+/, `playing ${long(p.plays, this.settings.units).n}`);
     line += this.lead(idea.lead, want);
     if (line !== a.line) this.graph.amend?.(a.ref, line, id === a.club ? null : id);
     return { ref: a.ref, line, club: id, type, target: a.target };
@@ -771,7 +886,9 @@ export class Game {
   private recalled(p: Planner, a: Advice): HudState['advice'] {
     const plain = this.plainAdvice(p);
     const other = a.club !== p.idea.club;
-    const memory = other ? p.idea.type === 'full' && a.memory?.[p.idea.club] : a.evidence.length > 0 && / ((?:From here your|Your?) .*)$/.exec(a.line)?.[1];
+    const memory = other
+      ? p.idea.type === 'full' && a.memory?.[p.idea.club]
+      : a.evidence.length > 0 && / ((?:From here your|Your?) .*)$/.exec(a.line)?.[1];
     if (!plain || !memory) return plain;
     let line = `${plain.line} ${memory}`;
     // Two lines of a phone: the pace can be seen on the grid, the memory cannot.
@@ -805,7 +922,10 @@ export class Game {
         else f = await p.fit(id, pin, breathe);
       } else f = await p.fit(id, at, breathe);
       if (f.share < 0.95) {
-        const near: XZ = [p.ball[0] + (at[0] - p.ball[0]) * f.share, p.ball[2] + (at[1] - p.ball[2]) * f.share];
+        const near: XZ = [
+          p.ball[0] + (at[0] - p.ball[0]) * f.share,
+          p.ball[2] + (at[1] - p.ball[2]) * f.share,
+        ];
         if (f.share < 0.8 || ground(near) !== ground(at) || (l.open && !p.open(near))) continue;
         expected += p.odds(near).strokes - p.odds(at).strokes;
         at = near;
@@ -816,11 +936,23 @@ export class Game {
       const o = p.odds(at);
       expected = Math.max(expected, o.strokes);
       const kind = l.kind === 'safe' && Math.max(played?.stray ?? 0, o.lost) > 0.1 ? 'bold' : l.kind;
-      out.push({ ...l, kind, name: named(name, id, f.id), points: [l.points[0]!, at, ...l.points.slice(2)], clubs: [f.id, ...l.clubs.slice(1)], expected, lead: played?.lead });
+      out.push({
+        ...l,
+        kind,
+        name: named(name, id, f.id),
+        points: [l.points[0]!, at, ...l.points.slice(2)],
+        clubs: [f.id, ...l.clubs.slice(1)],
+        expected,
+        lead: played?.lead,
+      });
     }
     // With the longer club two lines can turn out to be one; the open one is the one to talk about.
-    const real = out.filter((l, i) => !out.some((x, k) => x.name === l.name && (k < i ? x.open || !l.open : x.open && !l.open)));
-    return p.aside || (p.lie.surface === Surface.tee && this.hole!.json.par > 3) ? this.another(p, real, lines) : real;
+    const real = out.filter(
+      (l, i) => !out.some((x, k) => x.name === l.name && (k < i ? x.open || !l.open : x.open && !l.open)),
+    );
+    return p.aside || (p.lie.surface === Surface.tee && this.hole!.json.par > 3)
+      ? this.another(p, real, lines)
+      : real;
   }
 
   /**
@@ -835,26 +967,57 @@ export class Game {
     for (let i = 0; i < 2 && lines.length < 4; i++) {
       const open = lines.filter((l) => l.open);
       const { idea } = p;
-      const own = p.aside ? !i : idea.type === 'full' && open.every((l) => flat(spot(l), idea.target) > APART);
+      const own = p.aside
+        ? !i
+        : idea.type === 'full' && open.every((l) => flat(spot(l), idea.target) > APART);
       const alone = open.every((l) => flat(spot(l), spot(open[0]!)) < APART);
       const far = open.map((l) => flat(p.ball, spot(l)));
-      const wild = Math.min(...far) > Math.max(...far) * 0.8 && open.every((l) => p.odds(spot(l)).lost > 0.05);
-      const way = own ? { club: idea.club, at: idea.target, lead: idea.lead } : open.length && !p.aside && (alone || wild) ? await p.other(open.map(spot), !alone, breathe) : null;
+      const wild =
+        Math.min(...far) > Math.max(...far) * 0.8 && open.every((l) => p.odds(spot(l)).lost > 0.05);
+      const way = own
+        ? { club: idea.club, at: idea.target, lead: idea.lead }
+        : open.length && !p.aside && (alone || wild)
+          ? await p.other(open.map(spot), !alone, breathe)
+          : null;
       if (!way) break;
       const { club: id, at, lead } = way;
       const left = flat(at, pin);
-      const beside = (l: PlayLine) => (flat(p.ball, spot(l)) < flat(p.ball, at) ? ('safe' as const) : ('bold' as const));
+      const beside = (l: PlayLine) =>
+        flat(p.ball, spot(l)) < flat(p.ball, at) ? ('safe' as const) : ('bold' as const);
       // The graph knows what the hole really costs: its number for the nearest line sets the level for this one.
-      const near = known.reduce<PlayLine | null>((n, l) => (n && flat(spot(n), at) <= flat(spot(l), at) ? n : l), null);
+      const near = known.reduce<PlayLine | null>(
+        (n, l) => (n && flat(spot(n), at) <= flat(spot(l), at) ? n : l),
+        null,
+      );
       const line: PlayLine = {
-        id: `own${i}`, kind: own ? 'smart' : beside(open[0]!) === 'safe' ? 'bold' : 'safe',
-        name: own && p.aside ? `${nameOf(id)} to the safe side of the flag` : left < 1 ? `${nameOf(id)}, straight at the green` : left < 75 ? `${nameOf(id)} toward the green` : `${nameOf(id)} to the ${SURFACE_LABEL[surfaceName(this.hole!.surfaceAt(...at))].toLowerCase()}`,
-        points: [[p.ball[0], p.ball[2]], at, ...(left < 1 ? [] : [pin])], clubs: [id], strokes: left < 1 ? 1 : 2,
-        expected: p.odds(at).strokes + (near ? clamp(near.expected - p.odds(spot(near)).strokes, 0, 0.15) : 0), open: true, closedBy: null, lead,
+        id: `own${i}`,
+        kind: own ? 'smart' : beside(open[0]!) === 'safe' ? 'bold' : 'safe',
+        name:
+          own && p.aside
+            ? `${nameOf(id)} to the safe side of the flag`
+            : left < 1
+              ? `${nameOf(id)}, straight at the green`
+              : left < 75
+                ? `${nameOf(id)} toward the green`
+                : `${nameOf(id)} to the ${SURFACE_LABEL[surfaceName(this.hole!.surfaceAt(...at))].toLowerCase()}`,
+        points: [[p.ball[0], p.ball[2]], at, ...(left < 1 ? [] : [pin])],
+        clubs: [id],
+        strokes: left < 1 ? 1 : 2,
+        expected:
+          p.odds(at).strokes + (near ? clamp(near.expected - p.odds(spot(near)).strokes, 0, 0.15) : 0),
+        open: true,
+        closedBy: null,
+        lead,
       };
       // Sensible is what the caddie says, safe the shorter one. What was called so before is the safer or the bolder of the two today.
-      const others = lines.map((l) => (l.open && (own ? l.kind === 'smart' : l.kind === 'safe' && line.kind === 'safe') ? { ...l, kind: p.aside ? 'bold' : beside(l) } : l));
-      lines = [...others, line].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || Number(b.open) - Number(a.open));
+      const others = lines.map((l) =>
+        l.open && (own ? l.kind === 'smart' : l.kind === 'safe' && line.kind === 'safe')
+          ? { ...l, kind: p.aside ? 'bold' : beside(l) }
+          : l,
+      );
+      lines = [...others, line].sort(
+        (a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || Number(b.open) - Number(a.open),
+      );
     }
     return lines;
   }
@@ -862,7 +1025,9 @@ export class Game {
   /** "Start it 12 yd left." where slope or wind asks for it. On Casual the aim is on that line already. */
   private lead(deg: number, d: number): string {
     const off = Math.tan((deg * Math.PI) / 180) * d;
-    return this.settings.difficulty === 'casual' || Math.abs(off) < Math.max(3.5, d * 0.03) ? '' : ` Start it ${text(long(Math.abs(off), this.settings.units))} ${off > 0 ? 'right' : 'left'}.`;
+    return this.settings.difficulty === 'casual' || Math.abs(off) < Math.max(3.5, d * 0.03)
+      ? ''
+      : ` Start it ${text(long(Math.abs(off), this.settings.units))} ${off > 0 ? 'right' : 'left'}.`;
   }
 
   /** One sentence about a line that is shut, and only one for each line and what shuts it. */
@@ -874,7 +1039,8 @@ export class Game {
       this.closedNow.add(key);
       news ??= l;
     }
-    if (news) this.emit({ type: 'say', text: closedWords(news.name, news.closedBy!.text), ref: news.closedBy!.ref });
+    if (news)
+      this.emit({ type: 'say', text: closedWords(news.name, news.closedBy!.text), ref: news.closedBy!.ref });
   }
 
   /** The yardage book speaks when the caddie has nothing to remember. */
@@ -885,14 +1051,22 @@ export class Game {
     if (p.onGreen) {
       const hard = this.settings.difficulty === 'pro' || this.settings.difficulty === 'sim';
       if (hard || !p.read) return null;
-      const off = Math.tan(((p.read.aimDeg - heading([p.ball[0], p.ball[2]], [this.pin[0], this.pin[2]])) * Math.PI) / 180) * p.toPin;
+      const off =
+        Math.tan(
+          ((p.read.aimDeg - heading([p.ball[0], p.ball[2]], [this.pin[0], this.pin[2]])) * Math.PI) / 180,
+        ) * p.toPin;
       const cups = Math.abs(off) / 0.108;
-      const where = cups < 0.5 ? 'Straight in' : `Aim ${cups < 1.5 ? 'a cup' : cups < 6 ? `${Math.round(cups)} cups` : text(short(Math.abs(off), u))} ${off > 0 ? 'right' : 'left'}`;
+      const where =
+        cups < 0.5
+          ? 'Straight in'
+          : `Aim ${cups < 1.5 ? 'a cup' : cups < 6 ? `${Math.round(cups)} cups` : text(short(Math.abs(off), u))} ${off > 0 ? 'right' : 'left'}`;
       const slope = this.pin[1] - p.ball[1];
-      const pace = Math.abs(slope) < 0.012 * p.toPin ? '' : slope > 0 ? ', and it is uphill' : ', and it is downhill';
+      const pace =
+        Math.abs(slope) < 0.012 * p.toPin ? '' : slope > 0 ? ', and it is uphill' : ', and it is downhill';
       return { ...base, line: `${where}${pace}.` };
     }
-    if (type === 'putt') return { ...base, line: `Putter. ${text(short(p.toPin, u))} to the flag over short grass.` };
+    if (type === 'putt')
+      return { ...base, line: `Putter. ${text(short(p.toPin, u))} to the flag over short grass.` };
     const name = club(id).name;
     const d = flat(p.ball, target);
     const pinShot = flat(target, this.pin) < 4;
@@ -901,14 +1075,25 @@ export class Game {
     const diff = Math.round((plays - d) / 0.9144);
     const reason = this.reason(p, target);
     const why = Math.abs(diff) < 4 ? '' : ` It plays ${text(long(plays, u))}${reason && `, ${reason}`}.`;
-    return { ...base, line: (p.aside ? `${shot} to the safe side of the flag, ${text(long(d, u))}.${why}` : pinShot ? `${shot}. ${text(long(d, u))} to the flag.${why}` : `${shot} to the ${SURFACE_LABEL[surfaceName(this.hole!.surfaceAt(...target))].toLowerCase()}, ${text(long(d, u))}. ${text(long(flat(target, this.pin), u))} will be left.`) + this.lead(p.lead, d) };
+    return {
+      ...base,
+      line:
+        (p.aside
+          ? `${shot} to the safe side of the flag, ${text(long(d, u))}.${why}`
+          : pinShot
+            ? `${shot}. ${text(long(d, u))} to the flag.${why}`
+            : `${shot} to the ${SURFACE_LABEL[surfaceName(this.hole!.surfaceAt(...target))].toLowerCase()}, ${text(long(d, u))}. ${text(long(flat(target, this.pin), u))} will be left.`) +
+        this.lead(p.lead, d),
+    };
   }
 
   private reason(p: Planner, target: XZ): string {
     const rise = this.hole!.ground.height(...target) - p.ball[1];
     const parts: string[] = [];
     if (Math.abs(rise) > 3) parts.push(rise > 0 ? 'uphill' : 'downhill');
-    const a = Math.cos(((this.wind.from - heading([p.ball[0], p.ball[2]], target)) * Math.PI) / 180) * this.wind.speed;
+    const a =
+      Math.cos(((this.wind.from - heading([p.ball[0], p.ball[2]], target)) * Math.PI) / 180) *
+      this.wind.speed;
     if (Math.abs(a) > 1.2) parts.push(a > 0 ? 'into the wind' : 'wind behind');
     return parts.join(' and ');
   }
@@ -928,7 +1113,8 @@ export class Game {
     const r = this.round;
     if (!r || !this.hole) return;
     const p = this.planner;
-    const aim = p?.plan.aimDeg ?? heading([r.ball[0], r.ball[2]], this.hole.json.path[0] ?? [this.pin[0], this.pin[2]]);
+    const aim =
+      p?.plan.aimDeg ?? heading([r.ball[0], r.ball[2]], this.hole.json.path[0] ?? [this.pin[0], this.pin[2]]);
     this.cast.ask('golfer', (g) => {
       g.setVisible(true);
       g.address(r.ball, aim, p?.plan.club ?? 'dr', p?.plan.type ?? 'full');
@@ -948,7 +1134,9 @@ export class Game {
     this.cast.ask('course', (c) => c.flagOut(this.flagIsOut));
     this.weather();
     const seed = hash(`${r.setup.seed}/${this.hole!.json.id}/lie/${S.current(r).strokes}`);
-    this.planner = new Planner(this.sim!, r.ball, this.settings.difficulty, (aim) => this.sim!.lie(r.ball, aim, seed, this.lastShot?.r ?? null, this.settings.lefty));
+    this.planner = new Planner(this.sim!, r.ball, this.settings.difficulty, (aim) =>
+      this.sim!.lie(r.ball, aim, seed, this.lastShot?.r ?? null, this.settings.lefty),
+    );
     this.cast.place(r.ball);
     this.stand();
     this.world.focus.set(...r.ball);
@@ -980,7 +1168,11 @@ export class Game {
   }
   private readonly seen = new Set<string>();
 
-  private async note(feature: string, hole: string, how: 'near' | 'eruption' | 'ball' | 'looked'): Promise<void> {
+  private async note(
+    feature: string,
+    hole: string,
+    how: 'near' | 'eruption' | 'ball' | 'looked',
+  ): Promise<void> {
     try {
       const entries = await this.graph.see(feature, hole, how);
       if (entries.length) this.tellFound(entries);
@@ -1002,13 +1194,16 @@ export class Game {
     const show = this.stage === 'aim' || this.stage === 'swing' || this.stage === 'intro';
     const l = p.landing();
     // Asked by the steam each frame, so that it closes again as soon as the ball is away.
-    this.cast.ask('steam', (s) => s.sight(() => (this.stage === 'aim' || this.stage === 'swing' ? (this.planner?.target ?? null) : null)));
+    this.cast.ask('steam', (s) =>
+      s.sight(() => (this.stage === 'aim' || this.stage === 'swing' ? (this.planner?.target ?? null) : null)),
+    );
     this.cast.ask('guides', (g) => {
       if (p.plan.type === 'putt') {
         g.preview(null);
         const d = this.settings.difficulty;
         const gridOn = d !== 'sim' || this.isFree || this.walked;
-        const line = d === 'casual' && p.preview ? this.lineOf(p.preview) : d === 'standard' ? this.offLine(p) : null;
+        const line =
+          d === 'casual' && p.preview ? this.lineOf(p.preview) : d === 'standard' ? this.offLine(p) : null;
         g.grid(show && gridOn ? { from: p.ball, to: this.pin, line, open: d === 'standard' } : null);
         const a = ((p.read?.aimDeg ?? 0) * Math.PI) / 180;
         const at: XZ = [p.ball[0] + Math.sin(a) * p.toPin, p.ball[2] - Math.cos(a) * p.toPin];
@@ -1016,7 +1211,17 @@ export class Game {
         g.target(d === 'standard' && p.read && show && flat(at, this.pin) > 0.054 ? at : null, p.ball);
       } else {
         g.grid(null);
-        g.preview(show && l && p.preview ? { track: p.preview.track, land: l.at, spreadAlong: l.along, spreadAcross: l.across, aimDeg: p.plan.aimDeg } : null);
+        g.preview(
+          show && l && p.preview
+            ? {
+                track: p.preview.track,
+                land: l.at,
+                spreadAlong: l.along,
+                spreadAcross: l.across,
+                aimDeg: p.plan.aimDeg,
+              }
+            : null,
+        );
         g.target(show ? p.target : null);
       }
     });
@@ -1028,7 +1233,8 @@ export class Game {
     const out: V3[] = [];
     const n = r.track.length / 4;
     const step = Math.max(1, Math.floor(n / 60));
-    for (let i = 0; i < n; i += step) out.push([r.track[i * 4 + 1]!, r.track[i * 4 + 2]!, r.track[i * 4 + 3]!]);
+    for (let i = 0; i < n; i += step)
+      out.push([r.track[i * 4 + 1]!, r.track[i * 4 + 2]!, r.track[i * 4 + 3]!]);
     out.push(r.end);
     return out;
   }
@@ -1161,7 +1367,9 @@ export class Game {
     this.result = this.sim.shoot(p.plan, s, p.ball, p.lie, seed);
     this.lastSwing = s;
     this.lastShot = { r: this.result, aim: p.plan.aimDeg, putt, plan: { ...p.plan } };
-    this.side = putt ? this.result.side : this.sim.miss(p.plan, this.result, this.sim.preview({ ...p.plan, power: s.power }, p.ball, p.lie));
+    this.side = putt
+      ? this.result.side
+      : this.sim.miss(p.plan, this.result, this.sim.preview({ ...p.plan, power: s.power }, p.ball, p.lie));
     this.struck = false;
     this.playT = 0;
     this.event = 0;
@@ -1192,8 +1400,10 @@ export class Game {
     this.ears.strike(s.plan.club, this.lastSwing!, s.r.start);
     if (!s.putt) {
       const surface = this.planner?.lie.surface ?? Surface.fairway;
-      const kind = surface === Surface.sand ? 'sand' : surface === Surface.tee && s.plan.club === 'dr' ? null : 'turf';
-      if (kind) this.cast.ask('effects', (e) => e.burst(kind, s.r.start, 26 * (this.lastSwing?.power ?? 1), s.aim));
+      const kind =
+        surface === Surface.sand ? 'sand' : surface === Surface.tee && s.plan.club === 'dr' ? null : 'turf';
+      if (kind)
+        this.cast.ask('effects', (e) => e.burst(kind, s.r.start, 26 * (this.lastSwing?.power ?? 1), s.aim));
     }
     this.cast.ask('ball', (b) => (b.tracer = !s.putt));
   }
@@ -1201,7 +1411,8 @@ export class Game {
   /** Straight to the end of what is on screen. */
   skip(): void {
     if (this.stage === 'intro') this.afterIntro();
-    else if (this.stage === 'flight' && this.struck && this.result) this.playT = Math.max(this.playT, this.result.duration - 0.05);
+    else if (this.stage === 'flight' && this.struck && this.result)
+      this.playT = Math.max(this.playT, this.result.duration - 0.05);
   }
 
   private afterIntro(): void {
@@ -1221,7 +1432,12 @@ export class Game {
     this.playT = 0;
     this.event = 0;
     this.cast.ask('golfer', (g) => {
-      g.address(this.lastShot!.r.start, this.lastShot!.aim, this.lastShot!.plan.club, this.lastShot!.plan.type);
+      g.address(
+        this.lastShot!.r.start,
+        this.lastShot!.aim,
+        this.lastShot!.plan.club,
+        this.lastShot!.plan.type,
+      );
       g.react('watch');
     });
     this.rig.address(this.lastShot.r.start, this.lastShot.aim, this.lastShot.putt);
@@ -1264,7 +1480,8 @@ export class Game {
     this.cast.ask('ball', (a) => a.show(r, this.playT));
     this.rig.setShotTime(this.playT);
     if (this.playT > 1.2 || this.lastShot!.putt) this.world.focus.set(...b);
-    while (this.event < r.events.length && r.events[this.event]!.t <= this.playT) this.happen(r.events[this.event++]!, r);
+    while (this.event < r.events.length && r.events[this.event]!.t <= this.playT)
+      this.happen(r.events[this.event++]!, r);
     this.flown(b);
     if (this.playT >= r.duration - 1e-6) {
       this.restT = 0;
@@ -1276,7 +1493,8 @@ export class Game {
   private happen(e: ShotResult['events'][number], r: ShotResult): void {
     this.cast.burst(e, r);
     this.ears.event(e);
-    if (e.kind === 'herd' || e.kind === 'bounce' || e.kind === 'sand') this.disturb(e.at, e.kind === 'herd' ? e.ref : undefined);
+    if (e.kind === 'herd' || e.kind === 'bounce' || e.kind === 'sand')
+      this.disturb(e.at, e.kind === 'herd' ? e.ref : undefined);
   }
 
   /** A ball among animals: they look up, then walk away from it. `hit`: the herd it struck. */
@@ -1285,7 +1503,10 @@ export class Game {
     this.herds = this.herds.map((h) => {
       if (h.id !== hit && herdGap(h, at[0], at[2]) > 6) return h;
       const away = Math.atan2(h.at[0] - at[0], h.at[1] - at[2]);
-      const to: XZ = [clamp(h.at[0] + Math.sin(away) * 60, -480, 480), clamp(h.at[1] + Math.cos(away) * 60, -480, 480)];
+      const to: XZ = [
+        clamp(h.at[0] + Math.sin(away) * 60, -480, 480),
+        clamp(h.at[1] + Math.cos(away) * 60, -480, 480),
+      ];
       this.cast.ask('wildlife', (w) => w.startle(h.id, [at[0], at[2]], to));
       this.ears.herd(h.species, [h.at[0], this.hole!.ground.height(...h.at), h.at[1]]);
       return { ...h, at: to };
@@ -1304,7 +1525,15 @@ export class Game {
   }
 
   private atRest(r: ShotResult): void {
-    const good = r.holed ? 'holed' : r.penalty ? 'bad' : r.endSurface === Surface.green || (r.endSurface === Surface.fairway && !this.lastShot!.putt) || flat(r.end, this.pin) < 1.5 ? 'good' : 'watch';
+    const good = r.holed
+      ? 'holed'
+      : r.penalty
+        ? 'bad'
+        : r.endSurface === Surface.green ||
+            (r.endSurface === Surface.fairway && !this.lastShot!.putt) ||
+            flat(r.end, this.pin) < 1.5
+          ? 'good'
+          : 'watch';
     this.cast.ask('golfer', (g) => g.react(good));
   }
 
@@ -1325,8 +1554,18 @@ export class Game {
     const before = this.round!;
     const stroke = S.current(before).strokes;
     // Asked again now: a herd may have moved or a geyser stopped while the ball was in the air.
-    const ruling = rule(this.sim!.relief(r), r.end, r.endSurface, this.herds, (x, z) => this.hole!.surfaceAt(x, z), this.settings.units);
-    this.round = S.walk(S.settle(before, { holed: r.holed, end: r.end, endSurface: r.endSurface, ruling }), flat(r.start, r.end));
+    const ruling = rule(
+      this.sim!.relief(r),
+      r.end,
+      r.endSurface,
+      this.herds,
+      (x, z) => this.hole!.surfaceAt(x, z),
+      this.settings.units,
+    );
+    this.round = S.walk(
+      S.settle(before, { holed: r.holed, end: r.end, endSurface: r.endSurface, ruling }),
+      flat(r.start, r.end),
+    );
     this.record(r, stroke, before.clock);
     if (ruling?.herd) this.herdMovesOff(ruling.herd, r.end);
     this.walked = false;
@@ -1366,7 +1605,10 @@ export class Game {
       if (h.id !== id) return h;
       const away = Math.atan2(h.at[0] - from[0], h.at[1] - from[2]);
       const d = h.keep + h.radius + 30;
-      const at: XZ = [clamp(from[0] + Math.sin(away) * d, -480, 480), clamp(from[2] + Math.cos(away) * d, -480, 480)];
+      const at: XZ = [
+        clamp(from[0] + Math.sin(away) * d, -480, 480),
+        clamp(from[2] + Math.cos(away) * d, -480, 480),
+      ];
       return { ...h, at };
     });
     this.cast.herds(this.herds);
@@ -1381,8 +1623,18 @@ export class Game {
     const p = this.planner;
     if (!p) return;
     const rec: ShotRecord = {
-      hole: this.hole!.json.id, stroke, club: p.plan.club, type: p.plan.type, lie: p.lie, from: p.ball, target: p.target, toPin: p.toPin,
-      swing: this.lastSwing!, wind: { speed: this.wind.speed, from: this.wind.from }, result: { ...r, side: this.side }, clock,
+      hole: this.hole!.json.id,
+      stroke,
+      club: p.plan.club,
+      type: p.plan.type,
+      lie: p.lie,
+      from: p.ball,
+      target: p.target,
+      toPin: p.toPin,
+      swing: this.lastSwing!,
+      wind: { speed: this.wind.speed, from: this.wind.from },
+      result: { ...r, side: this.side },
+      clock,
     };
     const me = this.entered;
     this.graph.shot(rec).then(
@@ -1391,7 +1643,10 @@ export class Game {
         if (a.found.length) this.tellFound(a.found);
         if (me !== this.entered || !a.herdsMoved.length) return;
         const moved = new Map(a.herdsMoved.map((h) => [h.id, h]));
-        const now = [...(this.due ?? this.herds).filter((h) => !moved.has(h.id)), ...a.herdsMoved.filter((h) => h.hole === this.hole!.json.id)];
+        const now = [
+          ...(this.due ?? this.herds).filter((h) => !moved.has(h.id)),
+          ...a.herdsMoved.filter((h) => h.hole === this.hole!.json.id),
+        ];
         if (this.due) this.due = now;
         else {
           this.cast.herds((this.herds = now));
@@ -1424,7 +1679,13 @@ export class Game {
     // On Casual it stays while the ball rolls.
     this.cast.ask('guides', (g) => g.grid(null));
     this.setStage('holed');
-    this.emit({ type: 'holed', score: s, card: this.cardMap.get(s.hole)!, last: r.index + 1 >= r.setup.holes.length, best: s.before ?? null });
+    this.emit({
+      type: 'holed',
+      score: s,
+      card: this.cardMap.get(s.hole)!,
+      last: r.index + 1 >= r.setup.holes.length,
+      best: s.before ?? null,
+    });
   }
 
   /** From the card to the next tee, or to the recap. */
@@ -1457,10 +1718,14 @@ export class Game {
     const left = r.setup.holes.slice(r.index + 1);
     if (!left.length) return [];
     // Carried on from here right after the start, the graph is only moments behind.
-    for (let i = 0; i < 10 && this.carried && r.setup.mode === 'loop' && this.graphState === 'loading'; i++) await sleep(250);
+    for (let i = 0; i < 10 && this.carried && r.setup.mode === 'loop' && this.graphState === 'loading'; i++)
+      await sleep(250);
     if (this.graph.ready && r.setup.mode === 'loop') {
       try {
-        const roads = await Promise.race([this.graph.roads(r.setup.holes[r.index]!), sleep(1500).then(() => [])]);
+        const roads = await Promise.race([
+          this.graph.roads(r.setup.holes[r.index]!),
+          sleep(1500).then(() => []),
+        ]);
         const open = roads.filter((x) => left.includes(x.hole));
         if (open.length) return open;
       } catch (e) {
@@ -1480,7 +1745,14 @@ export class Game {
   drop(): void {
     if (this.stage !== 'aim' || this.busy) return;
     const r = this.round!;
-    const ruling = rule(this.sim!.unplayable(r.ball, this.lastShot?.r.start ?? r.ball), r.ball, r.surface, this.herds, (x, z) => this.hole!.surfaceAt(x, z), this.settings.units)!;
+    const ruling = rule(
+      this.sim!.unplayable(r.ball, this.lastShot?.r.start ?? r.ball),
+      r.ball,
+      r.surface,
+      this.herds,
+      (x, z) => this.hole!.surfaceAt(x, z),
+      this.settings.units,
+    )!;
     this.round = S.takeDrop(r, ruling);
     this.emit({ type: 'ruling', ruling });
     if (this.round.phase === 'holed') void this.holedOut(S.current(this.round));
@@ -1508,7 +1780,9 @@ export class Game {
     if (!n) return null;
     const s = n.at - t;
     if (s >= 45 * 60) return { seconds: 300, label: 'Wait 5 min', why: '' };
-    return n.kind === 'end' ? { seconds: s + 5, label: 'Wait it out', why: `${n.name} has stopped` } : { seconds: Math.max(5, s - 6), label: 'Wait for it', why: `${n.name} is about to go` };
+    return n.kind === 'end'
+      ? { seconds: s + 5, label: 'Wait it out', why: `${n.name} has stopped` }
+      : { seconds: Math.max(5, s - 6), label: 'Wait for it', why: `${n.name} is about to go` };
   }
 
   async wait(until: 'event' | 'five'): Promise<void> {
@@ -1525,7 +1799,10 @@ export class Game {
       this.round = S.pass(this.round, s);
       this.tickGeysers(true);
       this.toBall();
-      this.emit({ type: 'say', text: `${s < 60 ? 'A moment' : duration(s)} later.${w?.why ? ` ${w.why}.` : ''}` });
+      this.emit({
+        type: 'say',
+        text: `${s < 60 ? 'A moment' : duration(s)} later.${w?.why ? ` ${w.why}.` : ''}`,
+      });
     }
     this.fadeTo(1, 0.6);
   }
@@ -1541,11 +1818,13 @@ export class Game {
         this.setEnv();
         const hole = this.hole.json.id;
         const told = this.graph.eruption(e.id, hole, t, e.kind);
-        told.then(async () => {
-          const f = await this.graph.forecasts?.(hole, t);
-          if (f && this.hole?.json.id === hole) this.forecasts = f;
-          this.dirty = true;
-        }).catch((x: unknown) => report('the graph', x));
+        told
+          .then(async () => {
+            const f = await this.graph.forecasts?.(hole, t);
+            if (f && this.hole?.json.id === hole) this.forecasts = f;
+            this.dirty = true;
+          })
+          .catch((x: unknown) => report('the graph', x));
         if (e.kind === 'began') {
           void this.note(e.id, this.hole.json.id, 'eruption');
           if (!quiet) void this.goingUp(def, told);
@@ -1566,14 +1845,24 @@ export class Game {
   private async goingUp(def: GeyserDef, told: Promise<void>): Promise<void> {
     const ref: Ref = { label: 'Feature', id: def.id };
     const me = this.entered;
-    const chain = await Promise.race([told.then(() => this.graph.why(ref)), sleep(700).then(() => [])]).catch(() => []);
-    if (me === this.entered && this.round) this.emit({ type: 'say', text: `${def.name} is going up.`, ref: chain.length > 1 ? ref : null });
+    const chain = await Promise.race([told.then(() => this.graph.why(ref)), sleep(700).then(() => [])]).catch(
+      () => [],
+    );
+    if (me === this.entered && this.round)
+      this.emit({ type: 'say', text: `${def.name} is going up.`, ref: chain.length > 1 ? ref : null });
   }
 
   /** Ground shut for now, for the hole map. */
   closures(): { at: XZ; radius: number; text: string }[] {
-    const wet = this.erupting().map((g) => ({ at: g.at, radius: splashRadius(g), text: `${g.name} is erupting` }));
-    return [...wet, ...this.herds.map((h) => ({ at: h.at, radius: h.radius + h.keep, text: `Give ${h.name} room` }))];
+    const wet = this.erupting().map((g) => ({
+      at: g.at,
+      radius: splashRadius(g),
+      text: `${g.name} is erupting`,
+    }));
+    return [
+      ...wet,
+      ...this.herds.map((h) => ({ at: h.at, radius: h.radius + h.keep, text: `Give ${h.name} room` })),
+    ];
   }
 
   /* Looking */
@@ -1637,32 +1926,70 @@ export class Game {
     const u = this.settings.units;
     const p = this.planner;
     const base: HudState = {
-      stage: this.stage, hole: card ?? null, yards: 0, tee: r?.setup.tee ?? 'white', stroke: r ? (r.phase === 'holed' || r.phase === 'finished' ? S.current(r).strokes : S.strokeNo(r)) : 1, toPar: null, putting: false, toPin: { n: '', unit: '' }, playsLike: null, rise: '',
-      lie: '', blocked: false, wind: { n: '', unit: '', turn: 0, words: '', calm: true }, club: { id: '7i', name: '', short: '', reach: '' }, type: { id: 'full', label: 'Full' }, types: [], shape: 0, height: 0,
-      advice: null, geyser: null, result: null, free: this.isFree, canReplay: this.lastShot !== null, teach: read('swung') === null && this.settings.swing === 'flick',
+      stage: this.stage,
+      hole: card ?? null,
+      yards: 0,
+      tee: r?.setup.tee ?? 'white',
+      stroke: r ? (r.phase === 'holed' || r.phase === 'finished' ? S.current(r).strokes : S.strokeNo(r)) : 1,
+      toPar: null,
+      putting: false,
+      toPin: { n: '', unit: '' },
+      playsLike: null,
+      rise: '',
+      lie: '',
+      blocked: false,
+      wind: { n: '', unit: '', turn: 0, words: '', calm: true },
+      club: { id: '7i', name: '', short: '', reach: '' },
+      type: { id: 'full', label: 'Full' },
+      types: [],
+      shape: 0,
+      height: 0,
+      advice: null,
+      geyser: null,
+      result: null,
+      free: this.isFree,
+      canReplay: this.lastShot !== null,
+      teach: read('swung') === null && this.settings.swing === 'flick',
     };
     if (!r || !h || !card) return base;
     base.yards = card.yards[S.teeFor(card, r.setup.tee)] ?? 0;
     const t = S.totals(r.scores);
     base.toPar = t.holes ? t.toPar : null;
     base.geyser = this.geyserLine();
-    if (this.result && (this.stage === 'flight' || this.stage === 'rest')) base.result = this.resultText(this.result);
+    if (this.result && (this.stage === 'flight' || this.stage === 'rest'))
+      base.result = this.resultText(this.result);
     if (!p || !this.sim) return base;
     const d = p.toPin;
     base.putting = p.putting;
     base.toPin = base.putting ? short(d, u) : long(d, u);
     const pl = base.putting ? short(p.plays, u) : long(p.plays, u);
-    base.playsLike = pl.n !== base.toPin.n && !(base.putting && this.settings.difficulty === 'sim') ? pl : null;
+    base.playsLike =
+      pl.n !== base.toPin.n && !(base.putting && this.settings.difficulty === 'sim') ? pl : null;
     const rise = this.pin[1] - p.ball[1];
     if (base.putting ? Math.abs(rise) > 0.03 && this.settings.difficulty !== 'sim' : Math.abs(rise) > 1.5) {
-      base.rise = base.putting ? `${u === 'yards' ? `${Math.round(Math.abs(rise) / 0.0254)} in` : `${Math.round(Math.abs(rise) * 100)} cm`} ${rise > 0 ? 'uphill' : 'downhill'}` : `${text(short(Math.abs(rise), u))} ${rise > 0 ? 'up' : 'down'}`;
+      base.rise = base.putting
+        ? `${u === 'yards' ? `${Math.round(Math.abs(rise) / 0.0254)} in` : `${Math.round(Math.abs(rise) * 100)} cm`} ${rise > 0 ? 'uphill' : 'downhill'}`
+        : `${text(short(Math.abs(rise), u))} ${rise > 0 ? 'up' : 'down'}`;
     }
     base.lie = p.lie.label;
     base.blocked = p.lie.blocked;
     const w = windSpeed(this.wind.speed, u);
-    base.wind = { ...w, turn: (this.wind.from + 180 - p.plan.aimDeg + 720) % 360, words: windWords(this.wind.from, p.plan.aimDeg, this.wind.speed), calm: this.wind.speed < 0.7 };
+    base.wind = {
+      ...w,
+      turn: (this.wind.from + 180 - p.plan.aimDeg + 720) % 360,
+      words: windWords(this.wind.from, p.plan.aimDeg, this.wind.speed),
+      calm: this.wind.speed < 0.7,
+    };
     const c = club(p.plan.club);
-    base.club = { id: c.id, name: c.name, short: c.short, reach: p.plan.type === 'putt' ? `Full pull ${text(short(p.plan.puttRange!, u))}` : `Full ${p.plan.type === 'full' ? 'swing' : SHOT_LABEL[p.plan.type].toLowerCase()} ${text(long(p.reach, u))}` };
+    base.club = {
+      id: c.id,
+      name: c.name,
+      short: c.short,
+      reach:
+        p.plan.type === 'putt'
+          ? `Full pull ${text(short(p.plan.puttRange!, u))}`
+          : `Full ${p.plan.type === 'full' ? 'swing' : SHOT_LABEL[p.plan.type].toLowerCase()} ${text(long(p.reach, u))}`,
+    };
     base.type = { id: p.plan.type, label: SHOT_LABEL[p.plan.type] };
     base.types = p.types.map((id) => ({ id, label: SHOT_LABEL[id] }));
     base.shape = p.plan.shape;
@@ -1681,19 +2008,29 @@ export class Game {
     const f = this.forecasts.find((x) => x.geyser === n.id) ?? null;
     // Rare geysers with nothing to say stay out of the way.
     if (!on && !splashing && !f && !g.forecast(n.id, t)) return null;
-    return { text: notice(g, n.id, n.name, t, f), state: on ? 'erupting' : splashing ? 'preplay' : 'quiet', ref: f?.ref ?? { label: 'Feature', id: n.id }, wait: this.busy ? null : (this.waiting()?.label ?? null) };
+    return {
+      text: notice(g, n.id, n.name, t, f),
+      state: on ? 'erupting' : splashing ? 'preplay' : 'quiet',
+      ref: f?.ref ?? { label: 'Feature', id: n.id },
+      wait: this.busy ? null : (this.waiting()?.label ?? null),
+    };
   }
 
   private resultText(r: ShotResult): HudState['result'] {
     const u = this.settings.units;
     if (this.lastShot?.putt) {
       if (this.stage !== 'rest') return null;
-      return r.holed ? { big: 'In', small: '' } : { big: text(short(flat(r.end, this.pin), u)), small: 'to the hole' };
+      return r.holed
+        ? { big: 'In', small: '' }
+        : { big: text(short(flat(r.end, this.pin), u)), small: 'to the hole' };
     }
     if (this.stage !== 'rest') return this.struck ? { big: this.flying, small: '' } : null;
     if (r.holed) return { big: 'Holed', small: `from ${text(long(flat(r.start, this.pin), u))}` };
     const where = SURFACE_LABEL[surfaceName(r.endSurface)].toLowerCase();
-    return { big: text(long(flat(r.start, r.end), u)), small: `Carry ${text(long(r.carry || 0, u))}, ${r.endSurface === Surface.green ? `${text(short(flat(r.end, this.pin), u))} from the hole` : `in the ${where}`}` };
+    return {
+      big: text(long(flat(r.start, r.end), u)),
+      small: `Carry ${text(long(r.carry || 0, u))}, ${r.endSurface === Surface.green ? `${text(short(flat(r.end, this.pin), u))} from the hole` : `in the ${where}`}`,
+    };
   }
 
   /* Loop */
@@ -1727,7 +2064,16 @@ export class Game {
         then?.();
       }
     }
-    if (this.round && !this.paused && (this.stage === 'aim' || this.stage === 'flight' || this.stage === 'swing' || this.stage === 'rest' || this.stage === 'intro')) this.round = S.pass(this.round, dt);
+    if (
+      this.round &&
+      !this.paused &&
+      (this.stage === 'aim' ||
+        this.stage === 'flight' ||
+        this.stage === 'swing' ||
+        this.stage === 'rest' ||
+        this.stage === 'intro')
+    )
+      this.round = S.pass(this.round, dt);
     if (!this.paused || this.stage === 'title') this.tickGeysers();
     if (this.stage === 'intro' && this.rig.progress >= 1) this.afterIntro();
     else if (this.stage === 'flight') this.fly(dt);
@@ -1738,7 +2084,11 @@ export class Game {
     this.world.update(dt);
     const c = this.world.camera;
     c.getWorldDirection(this.facing);
-    this.ears.update(dt, [c.position.x, c.position.y, c.position.z], (Math.atan2(this.facing.x, -this.facing.z) * 180) / Math.PI);
+    this.ears.update(
+      dt,
+      [c.position.x, c.position.y, c.position.z],
+      (Math.atan2(this.facing.x, -this.facing.z) * 180) / Math.PI,
+    );
     this.hudT += dt;
     if (this.dirty || this.hudT > 0.5) {
       this.hudT = 0;
@@ -1750,8 +2100,13 @@ export class Game {
 
   /** Nothing that grows may stand between the player and the lens, or hide the ball. */
   private clearing(): void {
-    const b = this.round && this.stage !== 'title' && this.stage !== 'intro' ? this.cast.parts.ball?.position : null;
-    this.cast.ask('forest', (f) => (f.keepClear = b ? this.clearAt.set(b[0], b[1] + (this.stage === 'flight' ? 0 : 0.9), b[2]) : null));
+    const b =
+      this.round && this.stage !== 'title' && this.stage !== 'intro' ? this.cast.parts.ball?.position : null;
+    this.cast.ask(
+      'forest',
+      (f) =>
+        (f.keepClear = b ? this.clearAt.set(b[0], b[1] + (this.stage === 'flight' ? 0 : 0.9), b[2]) : null),
+    );
     this.cast.ask('grass', (g) => (g.keepClear = b ? this.clearAt : null));
   }
   private readonly clearAt = new Vector3();
@@ -1766,7 +2121,10 @@ export class Game {
       this.drew = false;
       if (document.hidden || !this.hole || this.stage === 'loading') return;
       if (drew) this.governor.frame(ms, this.work);
-      const idle = (this.stage === 'aim' || this.stage === 'title') && now - this.lastTouch > 1500 && this.world.quality.tier !== 'high';
+      const idle =
+        (this.stage === 'aim' || this.stage === 'title') &&
+        now - this.lastTouch > 1500 &&
+        this.world.quality.tier !== 'high';
       this.acc += Math.min(0.1, ms / 1000);
       if (idle && !idleFrame(this.acc)) return;
       const dt = this.acc;
@@ -1780,7 +2138,10 @@ export class Game {
       if (this.lighter && this.stage === 'aim' && !this.paused) {
         this.lighter = false;
         told();
-        this.emit({ type: 'say', text: 'The picture was too heavy for this device, so it is lighter now. You can change it in the settings.' });
+        this.emit({
+          type: 'say',
+          text: 'The picture was too heavy for this device, so it is lighter now. You can change it in the settings.',
+        });
       }
     };
     this.lastFrame = performance.now();
@@ -1808,7 +2169,12 @@ export class Game {
 
   /** For tests: carry on from anywhere on the hole. */
   debugPlace(at: V3): void {
-    this.round = { ...S.address(this.round!), ball: at, surface: this.hole!.surfaceAt(at[0], at[2]), putting: this.hole!.surfaceAt(at[0], at[2]) === Surface.green };
+    this.round = {
+      ...S.address(this.round!),
+      ball: at,
+      surface: this.hole!.surfaceAt(at[0], at[2]),
+      putting: this.hole!.surfaceAt(at[0], at[2]) === Surface.green,
+    };
     this.rig.cut();
     this.toBall();
   }

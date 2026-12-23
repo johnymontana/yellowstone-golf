@@ -11,7 +11,8 @@ export const STIMP = 10;
 const PUTT_MAX = 11;
 
 /** Ball speed against power, so that carry is close to linear in power. */
-export const speedFromPower = (p: number): number => 0.3 + 0.7 * Math.pow(Math.min(1.08, Math.max(0, p)), 0.85);
+export const speedFromPower = (p: number): number =>
+  0.3 + 0.7 * Math.pow(Math.min(1.08, Math.max(0, p)), 0.85);
 
 /** The short shots: distance goes with the square of the speed, so this makes it linear in power down to a few metres. */
 const touch = (p: number): number => Math.sqrt(Math.min(1.08, Math.max(0.002, p)));
@@ -24,7 +25,13 @@ export function puttSpeed(d: number, stimp: number): number {
   return Math.sqrt((2 * G * Math.max(0, d)) / (24 / 49 / 0.35 + 25 / 49 / greenRoll(stimp)));
 }
 
-export const perfect = (plan: ShotPlan): Swing => ({ power: plan.power, pathDeg: 0, faceDeg: 0, strikeQ: 1, tempo: 0 });
+export const perfect = (plan: ShotPlan): Swing => ({
+  power: plan.power,
+  pathDeg: 0,
+  faceDeg: 0,
+  strikeQ: 1,
+  tempo: 0,
+});
 
 /** Horizontal distance and sideways angle (right positive) of a flight over flat ground at launch height, no wind. */
 export function flat(l: Launch, air: Air): { carry: number; angle: number; side: number } {
@@ -51,7 +58,14 @@ const PARK: Air = { rho: 0.92, mu: 1.81e-5 };
 const drift = new Map<string, number>();
 
 /** Launch from path and face, before the lie. */
-function strikeAt(plan: ShotPlan, path: number, face: number, launchDeg: number, speed: number, spin: number): Launch {
+function strikeAt(
+  plan: ShotPlan,
+  path: number,
+  face: number,
+  launchDeg: number,
+  speed: number,
+  spin: number,
+): Launch {
   const s = STRIKE[plan.club];
   const loft = Math.max(2, (launchDeg - (1 - s.face) * s.attack) / s.face);
   return {
@@ -71,10 +85,18 @@ export function launchFor(plan: ShotPlan, lie: Lie, swing: Swing): Launch {
   const c = club(plan.club);
   if (plan.type === 'putt') {
     const v = puttSpeed(Math.max(0, swing.power) * (plan.puttRange ?? 10), STIMP) * swing.strikeQ;
-    return { speed: Math.min(PUTT_MAX, v), launchDeg: 2, azDeg: turn(plan.aimDeg + swing.faceDeg), spinRpm: 0, axisDeg: 0, aimDeg: plan.aimDeg };
+    return {
+      speed: Math.min(PUTT_MAX, v),
+      launchDeg: 2,
+      azDeg: turn(plan.aimDeg + swing.faceDeg),
+      spinRpm: 0,
+      axisDeg: 0,
+      aimDeg: plan.aimDeg,
+    };
   }
   const t = SHOTS[plan.type];
-  const short = plan.type === 'pitch' || plan.type === 'chip' || plan.type === 'flop' || plan.type === 'splash';
+  const short =
+    plan.type === 'pitch' || plan.type === 'chip' || plan.type === 'flop' || plan.type === 'splash';
   const p = short ? touch(swing.power) : speedFromPower(swing.power);
   const launchDeg = c.launch + t.launch + 2.5 * plan.height;
   const spin = c.spin * t.spin * (1 + 0.1 * plan.height);
@@ -91,7 +113,14 @@ export function launchFor(plan: ShotPlan, lie: Lie, swing: Swing): Launch {
   }
   // Tilt a lofted face sideways and it points downhill.
   const face = path / 2 + swing.faceDeg * lie.error - lie.side * Math.tan(c.loft * RAD);
-  const l = strikeAt(plan, path + swing.pathDeg * lie.error, face, launchDeg, c.speed * t.speed * p, spin * p);
+  const l = strikeAt(
+    plan,
+    path + swing.pathDeg * lie.error,
+    face,
+    launchDeg,
+    c.speed * t.speed * p,
+    spin * p,
+  );
   const dyn = Math.max(lie.up + 1.5, Math.min(70, l.launchDeg + lie.launch + 0.9 * lie.up));
   return {
     speed: l.speed * swing.strikeQ * lie.speed * (1 - 0.004 * Math.abs(lie.up)),

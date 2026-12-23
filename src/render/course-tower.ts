@@ -51,29 +51,76 @@ export function tower(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number])
   // The shaft stands over whichever end is on higher ground.
   const end = hole.ground.height(...xz(at(base[0], vm, 0))) > hole.ground.height(...xz(at(base[1], vm, 0)));
   const um = end ? base[0] + side / 2 + 0.35 : base[1] - side / 2 - 0.35;
-  const grow = (d: number): Rect => [um - side / 2 - d, um + side / 2 + d, vm - side / 2 - d, vm + side / 2 + d];
+  const grow = (d: number): Rect => [
+    um - side / 2 - d,
+    um + side / 2 + d,
+    vm - side / 2 - d,
+    vm + side / 2 + d,
+  ];
 
   const stone: P3 = [1.12, 1.08, 1.02];
   const cap: P3 = [0.62, 0.6, 0.57];
-  const patch = (c: readonly number[]): [number, number][] => [[c[0]!, c[1]!], [c[0]!, c[1]!], [c[0]!, c[1]!], [c[0]!, c[1]!]];
+  const patch = (c: readonly number[]): [number, number][] => [
+    [c[0]!, c[1]!],
+    [c[0]!, c[1]!],
+    [c[0]!, c[1]!],
+    [c[0]!, c[1]!],
+  ];
 
   /** The four corners in turn, so that each edge has the outside on its right. */
-  const ring = (q: Rect): (readonly [number, number])[] => [[q[1], q[2]], [q[0], q[2]], [q[0], q[3]], [q[1], q[3]]];
-  const sides = (q: Rect, y0: number, y1: number, m: Builder, tint: P3, shade: [number, number] = [1, 1], tile = 1.9): void => {
+  const ring = (q: Rect): (readonly [number, number])[] => [
+    [q[1], q[2]],
+    [q[0], q[2]],
+    [q[0], q[3]],
+    [q[1], q[3]],
+  ];
+  const sides = (
+    q: Rect,
+    y0: number,
+    y1: number,
+    m: Builder,
+    tint: P3,
+    shade: [number, number] = [1, 1],
+    tile = 1.9,
+  ): void => {
     const c = ring(q);
     c.forEach(([ua, va], i) => {
       const [ub, vb] = c[(i + 1) % 4]!;
       const l = Math.hypot(ub - ua, vb - va) / tile;
       const h = (y1 - y0) / tile;
-      const uv: [number, number][] = m === k.stone ? [[l, 0], [0, 0], [0, -h], [l, -h]] : patch(PATCH.white);
-      m.quad(at(ub, vb, y0), at(ua, va, y0), at(ua, va, y1), at(ub, vb, y1), uv, [shade[0], shade[0], shade[1], shade[1]], tint);
+      const uv: [number, number][] =
+        m === k.stone
+          ? [
+              [l, 0],
+              [0, 0],
+              [0, -h],
+              [l, -h],
+            ]
+          : patch(PATCH.white);
+      m.quad(
+        at(ub, vb, y0),
+        at(ua, va, y0),
+        at(ua, va, y1),
+        at(ub, vb, y1),
+        uv,
+        [shade[0], shade[0], shade[1], shade[1]],
+        tint,
+      );
     });
   };
   const flat = (q: Rect, y: number, m: Builder, tint: P3, up = true): void => {
     const c = ring(q).map(([u, v]) => at(u, v, y)) as [P3, P3, P3, P3];
     const w = (q[1] - q[0]) / 1.9;
     const d = (q[3] - q[2]) / 1.9;
-    const uv: [number, number][] = m === k.stone ? [[w, 0], [0, 0], [0, d], [w, d]] : patch(PATCH.grey);
+    const uv: [number, number][] =
+      m === k.stone
+        ? [
+            [w, 0],
+            [0, 0],
+            [0, d],
+            [w, d],
+          ]
+        : patch(PATCH.grey);
     if (up) m.quad(c[2], c[3], c[0], c[1], [uv[2]!, uv[3]!, uv[0]!, uv[1]!], 1, tint);
     else m.quad(c[1], c[0], c[3], c[2], [uv[1]!, uv[0]!, uv[3]!, uv[2]!], 0.4, tint);
   };
@@ -84,7 +131,14 @@ export function tower(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number])
     flat(q, y - thick, k.wood, tint, false);
   };
   /** Evenly spaced openings on every side; `fill` leaves only a post between them. */
-  const windows = (q: Rect, y0: number, h: number, pitch: number, width: number, cell: readonly [number, number]): void => {
+  const windows = (
+    q: Rect,
+    y0: number,
+    h: number,
+    pitch: number,
+    width: number,
+    cell: readonly [number, number],
+  ): void => {
     const c = ring(q);
     c.forEach(([ua, va], i) => {
       const [ub, vb] = c[(i + 1) % 4]!;
@@ -92,12 +146,31 @@ export function tower(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number])
       const du = (ub - ua) / l;
       const dv = (vb - va) / l;
       const n = Math.max(1, Math.floor((l - 0.3) / pitch));
-      const on = (d: number, y: number, out: number): P3 => at(ua + du * d - dv * out, va + dv * d + du * out, y);
+      const on = (d: number, y: number, out: number): P3 =>
+        at(ua + du * d - dv * out, va + dv * d + du * out, y);
       for (let j = 0; j < n; j++) {
         const m = l / 2 + (j - (n - 1) / 2) * pitch;
-        const uv = (x: number, y: number): [number, number] => [cell[0] + 0.004 + x * 0.492, cell[1] + 0.004 + y * 0.492];
-        k.window.quad(on(m + width / 2, y0, 0.04), on(m - width / 2, y0, 0.04), on(m - width / 2, y0 + h, 0.04), on(m + width / 2, y0 + h, 0.04), [uv(1, 1), uv(0, 1), uv(0, 0), uv(1, 0)], [1, 1, 0.75, 0.75]);
-        k.wood.beam(on(m - width / 2 - 0.1, y0, 0.04), on(m + width / 2 + 0.1, y0, 0.04), 0.2, 0.09, 6, 0.55, j * 0.3);
+        const uv = (x: number, y: number): [number, number] => [
+          cell[0] + 0.004 + x * 0.492,
+          cell[1] + 0.004 + y * 0.492,
+        ];
+        k.window.quad(
+          on(m + width / 2, y0, 0.04),
+          on(m - width / 2, y0, 0.04),
+          on(m - width / 2, y0 + h, 0.04),
+          on(m + width / 2, y0 + h, 0.04),
+          [uv(1, 1), uv(0, 1), uv(0, 0), uv(1, 0)],
+          [1, 1, 0.75, 0.75],
+        );
+        k.wood.beam(
+          on(m - width / 2 - 0.1, y0, 0.04),
+          on(m + width / 2 + 0.1, y0, 0.04),
+          0.2,
+          0.09,
+          6,
+          0.55,
+          j * 0.3,
+        );
       }
     });
   };
@@ -113,7 +186,12 @@ export function tower(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number])
       const [ub, vb] = c[(i + 1) % 4]!;
       for (const h of [1.05, 0.7, 0.35]) rod(at(ua, va, y + h), at(ub, vb, y + h), h > 1 ? 0.028 : 0.016);
       const n = Math.max(2, Math.round(Math.hypot(ub - ua, vb - va) / 1.6));
-      for (let j = 0; j < n; j++) rod(at(ua + ((ub - ua) * j) / n, va + ((vb - va) * j) / n, y - 0.05), at(ua + ((ub - ua) * j) / n, va + ((vb - va) * j) / n, y + 1.05), 0.024);
+      for (let j = 0; j < n; j++)
+        rod(
+          at(ua + ((ub - ua) * j) / n, va + ((vb - va) * j) / n, y - 0.05),
+          at(ua + ((ub - ua) * j) / n, va + ((vb - va) * j) / n, y + 1.05),
+          0.024,
+        );
     });
   };
 
@@ -149,7 +227,12 @@ export function tower(k: LodgeKit, hole: Hole, b: HoleJson['buildings'][number])
   mast(1.9, 1.7, 7.4, 0.014);
   mast(-1.8, 1.4, 3.6, 0.02);
   mast(-1.2, -2, 2.6, 0.016);
-  for (let i = 0; i < 4; i++) rod(at(um + 1.9 - 0.5, vm + 1.7, top + 3 + i * 0.55), at(um + 1.9 + 0.5, vm + 1.7, top + 3 + i * 0.55), 0.011);
+  for (let i = 0; i < 4; i++)
+    rod(
+      at(um + 1.9 - 0.5, vm + 1.7, top + 3 + i * 0.55),
+      at(um + 1.9 + 0.5, vm + 1.7, top + 3 + i * 0.55),
+      0.011,
+    );
 }
 
 const xz = (p: P3): [number, number] => [p[0], p[2]];

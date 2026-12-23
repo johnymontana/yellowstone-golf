@@ -118,7 +118,10 @@ void shade(vec3 p, float h, out float sun, out vec3 bounce) {
 }`;
 
 /** The surface the water follows: thrown clear of the lip, pushed out where the rock behind it comes forward. */
-function sheets(hole: Hole, f: FallsDef): { geometry: THREE.BufferGeometry; last: number; foot: THREE.Vector3; dir: XZ } {
+function sheets(
+  hole: Hole,
+  f: FallsDef,
+): { geometry: THREE.BufferGeometry; last: number; foot: THREE.Vector3; dir: XZ } {
   const [tx, tz, ty] = f.top;
   const [bx, bz, by] = f.bottom;
   const run = Math.hypot(bx - tx, bz - tz) || 1;
@@ -139,7 +142,11 @@ function sheets(hole: Hole, f: FallsDef): { geometry: THREE.BufferGeometry; last
   // How far the canyon leaves room on either side at a point of the fall: the water spreads into it.
   const room = (s: number, y: number, side: number): number => {
     let u = 0;
-    while (u < f.width * 1.1 && g.height(tx + dir[0] * s - dir[1] * u * side, tz + dir[1] * s + dir[0] * u * side) < y - 0.3) u += 0.5;
+    while (
+      u < f.width * 1.1 &&
+      g.height(tx + dir[0] * s - dir[1] * u * side, tz + dir[1] * s + dir[0] * u * side) < y - 0.3
+    )
+      u += 0.5;
     return u;
   };
   // The lip is where the bed first drops away.
@@ -240,8 +247,13 @@ void main() {
 }`;
 
 /** White water along the river, as strong as its bed is steep. Null where the river is calm. */
-export function rapids(hole: Hole, pts: XZ[], falls: FallsDef[]): { geometry: THREE.BufferGeometry; speed: number } | null {
-  const water = (x: number, z: number) => hole.ground.contains(x, z, 2) && hole.plane(hole.light[2]!, x, z) > 128;
+export function rapids(
+  hole: Hole,
+  pts: XZ[],
+  falls: FallsDef[],
+): { geometry: THREE.BufferGeometry; speed: number } | null {
+  const water = (x: number, z: number) =>
+    hole.ground.contains(x, z, 2) && hole.plane(hole.light[2]!, x, z) > 128;
   const STEP = 4;
   const at: { x: number; z: number; dx: number; dz: number; s: number }[] = [];
   let s = 0;
@@ -252,7 +264,13 @@ export function rapids(hole: Hole, pts: XZ[], falls: FallsDef[]): { geometry: TH
     const n = Math.max(1, Math.round(len / STEP));
     for (let k = 0; k < n; k++) {
       const f = k / n;
-      at.push({ x: ax + (bx - ax) * f, z: az + (bz - az) * f, dx: (bx - ax) / len, dz: (bz - az) / len, s: s + len * f });
+      at.push({
+        x: ax + (bx - ax) * f,
+        z: az + (bz - az) * f,
+        dx: (bx - ax) / len,
+        dz: (bz - az) / len,
+        s: s + len * f,
+      });
     }
     s += len;
   }
@@ -270,14 +288,24 @@ export function rapids(hole: Hole, pts: XZ[], falls: FallsDef[]): { geometry: TH
     nx /= len;
     nz /= len;
     let c = NaN;
-    for (let k = 0; k <= 14 && Number.isNaN(c); k++) for (const q of [k, -k]) if (Number.isNaN(c) && water(p.x + nx * q, p.z + nz * q)) c = q;
+    for (let k = 0; k <= 14 && Number.isNaN(c); k++)
+      for (const q of [k, -k]) if (Number.isNaN(c) && water(p.x + nx * q, p.z + nz * q)) c = q;
     if (Number.isNaN(c)) return null;
     let lo = c;
     let hi = c;
     while (hi < c + 34 && water(p.x + nx * (hi + 1), p.z + nz * (hi + 1))) hi++;
     while (lo > c - 34 && water(p.x + nx * (lo - 1), p.z + nz * (lo - 1))) lo--;
     const mid = (lo + hi) / 2;
-    return { x: p.x + nx * mid, z: p.z + nz * mid, nx, nz, half: (hi - lo) / 2 + 0.5, s: p.s, y: hole.ground.height(p.x + nx * mid, p.z + nz * mid), foam: 0 };
+    return {
+      x: p.x + nx * mid,
+      z: p.z + nz * mid,
+      nx,
+      nz,
+      half: (hi - lo) / 2 + 0.5,
+      s: p.s,
+      y: hole.ground.height(p.x + nx * mid, p.z + nz * mid),
+      foam: 0,
+    };
   });
   const REACH = 4;
   let strongest = 0;
@@ -291,7 +319,12 @@ export function rapids(hole: Hole, pts: XZ[], falls: FallsDef[]): { geometry: TH
     const slope = a && b ? Math.abs(a.y - b.y) / (b.s - a.s) : 0;
     if (slope < 0.4) c.foam = THREE.MathUtils.smoothstep(slope, 0.002, 0.024);
     // The pool under a fall boils whatever its slope.
-    for (const f of falls) if (Math.abs(c.y - f.bottom[2]) < 5) c.foam = Math.max(c.foam, Math.exp(-Math.max(0, Math.hypot(c.x - f.bottom[0], c.z - f.bottom[1]) - f.width) / 55) * 0.95);
+    for (const f of falls)
+      if (Math.abs(c.y - f.bottom[2]) < 5)
+        c.foam = Math.max(
+          c.foam,
+          Math.exp(-Math.max(0, Math.hypot(c.x - f.bottom[0], c.z - f.bottom[1]) - f.width) / 55) * 0.95,
+        );
     strongest = Math.max(strongest, c.foam);
     speed += Math.sqrt(Math.min(slope, 0.1));
     wet++;
@@ -323,7 +356,16 @@ export function rapids(hole: Hole, pts: XZ[], falls: FallsDef[]): { geometry: TH
       continue;
     }
     // On a tight bend the inner ends would cross: hold them where they are.
-    if (before && [-1, 1].some((v) => (c.x + c.nx * v * c.half - before!.x - before!.nx * v * before!.half) * c.nz - (c.z + c.nz * v * c.half - before!.z - before!.nz * v * before!.half) * c.nx < 0.2)) continue;
+    if (
+      before &&
+      [-1, 1].some(
+        (v) =>
+          (c.x + c.nx * v * c.half - before!.x - before!.nx * v * before!.half) * c.nz -
+            (c.z + c.nz * v * c.half - before!.z - before!.nz * v * before!.half) * c.nx <
+          0.2,
+      )
+    )
+      continue;
     const base = pos.length / 3;
     for (let k = 0; k <= N; k++) {
       const v = (k / N) * 2 - 1;
@@ -332,7 +374,9 @@ export function rapids(hole: Hole, pts: XZ[], falls: FallsDef[]): { geometry: TH
       pos.push(x, hole.ground.height(x, z) + 0.05, z);
       foam.push(c.s, v, c.foam, c.half);
     }
-    if (before) for (let k = 0; k < N; k++) idx.push(base - N - 1 + k, base - N + k, base + k, base + k, base - N + k, base + k + 1);
+    if (before)
+      for (let k = 0; k < N; k++)
+        idx.push(base - N - 1 + k, base - N + k, base + k, base + k, base - N + k, base + k + 1);
     before = c;
   }
   const geometry = new THREE.BufferGeometry();
@@ -357,7 +401,16 @@ export async function create(w: World): Promise<Actor> {
     if (st.kind !== 'river' && st.kind !== 'stream') continue;
     const r = rapids(hole, st.pts, defs);
     if (!r) continue;
-    const m = new THREE.Mesh(r.geometry, new THREE.ShaderMaterial({ ...premultiplied, vertexShader: RAPID_VERT, fragmentShader: RAPID_FRAG, uniforms: { ...shared, uFall, uSpeed: { value: r.speed } }, side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(
+      r.geometry,
+      new THREE.ShaderMaterial({
+        ...premultiplied,
+        vertexShader: RAPID_VERT,
+        fragmentShader: RAPID_FRAG,
+        uniforms: { ...shared, uFall, uSpeed: { value: r.speed } },
+        side: THREE.DoubleSide,
+      }),
+    );
     m.renderOrder = 21;
     object.add(m);
   }
@@ -374,7 +427,14 @@ export async function create(w: World): Promise<Actor> {
         vertexShader: FALL_VERT,
         fragmentShader: FALL_FRAG,
         side: THREE.DoubleSide,
-        uniforms: { ...shared, uFall, uWidth: { value: f.width }, uDrop: { value: drop }, uLast: { value: s.last }, uJade: { value: f.width > 12 && drop > 50 ? 1 : 0.35 } },
+        uniforms: {
+          ...shared,
+          uFall,
+          uWidth: { value: f.width },
+          uDrop: { value: drop },
+          uLast: { value: s.last },
+          uJade: { value: f.width > 12 && drop > 50 ? 1 : 0.35 },
+        },
       }),
     );
     m.renderOrder = 30;
@@ -404,7 +464,10 @@ export async function create(w: World): Promise<Actor> {
           max.set(x1, y + top, half);
           s.v.push(min, max, steps);
         };
-        const beyond = (world.camera.position.x - s.at.x) * s.v.frame.value.z + (world.camera.position.z - s.at.z) * s.v.frame.value.w > split;
+        const beyond =
+          (world.camera.position.x - s.at.x) * s.v.frame.value.z +
+            (world.camera.position.z - s.at.z) * s.v.frame.value.w >
+          split;
         const boxes = [() => near(-0.16 * H, split, H * 0.72), () => near(split, 2.2 * H, H * 0.3)];
         for (const b of beyond ? boxes : boxes.reverse()) b();
         s.v.end(far);

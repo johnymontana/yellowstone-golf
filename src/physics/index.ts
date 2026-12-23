@@ -26,7 +26,17 @@ export { lieAt } from './lie.ts';
 export { keepAway, pinOf, playable, relief, unplayable } from './relief.ts';
 export { gauss, seeded } from './rng.ts';
 export { HOLE_R, MARGIN, RATE } from './sim.ts';
-export { carryOf, planTo, playsLike, puttLine, puttPace, PUTT_RANGES, puttRangeFor, spread, usable } from './solve.ts';
+export {
+  carryOf,
+  planTo,
+  playsLike,
+  puttLine,
+  puttPace,
+  PUTT_RANGES,
+  puttRangeFor,
+  spread,
+  usable,
+} from './solve.ts';
 export { expectedStrokes } from './strokes.ts';
 export { WINDOWS } from './swing.ts';
 export { makeWind } from './wind.ts';
@@ -51,12 +61,36 @@ export function fixtures(hole: Hole, pin: V3 | null): Obstacle[] {
     const z = (Math.min(...zs) + Math.max(...zs)) / 2;
     const y = Math.min(...b.poly.map((p) => hole.ground.height(p[0], p[1])));
     const radius = Math.max(...b.poly.map((p) => Math.hypot(p[0] - x, p[1] - z)));
-    return { id: b.name ?? `building-${i}`, kind: 'building', at: [x, y, z], radius, height: b.height ?? 5, poly: b.poly };
+    return {
+      id: b.name ?? `building-${i}`,
+      kind: 'building',
+      at: [x, y, z],
+      radius,
+      height: b.height ?? 5,
+      poly: b.poly,
+    };
   });
   for (const k of hole.json.landmarks ?? []) {
-    const poly = Array.from({ length: 10 }, (_, i): [number, number] => [k.at[0] + k.radius * Math.cos(i * 0.6283), k.at[1] + k.radius * Math.sin(i * 0.6283)]);
-    list.push({ id: k.name, kind: 'building', at: [k.at[0], hole.ground.height(...k.at), k.at[1]], radius: k.radius, height: k.height, poly });
+    const poly = Array.from({ length: 10 }, (_, i): [number, number] => [
+      k.at[0] + k.radius * Math.cos(i * 0.6283),
+      k.at[1] + k.radius * Math.sin(i * 0.6283),
+    ]);
+    list.push({
+      id: k.name,
+      kind: 'building',
+      at: [k.at[0], hole.ground.height(...k.at), k.at[1]],
+      radius: k.radius,
+      height: k.height,
+      poly,
+    });
   }
-  if (pin) list.push({ id: 'flagstick', kind: 'flagstick', at: [pin[0], hole.ground.height(pin[0], pin[2]), pin[2]], radius: 0.0095, height: 2.13 });
+  if (pin)
+    list.push({
+      id: 'flagstick',
+      kind: 'flagstick',
+      at: [pin[0], hole.ground.height(pin[0], pin[2]), pin[2]],
+      radius: 0.0095,
+      height: 2.13,
+    });
   return list;
 }

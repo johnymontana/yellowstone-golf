@@ -15,7 +15,15 @@ describe('vercel.json', () => {
     const keep = 'public, max-age=31536000, immutable';
     expect(headersFor(config, '/assets/main-AbCd1234.js')['Cache-Control']).toBe(keep);
     expect(headersFor(config, '/data/holes/midway/height-0a1b2c3d.bin')['Cache-Control']).toBe(keep);
-    for (const p of ['/', '/index.html', '/licenses.txt', '/manifest.webmanifest', '/icons/192.png', '/fonts/notosans-OFL.txt']) expect(headersFor(config, p)['Cache-Control']).toBeUndefined();
+    for (const p of [
+      '/',
+      '/index.html',
+      '/licenses.txt',
+      '/manifest.webmanifest',
+      '/icons/192.png',
+      '/fonts/notosans-OFL.txt',
+    ])
+      expect(headersFor(config, p)['Cache-Control']).toBeUndefined();
   });
 
   it('sends the policy with every answer, the worker included', () => {
@@ -48,13 +56,42 @@ describe('check-dist', () => {
     listed.length = 0;
     data('holes/index.json', '[{"id":"a"}]');
     data('holes/a/hole.json', '{"rings":{"ring4":{},"ring32":{}}}');
-    for (const f of ['height.bin', 'trees.bin', 'masks.bin', 'cover.bin', 'light.bin', 'surface.bin', 'albedo.webp', 'canopy4.bin', 'ringlight.bin', 'ring4.bin', 'ring4.webp', 'ring32.bin', 'ring32.webp', 'map.json', 'map.webp', 'map-wide.webp']) data(`holes/a/${f}`, f);
+    for (const f of [
+      'height.bin',
+      'trees.bin',
+      'masks.bin',
+      'cover.bin',
+      'light.bin',
+      'surface.bin',
+      'albedo.webp',
+      'canopy4.bin',
+      'ringlight.bin',
+      'ring4.bin',
+      'ring4.webp',
+      'ring32.bin',
+      'ring32.webp',
+      'map.json',
+      'map.webp',
+      'map-wide.webp',
+    ])
+      data(`holes/a/${f}`, f);
     data('fonts/x.woff2', 'type');
     put('fonts/x-OFL.txt', 'licence');
     put('licenses.txt', 'See fonts/x-OFL.txt.');
-    put('index.html', '<link rel="manifest" href="./manifest.webmanifest"><script type="module" crossorigin src="./assets/main-AbCd1234.js"></script>');
+    put(
+      'index.html',
+      '<link rel="manifest" href="./manifest.webmanifest"><script type="module" crossorigin src="./assets/main-AbCd1234.js"></script>',
+    );
     put('manifest.webmanifest', '{"icons":[{"src":"icons/192.png"}]}');
-    for (const f of ['robots.txt', 'card.jpg', 'icons/icon.svg', 'icons/180.png', 'icons/192.png', 'icons/512.png']) put(f, f);
+    for (const f of [
+      'robots.txt',
+      'card.jpg',
+      'icons/icon.svg',
+      'icons/180.png',
+      'icons/192.png',
+      'icons/512.png',
+    ])
+      put(f, f);
     program();
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -81,7 +118,10 @@ describe('check-dist', () => {
     rmSync(at('holes/index.json', '[{"id":"a"}]'));
     data('holes/index.json', '[{"id":"a"},{"id":"c"}]');
     program();
-    expect(faults(dir)).toEqual(['holes/c/ is on the list and has no hole.json', `data/holes/b/hole-${markOf('{}')}.json is of a hole that is not on the list`]);
+    expect(faults(dir)).toEqual([
+      'holes/c/ is on the list and has no hole.json',
+      `data/holes/b/hole-${markOf('{}')}.json is of a hole that is not on the list`,
+    ]);
   });
 
   it('finds a name without a hash, a changed file and one the program does not know', () => {
@@ -97,7 +137,10 @@ describe('check-dist', () => {
   });
 
   it('finds what the page asks for in vain, source maps and strays', () => {
-    put('index.html', '<img src="/maps/first.webp"><link rel="stylesheet" href="./fonts/f.css"><script type="module" src="./assets/main-AbCd1234.js"></script>');
+    put(
+      'index.html',
+      '<img src="/maps/first.webp"><link rel="stylesheet" href="./fonts/f.css"><script type="module" src="./assets/main-AbCd1234.js"></script>',
+    );
     put('assets/main-AbCd1234.js.map', '{}');
     put('notes.md', '');
     expect(faults(dir)).toEqual([
@@ -124,7 +167,9 @@ describe('a marked file', () => {
     asked.length = 0;
     vi.stubGlobal('fetch', (url: URL | string, o?: RequestInit) => {
       asked.push([String(url), o]);
-      return Promise.resolve(new Response('bytes', { status: status.length > 1 ? status.shift()! : status[0]! }));
+      return Promise.resolve(
+        new Response('bytes', { status: status.length > 1 ? status.shift()! : status[0]! }),
+      );
     });
   };
   const fresh = async () => {
@@ -178,7 +223,9 @@ describe('a marked file', () => {
 
   it('that is a part of the program is asked for past the store and gets another try, or the page is out of date', async () => {
     const { outdated, part } = await fresh();
-    const gone = new TypeError('Failed to fetch dynamically imported module: https://host/assets/map-AbCd1234.js');
+    const gone = new TypeError(
+      'Failed to fetch dynamically imported module: https://host/assets/map-AbCd1234.js',
+    );
     answer(200);
     expect(await part(vi.fn().mockRejectedValueOnce(gone).mockResolvedValueOnce('maps'))).toBe('maps');
     expect(asked).toEqual([['https://host/assets/map-AbCd1234.js', { cache: 'reload' }]]);
@@ -191,7 +238,9 @@ describe('a marked file', () => {
   it('that the browser does not name is judged by the program itself, whose kept copy stays', async () => {
     const { outdated, part } = await fresh();
     answer(404);
-    await expect(part(vi.fn().mockRejectedValue(new TypeError('Importing a module script failed.')))).rejects.toThrow();
+    await expect(
+      part(vi.fn().mockRejectedValue(new TypeError('Importing a module script failed.'))),
+    ).rejects.toThrow();
     expect(asked).toEqual([[expect.stringMatching(/course\/files\.ts/), { cache: 'no-store' }]]);
     expect(outdated()).toBe(true);
   });

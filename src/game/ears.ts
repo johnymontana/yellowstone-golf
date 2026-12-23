@@ -22,7 +22,9 @@ export class Ears {
     this.sound.volume.master = this.level;
     this.sound.setHole(this.hole);
     if (this.woken) this.sound.unlock();
-    document.addEventListener('visibilitychange', () => (document.hidden ? this.sound?.suspend() : this.sound?.resume()));
+    document.addEventListener('visibilitychange', () =>
+      document.hidden ? this.sound?.suspend() : this.sound?.resume(),
+    );
   }
 
   volume(v: number): void {
@@ -51,13 +53,25 @@ export class Ears {
   }
 
   strike(c: ClubId, s: Swing, at: V3): void {
-    const kind = c === 'pt' ? 'strike-putter' : WOODS.has(c) ? 'strike-wood' : WEDGES.has(c) ? 'strike-wedge' : 'strike-iron';
+    const kind =
+      c === 'pt'
+        ? 'strike-putter'
+        : WOODS.has(c)
+          ? 'strike-wood'
+          : WEDGES.has(c)
+            ? 'strike-wedge'
+            : 'strike-iron';
     this.play(kind, at, c === 'pt' ? 0.25 + s.power * 0.6 : (0.3 + 0.7 * s.power) * (0.6 + 0.4 * s.strikeQ));
   }
 
   event(e: ShotEvent): void {
     if (e.kind === 'rest') return;
-    const loud = e.kind === 'holed' || e.kind === 'lip' ? 1 : e.kind === 'splash' || e.kind === 'scald' || e.kind === 'flagstick' ? 0.4 + e.speed / 30 : e.speed / 22;
+    const loud =
+      e.kind === 'holed' || e.kind === 'lip'
+        ? 1
+        : e.kind === 'splash' || e.kind === 'scald' || e.kind === 'flagstick'
+          ? 0.4 + e.speed / 30
+          : e.speed / 22;
     if (loud > 0.03) this.play(e.kind, e.at, loud);
   }
 

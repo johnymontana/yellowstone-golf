@@ -19,7 +19,10 @@ export async function photo(path: string, anisotropy: number): Promise<THREE.Tex
 
 /** Pixels of an image file, read back through a canvas. */
 async function pixels(path: string): Promise<ImageData> {
-  const b = await createImageBitmap(await load(path, (r) => r.blob()), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const b = await createImageBitmap(await load(path, (r) => r.blob()), {
+    colorSpaceConversion: 'none',
+    premultiplyAlpha: 'none',
+  });
   const c = new OffscreenCanvas(b.width, b.height);
   const g = c.getContext('2d', { willReadFrequently: true })!;
   g.drawImage(b, 0, 0);
@@ -63,7 +66,11 @@ export async function groundTextures(q: Quality): Promise<Detail> {
 
   let coming: Promise<void> | null = null;
   const rest = async () => {
-    const [c, n, relief] = await Promise.all([first ?? strip('color', s), strip('surface', s), strip('relief', s)]);
+    const [c, n, relief] = await Promise.all([
+      first ?? strip('color', s),
+      strip('surface', s),
+      strip('relief', s),
+    ]);
     for (let i = 0; i < relief.length; i += 4) {
       c[i + 3] = relief[i]!;
       n[i + 3] = relief[i + 1]!;
@@ -92,19 +99,31 @@ export interface Land extends Omit<GroundAssets, 'detail'> {
 const SMALL = 512;
 
 async function shrink(photo: THREE.Texture): Promise<ImageData> {
-  const b = await createImageBitmap(photo.image as HTMLImageElement, { resizeWidth: SMALL, resizeHeight: SMALL, resizeQuality: 'medium' });
+  const b = await createImageBitmap(photo.image as HTMLImageElement, {
+    resizeWidth: SMALL,
+    resizeHeight: SMALL,
+    resizeQuality: 'medium',
+  });
   const g = new OffscreenCanvas(SMALL, SMALL).getContext('2d', { willReadFrequently: true })!;
   g.drawImage(b, 0, 0, SMALL, SMALL);
   b.close();
   return g.getImageData(0, 0, SMALL, SMALL);
 }
 
-export async function landOf(hole: HoleJson, q: Quality, get: Fetcher = httpFetcher, onPart: () => void = () => {}): Promise<Land> {
+export async function landOf(
+  hole: HoleJson,
+  q: Quality,
+  get: Fetcher = httpFetcher,
+  onPart: () => void = () => {},
+): Promise<Land> {
   const at = `holes/${hole.id}/`;
   const seen = <T>(p: Promise<T>): Promise<T> => p.then((v) => (onPart(), v));
   const ring = async (k: 'ring4' | 'ring32' | 'ring128') => {
     const c = hole.rings[k];
-    const [field, p] = await Promise.all([get(`${at}${k}.bin`).then((b) => Heightfield.decode(b, c, c.size)), photo(`${at}${k}.webp`, q.anisotropy)]);
+    const [field, p] = await Promise.all([
+      get(`${at}${k}.bin`).then((b) => Heightfield.decode(b, c, c.size)),
+      photo(`${at}${k}.webp`, q.anisotropy),
+    ]);
     return { field, photo: p };
   };
   const [[p, small], ring4, ring32, ring128, ringLight, ringWater] = await Promise.all([
@@ -113,7 +132,9 @@ export async function landOf(hole: HoleJson, q: Quality, get: Fetcher = httpFetc
     seen(ring('ring32')),
     hole.rings.ring128 ? seen(ring('ring128')) : null,
     get(`${at}ringlight.bin`).then((b) => planes8(b, 512, 4)),
-    hole.rings.ring128 ? get(`${at}ringwater.bin`).then((b) => planes8(b, 512, 4)) : [0, 0, 0, 255].map((v) => new Uint8Array(512 * 512).fill(v)),
+    hole.rings.ring128
+      ? get(`${at}ringwater.bin`).then((b) => planes8(b, 512, 4))
+      : [0, 0, 0, 255].map((v) => new Uint8Array(512 * 512).fill(v)),
   ]);
   return { photo: p, small, ring4, ring32, ring128, ringLight, ringWater };
 }

@@ -29,17 +29,40 @@ export class Title {
     this.game = game;
     this.act = act;
     this.view = h('div', { class: 'title-view' }, this.note, this.caption);
-    this.el = h('div', { class: 'title', hidden: true },
-      h('header', { class: 'band band-title' }, h('h1', { class: 'wordmark' }, 'Grand Loop'), h('p', { class: 'band-side' }, 'Nine holes on', h('br'), 'the park road')),
+    this.el = h(
+      'div',
+      { class: 'title', hidden: true },
+      h(
+        'header',
+        { class: 'band band-title' },
+        h('h1', { class: 'wordmark' }, 'Grand Loop'),
+        h('p', { class: 'band-side' }, 'Nine holes on', h('br'), 'the park road'),
+      ),
       this.view,
-      h('div', { class: 'title-paper' },
+      h(
+        'div',
+        { class: 'title-paper' },
         this.menu,
-        h('nav', { class: 'title-links', 'aria-label': 'More' }, button('Park map', act.map, 'text-button'), button('Field journal', act.journal, 'text-button'), button('Settings', act.settings, 'text-button'), button('Credits', act.credits, 'text-button')),
-        h('p', { class: 'title-notice' }, NOTICE)));
+        h(
+          'nav',
+          { class: 'title-links', 'aria-label': 'More' },
+          button('Park map', act.map, 'text-button'),
+          button('Field journal', act.journal, 'text-button'),
+          button('Settings', act.settings, 'text-button'),
+          button('Credits', act.credits, 'text-button'),
+        ),
+        h('p', { class: 'title-notice' }, NOTICE),
+      ),
+    );
   }
 
   private row(name: string, text: string, go: () => void, cls = ''): HTMLElement {
-    return h('button', { type: 'button', class: `title-row ${cls}`, onclick: go }, h('strong', null, name), h('span', null, text));
+    return h(
+      'button',
+      { type: 'button', class: `title-row ${cls}`, onclick: go },
+      h('strong', null, name),
+      h('span', null, text),
+    );
   }
 
   render(): void {
@@ -53,19 +76,43 @@ export class Title {
       const c = g.cardMap.get(current(saved).hole)!;
       const t = totals(saved.scores);
       const { mode, day } = saved.setup;
-      const what = mode === 'loop' ? 'Grand Loop' : mode === 'hole' ? 'One hole' : day && day !== dayOf(new Date()) ? `Expedition of ${dayText(day.slice(5))}` : 'Expedition';
+      const what =
+        mode === 'loop'
+          ? 'Grand Loop'
+          : mode === 'hole'
+            ? 'One hole'
+            : day && day !== dayOf(new Date())
+              ? `Expedition of ${dayText(day.slice(5))}`
+              : 'Expedition';
       const where = saved.phase === 'holed' ? `${c.name} is played` : `hole ${c.number}, ${c.name}`;
-      rows.push(this.row('Carry on', `${what}: ${where}${t.holes ? `. ${toParWords(t.toPar).replace('level', 'Level')} after ${t.holes}` : ''}`, this.act.resume, 'is-first'));
+      rows.push(
+        this.row(
+          'Carry on',
+          `${what}: ${where}${t.holes ? `. ${toParWords(t.toPar).replace('level', 'Level')} after ${t.holes}` : ''}`,
+          this.act.resume,
+          'is-first',
+        ),
+      );
     }
     rows.push(
       this.row('Grand Loop', `All ${n === 9 ? 'nine' : n} holes, round the park by road`, this.act.loop),
       this.row('One hole', 'Any hole, from any tee. Three to five minutes', this.act.hole),
-      this.row('Expedition', `Today: ${e.condition.name.toLowerCase()}, ${names.length > 1 ? `${names[0]} to ${names[names.length - 1]}` : names[0]}`, this.act.expedition),
+      this.row(
+        'Expedition',
+        `Today: ${e.condition.name.toLowerCase()}, ${names.length > 1 ? `${names[0]} to ${names[names.length - 1]}` : names[0]}`,
+        this.act.expedition,
+      ),
     );
     this.menu.replaceChildren(...rows);
     this.menu.classList.toggle('has-four', rows.length === 4);
     const j = g.hole?.json;
-    if (j) put(this.caption, [j.place || j.name, `${dayText(j.light.date)}, ${clockTime(j.light.time, 0)}`].filter(Boolean).join('. '));
+    if (j)
+      put(
+        this.caption,
+        [j.place || j.name, `${dayText(j.light.date)}, ${clockTime(j.light.time, 0)}`]
+          .filter(Boolean)
+          .join('. '),
+      );
   }
 
   /** Middle of the open picture, as a share of the screen's height. */

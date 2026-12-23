@@ -22,7 +22,8 @@ export interface Look {
 function read(g: THREE.BufferGeometry, name: string): { a: Float32Array; k: number } {
   const b = g.getAttribute(name) as THREE.BufferAttribute;
   const a = new Float32Array(b.count * b.itemSize);
-  for (let i = 0; i < b.count; i++) for (let j = 0; j < b.itemSize; j++) a[i * b.itemSize + j] = b.getComponent(i, j);
+  for (let i = 0; i < b.count; i++)
+    for (let j = 0; j < b.itemSize; j++) a[i * b.itemSize + j] = b.getComponent(i, j);
   return { a, k: b.itemSize };
 }
 
@@ -74,7 +75,12 @@ class Builder {
 
 const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
 
-export function assemble(body: THREE.Mesh, hair: THREE.Object3D | undefined, part: number, widen: number): THREE.BufferGeometry {
+export function assemble(
+  body: THREE.Mesh,
+  hair: THREE.Object3D | undefined,
+  part: number,
+  widen: number,
+): THREE.BufferGeometry {
   body.updateWorldMatrix(true, false);
   const g = body.geometry;
   const n = g.getAttribute('position').count;
@@ -85,10 +91,21 @@ export function assemble(body: THREE.Mesh, hair: THREE.Object3D | undefined, par
   const p = new THREE.Vector3();
   const mat = body.matrixWorld;
   {
-    const [pos, nor, col, joint, weight, uv, uv1, uv2] = ['position', 'normal', 'color', 'skinIndex', 'skinWeight', 'uv', 'uv1', 'uv2'].map((k) => read(g, k));
+    const [pos, nor, col, joint, weight, uv, uv1, uv2] = [
+      'position',
+      'normal',
+      'color',
+      'skinIndex',
+      'skinWeight',
+      'uv',
+      'uv1',
+      'uv2',
+    ].map((k) => read(g, k));
     const ck = col!.k;
     for (let i = 0; i < n; i++) {
-      p.fromArray(pos!.a, i * 3).applyMatrix4(mat).toArray(b.pos, i * 3);
+      p.fromArray(pos!.a, i * 3)
+        .applyMatrix4(mat)
+        .toArray(b.pos, i * 3);
       for (let j = 0; j < 3; j++) {
         b.nor[i * 4 + j] = Math.round(nor!.a[i * 3 + j]! * 127);
         b.col[i * 4 + j] = byte(col!.a[i * ck + j]!);
@@ -108,7 +125,17 @@ export function assemble(body: THREE.Mesh, hair: THREE.Object3D | undefined, par
   if (hg && hair) {
     hair.updateWorldMatrix(true, false);
     const hm = hair.matrixWorld;
-    const [pos, nor, col, joint, weight, size, uv1, low, tip] = ['position', 'normal', 'color', 'skinIndex', 'skinWeight', 'uv', 'uv1', '_low', '_tip'].map((k) => read(hg, k));
+    const [pos, nor, col, joint, weight, size, uv1, low, tip] = [
+      'position',
+      'normal',
+      'color',
+      'skinIndex',
+      'skinWeight',
+      'uv',
+      'uv1',
+      '_low',
+      '_tip',
+    ].map((k) => read(hg, k));
     const m = new THREE.Vector3();
     const e1 = new THREE.Vector3();
     const e2 = new THREE.Vector3();
@@ -127,7 +154,7 @@ export function assemble(body: THREE.Mesh, hair: THREE.Object3D | undefined, par
       e1.fromArray(low!.a, h * low!.k).normalize();
       e2.fromArray(tip!.a, h * tip!.k).normalize();
       const len = size!.a[h * 2]! * HAIR_MAX * (1 + (widen - 1) * 0.25);
-      const half = (size!.a[h * 2 + 1]! * HAIR_MAX) / 8 * widen;
+      const half = ((size!.a[h * 2 + 1]! * HAIR_MAX) / 8) * widen;
       s.crossVectors(m, e1).normalize();
       for (let k = 0; k < 5; k++) {
         const o = b.v + k;
@@ -173,7 +200,11 @@ export async function loadLooks(species: string, kinds: string[], hair: [number,
     return {
       rig: new Rig(data),
       height: data.height,
-      lod: [assemble(near, h, hair[0], Math.min(1.8, 1 / Math.sqrt(hair[0]))), assemble(node(`${k}_1`) as THREE.Mesh, h, hair[1], Math.min(2.4, 0.95 / Math.sqrt(hair[1]))), assemble(node(`${k}_2`) as THREE.Mesh, undefined, 0, 1)],
+      lod: [
+        assemble(near, h, hair[0], Math.min(1.8, 1 / Math.sqrt(hair[0]))),
+        assemble(node(`${k}_1`) as THREE.Mesh, h, hair[1], Math.min(2.4, 0.95 / Math.sqrt(hair[1]))),
+        assemble(node(`${k}_2`) as THREE.Mesh, undefined, 0, 1),
+      ],
     };
   });
 }
@@ -215,7 +246,10 @@ export function animalMaterial(u: CoatUniforms, aloft = false): THREE.MeshStanda
     patch: (s) => {
       Object.assign(s.uniforms, u);
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', `#include <common>\n${SKIN_HEAD}\nuniform float uTime;\nuniform vec3 uWind;\nattribute vec4 aCol;\nattribute vec4 aCoat;\nattribute vec2 aUv;\nvarying vec4 vCol;\nvarying vec4 vCoat;\nvarying vec2 vCoatUv;`)
+        .replace(
+          '#include <common>',
+          `#include <common>\n${SKIN_HEAD}\nuniform float uTime;\nuniform vec3 uWind;\nattribute vec4 aCol;\nattribute vec4 aCoat;\nattribute vec2 aUv;\nvarying vec4 vCol;\nvarying vec4 vCoat;\nvarying vec2 vCoatUv;`,
+        )
         .replace(
           '#include <beginnormal_vertex>',
           `${SKIN}
@@ -260,8 +294,14 @@ export function animalMaterial(u: CoatUniforms, aloft = false): THREE.MeshStanda
            diffuseColor.rgb = vCol.rgb * vCol.rgb * (1.0 + ((hairT.r - 0.5) * mix(0.8, 1.5, vCoat.x) + lick * mix(0.5, 0.7, vCoat.x)) * hairy);`,
         )
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.32, vCoat.y);')
-        .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
-        .replace('#include <normal_fragment_maps>', 'normal = combed(normal, -vViewPosition, vCoatUv, (hairT.gb * 2.0 - 1.0) * hairy * mix(0.55, 0.9, vCoat.x));')
+        .replace(
+          '#include <normal_fragment_begin>',
+          'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;',
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          'normal = combed(normal, -vViewPosition, vCoatUv, (hairT.gb * 2.0 - 1.0) * hairy * mix(0.55, 0.9, vCoat.x));',
+        )
         .replace(
           'reflectedLight.directDiffuse *= mix(bakedL.r, 1.0, liveL) * cloudL;',
           `// Light that grazes hair is scattered on around the edge: soft terminator, bright rim against the sun.
@@ -286,8 +326,14 @@ export function animalMaterial(u: CoatUniforms, aloft = false): THREE.MeshStanda
            reflectedLight.directDiffuse += diffuseColor.rgb * uSunColor * 0.3183 * 0.22 * saturate(-dot(nonPerturbedNormal, normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz)));`
             : '#include <aomap_fragment>',
         )
-        .replace('reflectedLight.indirectDiffuse *= bakedL.g;', 'reflectedLight.indirectDiffuse *= bakedL.g * vCol.a;')
-        .replace('reflectedLight.indirectSpecular *= bakedL.g;', 'reflectedLight.indirectSpecular *= bakedL.g * vCol.a * mix(0.35, 1.0, vCoat.y);');
+        .replace(
+          'reflectedLight.indirectDiffuse *= bakedL.g;',
+          'reflectedLight.indirectDiffuse *= bakedL.g * vCol.a;',
+        )
+        .replace(
+          'reflectedLight.indirectSpecular *= bakedL.g;',
+          'reflectedLight.indirectSpecular *= bakedL.g * vCol.a * mix(0.35, 1.0, vCoat.y);',
+        );
     },
   });
 }
@@ -296,7 +342,9 @@ export function animalDepth(u: CoatUniforms): THREE.MeshDepthMaterial {
   const m = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${SKIN_HEAD}`).replace('#include <begin_vertex>', `${SKIN}\nvec3 transformed = animalP;`);
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', `#include <common>\n${SKIN_HEAD}`)
+      .replace('#include <begin_vertex>', `${SKIN}\nvec3 transformed = animalP;`);
   };
   m.customProgramCacheKey = () => 'gl:depth:animal';
   return m;

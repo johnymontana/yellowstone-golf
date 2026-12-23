@@ -10,7 +10,12 @@ function host(...answers: (number | 'broken' | 'cut')[]) {
     asked.push(url.pathname);
     const a = answers.length > 1 ? answers.shift()! : answers[0]!;
     if (a === 'broken') return Promise.reject(new TypeError('Failed to fetch'));
-    if (a === 'cut') return Promise.resolve({ ok: true, status: 200, arrayBuffer: () => Promise.reject(new TypeError('network error')) });
+    if (a === 'cut')
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        arrayBuffer: () => Promise.reject(new TypeError('network error')),
+      });
     return Promise.resolve(new Response('bytes', { status: a }));
   });
   return asked;

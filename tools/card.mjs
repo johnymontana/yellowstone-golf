@@ -17,7 +17,8 @@ const args = process.argv.slice(2);
 const at = args.indexOf('--out');
 const [, out] = at < 0 ? [null, 'public/card.jpg'] : args.splice(at, 2);
 const hole = args[0] ?? 'lower-falls';
-if (!JSON.parse(readFileSync('public/holes/index.json', 'utf8')).some((h) => h.id === hole)) throw new Error(`no hole ${hole} in public/holes/index.json`);
+if (!JSON.parse(readFileSync('public/holes/index.json', 'utf8')).some((h) => h.id === hole))
+  throw new Error(`no hole ${hole} in public/holes/index.json`);
 
 const server = await createServer({ logLevel: 'error', server: { port: 0, hmr: false, watch: null } });
 await server.listen();
@@ -37,27 +38,33 @@ try {
     window.__game.game.stop();
     await window.__game.goto(id);
   }, hole);
-  await page.waitForFunction(() => window.__game.actors.birds && window.__game.actors.golfer && window.__game.actors.guides);
-  await page.evaluate(([turn, up, fov]) => {
-    const { game, actors, world } = window.__game;
-    game.advance(3000);
-    actors.guides.object.visible = false;
-    world.camera.rotateOnWorldAxis({ x: 0, y: 1, z: 0 }, -turn);
-    world.camera.rotateX(up);
-    world.camera.fov = fov;
-    world.camera.updateProjectionMatrix();
-    // Nothing of what the player sees on the glass, only the game's band, over the part of the tee where nothing is.
-    document.querySelector('#ui').replaceChildren();
-    const band = document.createElement('div');
-    band.innerHTML = '<b>Grand Loop</b><span>Golf in Yellowstone,<br>on the real ground</span>';
-    band.style.cssText = 'position:fixed;inset:auto 0 0;height:112px;padding:0 40px 22px;display:flex;align-items:flex-end;justify-content:space-between;background:#0b0a0a;color:#fff;font:400 23px/1.3 "Noto Sans";text-align:right';
-    // Behind an opaque element without a window Chromium leaves out a strip of the canvas, and not the one behind it.
-    band.style.opacity = '0.999';
-    band.firstChild.style.cssText = 'font:700 70px/0.85 "National Park"';
-    document.body.append(band);
-    world.update(0);
-    world.render();
-  }, VIEWS[hole] ?? [0, 0, 46]);
+  await page.waitForFunction(
+    () => window.__game.actors.birds && window.__game.actors.golfer && window.__game.actors.guides,
+  );
+  await page.evaluate(
+    ([turn, up, fov]) => {
+      const { game, actors, world } = window.__game;
+      game.advance(3000);
+      actors.guides.object.visible = false;
+      world.camera.rotateOnWorldAxis({ x: 0, y: 1, z: 0 }, -turn);
+      world.camera.rotateX(up);
+      world.camera.fov = fov;
+      world.camera.updateProjectionMatrix();
+      // Nothing of what the player sees on the glass, only the game's band, over the part of the tee where nothing is.
+      document.querySelector('#ui').replaceChildren();
+      const band = document.createElement('div');
+      band.innerHTML = '<b>Grand Loop</b><span>Golf in Yellowstone,<br>on the real ground</span>';
+      band.style.cssText =
+        'position:fixed;inset:auto 0 0;height:112px;padding:0 40px 22px;display:flex;align-items:flex-end;justify-content:space-between;background:#0b0a0a;color:#fff;font:400 23px/1.3 "Noto Sans";text-align:right';
+      // Behind an opaque element without a window Chromium leaves out a strip of the canvas, and not the one behind it.
+      band.style.opacity = '0.999';
+      band.firstChild.style.cssText = 'font:700 70px/0.85 "National Park"';
+      document.body.append(band);
+      world.update(0);
+      world.render();
+    },
+    VIEWS[hole] ?? [0, 0, 46],
+  );
   await page.evaluate(() => document.fonts.ready);
   const png = await page.screenshot({ timeout: 600_000 });
   const info = await sharp(png).jpeg({ quality: 84, mozjpeg: true }).toFile(out);

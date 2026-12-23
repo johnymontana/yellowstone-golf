@@ -43,8 +43,26 @@ export interface RoadBridge {
   width: number;
 }
 
-const FOOT_KINDS = new Set(['path', 'footway', 'pedestrian', 'steps', 'track', 'cycleway', 'bridleway', 'corridor']);
-const ROAD_WIDTH: Record<string, number> = { motorway: 11, trunk: 9.6, primary: 9.4, secondary: 9, tertiary: 8, unclassified: 6.5, residential: 6.5, service: 5.4 };
+const FOOT_KINDS = new Set([
+  'path',
+  'footway',
+  'pedestrian',
+  'steps',
+  'track',
+  'cycleway',
+  'bridleway',
+  'corridor',
+]);
+const ROAD_WIDTH: Record<string, number> = {
+  motorway: 11,
+  trunk: 9.6,
+  primary: 9.4,
+  secondary: 9,
+  tertiary: 8,
+  unclassified: 6.5,
+  residential: 6.5,
+  service: 5.4,
+};
 
 /** Points every `step` metres along a line, corners eased. */
 export function resample(line: XZ[], step: number, ease = 1.6): { x: number; z: number }[] {
@@ -67,7 +85,10 @@ export function resample(line: XZ[], step: number, ease = 1.6): { x: number; z: 
     for (let k = 0; k <= 6; k++) {
       const t = k / 6;
       const u = 1 - t;
-      p.push([u * u * s[0] + 2 * u * t * c[0] + t * t * e[0], u * u * s[1] + 2 * u * t * c[1] + t * t * e[1]]);
+      p.push([
+        u * u * s[0] + 2 * u * t * c[0] + t * t * e[0],
+        u * u * s[1] + 2 * u * t * c[1] + t * t * e[1],
+      ]);
     }
   }
   const out: { x: number; z: number }[] = [];
@@ -135,7 +156,19 @@ function layDeck(hole: Hole, line: XZ[], half: number, railed: boolean): Deck | 
   const n = p.length;
   if (n < 6) return null;
   const f = () => new Float32Array(n);
-  const d: Deck = { n, x: f(), z: f(), dx: f(), dz: f(), y: f(), ground: f(), bend: f(), rail: new Uint8Array(n), use: new Uint8Array(n).fill(1), half };
+  const d: Deck = {
+    n,
+    x: f(),
+    z: f(),
+    dx: f(),
+    dz: f(),
+    y: f(),
+    ground: f(),
+    bend: f(),
+    rail: new Uint8Array(n),
+    use: new Uint8Array(n).fill(1),
+    half,
+  };
   const wet = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     const a = p[Math.max(i - 3, 0)]!;
@@ -146,15 +179,17 @@ function layDeck(hole: Hole, line: XZ[], half: number, railed: boolean): Deck | 
     d.dx[i] = (b.x - a.x) / l;
     d.dz[i] = (b.z - a.z) / l;
     let g = -Infinity;
-    for (const s of [-0.95, -0.5, 0, 0.5, 0.95]) g = Math.max(g, hole.ground.height(p[i]!.x - d.dz[i]! * s * half, p[i]!.z + d.dx[i]! * s * half));
+    for (const s of [-0.95, -0.5, 0, 0.5, 0.95])
+      g = Math.max(g, hole.ground.height(p[i]!.x - d.dz[i]! * s * half, p[i]!.z + d.dx[i]! * s * half));
     d.ground[i] = g;
     if (hole.natural(p[i]!.x, p[i]!.z) === Surface.water) wet[i] = 1;
   }
-  for (let i = 3; i < n - 3; i++) d.bend[i] = (d.dx[i - 3]! * d.dz[i + 3]! - d.dz[i - 3]! * d.dx[i + 3]!) / (6 * PITCH);
+  for (let i = 3; i < n - 3; i++)
+    d.bend[i] = (d.dx[i - 3]! * d.dz[i + 3]! - d.dz[i - 3]! * d.dx[i + 3]!) / (6 * PITCH);
 
   // Rivers: carry the deck from bank to bank, a person's height of air or so above the water.
   const base = Float32Array.from(d.ground);
-  for (let i = 0; i < n; ) {
+  for (let i = 0; i < n;) {
     if (!wet[i]) {
       i++;
       continue;
@@ -170,7 +205,10 @@ function layDeck(hole: Hole, line: XZ[], half: number, railed: boolean): Deck | 
       for (let k = a; k <= b; k++) {
         const t = (k - a) / Math.max(b - a, 1);
         const bank = d.ground[a]! * (1 - t) + d.ground[b]! * t;
-        base[k] = Math.max(base[k]!, Math.max(bank, d.ground[k]! + lift) + 0.012 * long * 4 * t * (1 - t) * 0.5);
+        base[k] = Math.max(
+          base[k]!,
+          Math.max(bank, d.ground[k]! + lift) + 0.012 * long * 4 * t * (1 - t) * 0.5,
+        );
         d.rail[k] = 1;
       }
     }
@@ -187,11 +225,19 @@ function layDeck(hole: Hole, line: XZ[], half: number, railed: boolean): Deck | 
   for (let i = 0; i < n; i++) d.y[i] = Math.max(d.y[i]!, d.ground[i]! + 0.13);
   smooth(d.y, 0.45 / PITCH);
   for (let i = 0; i < n; i++) d.y[i] = Math.max(d.y[i]!, d.ground[i]! + 0.05);
-  for (let i = 0; i < n; i++) if (railed || d.y[i]! - low(hole, d, i) > 0.8 || Math.abs(d.y[Math.min(i + 4, n - 1)]! - d.y[Math.max(i - 4, 0)]!) > STAIR * 8 * PITCH) d.rail[i] = 1;
+  for (let i = 0; i < n; i++)
+    if (
+      railed ||
+      d.y[i]! - low(hole, d, i) > 0.8 ||
+      Math.abs(d.y[Math.min(i + 4, n - 1)]! - d.y[Math.max(i - 4, 0)]!) > STAIR * 8 * PITCH
+    )
+      d.rail[i] = 1;
   // Rails come in whole panels, not in single posts.
   const grow = Math.round(1.3 / PITCH);
   const r0 = Uint8Array.from(d.rail);
-  for (let i = 0; i < n; i++) for (let k = Math.max(i - grow, 0); k <= Math.min(i + grow, n - 1) && !d.rail[i]; k++) if (r0[k]) d.rail[i] = 1;
+  for (let i = 0; i < n; i++)
+    for (let k = Math.max(i - grow, 0); k <= Math.min(i + grow, n - 1) && !d.rail[i]; k++)
+      if (r0[k]) d.rail[i] = 1;
   return d;
 }
 
@@ -199,13 +245,16 @@ function layDeck(hole: Hole, line: XZ[], half: number, railed: boolean): Deck | 
 function low(hole: Hole, d: Deck, i: number): number {
   const ox = -d.dz[i]! * d.half;
   const oz = d.dx[i]! * d.half;
-  return Math.min(hole.ground.height(d.x[i]! + ox, d.z[i]! + oz), hole.ground.height(d.x[i]! - ox, d.z[i]! - oz));
+  return Math.min(
+    hole.ground.height(d.x[i]! + ox, d.z[i]! + oz),
+    hole.ground.height(d.x[i]! - ox, d.z[i]! - oz),
+  );
 }
 
 /** Where a line runs over a river: index ranges into `p`, sampled each metre. */
 function wetRuns(hole: Hole, p: { x: number; z: number }[]): [number, number][] {
   const out: [number, number][] = [];
-  for (let i = 0; i < p.length; ) {
+  for (let i = 0; i < p.length;) {
     if (hole.natural(p[i]!.x, p[i]!.z) !== Surface.water) {
       i++;
       continue;
@@ -219,7 +268,11 @@ function wetRuns(hole: Hole, p: { x: number; z: number }[]): [number, number][] 
 }
 
 /** Decks and road bridges of a hole. */
-export function layDecks(hole: Hole): { decks: Deck[]; roads: RoadBridge[]; find: (x: number, z: number) => number } {
+export function layDecks(hole: Hole): {
+  decks: Deck[];
+  roads: RoadBridge[];
+  find: (x: number, z: number) => number;
+} {
   const j = hole.json;
   const half = j.size / 2 - 3;
   const decks: Deck[] = [];
@@ -239,7 +292,12 @@ export function layDecks(hole: Hole): { decks: Deck[]; roads: RoadBridge[]; find
         const a = Math.max(a0 - 3, 0);
         const b = Math.min(b0 + 3, p.length - 1);
         if (FOOT_KINDS.has(r.kind)) {
-          const d = layDeck(hole, p.slice(a, b + 1).map((q): XZ => [q.x, q.z]), 0.9, true);
+          const d = layDeck(
+            hole,
+            p.slice(a, b + 1).map((q): XZ => [q.x, q.z]),
+            0.9,
+            true,
+          );
           if (d) decks.push(d);
         } else {
           const h = (q: { x: number; z: number }) => hole.ground.height(q.x, q.z);
@@ -248,7 +306,15 @@ export function layDecks(hole: Hole): { decks: Deck[]; roads: RoadBridge[]; find
           const pts = p.slice(a, b + 1).map((q, i) => {
             const t = i / Math.max(b - a, 1);
             const bed = h(q);
-            return { x: q.x, z: q.z, bed, y: Math.max(ya + (yb - ya) * t + 0.06 + 0.3 * Math.min(1, (b - a) / 40) * 4 * t * (1 - t), i > 2 && i < b - a - 2 ? bed + 0.6 : bed + 0.05) };
+            return {
+              x: q.x,
+              z: q.z,
+              bed,
+              y: Math.max(
+                ya + (yb - ya) * t + 0.06 + 0.3 * Math.min(1, (b - a) / 40) * 4 * t * (1 - t),
+                i > 2 && i < b - a - 2 ? bed + 0.6 : bed + 0.05,
+              ),
+            };
           });
           roads.push({ pts, width: ROAD_WIDTH[r.kind] ?? 6 });
         }
@@ -274,7 +340,7 @@ function join(decks: Deck[]): (x: number, z: number) => number {
           const s = ux * d.dx[i]! + uz * d.dz[i]!;
           if (Math.abs(s) > PITCH * 2.2 || Math.abs(-ux * d.dz[i]! + uz * d.dx[i]!) > d.half) continue;
           const y = d.y[i]! + (s / PITCH) * ((d.y[Math.min(i + 1, d.n - 1)]! - d.y[Math.max(i - 1, 0)]!) / 2);
-          if (!ends || i > 3 && i < d.n - 4) return y;
+          if (!ends || (i > 3 && i < d.n - 4)) return y;
         }
       }
     }
@@ -283,7 +349,10 @@ function join(decks: Deck[]): (x: number, z: number) => number {
   decks.forEach((d, k) => {
     if (k) {
       const ramp = Math.round(4 / PITCH);
-      for (const [end, dir] of [[0, 1], [d.n - 1, -1]] as const) {
+      for (const [end, dir] of [
+        [0, 1],
+        [d.n - 1, -1],
+      ] as const) {
         // How far in from this end the other deck reaches.
         let m = 0;
         let last = NaN;
@@ -298,7 +367,10 @@ function join(decks: Deck[]): (x: number, z: number) => number {
         const gap = last - 0.004 - d.y[end + dir * (m - 1)]!;
         for (let i = 0; i < m + ramp && i < d.n; i++) {
           const q = end + dir * i;
-          d.y[q] = Math.max(d.y[q]! + gap * (i < m ? 1 : 0.5 + 0.5 * Math.cos((Math.PI * (i - m)) / ramp)), d.ground[q]! + 0.04);
+          d.y[q] = Math.max(
+            d.y[q]! + gap * (i < m ? 1 : 0.5 + 0.5 * Math.cos((Math.PI * (i - m)) / ramp)),
+            d.ground[q]! + 0.04,
+          );
         }
       }
       for (let i = 0; i < d.n; i++) if (d.use[i] && !Number.isNaN(find(d.x[i]!, d.z[i]!))) d.use[i] = 0;
@@ -334,7 +406,14 @@ export class Walks {
   private count = 0;
   private readonly owned: { dispose(): void }[] = [];
 
-  constructor(hole: Hole, l: ReturnType<typeof layDecks>, wood: THREE.MeshStandardMaterial, stone: THREE.MeshStandardMaterial | null, plankGeo: THREE.BufferGeometry, q: Quality) {
+  constructor(
+    hole: Hole,
+    l: ReturnType<typeof layDecks>,
+    wood: THREE.MeshStandardMaterial,
+    stone: THREE.MeshStandardMaterial | null,
+    plankGeo: THREE.BufferGeometry,
+    q: Quality,
+  ) {
     this.decks = l.decks;
     this.roads = l.roads;
     this.find = l.find;
@@ -353,12 +432,22 @@ export class Walks {
     const at = (x: number, z: number, y: number) => {
       const k = Math.floor(x / 160) * 1000 + Math.floor(z / 160);
       let b = parts.get(k);
-      if (!b) parts.set(k, (b = new Builder(new THREE.Vector3(Math.floor(x / 160) * 160 + 80, y, Math.floor(z / 160) * 160 + 80))));
+      if (!b)
+        parts.set(
+          k,
+          (b = new Builder(
+            new THREE.Vector3(Math.floor(x / 160) * 160 + 80, y, Math.floor(z / 160) * 160 + 80),
+          )),
+        );
       return b;
     };
     this.decks.forEach((d, di) => {
       const step = 8;
-      const off = (i: number, s: number, y: number): P3 => [d.x[i]! - d.dz[i]! * s, d.y[i]! + y, d.z[i]! + d.dx[i]! * s];
+      const off = (i: number, s: number, y: number): P3 => [
+        d.x[i]! - d.dz[i]! * s,
+        d.y[i]! + y,
+        d.z[i]! + d.dx[i]! * s,
+      ];
       for (let i = 0; i < d.n - 1; i += step) {
         const j = Math.min(i + step, d.n - 1);
         if (!d.use[i] || !d.use[j]) continue;
@@ -366,7 +455,17 @@ export class Walks {
         const strip = Math.floor(rand(Math.floor(i / 40), di) * 6);
         const u = (i * PITCH) / 2;
         const tone = 0.62 + 0.2 * rand(Math.floor(i / 40), di + 9);
-        for (const s of [-1, 1]) b.beam(off(i, s * (d.half - 0.05), -THICK), off(j, s * (d.half - 0.05), -THICK), 0.05, 0.17, strip, tone, u, i === 0 || j === d.n - 1);
+        for (const s of [-1, 1])
+          b.beam(
+            off(i, s * (d.half - 0.05), -THICK),
+            off(j, s * (d.half - 0.05), -THICK),
+            0.05,
+            0.17,
+            strip,
+            tone,
+            u,
+            i === 0 || j === d.n - 1,
+          );
       }
       const bay = Math.round(2.4 / PITCH);
       for (let i = Math.min(4, d.n - 1); i < d.n; i += bay) {
@@ -387,8 +486,25 @@ export class Walks {
           const strip = (i + (s > 0 ? 2 : 0)) % 6;
           b.post(off(i, s * (d.half - 0.02), 1.0), ax, 0.09, 1.2, strip, 0.92);
           if (!d.rail[k] || !d.use[k] || k === i) continue;
-          b.beam(off(i, s * (d.half - 0.02), 1.045), off(k, s * (d.half - 0.02), 1.045), 0.15, 0.04, (strip + 1) % 6, 1, rand(i, di));
-          for (const y of [0.86, 0.5]) b.beam(off(i, s * (d.half - 0.085), y), off(k, s * (d.half - 0.085), y), 0.04, 0.14, (strip + 3) % 6, 0.95, rand(i, di + y));
+          b.beam(
+            off(i, s * (d.half - 0.02), 1.045),
+            off(k, s * (d.half - 0.02), 1.045),
+            0.15,
+            0.04,
+            (strip + 1) % 6,
+            1,
+            rand(i, di),
+          );
+          for (const y of [0.86, 0.5])
+            b.beam(
+              off(i, s * (d.half - 0.085), y),
+              off(k, s * (d.half - 0.085), y),
+              0.04,
+              0.14,
+              (strip + 3) % 6,
+              0.95,
+              rand(i, di + y),
+            );
         }
       }
     });
@@ -417,7 +533,15 @@ export class Walks {
         for (const s of [-1, 1]) {
           const w = s * d.half;
           const e = (t - 0.5) * PITCH;
-          k.push(b.vert([d.x[i]! - d.dz[i]! * w + d.dx[i]! * e, d.y[i]! - 0.003, d.z[i]! + d.dx[i]! * w + d.dz[i]! * e], [0, 1, 0], (s + 1) / 2, id + i + t, 1));
+          k.push(
+            b.vert(
+              [d.x[i]! - d.dz[i]! * w + d.dx[i]! * e, d.y[i]! - 0.003, d.z[i]! + d.dx[i]! * w + d.dz[i]! * e],
+              [0, 1, 0],
+              (s + 1) / 2,
+              id + i + t,
+              1,
+            ),
+          );
         }
         if (prev >= 0) b.idx.push(prev, prev + 1, k[1]!, prev, k[1]!, k[0]!);
         prev = k[0]!;
@@ -434,12 +558,17 @@ export class Walks {
         s.uniforms.uNear = this.near;
         s.vertexShader = s.vertexShader
           .replace('#include <common>', '#include <common>\nuniform vec3 uNear; varying float vNear;')
-          .replace('#include <begin_vertex>', `#include <begin_vertex>
+          .replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
             vNear = 1.0 - smoothstep(uNear.z - 1.6, uNear.z - 0.6, distance((modelMatrix * vec4(transformed, 1.0)).xz, uNear.xy));
-            transformed.y -= vNear * 0.05;`);
+            transformed.y -= vNear * 0.05;`,
+          );
         s.fragmentShader = s.fragmentShader
           .replace('#include <common>', `#include <common>\nvarying float vNear;\n${PLANK}`)
-          .replace('#include <map_fragment>', `
+          .replace(
+            '#include <map_fragment>',
+            `
             float pi = floor(vMapUv.y), pf = vMapUv.y - pi;
             vec4 pk = plank(pi);
             vec2 wuv = vec2(mix(vMapUv.x, 1.0 - vMapUv.x, pk.y), (pk.x + 0.04 + 0.92 * pf) * 0.125);
@@ -447,7 +576,8 @@ export class Walks {
             float fw = fwidth(vMapUv.y);
             float gap = smoothstep(0.462 - fw, 0.468 + fw, abs(pf - 0.5)) * (1.0 - smoothstep(0.35, 1.2, fw)) + 0.065 * smoothstep(0.35, 1.2, fw);
             diffuseColor.rgb *= textureGrad(map, wuv, wx, wy).rgb * pk.z * (1.0 - 0.9 * gap);
-            diffuseColor.rgb *= mix(1.0, 0.05, vNear);`);
+            diffuseColor.rgb *= mix(1.0, 0.05, vNear);`,
+          );
       },
     });
     m.shadowSide = THREE.DoubleSide;
@@ -478,7 +608,11 @@ export class Walks {
         z.crossVectors(x, y);
         x.multiplyScalar(d.half + (rand(e, 3) - 0.35) * 0.02);
         const sh = (rand(e, 4) - 0.5) * 0.025;
-        m.makeBasis(x, y, z).setPosition(d.x[i]! - d.dz[i]! * sh, d.y[i]! + (rand(e, 5) - 0.6) * 0.004, d.z[i]! + d.dx[i]! * sh);
+        m.makeBasis(x, y, z).setPosition(
+          d.x[i]! - d.dz[i]! * sh,
+          d.y[i]! + (rand(e, 5) - 0.6) * 0.004,
+          d.z[i]! + d.dx[i]! * sh,
+        );
         mats.push(...m.elements);
         // Wedge on bends: width at one end over width at the other. z runs against the direction of travel.
         ids.push(id + i, Math.min(Math.max(d.bend[i]! * d.half, -0.7), 0.7));
@@ -489,22 +623,34 @@ export class Walks {
     this.ids = new Float32Array(ids);
     const cap = Math.min(ids.length / 2, 4200);
     const g = geo.clone();
-    g.setAttribute('aPlank', new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute(
+      'aPlank',
+      new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2).setUsage(THREE.DynamicDrawUsage),
+    );
     const mat = attach(wood.clone(), {
       key: 'plank',
       patch: (s) => {
         s.vertexShader = s.vertexShader
-          .replace('#include <common>', `#include <common>\nattribute vec2 aPlank; varying float vTone;\n${PLANK}`)
-          .replace('#include <begin_vertex>', `#include <begin_vertex>
-            transformed.z *= 1.0 - aPlank.y * position.x;`)
-          .replace('#include <uv_vertex>', `#include <uv_vertex>
+          .replace(
+            '#include <common>',
+            `#include <common>\nattribute vec2 aPlank; varying float vTone;\n${PLANK}`,
+          )
+          .replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+            transformed.z *= 1.0 - aPlank.y * position.x;`,
+          )
+          .replace(
+            '#include <uv_vertex>',
+            `#include <uv_vertex>
             vec4 pk = plank(aPlank.x);
             vMapUv = vec2(mix(uv.x, 1.0 - uv.x, pk.y), uv.y + pk.x * 0.125);
             #ifdef USE_NORMALMAP
               vNormalMapUv = vMapUv;
             #endif
             // The gaps are dark: no light map is fine enough to shade them.
-            vTone = pk.z * mix(0.12, 1.0, max(smoothstep(-0.016, -0.004, position.y), step(0.985, abs(position.x)) * 0.8));`);
+            vTone = pk.z * mix(0.12, 1.0, max(smoothstep(-0.016, -0.004, position.y), step(0.985, abs(position.x)) * 0.8));`,
+          );
         s.fragmentShader = s.fragmentShader
           .replace('#include <common>', '#include <common>\nvarying float vTone;')
           .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= vTone;');
@@ -587,17 +733,55 @@ export class Walks {
       const b = p[i + 1]!.y;
       const u0 = i / 1.9;
       const u1 = (i + 1) / 1.9;
-      road.quad(at(i, h, a), at(i + 1, h, b), at(i + 1, -h, b), at(i, -h, a), [[0.8, 0.9], [0.98, 0.9], [0.98, 0.98], [0.8, 0.98]], 1, [0.24, 0.24, 0.25]);
+      road.quad(
+        at(i, h, a),
+        at(i + 1, h, b),
+        at(i + 1, -h, b),
+        at(i, -h, a),
+        [
+          [0.8, 0.9],
+          [0.98, 0.9],
+          [0.98, 0.98],
+          [0.8, 0.98],
+        ],
+        1,
+        [0.24, 0.24, 0.25],
+      );
       for (const k of [-1, 1]) {
         const e = k * (h + 0.35);
         // Kerb: cap, inner face, outer face down past the slab.
-        const cap = [at(i, k * h, a + 0.28), at(i + 1, k * h, b + 0.28), at(i, e, a + 0.28), at(i + 1, e, b + 0.28)] as const;
-        const uv: [number, number][] = [[u0, 0], [u1, 0], [u1, 0.18], [u0, 0.18]];
+        const cap = [
+          at(i, k * h, a + 0.28),
+          at(i + 1, k * h, b + 0.28),
+          at(i, e, a + 0.28),
+          at(i + 1, e, b + 0.28),
+        ] as const;
+        const uv: [number, number][] = [
+          [u0, 0],
+          [u1, 0],
+          [u1, 0.18],
+          [u0, 0.18],
+        ];
         if (k > 0) s.quad(cap[2], cap[3], cap[1], cap[0], uv);
         else s.quad(cap[0], cap[1], cap[3], cap[2], uv);
-        const inn: [P3, P3, P3, P3] = [at(i, k * h, a), at(i + 1, k * h, b), at(i + 1, k * h, b + 0.28), at(i, k * h, a + 0.28)];
-        const out: [P3, P3, P3, P3] = [at(i, e, a - 0.75), at(i + 1, e, b - 0.75), at(i + 1, e, b + 0.28), at(i, e, a + 0.28)];
-        const v: [number, number][] = [[u0, 0.54], [u1, 0.54], [u1, 0], [u0, 0]];
+        const inn: [P3, P3, P3, P3] = [
+          at(i, k * h, a),
+          at(i + 1, k * h, b),
+          at(i + 1, k * h, b + 0.28),
+          at(i, k * h, a + 0.28),
+        ];
+        const out: [P3, P3, P3, P3] = [
+          at(i, e, a - 0.75),
+          at(i + 1, e, b - 0.75),
+          at(i + 1, e, b + 0.28),
+          at(i, e, a + 0.28),
+        ];
+        const v: [number, number][] = [
+          [u0, 0.54],
+          [u1, 0.54],
+          [u1, 0],
+          [u0, 0],
+        ];
         if (k > 0) {
           s.quad(...out, v, [0.75, 0.75, 1, 1]);
           s.quad(inn[1], inn[0], inn[3], inn[2], v);
@@ -606,7 +790,19 @@ export class Walks {
           s.quad(...inn, v);
         }
       }
-      s.quad(at(i + 1, h + 0.35, b - 0.75), at(i, h + 0.35, a - 0.75), at(i, -h - 0.35, a - 0.75), at(i + 1, -h - 0.35, b - 0.75), [[u1, 0], [u0, 0], [u0, 3], [u1, 3]], 0.35);
+      s.quad(
+        at(i + 1, h + 0.35, b - 0.75),
+        at(i, h + 0.35, a - 0.75),
+        at(i, -h - 0.35, a - 0.75),
+        at(i + 1, -h - 0.35, b - 0.75),
+        [
+          [u1, 0],
+          [u0, 0],
+          [u0, 3],
+          [u1, 3],
+        ],
+        0.35,
+      );
     }
     // Abutments at the banks, piers in between.
     const piers = [2, n - 3];
@@ -619,11 +815,32 @@ export class Walks {
       const y0 = Math.min(p[i]!.bed, p[Math.min(i + 2, n - 1)]!.bed, p[Math.max(i - 2, 0)]!.bed) - 0.8;
       const t = 0.55;
       const e = h + 0.3;
-      const c = (f: number, g: number, y: number): P3 => [p[i]!.x + d[0] * f - d[1] * g, y, p[i]!.z + d[1] * f + d[0] * g];
+      const c = (f: number, g: number, y: number): P3 => [
+        p[i]!.x + d[0] * f - d[1] * g,
+        y,
+        p[i]!.z + d[1] * f + d[0] * g,
+      ];
       const H = (y1 - y0) / 1.9;
-      for (const [f0, g0, f1, g1] of [[-t, e, t, e], [t, e, t, -e], [t, -e, -t, -e], [-t, -e, -t, e]] as const) {
+      for (const [f0, g0, f1, g1] of [
+        [-t, e, t, e],
+        [t, e, t, -e],
+        [t, -e, -t, -e],
+        [-t, -e, -t, e],
+      ] as const) {
         const L = Math.hypot(f1 - f0, g1 - g0) / 1.9;
-        s.quad(c(f0, g0, y0), c(f1, g1, y0), c(f1, g1, y1), c(f0, g0, y1), [[0, H], [L, H], [L, 0], [0, 0]], [0.7, 0.7, 0.8, 0.8]);
+        s.quad(
+          c(f0, g0, y0),
+          c(f1, g1, y0),
+          c(f1, g1, y1),
+          c(f0, g0, y1),
+          [
+            [0, H],
+            [L, H],
+            [L, 0],
+            [0, 0],
+          ],
+          [0.7, 0.7, 0.8, 0.8],
+        );
       }
     }
     for (const k of [-1, 1]) {
@@ -632,7 +849,16 @@ export class Walks {
         const q = at(i, k * (h + 0.18), p[i]!.y + 0.98);
         w.post(q, d, 0.2, 0.75, 6, 0.7);
         const j = Math.min(i + 3, n - 1);
-        if (j > i) w.beam(at(i, k * (h + 0.02), p[i]!.y + 0.86), at(j, k * (h + 0.02), p[j]!.y + 0.86), 0.15, 0.26, 6, 0.72, rand(i, k));
+        if (j > i)
+          w.beam(
+            at(i, k * (h + 0.02), p[i]!.y + 0.86),
+            at(j, k * (h + 0.02), p[j]!.y + 0.86),
+            0.15,
+            0.26,
+            6,
+            0.72,
+            rand(i, k),
+          );
       }
     }
     const wm = attach(wood.clone(), { key: 'wood' });

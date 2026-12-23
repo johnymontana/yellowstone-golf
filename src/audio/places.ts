@@ -9,7 +9,15 @@ export const PLACES = ['river', 'stream', 'lake', 'falls', 'spring', 'vent', 'pi
 export type Place = (typeof PLACES)[number];
 
 /** Nearer than this a source is all around you, metres. */
-const SIZE: Record<Place, number> = { river: 8, stream: 3, lake: 10, falls: 25, spring: 4, vent: 5, pines: 15 };
+const SIZE: Record<Place, number> = {
+  river: 8,
+  stream: 3,
+  lake: 10,
+  falls: 25,
+  spring: 4,
+  vent: 5,
+  pines: 15,
+};
 
 export function places(hole: Hole): Record<Place, Spots> {
   const { json, ground } = hole;
@@ -47,7 +55,14 @@ export function places(hole: Hole): Record<Place, Spots> {
     }
   }
 
-  for (const f of json.falls ?? []) put('falls', f.bottom[0], f.bottom[1], (f.top[2] - f.bottom[2]) * f.width * 0.5, f.bottom[2] + 0.2 * (f.top[2] - f.bottom[2]));
+  for (const f of json.falls ?? [])
+    put(
+      'falls',
+      f.bottom[0],
+      f.bottom[1],
+      (f.top[2] - f.bottom[2]) * f.width * 0.5,
+      f.bottom[2] + 0.2 * (f.top[2] - f.bottom[2]),
+    );
 
   // Open water away from any stream, where it meets land, is a lake shore.
   const L = 16;
@@ -57,24 +72,38 @@ export function places(hole: Hole): Record<Place, Spots> {
     for (let x = -half + L; x < half - L; x += L) {
       if (hole.natural(x, z) !== Surface.water) continue;
       let near = false;
-      for (let i = 0; i < lines.length && !near; i += 2) near = Math.hypot(lines[i]! - x, lines[i + 1]! - z) < 70;
+      for (let i = 0; i < lines.length && !near; i += 2)
+        near = Math.hypot(lines[i]! - x, lines[i + 1]! - z) < 70;
       if (near) continue;
       open++;
-      if ([[L, 0], [-L, 0], [0, L], [0, -L]].some(([dx, dz]) => hole.natural(x + dx!, z + dz!) !== Surface.water)) shore.push([x, z]);
+      if (
+        [
+          [L, 0],
+          [-L, 0],
+          [0, L],
+          [0, -L],
+        ].some(([dx, dz]) => hole.natural(x + dx!, z + dz!) !== Surface.water)
+      )
+        shore.push([x, z]);
     }
   }
   if (open > 120) for (const [x, z] of shore) put('lake', x, z, 5);
 
   const H = 8;
-  for (let z = -half + H / 2; z < half; z += H) for (let x = -half + H / 2; x < half; x += H) if (hole.natural(x, z) === Surface.hotwater) put('spring', x, z, 0.5);
+  for (let z = -half + H / 2; z < half; z += H)
+    for (let x = -half + H / 2; x < half; x += H)
+      if (hole.natural(x, z) === Surface.hotwater) put('spring', x, z, 0.5);
   for (const s of json.springs) {
     if (!inside(...s.at)) continue;
     if (/fumarole|vent\b|growler|roaring|steam/i.test(s.name ?? '')) put('vent', s.at[0], s.at[1], 4, s.y);
     else put('spring', s.at[0], s.at[1], 1.2, s.y);
   }
-  for (const g of json.geysers ?? []) if (inside(...g.at)) put('vent', g.at[0], g.at[1], 0.4 + g.height * 0.02);
+  for (const g of json.geysers ?? [])
+    if (inside(...g.at)) put('vent', g.at[0], g.at[1], 0.4 + g.height * 0.02);
   // Steam at the foot of a fall is spray: the fall already speaks for it.
-  for (const s of json.steam ?? []) if (!(json.falls ?? []).some((f) => Math.hypot(f.bottom[0] - s.at[0], f.bottom[1] - s.at[1]) < 80)) put('vent', s.at[0], s.at[1], Math.min(6, s.rate * s.radius * 0.15));
+  for (const s of json.steam ?? [])
+    if (!(json.falls ?? []).some((f) => Math.hypot(f.bottom[0] - s.at[0], f.bottom[1] - s.at[1]) < 80))
+      put('vent', s.at[0], s.at[1], Math.min(6, s.rate * s.radius * 0.15));
 
   const T = 32;
   const n = Math.ceil(json.size / T);
@@ -85,7 +114,9 @@ export function places(hole: Hole): Record<Place, Spots> {
     const r = Math.floor((t.z[i]! + half) / T);
     if (c >= 0 && r >= 0 && c < n && r < n) wood[r * n + c]! += t.height[i]! / 18;
   }
-  for (let i = 0; i < n * n; i++) if (wood[i]! > 0.5) put('pines', ((i % n) + 0.5) * T - half, (Math.floor(i / n) + 0.5) * T - half, wood[i]!);
+  for (let i = 0; i < n * n; i++)
+    if (wood[i]! > 0.5)
+      put('pines', ((i % n) + 0.5) * T - half, (Math.floor(i / n) + 0.5) * T - half, wood[i]!);
   return Object.fromEntries(PLACES.map((p) => [p, new Float32Array(out[p])])) as Record<Place, Spots>;
 }
 

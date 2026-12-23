@@ -37,7 +37,10 @@ const G: Record<string, [w: number, d: string]> = {
   5: [6.4, 'M5.8 0H1.1L0.5 4.7A3.3 3.1 0 0 1 6.4 6.8A3.2 3.2 0 0 1 0 8.2'],
   6: [6.4, 'M5.4 0.4A6 7 0 0 0 0 6.8A3.2 3.2 0 0 0 6.4 6.8A3.2 3.2 0 0 0 0 6.8'],
   7: [6.4, 'M0 0H6.4L2.2 10'],
-  8: [6.4, 'M3.2 0A2.6 2.35 0 0 0 3.2 4.7A3.2 2.65 0 0 0 3.2 10A3.2 2.65 0 0 0 3.2 4.7A2.6 2.35 0 0 0 3.2 0Z'],
+  8: [
+    6.4,
+    'M3.2 0A2.6 2.35 0 0 0 3.2 4.7A3.2 2.65 0 0 0 3.2 10A3.2 2.65 0 0 0 3.2 4.7A2.6 2.35 0 0 0 3.2 0Z',
+  ],
   9: [6.4, 'M1 9.6A6 7 0 0 0 6.4 3.2A3.2 3.2 0 0 0 0 3.2A3.2 3.2 0 0 0 6.4 3.2'],
   "'": [0, 'M0 0V2.2'],
   '.': [0, 'M0 10V10.01'],
@@ -67,7 +70,15 @@ export function lineWidth(s: string): number {
 }
 
 /** Stroke a line of capitals. `x` is the left edge, or the middle when `mid`. */
-export function stroke(g: Ink, s: string, x: number, y: number, height: number, width: number, mid = false): void {
+export function stroke(
+  g: Ink,
+  s: string,
+  x: number,
+  y: number,
+  height: number,
+  width: number,
+  mid = false,
+): void {
   const k = height / 10;
   let u = mid ? x - (lineWidth(s) * k) / 2 : x;
   g.lineCap = g.lineJoin = 'round';
@@ -89,4 +100,5 @@ export function stroke(g: Ink, s: string, x: number, y: number, height: number, 
 }
 
 /** Largest letter height up to `max` at which the line fits `width`. */
-export const fit = (s: string, width: number, max: number): number => Math.min(max, (width * 10) / Math.max(lineWidth(s), 1));
+export const fit = (s: string, width: number, max: number): number =>
+  Math.min(max, (width * 10) / Math.max(lineWidth(s), 1));

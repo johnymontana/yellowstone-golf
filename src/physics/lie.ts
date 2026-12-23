@@ -1,12 +1,27 @@
 import { along, type Hole } from '../course/hole.ts';
-import { isThermal, isWater, Surface, SURFACE_LABEL, surfaceName, type SurfaceId } from '../course/surfaces.ts';
+import {
+  isThermal,
+  isWater,
+  Surface,
+  SURFACE_LABEL,
+  surfaceName,
+  type SurfaceId,
+} from '../course/surfaces.ts';
 import type { Rnd } from './rng.ts';
 import type { Lie, ShotResult } from './types.ts';
 import { woodsOf } from './woods.ts';
 
 type Quality = Lie['quality'];
 /** speed, launch, spin, error, and how the label ends */
-type Row = [quality: Quality, share: number, speed: number, launch: number, spin: number, error: number, words: string];
+type Row = [
+  quality: Quality,
+  share: number,
+  speed: number,
+  launch: number,
+  spin: number,
+  error: number,
+  words: string,
+];
 
 /** What one may find on each surface (research 7). Shares add up to 1. */
 const LIES: Partial<Record<SurfaceId, Row[]>> = {
@@ -70,7 +85,15 @@ export function stance(hole: Hole, x: number, z: number, aimDeg: number): { up: 
  * What the ball lies on and how it lies. `rnd` picks among the lies a surface can give; it is asked exactly once.
  * `last` is the shot that put the ball here: it tells whether it plugged.
  */
-export function lieAt(hole: Hole, x: number, z: number, aimDeg: number, rnd: Rnd, last?: ShotResult, lefty = false): Lie {
+export function lieAt(
+  hole: Hole,
+  x: number,
+  z: number,
+  aimDeg: number,
+  rnd: Rnd,
+  last?: ShotResult,
+  lefty = false,
+): Lie {
   const surface = hole.surfaceAt(x, z);
   // A tee is level: the golfer finds the flat part of it.
   const { up, side } = surface === Surface.tee ? { up: 0, side: 0 } : stance(hole, x, z, aimDeg);
@@ -105,8 +128,16 @@ export function lieAt(hole: Hole, x: number, z: number, aimDeg: number, rnd: Rnd
   }
   if (slope.length) label += `, ${slope.join(', ')}`;
   return {
-    surface, quality, up, side, speed: tree === false ? speed * 0.85 : speed, launch, spin,
-    error: error * (1 + 0.03 * (Math.abs(up) + Math.abs(side))) * (tree === false ? 1.4 : 1), blocked, label,
+    surface,
+    quality,
+    up,
+    side,
+    speed: tree === false ? speed * 0.85 : speed,
+    launch,
+    spin,
+    error: error * (1 + 0.03 * (Math.abs(up) + Math.abs(side))) * (tree === false ? 1.4 : 1),
+    blocked,
+    label,
   };
 }
 

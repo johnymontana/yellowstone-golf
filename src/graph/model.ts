@@ -39,7 +39,8 @@ export function windCarry(tail: number, carry: number): number {
 }
 
 /** Metres a drop adds to the flight (or a climb takes away): the ball keeps falling, ever steeper, past the level it started from. `land` is its angle on level ground. */
-export const fallGain = (drop: number, land: number): number => drop / Math.tan(((land + Math.max(-8, Math.min(14, drop * 0.16))) * Math.PI) / 180);
+export const fallGain = (drop: number, land: number): number =>
+  drop / Math.tan(((land + Math.max(-8, Math.min(14, drop * 0.16))) * Math.PI) / 180);
 
 /** Clubs a caddie would hand you on this ground. */
 export const canHit = (c: ClubId, s: SurfaceId): boolean => {
@@ -70,4 +71,5 @@ export function hash(text: string): number {
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return h >>> 0;
 }
-export const gauss = (r: () => number): number => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+export const gauss = (r: () => number): number =>
+  Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());

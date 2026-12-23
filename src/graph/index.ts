@@ -24,7 +24,8 @@ export type Graph = Park & { setUnits(u: Units): void };
 export function createGraph(o: GraphOptions = {}): Graph {
   if (o.units) speak(o.units);
   const park = new Park({
-    connect: (hooks) => new Client({ name: 'grand-loop', statementTimeoutMs: 2500, hangMs: 12_000, ...hooks }),
+    connect: (hooks) =>
+      new Client({ name: 'grand-loop', statementTimeoutMs: 2500, hangMs: 12_000, ...hooks }),
     content: () => load('graph/content.json', (r) => r.json() as Promise<Content>),
     store: browserStore,
     // Best-effort storage can be evicted. Asked for once there is something to lose.

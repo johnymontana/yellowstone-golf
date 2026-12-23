@@ -44,7 +44,9 @@ export interface CourseActor extends Actor {
 
 export interface GuidesActor extends Actor {
   /** Dashed aim arc and landing ellipse; null hides them. */
-  preview(p: { track: Float32Array; land: V3; spreadAlong: number; spreadAcross: number; aimDeg: number } | null): void;
+  preview(
+    p: { track: Float32Array; land: V3; spreadAlong: number; spreadAcross: number; aimDeg: number } | null,
+  ): void;
   /** Putting grid with beads running downhill, and the read line if given. `open`: the line only shows the way the putt starts. */
   grid(p: { from: V3; to: V3; line: V3[] | null; open?: boolean } | null): void;
   /** `from`: the ball, when this is the aim of a putt; the mark then lies flat on the green. */
@@ -66,5 +68,10 @@ export interface WildlifeActor extends Actor {
 
 export interface EffectsActor extends Actor {
   /** Turf, sand, splash, dust, leaves at an event of a shot. */
-  burst(kind: 'turf' | 'sand' | 'splash' | 'scald' | 'dust' | 'needles' | 'wood', at: V3, speed: number, dirDeg: number): void;
+  burst(
+    kind: 'turf' | 'sand' | 'splash' | 'scald' | 'dust' | 'needles' | 'wood',
+    at: V3,
+    speed: number,
+    dirDeg: number,
+  ): void;
 }

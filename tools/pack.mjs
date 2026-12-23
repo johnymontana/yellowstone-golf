@@ -23,5 +23,9 @@ for (const f of readdirSync(dir, { recursive: true }).sort()) {
   files++;
 }
 for (const [d, data] of holes) writeFileSync(join(d, 'data.json'), JSON.stringify(data));
-const all = readdirSync(dir, { recursive: true }).map((f) => statSync(join(dir, f))).filter((s) => s.isFile());
-console.log(`${files} files rewritten; ${all.length} files, ${(all.reduce((n, s) => n + s.size, 0) / 1e6).toFixed(1)} MB in ${dir}`);
+const all = readdirSync(dir, { recursive: true })
+  .map((f) => statSync(join(dir, f)))
+  .filter((s) => s.isFile());
+console.log(
+  `${files} files rewritten; ${all.length} files, ${(all.reduce((n, s) => n + s.size, 0) / 1e6).toFixed(1)} MB in ${dir}`,
+);

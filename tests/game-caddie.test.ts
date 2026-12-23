@@ -11,14 +11,29 @@ import { newPark, PERFECT, Stand } from './stand.ts';
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const apart = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!);
-const heading = (from: readonly number[], to: readonly number[]) => (Math.atan2(to[0]! - from[0]!, from[1]! - to[1]!) * 180) / Math.PI;
+const heading = (from: readonly number[], to: readonly number[]) =>
+  (Math.atan2(to[0]! - from[0]!, from[1]! - to[1]!) * 180) / Math.PI;
 /** Metres of a full swing with this club toward a spot. */
 const full = (s: Stand, id: ClubId, at: readonly number[]) => {
   const p = s.planner;
-  return s.inside.sim.reachOf({ club: id, type: 'full', aimDeg: heading([p.ball[0], p.ball[2]], at), power: 1, shape: 0, height: 0 }, p.ball, p.lie);
+  return s.inside.sim.reachOf(
+    { club: id, type: 'full', aimDeg: heading([p.ball[0], p.ball[2]], at), power: 1, shape: 0, height: 0 },
+    p.ball,
+    p.lie,
+  );
 };
 const advice = (s: Stand): HudState['advice'] => (s.game as unknown as { advice: HudState['advice'] }).advice;
-const herdAt = (hole: string, at: [number, number]): HerdState => ({ id: `${hole}/bison-0`, species: 'bison', name: 'The bison', count: 9, hole, at, radius: 14, keep: 23, moved: null });
+const herdAt = (hole: string, at: [number, number]): HerdState => ({
+  id: `${hole}/bison-0`,
+  species: 'bison',
+  name: 'The bison',
+  count: 9,
+  hole,
+  at,
+  radius: 14,
+  keep: 23,
+  moved: null,
+});
 
 describe('the caddie', () => {
   let s: Stand;
@@ -59,19 +74,36 @@ describe('the caddie', () => {
 
   it('offers a choice off the tee, and every way works when it is struck well', async () => {
     const lost: string[] = [];
-    for (const [hole, tees] of [['upper-basin', ['red', 'white', 'blue', 'gold']], ['midway', ['white', 'gold']], ['mammoth', ['gold']], ['lamar', ['white']], ['washburn', ['white', 'blue']], ['hayden', ['gold']]] as const)
+    for (const [hole, tees] of [
+      ['upper-basin', ['red', 'white', 'blue', 'gold']],
+      ['midway', ['white', 'gold']],
+      ['mammoth', ['gold']],
+      ['lamar', ['white']],
+      ['washburn', ['white', 'blue']],
+      ['hayden', ['gold']],
+    ] as const)
       for (const tee of tees) {
         await s.tee(hole, { tee, seed: 1 });
         const p = s.planner;
         const open = s.game.lines.filter((l) => l.open);
         const at = `${hole} ${tee}: ${open.map((l) => l.name).join(' / ')}`;
         // Two that are really different, and what the caddie says is one of them.
-        expect(open.some((l) => apart(l.points[1]!, open[0]!.points[1]!) > APART), at).toBe(true);
-        expect(open.some((l) => apart(l.points[1]!, p.idea.target) <= APART), at).toBe(true);
+        expect(
+          open.some((l) => apart(l.points[1]!, open[0]!.points[1]!) > APART),
+          at,
+        ).toBe(true);
+        expect(
+          open.some((l) => apart(l.points[1]!, p.idea.target) <= APART),
+          at,
+        ).toBe(true);
         expect(new Set(open.map((l) => l.name)).size, at).toBe(open.length);
         for (const l of open) {
-          if ((await p.appraise(l.clubs[0]!, 'full', l.points[1]!, async () => {})).lost) lost.push(`${hole} ${tee} ${l.name}`);
-          expect(full(s, l.clubs[0]!, l.points[1]!) / apart([p.ball[0], p.ball[2]], l.points[1]!), `${at}, ${l.name}`).toBeGreaterThan(0.94);
+          if ((await p.appraise(l.clubs[0]!, 'full', l.points[1]!, async () => {})).lost)
+            lost.push(`${hole} ${tee} ${l.name}`);
+          expect(
+            full(s, l.clubs[0]!, l.points[1]!) / apart([p.ball[0], p.ball[2]], l.points[1]!),
+            `${at}, ${l.name}`,
+          ).toBeGreaterThan(0.94);
         }
       }
     expect(lost).toEqual([]);
@@ -93,13 +125,23 @@ describe('the caddie', () => {
 
   it('looks at where the ball comes down, not only at where it stops', async () => {
     // The hot spring of the first hole lies beside the landing, 30 m before the spot that the driver and the woods run on to.
-    for (const [tee, seed] of [['blue', 3], ['blue', 5], ['gold', 2]] as const) {
+    for (const [tee, seed] of [
+      ['blue', 3],
+      ['blue', 5],
+      ['gold', 2],
+    ] as const) {
       await s.tee('upper-basin', { tee, seed });
       const p = s.planner;
       const { sim } = s.inside;
       let lost = 0;
       for (const k of [0.95, 0.97, 1]) {
-        for (let turn = -5; turn <= 5; turn++) if (sim.relief(sim.preview({ ...p.own, power: p.own.power * k, aimDeg: p.own.aimDeg + turn }, p.ball, p.lie)).penalty) lost++;
+        for (let turn = -5; turn <= 5; turn++)
+          if (
+            sim.relief(
+              sim.preview({ ...p.own, power: p.own.power * k, aimDeg: p.own.aimDeg + turn }, p.ball, p.lie),
+            ).penalty
+          )
+            lost++;
       }
       // Of 33.
       expect(lost, advice(s)!.line).toBeLessThan(6);
@@ -192,7 +234,10 @@ describe('the caddie', () => {
     for (const hole of ['hayden', 'lamar', 'washburn']) {
       await alone.tee(hole, { tee: 'gold', seed: 5 });
       const a = advice(alone)!;
-      expect(full(alone, a.club, a.target) / apart([alone.planner.ball[0], alone.planner.ball[2]], a.target), `${hole} ${a.line}`).toBeGreaterThan(0.97);
+      expect(
+        full(alone, a.club, a.target) / apart([alone.planner.ball[0], alone.planner.ball[2]], a.target),
+        `${hole} ${a.line}`,
+      ).toBeGreaterThan(0.97);
     }
   });
 
@@ -202,7 +247,9 @@ describe('the caddie', () => {
     const l = s.game.lines[0]!;
     const twin: PlayLine = { ...l, id: 'twin', name: l.name.replace(/^\S+/, 'Lob wedge'), clubs: ['lw'] };
     // The planner may have added a line of its own: that one goes somewhere else.
-    expect((await g.playable(s.planner, [l, twin])).filter((x) => x.id === l.id || x.id === 'twin')).toHaveLength(1);
+    expect(
+      (await g.playable(s.planner, [l, twin])).filter((x) => x.id === l.id || x.id === 'twin'),
+    ).toHaveLength(1);
   });
 });
 
@@ -210,7 +257,11 @@ describe('what is remembered of a stroke', () => {
   /** Notes what the graph is told. */
   const listener = () => {
     const told: ShotRecord[] = [];
-    const s = new Stand({ ...noGraph, ready: true, shot: async (r) => (told.push(r), { id: '', found: [], herdsMoved: [] }) });
+    const s = new Stand({
+      ...noGraph,
+      ready: true,
+      shot: async (r) => (told.push(r), { id: '', found: [], herdsMoved: [] }),
+    });
     return { s, told };
   };
 

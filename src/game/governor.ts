@@ -69,10 +69,14 @@ export class Governor {
       this.vain = [];
       this.stuck = false;
       // Up again only after ten smooth seconds, and never to a level that failed.
-      if (this.scale < 1 && this.t - this.smoothSince > 10_000 && this.scale * 1.08 < this.failed) this.set(Math.min(1, this.scale * 1.08));
+      if (this.scale < 1 && this.t - this.smoothSince > 10_000 && this.scale * 1.08 < this.failed)
+        this.set(Math.min(1, this.scale * 1.08));
     }
 
-    const slow = (this.scale <= FLOOR || this.stuck) && this.vain.length < 2 && this.mean > Math.max(SIXTY * 1.8, this.target * 1.3);
+    const slow =
+      (this.scale <= FLOOR || this.stuck) &&
+      this.vain.length < 2 &&
+      this.mean > Math.max(SIXTY * 1.8, this.target * 1.3);
     if (!slow) this.slowSince = 0;
     else {
       this.slowSince ||= this.t;

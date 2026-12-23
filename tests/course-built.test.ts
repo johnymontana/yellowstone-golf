@@ -19,7 +19,9 @@ describe('ball', () => {
     expect(d).toHaveLength(332);
     for (let i = 0; i < d.length; i++) {
       let near = Infinity;
-      for (let j = 0; j < d.length; j++) if (i !== j) near = Math.min(near, Math.hypot(d[i]![0] - d[j]![0], d[i]![1] - d[j]![1], d[i]![2] - d[j]![2]));
+      for (let j = 0; j < d.length; j++)
+        if (i !== j)
+          near = Math.min(near, Math.hypot(d[i]![0] - d[j]![0], d[i]![1] - d[j]![1], d[i]![2] - d[j]![2]));
       expect(near).toBeGreaterThan(0.16);
       expect(near).toBeLessThan(0.24);
     }
@@ -34,8 +36,16 @@ describe('ball', () => {
   });
 
   it('ends the line in the air at the first touch of the ground and lets go of it at once', () => {
-    const e = (t: number, kind: 'canopy' | 'bounce') => ({ t, kind, at: [0, 0, 0] as [number, number, number], speed: 1, surface: 0 as const });
-    expect(touch({ duration: 9, events: [e(0.05, 'bounce'), e(1, 'canopy'), e(4, 'bounce'), e(5, 'bounce')] })).toBe(4);
+    const e = (t: number, kind: 'canopy' | 'bounce') => ({
+      t,
+      kind,
+      at: [0, 0, 0] as [number, number, number],
+      speed: 1,
+      surface: 0 as const,
+    });
+    expect(
+      touch({ duration: 9, events: [e(0.05, 'bounce'), e(1, 'canopy'), e(4, 'bounce'), e(5, 'bounce')] }),
+    ).toBe(4);
     expect(touch({ duration: 3, events: [] })).toBe(3);
     expect(afterglow(-2)).toBe(1);
     expect(afterglow(0)).toBe(1);
@@ -65,7 +75,15 @@ describe('sign', () => {
 
 describe('footprints', () => {
   it('covers an L with two blocks and nothing outside it, whichever way it is turned', () => {
-    const l: XZ[] = [[0, 0], [20, 0], [20, 8], [8, 8], [8, 18], [0, 18], [0, 0]];
+    const l: XZ[] = [
+      [0, 0],
+      [20, 0],
+      [20, 8],
+      [8, 8],
+      [8, 18],
+      [0, 18],
+      [0, 0],
+    ];
     for (const a of [0, 0.4, 1.3]) {
       const c = Math.cos(a);
       const s = Math.sin(a);
@@ -88,11 +106,28 @@ describe('footprints', () => {
 
 describe('walks', () => {
   it('steps evenly along a line and clips it to the square', () => {
-    const r = resample([[0, 0], [10, 0], [10, 10]], 0.5);
-    for (let i = 1; i < r.length; i++) expect(Math.hypot(r[i]!.x - r[i - 1]!.x, r[i]!.z - r[i - 1]!.z)).toBeLessThan(0.51);
-    const c = clip([[-20, 0], [20, 0], [20, 5], [0, 5]], 10);
+    const r = resample(
+      [
+        [0, 0],
+        [10, 0],
+        [10, 10],
+      ],
+      0.5,
+    );
+    for (let i = 1; i < r.length; i++)
+      expect(Math.hypot(r[i]!.x - r[i - 1]!.x, r[i]!.z - r[i - 1]!.z)).toBeLessThan(0.51);
+    const c = clip(
+      [
+        [-20, 0],
+        [20, 0],
+        [20, 5],
+        [0, 5],
+      ],
+      10,
+    );
     expect(c).toHaveLength(2);
-    for (const l of c) for (const [x, z] of l) expect(Math.max(Math.abs(x), Math.abs(z))).toBeLessThanOrEqual(10.001);
+    for (const l of c)
+      for (const [x, z] of l) expect(Math.max(Math.abs(x), Math.abs(z))).toBeLessThanOrEqual(10.001);
   });
 
   it('keeps every deck above the ground and within reach of it, on every hole', async () => {
@@ -122,12 +157,15 @@ describe('the edge of a bunker', () => {
         const sod = new Builder(new THREE.Vector3());
         lip(hole, poly, k, 1, sod);
         let high = 0;
-        for (let i = 0; i < sod.pos.length; i += 6) high = Math.max(high, sod.pos[i + 1]! - hole.ground.height(sod.pos[i]!, sod.pos[i + 2]!));
+        for (let i = 0; i < sod.pos.length; i += 6)
+          high = Math.max(high, sod.pos[i + 1]! - hole.ground.height(sod.pos[i]!, sod.pos[i + 2]!));
         expect(high, `${id} bunker ${k}`).toBeLessThan(0.03);
         // Both corners of a stretch, and the way it looks.
         let away = 0;
         for (let i = 0; i < sod.idx.length; i += 6) {
-          const [a, b, c] = [0, 1, 2].map((n) => new THREE.Vector3().fromArray(sod.pos, sod.idx[i + n]! * 3)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+          const [a, b, c] = [0, 1, 2].map((n) =>
+            new THREE.Vector3().fromArray(sod.pos, sod.idx[i + n]! * 3),
+          ) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
           const n = b.clone().sub(a).cross(c.clone().sub(a)).setY(0).normalize();
           if (hole.surfaceAt(a.x + n.x * 0.4, a.z + n.z * 0.4) !== Surface.sand) away++;
         }
@@ -141,9 +179,18 @@ describe('the baked land', () => {
   it('has water where the aerial photo shows it, and none on flat mats and pans of sinter', async () => {
     const places: Record<string, [number, number, 'dry' | 'cold' | 'hot'][]> = {
       // The lobe of Grand Prismatic's mat, the terrace south of Excelsior, and the two pools themselves.
-      midway: [[-196, 60, 'dry'], [-86, -78, 'dry'], [-240, 14, 'hot'], [-125, -130, 'hot']],
+      midway: [
+        [-196, 60, 'dry'],
+        [-86, -78, 'dry'],
+        [-240, 14, 'hot'],
+        [-125, -130, 'hot'],
+      ],
       // A pan in the Porcelain Basin; the turquoise lake west of it and the milky pool north of it.
-      norris: [[-332, -475, 'dry'], [-487, -389, 'cold'], [-4, -293, 'hot']],
+      norris: [
+        [-332, -475, 'dry'],
+        [-487, -389, 'cold'],
+        [-4, -293, 'hot'],
+      ],
       // The Three Sisters.
       'upper-basin': [[-409, 245, 'hot']],
     };
@@ -151,13 +198,21 @@ describe('the baked land', () => {
       const hole = await Hole.load(id, diskFetcher);
       for (const [x, z, want] of list) {
         const s = hole.surfaceAt(x, z);
-        expect(s === Surface.water ? 'cold' : s === Surface.hotwater ? 'hot' : 'dry', `${id} ${x}, ${z}`).toBe(want);
+        expect(
+          s === Surface.water ? 'cold' : s === Surface.hotwater ? 'hot' : 'dry',
+          `${id} ${x}, ${z}`,
+        ).toBe(want);
       }
     }
     // The pan at Norris goes on beyond the square, eight metres a cell. Hayden's river does too, and that is water.
-    for (const [id, x, z, wet] of [['norris', -292, -560, false], ['hayden', 684, 836, true]] as const) {
+    for (const [id, x, z, wet] of [
+      ['norris', -292, -560, false],
+      ['hayden', 684, 836, true],
+    ] as const) {
       const [ring] = await planes8(await diskFetcher(`holes/${id}/ringwater.bin`), 512, 4);
-      expect(ring![Math.floor(z / 8 + 256) * 512 + Math.floor(x / 8 + 256)]! > 128, `${id} ${x}, ${z}`).toBe(wet);
+      expect(ring![Math.floor(z / 8 + 256) * 512 + Math.floor(x / 8 + 256)]! > 128, `${id} ${x}, ${z}`).toBe(
+        wet,
+      );
     }
   });
 
@@ -175,11 +230,19 @@ describe('the baked land', () => {
     const bad = /chinam[ae]n|squaw|negro|papoose|redskin|\bStaem\b|\bScissor Springs|BlueLemon/i;
     for (const id of await holeIds()) {
       for (const file of ['hole.json', 'map.json'])
-        expect(new TextDecoder().decode(await diskFetcher(`holes/${id}/${file}`)).match(bad)?.[0], `${id}/${file}`).toBeUndefined();
-      const map = JSON.parse(new TextDecoder().decode(await diskFetcher(`holes/${id}/map.json`))) as { labels: { k: string; t: string; p?: XZ }[] };
+        expect(
+          new TextDecoder().decode(await diskFetcher(`holes/${id}/${file}`)).match(bad)?.[0],
+          `${id}/${file}`,
+        ).toBeUndefined();
+      const map = JSON.parse(new TextDecoder().decode(await diskFetcher(`holes/${id}/map.json`))) as {
+        labels: { k: string; t: string; p?: XZ }[];
+      };
       // The same name twice within a few steps is one place mapped twice.
       const at = map.labels.filter((l) => l.p);
-      for (const a of at) for (const b of at) if (a !== b && a.t === b.t) expect(Math.hypot(a.p![0] - b.p![0], a.p![1] - b.p![1]), `${id} ${a.t}`).toBeGreaterThan(60);
+      for (const a of at)
+        for (const b of at)
+          if (a !== b && a.t === b.t)
+            expect(Math.hypot(a.p![0] - b.p![0], a.p![1] - b.p![1]), `${id} ${a.t}`).toBeGreaterThan(60);
     }
   });
 });

@@ -7,4 +7,8 @@ export const diskFetcher: Fetcher = async (path) => {
 };
 
 export const holeIds = async (): Promise<string[]> =>
-  (JSON.parse(await readFile(new URL('../public/holes/index.json', import.meta.url), 'utf8')) as { id: string }[]).map((h) => h.id);
+  (
+    JSON.parse(await readFile(new URL('../public/holes/index.json', import.meta.url), 'utf8')) as {
+      id: string;
+    }[]
+  ).map((h) => h.id);

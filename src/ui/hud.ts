@@ -23,53 +23,182 @@ export class Hud {
     this.game = game;
     const r = this.refs;
     const id = <T extends HTMLElement>(k: string, e: T): T => ((r[k] = e), e);
-    this.arrow = svg('svg', { viewBox: '-20 -20 40 40', width: 40, height: 40, 'aria-hidden': 'true', class: 'wind-arrow' },
+    this.arrow = svg(
+      'svg',
+      { viewBox: '-20 -20 40 40', width: 40, height: 40, 'aria-hidden': 'true', class: 'wind-arrow' },
       svg('circle', { r: 18.5, fill: 'none', stroke: 'currentColor', 'stroke-width': 1, opacity: 0.7 }),
       svg('path', { d: 'M0 -14L7 6L0 1.5L-7 6z', fill: 'currentColor' }),
-      svg('path', { d: 'M0 2V13', stroke: 'currentColor', 'stroke-width': 2.4 }));
+      svg('path', { d: 'M0 2V13', stroke: 'currentColor', 'stroke-width': 2.4 }),
+    );
 
-    const band = h('header', { class: 'band hud-band' },
+    const band = h(
+      'header',
+      { class: 'band hud-band' },
       id('num', h('span', { class: 'hud-num' })),
       h('p', { class: 'hud-hole' }, id('name', h('strong')), id('par', h('span'))),
       h('p', { class: 'hud-score' }, id('stroke', h('strong')), id('topar', h('span'))),
-      iconButton('menu', 'Menu', act.menu));
+      iconButton('menu', 'Menu', act.menu),
+    );
 
-    const geyser = id('geyser', h('div', { class: 'strip geyser', role: 'status' },
-      h('span', { class: 'geyser-mark', 'aria-hidden': 'true' }),
-      id('geyserText', h('span', { class: 'strip-text' })),
-      id('geyserWait', button('Wait', () => void game.wait('event'), 'strip-button'))));
+    const geyser = id(
+      'geyser',
+      h(
+        'div',
+        { class: 'strip geyser', role: 'status' },
+        h('span', { class: 'geyser-mark', 'aria-hidden': 'true' }),
+        id('geyserText', h('span', { class: 'strip-text' })),
+        id(
+          'geyserWait',
+          button('Wait', () => void game.wait('event'), 'strip-button'),
+        ),
+      ),
+    );
 
-    const data = id('data', h('div', { class: 'hud-data' },
-      h('div', { class: 'hud-dist' },
-        h('p', { class: 'big' }, id('dist', h('span', { class: 'n' })), id('unit', h('span', { class: 'u' }))),
-        id('plays', h('p')), id('rise', h('p')), id('lie', h('p', { class: 'hud-lie' }))),
-      id('wind', h('div', { class: 'hud-wind' }, this.arrow, h('p', null, id('windN', h('strong')), id('windU', h('span'))), id('windW', h('p', { class: 'hud-windw' }))))));
+    const data = id(
+      'data',
+      h(
+        'div',
+        { class: 'hud-data' },
+        h(
+          'div',
+          { class: 'hud-dist' },
+          h(
+            'p',
+            { class: 'big' },
+            id('dist', h('span', { class: 'n' })),
+            id('unit', h('span', { class: 'u' })),
+          ),
+          id('plays', h('p')),
+          id('rise', h('p')),
+          id('lie', h('p', { class: 'hud-lie' })),
+        ),
+        id(
+          'wind',
+          h(
+            'div',
+            { class: 'hud-wind' },
+            this.arrow,
+            h('p', null, id('windN', h('strong')), id('windU', h('span'))),
+            id('windW', h('p', { class: 'hud-windw' })),
+          ),
+        ),
+      ),
+    );
 
-    const caddie = id('caddie', h('div', { class: 'strip caddie' },
-      id('caddieText', h('p', { class: 'strip-text' })),
-      h('div', { class: 'strip-buttons' },
-        id('caddieDrop', button('Drop', () => game.drop(), 'strip-button')),
-        id('caddieTake', button('Use it', () => game.takeAdvice(), 'strip-button')),
-        id('caddieWhy', button('Why?', () => {
-          const a = game.hud.advice;
-          if (a?.ref) act.why(a.ref, 'Why this club');
-        }, 'strip-button')))));
+    const caddie = id(
+      'caddie',
+      h(
+        'div',
+        { class: 'strip caddie' },
+        id('caddieText', h('p', { class: 'strip-text' })),
+        h(
+          'div',
+          { class: 'strip-buttons' },
+          id(
+            'caddieDrop',
+            button('Drop', () => game.drop(), 'strip-button'),
+          ),
+          id(
+            'caddieTake',
+            button('Use it', () => game.takeAdvice(), 'strip-button'),
+          ),
+          id(
+            'caddieWhy',
+            button(
+              'Why?',
+              () => {
+                const a = game.hud.advice;
+                if (a?.ref) act.why(a.ref, 'Why this club');
+              },
+              'strip-button',
+            ),
+          ),
+        ),
+      ),
+    );
 
-    const bar = id('bar', h('div', { class: 'clubbar' },
-      h('button', { type: 'button', class: 'bar-map', onclick: act.map, 'aria-label': 'Hole map' }, icon('map', 26), h('span', null, 'Map')),
-      h('div', { class: 'bar-club' },
-        iconButton('left', 'Longer club', () => game.stepClub(-1)),
-        h('p', { class: 'bar-name', 'aria-live': 'polite' }, id('club', h('strong')), id('reach', h('span'))),
-        iconButton('right', 'Shorter club', () => game.stepClub(1))),
-      id('shot', h('button', { type: 'button', class: 'bar-shot', onclick: act.shots, 'aria-haspopup': 'dialog' }, id('type', h('strong')), id('shape', h('span'))))));
+    const bar = id(
+      'bar',
+      h(
+        'div',
+        { class: 'clubbar' },
+        h(
+          'button',
+          { type: 'button', class: 'bar-map', onclick: act.map, 'aria-label': 'Hole map' },
+          icon('map', 26),
+          h('span', null, 'Map'),
+        ),
+        h(
+          'div',
+          { class: 'bar-club' },
+          iconButton('left', 'Longer club', () => game.stepClub(-1)),
+          h(
+            'p',
+            { class: 'bar-name', 'aria-live': 'polite' },
+            id('club', h('strong')),
+            id('reach', h('span')),
+          ),
+          iconButton('right', 'Shorter club', () => game.stepClub(1)),
+        ),
+        id(
+          'shot',
+          h(
+            'button',
+            { type: 'button', class: 'bar-shot', onclick: act.shots, 'aria-haspopup': 'dialog' },
+            id('type', h('strong')),
+            id('shape', h('span')),
+          ),
+        ),
+      ),
+    );
 
-    const result = id('result', h('div', { class: 'hud-result' }, id('resultBig', h('p', { class: 'big' })), id('resultSmall', h('p'))));
+    const result = id(
+      'result',
+      h('div', { class: 'hud-result' }, id('resultBig', h('p', { class: 'big' })), id('resultSmall', h('p'))),
+    );
     const say = id('say', h('div', { class: 'strip say', role: 'status', hidden: true }));
-    const skip = id('skip', button('Skip', () => game.skip(), 'plain-button hud-skip'));
-    const intro = id('intro', h('div', { class: 'hud-intro' }, id('introNum', h('p', { class: 'intro-num' })), h('div', null, id('introName', h('h2')), id('introPlace', h('p', { class: 'intro-place' })), id('introText', h('p', { class: 'intro-text' })))));
-    const free = id('free', h('div', { class: 'hud-free' }, h('p', null, 'Drag to look round, pinch or scroll to move closer'), button('Back to the ball', () => game.freeLook(false), 'strip-button')));
+    const skip = id(
+      'skip',
+      button('Skip', () => game.skip(), 'plain-button hud-skip'),
+    );
+    const intro = id(
+      'intro',
+      h(
+        'div',
+        { class: 'hud-intro' },
+        id('introNum', h('p', { class: 'intro-num' })),
+        h(
+          'div',
+          null,
+          id('introName', h('h2')),
+          id('introPlace', h('p', { class: 'intro-place' })),
+          id('introText', h('p', { class: 'intro-text' })),
+        ),
+      ),
+    );
+    const free = id(
+      'free',
+      h(
+        'div',
+        { class: 'hud-free' },
+        h('p', null, 'Drag to look round, pinch or scroll to move closer'),
+        button('Back to the ball', () => game.freeLook(false), 'strip-button'),
+      ),
+    );
 
-    this.el = h('div', { class: 'hud', id: 'hud' }, band, geyser, data, intro, result, say, free, h('div', { class: 'hud-foot' }, caddie, bar), skip);
+    this.el = h(
+      'div',
+      { class: 'hud', id: 'hud' },
+      band,
+      geyser,
+      data,
+      intro,
+      result,
+      say,
+      free,
+      h('div', { class: 'hud-foot' }, caddie, bar),
+      skip,
+    );
   }
 
   render(): void {
@@ -87,7 +216,10 @@ export class Hud {
     put(r.num!, String(s.hole.number));
     put(r.name!, s.hole.name);
     put(r.par!, `Par ${s.hole.par}, ${holeLength(s.yards, u)}`);
-    put(r.stroke!, s.stage === 'holed' ? `${s.stroke} ${s.stroke === 1 ? 'stroke' : 'strokes'}` : `Shot ${s.stroke}`);
+    put(
+      r.stroke!,
+      s.stage === 'holed' ? `${s.stroke} ${s.stroke === 1 ? 'stroke' : 'strokes'}` : `Shot ${s.stroke}`,
+    );
     const round = this.game.round;
     const over = s.stage === 'holed' && round?.index === round!.setup.holes.length - 1;
     put(r.topar!, s.toPar === null ? '' : `${toParText(s.toPar)}${over ? '' : ' so far'}`);
@@ -118,21 +250,42 @@ export class Hud {
     show(r.caddie!, aim && (s.advice !== null || s.blocked) && !s.free && !(s.teach && s.stroke === 1));
     show(r.caddieDrop!, s.blocked);
     if (s.blocked) {
-      put(r.caddieText!, 'There is no swing on this line. Turn the aim until it clears, or drop for one stroke.');
+      put(
+        r.caddieText!,
+        'There is no swing on this line. Turn the aim until it clears, or drop for one stroke.',
+      );
       show(r.caddieWhy!, false);
       show(r.caddieTake!, false);
     } else if (s.advice) {
       put(r.caddieText!, s.advice.line);
       show(r.caddieWhy!, s.advice.ref !== null);
       const p = this.game.planner;
-      const astray = p !== null && Math.hypot(p.target[0] - p.idea.target[0], p.target[1] - p.idea.target[1]) > 10;
-      show(r.caddieTake!, !s.putting && (s.advice.club !== s.club.id || s.advice.type !== s.type.id || astray));
+      const astray =
+        p !== null && Math.hypot(p.target[0] - p.idea.target[0], p.target[1] - p.idea.target[1]) > 10;
+      show(
+        r.caddieTake!,
+        !s.putting && (s.advice.club !== s.club.id || s.advice.type !== s.type.id || astray),
+      );
     }
     show(r.bar!, aim && !s.free);
     put(r.club!, s.club.name);
     put(r.reach!, s.club.reach);
     put(r.type!, s.putting ? 'Read' : s.type.label);
-    put(r.shape!, s.shape === 0 && s.height === 0 ? (s.putting ? 'Walk round' : 'Shape') : [['Full draw', 'Draw', '', 'Fade', 'Full fade'][(this.game.settings.lefty ? -s.shape : s.shape) + 2], ['Low', '', 'High'][s.height + 1]].filter(Boolean).join(', '));
+    put(
+      r.shape!,
+      s.shape === 0 && s.height === 0
+        ? s.putting
+          ? 'Walk round'
+          : 'Shape'
+        : [
+            ['Full draw', 'Draw', '', 'Fade', 'Full fade'][
+              (this.game.settings.lefty ? -s.shape : s.shape) + 2
+            ],
+            ['Low', '', 'High'][s.height + 1],
+          ]
+            .filter(Boolean)
+            .join(', '),
+    );
 
     show(r.intro!, s.stage === 'intro');
     if (s.stage === 'intro') {
@@ -153,7 +306,10 @@ export class Hud {
   /** A line that stays for a few seconds. */
   say(text: string, ms = 5200, action?: { label: string; run: () => void }): void {
     const e = this.refs.say!;
-    e.replaceChildren(h('p', { class: 'strip-text' }, text), ...(action ? [button(action.label, action.run, 'strip-button')] : []));
+    e.replaceChildren(
+      h('p', { class: 'strip-text' }, text),
+      ...(action ? [button(action.label, action.run, 'strip-button')] : []),
+    );
     show(e, true);
     clearTimeout(this.noteTimer);
     this.noteTimer = window.setTimeout(() => show(e, false), ms);

@@ -14,16 +14,29 @@ const [src, dst, ...flags] = process.argv.slice(2);
 const opt = (k, d) => flags.find((f) => f.startsWith(`--${k}=`))?.split('=')[1] ?? d;
 const tex = Number(opt('tex', 1024));
 await MeshoptEncoder.ready;
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
+const io = new NodeIO()
+  .registerExtensions(ALL_EXTENSIONS)
+  .registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 const doc = await io.read(src);
 await doc.transform(
   dedup(),
   weld(),
   resample(),
   prune({ keepAttributes: true, keepLeaves: true }),
-  textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [tex, tex], quality: Number(opt('quality', 85)) }),
+  textureCompress({
+    encoder: sharp,
+    targetFormat: 'webp',
+    resize: [tex, tex],
+    quality: Number(opt('quality', 85)),
+  }),
   meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
 );
 await io.write(dst, doc);
-const tris = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).reduce((n, p) => n + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3, 0);
-console.log(`${dst}: ${Math.round(statSync(dst).size / 1024)} KB (from ${Math.round(statSync(src).size / 1024)}), ${Math.round(tris)} triangles`);
+const tris = doc
+  .getRoot()
+  .listMeshes()
+  .flatMap((m) => m.listPrimitives())
+  .reduce((n, p) => n + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3, 0);
+console.log(
+  `${dst}: ${Math.round(statSync(dst).size / 1024)} KB (from ${Math.round(statSync(src).size / 1024)}), ${Math.round(tris)} triangles`,
+);

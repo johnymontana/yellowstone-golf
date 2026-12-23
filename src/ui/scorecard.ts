@@ -1,12 +1,30 @@
 /** The card, set as a table: circles for under par, squares for over, as on paper. */
 import type { Game } from '../game/game.ts';
-import { scoreName, teeFor, toParText, totals, type HoleCard, type HoleScore, type Round } from '../game/state.ts';
+import {
+  scoreName,
+  teeFor,
+  toParText,
+  totals,
+  type HoleCard,
+  type HoleScore,
+  type Round,
+} from '../game/state.ts';
 import { button, h } from './dom.ts';
 import type { Screens } from './screens.ts';
 
 const mark = (s: HoleScore): HTMLElement => {
   const d = s.strokes - s.par;
-  const cls = !s.done ? '' : d <= -2 ? 'mark-eagle' : d === -1 ? 'mark-birdie' : d === 1 ? 'mark-bogey' : d >= 2 ? 'mark-double' : '';
+  const cls = !s.done
+    ? ''
+    : d <= -2
+      ? 'mark-eagle'
+      : d === -1
+        ? 'mark-birdie'
+        : d === 1
+          ? 'mark-bogey'
+          : d >= 2
+            ? 'mark-double'
+            : '';
   return h('span', { class: `mark ${cls}` }, s.done || s.strokes ? String(s.strokes) : '\u00a0');
 };
 
@@ -15,18 +33,64 @@ export function cardTable(round: Round, cards: Map<string, HoleCard>): HTMLEleme
   const row = (s: HoleScore, i: number) => {
     const c = cards.get(s.hole);
     const now = i === round.index && !s.done;
-    return h('tr', { class: now ? 'is-now' : '' },
-      h('th', { scope: 'row' }, h('span', { class: 'num' }, String(c?.number ?? i + 1)), h('span', { class: 'card-name' }, c?.name ?? s.hole)),
+    return h(
+      'tr',
+      { class: now ? 'is-now' : '' },
+      h(
+        'th',
+        { scope: 'row' },
+        h('span', { class: 'num' }, String(c?.number ?? i + 1)),
+        h('span', { class: 'card-name' }, c?.name ?? s.hole),
+      ),
       h('td', null, String(s.par)),
-      h('td', { class: 'card-score', 'aria-label': s.done ? `${s.strokes}, ${scoreName(s)}` : now && s.strokes ? `${s.strokes} so far` : 'Not played' }, mark(s)),
+      h(
+        'td',
+        {
+          class: 'card-score',
+          'aria-label': s.done
+            ? `${s.strokes}, ${scoreName(s)}`
+            : now && s.strokes
+              ? `${s.strokes} so far`
+              : 'Not played',
+        },
+        mark(s),
+      ),
       h('td', { class: 'wide' }, s.done ? String(s.putts) : ''),
-      h('td', { class: 'wide' }, s.penalties ? String(s.penalties) : ''));
+      h('td', { class: 'wide' }, s.penalties ? String(s.penalties) : ''),
+    );
   };
-  return h('table', { class: 'card' },
+  return h(
+    'table',
+    { class: 'card' },
     h('caption', { class: 'hidden-text' }, 'Scorecard'),
-    h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Hole'), h('th', { scope: 'col' }, 'Par'), h('th', { scope: 'col' }, 'Score'), h('th', { scope: 'col', class: 'wide' }, 'Putts'), h('th', { scope: 'col', class: 'wide' }, 'Penalties'))),
+    h(
+      'thead',
+      null,
+      h(
+        'tr',
+        null,
+        h('th', { scope: 'col' }, 'Hole'),
+        h('th', { scope: 'col' }, 'Par'),
+        h('th', { scope: 'col' }, 'Score'),
+        h('th', { scope: 'col', class: 'wide' }, 'Putts'),
+        h('th', { scope: 'col', class: 'wide' }, 'Penalties'),
+      ),
+    ),
     h('tbody', null, round.scores.map(row)),
-    h('tfoot', null, h('tr', null, h('th', { scope: 'row' }, t.holes === round.scores.length ? 'Total' : `After ${t.holes}`), h('td', null, String(t.par)), h('td', null, t.holes ? `${t.strokes} (${toParText(t.toPar)})` : ''), h('td', { class: 'wide' }, t.holes ? String(t.putts) : ''), h('td', { class: 'wide' }, t.penalties ? String(t.penalties) : ''))));
+    h(
+      'tfoot',
+      null,
+      h(
+        'tr',
+        null,
+        h('th', { scope: 'row' }, t.holes === round.scores.length ? 'Total' : `After ${t.holes}`),
+        h('td', null, String(t.par)),
+        h('td', null, t.holes ? `${t.strokes} (${toParText(t.toPar)})` : ''),
+        h('td', { class: 'wide' }, t.holes ? String(t.putts) : ''),
+        h('td', { class: 'wide' }, t.penalties ? String(t.penalties) : ''),
+      ),
+    ),
+  );
 }
 
 export function statLine(round: Round): HTMLElement | null {
@@ -35,31 +99,78 @@ export function statLine(round: Round): HTMLElement | null {
   const items: [string, string][] = [];
   if (t.fairways[1]) items.push(['Fairways', `${t.fairways[0]} of ${t.fairways[1]}`]);
   items.push(['Greens', `${t.greens} of ${t.holes}`], ['Putts a hole', (t.putts / t.holes).toFixed(1)]);
-  return h('dl', { class: 'facts' }, items.map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v))));
+  return h(
+    'dl',
+    { class: 'facts' },
+    items.map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v))),
+  );
 }
 
 export function openCard(screens: Screens, game: Game): void {
   const r = game.round;
   if (!r) return;
-  screens.open({ title: 'Scorecard', side: r.setup.mode === 'expedition' ? 'Expedition' : r.setup.mode === 'loop' ? 'Grand Loop' : 'One hole' }, () => ({ el: h('div', { class: 'page' }, cardTable(r, game.cardMap), statLine(r)) }));
+  screens.open(
+    {
+      title: 'Scorecard',
+      side:
+        r.setup.mode === 'expedition' ? 'Expedition' : r.setup.mode === 'loop' ? 'Grand Loop' : 'One hole',
+    },
+    () => ({ el: h('div', { class: 'page' }, cardTable(r, game.cardMap), statLine(r)) }),
+  );
 }
 
 /** After the last putt of a hole. `best` is from before this score. */
-export function openHoled(screens: Screens, game: Game, score: HoleScore, card: HoleCard, last: boolean, best: number | null, act: { next: () => void; again: () => void; leave: () => void }): void {
+export function openHoled(
+  screens: Screens,
+  game: Game,
+  score: HoleScore,
+  card: HoleCard,
+  last: boolean,
+  best: number | null,
+  act: { next: () => void; again: () => void; leave: () => void },
+): void {
   const r = game.round!;
   const from = `from the ${teeFor(card, r.setup.tee)} tees`;
-  screens.open({ title: `${card.name}`, side: `Hole ${card.number}`, fixed: true, cls: 'sheet-holed' }, () => {
-    const facts: string[] = [];
-    if (!score.pickedUp) facts.push(`${score.strokes} ${score.strokes === 1 ? 'stroke' : 'strokes'}, ${score.putts} ${score.putts === 1 ? 'putt' : 'putts'}`);
-    else facts.push(`Five over is as far as a hole goes, so ${score.strokes} on the card`);
-    if (score.penalties) facts.push(`${score.penalties} penalty ${score.penalties === 1 ? 'stroke' : 'strokes'}`);
-    if (best !== null && !score.pickedUp) facts.push(score.strokes < best ? `Your best ${from} was ${best}` : score.strokes === best ? `Level with your best ${from}` : `Your best ${from} is ${best}`);
-    return {
-      el: h('div', { class: 'page' },
-        h('p', { class: 'holed-name' }, scoreName(score)),
-        h('p', { class: 'lead' }, facts.join('. '), '.'),
-        r.scores.length > 1 ? cardTable(r, game.cardMap) : null,
-        h('div', { class: 'actions' }, button(last ? 'Finish the round' : 'On to the next hole', act.next, 'button', { autofocus: true }), r.setup.mode === 'hole' ? button('Play it again', act.again, 'button button-plain') : last ? null : button('Leave the round', act.leave, 'button button-plain'))),
-    };
-  });
+  screens.open(
+    { title: `${card.name}`, side: `Hole ${card.number}`, fixed: true, cls: 'sheet-holed' },
+    () => {
+      const facts: string[] = [];
+      if (!score.pickedUp)
+        facts.push(
+          `${score.strokes} ${score.strokes === 1 ? 'stroke' : 'strokes'}, ${score.putts} ${score.putts === 1 ? 'putt' : 'putts'}`,
+        );
+      else facts.push(`Five over is as far as a hole goes, so ${score.strokes} on the card`);
+      if (score.penalties)
+        facts.push(`${score.penalties} penalty ${score.penalties === 1 ? 'stroke' : 'strokes'}`);
+      if (best !== null && !score.pickedUp)
+        facts.push(
+          score.strokes < best
+            ? `Your best ${from} was ${best}`
+            : score.strokes === best
+              ? `Level with your best ${from}`
+              : `Your best ${from} is ${best}`,
+        );
+      return {
+        el: h(
+          'div',
+          { class: 'page' },
+          h('p', { class: 'holed-name' }, scoreName(score)),
+          h('p', { class: 'lead' }, facts.join('. '), '.'),
+          r.scores.length > 1 ? cardTable(r, game.cardMap) : null,
+          h(
+            'div',
+            { class: 'actions' },
+            button(last ? 'Finish the round' : 'On to the next hole', act.next, 'button', {
+              autofocus: true,
+            }),
+            r.setup.mode === 'hole'
+              ? button('Play it again', act.again, 'button button-plain')
+              : last
+                ? null
+                : button('Leave the round', act.leave, 'button button-plain'),
+          ),
+        ),
+      };
+    },
+  );
 }

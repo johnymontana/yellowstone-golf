@@ -51,7 +51,10 @@ const toPolyline = (x, z, line) => {
   return d;
 };
 const edgeDistance = (poly, x, z) => toPolyline(x, z, [...poly, poly[0]]);
-const centroid = (pts) => [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
+const centroid = (pts) => [
+  pts.reduce((s, p) => s + p[0], 0) / pts.length,
+  pts.reduce((s, p) => s + p[1], 0) / pts.length,
+];
 const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 
 /** Rasters at 2 m so that sampling half a million shots stays quick. */
@@ -61,7 +64,8 @@ function rasters(hole) {
   const ground = new Float32Array(n * n);
   const canopy = new Float32Array(n * n);
   const surface = new Uint8Array(hole.n * hole.n).fill(255);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) ground[j * n + i] = hole.ground.height(i * 2 + 1 - half, j * 2 + 1 - half);
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) ground[j * n + i] = hole.ground.height(i * 2 + 1 - half, j * 2 + 1 - half);
   const t = hole.trees;
   for (let k = 0; k < t.count; k++) {
     const r = Math.max(1, t.radius[k]);
@@ -71,7 +75,11 @@ function rasters(hole) {
       for (let i = Math.floor((x - r + half) / 2); i <= (x + r + half) / 2; i++)
         if (i >= 0 && j >= 0 && i < n && j < n) canopy[j * n + i] = Math.max(canopy[j * n + i], t.height[k]);
   }
-  const at = (a) => (x, z) => a[Math.min(n - 1, Math.max(0, Math.floor((z + half) / 2))) * n + Math.min(n - 1, Math.max(0, Math.floor((x + half) / 2)))];
+  const at = (a) => (x, z) =>
+    a[
+      Math.min(n - 1, Math.max(0, Math.floor((z + half) / 2))) * n +
+        Math.min(n - 1, Math.max(0, Math.floor((x + half) / 2)))
+    ];
   return {
     ground: at(ground),
     canopy: at(canopy),
@@ -112,7 +120,18 @@ export function deriveZones(hole) {
   const lines = tees.map(([, t]) => [t.at, ...h.path.slice(0, -1), mid]);
   const approach = heading(h.path.length > 1 ? h.path[h.path.length - 2] : tees[0][1].at, mid);
   const zones = [];
-  const add = (id, kind, surface, x, z, r, name) => zones.push({ id, kind, surface, x: round1(x), z: round1(z), y: round1(R.ground(x, z)), r: round1(r), pin: hyp(x - pin[0], z - pin[1]), name });
+  const add = (id, kind, surface, x, z, r, name) =>
+    zones.push({
+      id,
+      kind,
+      surface,
+      x: round1(x),
+      z: round1(z),
+      y: round1(R.ground(x, z)),
+      r: round1(r),
+      pin: hyp(x - pin[0], z - pin[1]),
+      name,
+    });
 
   for (const [id, t] of tees) add(`tee-${id}`, 'tee', Surface.tee, t.at[0], t.at[1], 9, `the ${id} tee`);
 
@@ -124,24 +143,53 @@ export function deriveZones(hole) {
     return a < 25 ? 'back' : a < 65 ? `back ${side}` : a < 115 ? side : a < 155 ? `front ${side}` : 'front';
   };
 
-  const beside = (w) => (w === 'back' ? 'behind' : w === 'front' ? 'short of' : w.startsWith('back') ? `long and ${w.slice(5)} of` : w.startsWith('front') ? `short and ${w.slice(6)} of` : `${w} of`);
+  const beside = (w) =>
+    w === 'back'
+      ? 'behind'
+      : w === 'front'
+        ? 'short of'
+        : w.startsWith('back')
+          ? `long and ${w.slice(5)} of`
+          : w.startsWith('front')
+            ? `short and ${w.slice(6)} of`
+            : `${w} of`;
 
-  const box = h.green.reduce((q, [x, z]) => [Math.min(q[0], x), Math.min(q[1], z), Math.max(q[2], x), Math.max(q[3], z)], [1e9, 1e9, -1e9, -1e9]);
+  const box = h.green.reduce(
+    (q, [x, z]) => [Math.min(q[0], x), Math.min(q[1], z), Math.max(q[2], x), Math.max(q[3], z)],
+    [1e9, 1e9, -1e9, -1e9],
+  );
   for (let i = Math.floor(box[0] / GREEN_CELL); i <= Math.ceil(box[2] / GREEN_CELL); i++)
     for (let j = Math.floor(box[1] / GREEN_CELL); j <= Math.ceil(box[3] / GREEN_CELL); j++) {
       const x = i * GREEN_CELL;
       const z = j * GREEN_CELL;
       if (!inside(h.green, x, z)) continue;
       const near = hyp(x - mid[0], z - mid[1]) < 5;
-      add(`g${i}_${j}`, 'green', Surface.green, x, z, 5, near ? 'the middle of the green' : `the ${words(x, z)} of the green`);
+      add(
+        `g${i}_${j}`,
+        'green',
+        Surface.green,
+        x,
+        z,
+        5,
+        near ? 'the middle of the green' : `the ${words(x, z)} of the green`,
+      );
     }
 
   const bunkers = h.bunkers.map((poly) => {
     const c = centroid(poly);
     let area = 0;
-    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) area += (poly[j][0] - poly[i][0]) * (poly[j][1] + poly[i][1]);
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++)
+      area += (poly[j][0] - poly[i][0]) * (poly[j][1] + poly[i][1]);
     const byGreen = edgeDistance(h.green, ...c) < 25;
-    add(`b${Math.round(c[0] / 4)}_${Math.round(c[1] / 4)}`, 'sand', Surface.sand, c[0], c[1], Math.sqrt(Math.abs(area) / 2 / Math.PI), byGreen ? `the bunker ${beside(words(...c))} the green` : 'a fairway bunker');
+    add(
+      `b${Math.round(c[0] / 4)}_${Math.round(c[1] / 4)}`,
+      'sand',
+      Surface.sand,
+      c[0],
+      c[1],
+      Math.sqrt(Math.abs(area) / 2 / Math.PI),
+      byGreen ? `the bunker ${beside(words(...c))} the green` : 'a fairway bunker',
+    );
     return poly;
   });
   const inBunker = (x, z) => bunkers.some((p) => inside(p, x, z));
@@ -159,16 +207,29 @@ export function deriveZones(hole) {
           pts.push([mid[0] + dx * d, mid[1] + dz * d]);
         }
       }
-      const q = survey(R, pts.filter(([x, z]) => !inBunker(x, z)));
+      const q = survey(
+        R,
+        pts.filter(([x, z]) => !inBunker(x, z)),
+      );
       const best = q.most((c) => !hot(c) && c !== Surface.sand);
       if (!best || best[1].length < 4) continue;
       const [x, z] = centroid(best[1]);
       if (hot(R.surface(x, z))) continue;
       const kind = mown(best[0]) ? 'fringe' : best[0] === Surface.forest ? 'trees' : 'rough';
-      add(`r${r}_${s * 45}`, kind, best[0], x, z, (RINGS[r + 1] - RINGS[r]) * 0.55 + r, `${['just ', '', '', 'well '][r]}${beside(words(x, z))} the green`);
+      add(
+        `r${r}_${s * 45}`,
+        kind,
+        best[0],
+        x,
+        z,
+        (RINGS[r + 1] - RINGS[r]) * 0.55 + r,
+        `${['just ', '', '', 'well '][r]}${beside(words(x, z))} the green`,
+      );
     }
 
-  const longest = lines.reduce((a, b) => (b.length && hyp(b[0][0] - mid[0], b[0][1] - mid[1]) > hyp(a[0][0] - mid[0], a[0][1] - mid[1]) ? b : a));
+  const longest = lines.reduce((a, b) =>
+    b.length && hyp(b[0][0] - mid[0], b[0][1] - mid[1]) > hyp(a[0][0] - mid[0], a[0][1] - mid[1]) ? b : a,
+  );
   const reach = hole.n / 2 - 20;
   const lo = Math.ceil(-reach / CELL);
   for (let i = lo; i <= -lo; i++)
@@ -185,7 +246,8 @@ export function deriveZones(hole) {
       const fairway = q.share((s) => s === Surface.fairway);
       if (fairway < 0.3 && off > CORRIDOR) continue;
       if (q.share(hot) > 0.55) continue;
-      const best = fairway >= 0.3 ? q.most((s) => s === Surface.fairway) : q.most((s) => !hot(s) && s !== Surface.sand);
+      const best =
+        fairway >= 0.3 ? q.most((s) => s === Surface.fairway) : q.most((s) => !hot(s) && s !== Surface.sand);
       if (!best || best[1].length < 5) continue;
       const [x, z] = centroid(best[1]);
       if (hot(R.surface(x, z))) continue;
@@ -202,22 +264,63 @@ export function deriveZones(hole) {
         const c = (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]);
         side = d < 7 ? 'middle' : c > 0 ? 'right' : 'left';
       }
-      const what = kind === 'trees' ? 'the trees' : best[0] === Surface.sage ? 'the sagebrush' : best[0] === Surface.meadow ? 'the meadow' : 'the rough';
-      const name = kind === 'fairway' ? (side === 'middle' ? 'the middle of the fairway' : `the ${side} side of the fairway`) : side === 'middle' ? `${what} on the direct line` : `${what} on the ${side}`;
+      const what =
+        kind === 'trees'
+          ? 'the trees'
+          : best[0] === Surface.sage
+            ? 'the sagebrush'
+            : best[0] === Surface.meadow
+              ? 'the meadow'
+              : 'the rough';
+      const name =
+        kind === 'fairway'
+          ? side === 'middle'
+            ? 'the middle of the fairway'
+            : `the ${side} side of the fairway`
+          : side === 'middle'
+            ? `${what} on the direct line`
+            : `${what} on the ${side}`;
       add(`f${i}_${j}`, kind, best[0], x, z, 11, name);
     }
-  zones.push({ id: 'cup', kind: 'cup', surface: Surface.green, x: pin[0], z: pin[1], y: round1(R.ground(pin[0], pin[1])), r: 1, pin: 0, name: 'the hole' });
+  zones.push({
+    id: 'cup',
+    kind: 'cup',
+    surface: Surface.green,
+    x: pin[0],
+    z: pin[1],
+    y: round1(R.ground(pin[0], pin[1])),
+    r: 1,
+    pin: 0,
+    name: 'the hole',
+  });
 
   const near = [];
   for (let a = 0; a < zones.length; a++)
     for (let b = a + 1; b < zones.length; b++) {
       if (zones[a].kind === 'cup' || zones[b].kind === 'cup') continue;
-      if (hyp(zones[a].x - zones[b].x, zones[a].z - zones[b].z) < (zones[a].r + zones[b].r) * 1.35) near.push([a, b]);
+      if (hyp(zones[a].x - zones[b].x, zones[a].z - zones[b].z) < (zones[a].r + zones[b].r) * 1.35)
+        near.push([a, b]);
     }
   return { zones, near, R, lines, mid, pin };
 }
 
-const ROLL = { fairway: 1, tee: 1, green: 0.55, fringe: 0.7, firstCut: 0.6, rough: 0.35, meadow: 0.5, sage: 0.3, forest: 0.4, sand: 0, gravel: 1.1, paved: 1.6, boardwalk: 1.3, rock: 1.3, scree: 0.4 };
+const ROLL = {
+  fairway: 1,
+  tee: 1,
+  green: 0.55,
+  fringe: 0.7,
+  firstCut: 0.6,
+  rough: 0.35,
+  meadow: 0.5,
+  sage: 0.3,
+  forest: 0.4,
+  sand: 0,
+  gravel: 1.1,
+  paved: 1.6,
+  boardwalk: 1.3,
+  rock: 1.3,
+  scree: 0.4,
+};
 const ROLL_BY_ID = Object.fromEntries(Object.entries(ROLL).map(([k, v]) => [Surface[k], v]));
 const LIE_BY_ID = Object.fromEntries(Object.entries(LIE).map(([k, v]) => [Surface[k], v]));
 
@@ -239,8 +342,22 @@ const zoneIndex = (zones, x, z) => {
 /** What each full club does here on level ground, from the game's own simulation: carry, run on fairway and green, apex. */
 export function clubTable(elevation, tempC = 18) {
   const air = airFor(elevation, tempC);
-  const lie = { surface: Surface.fairway, quality: 'clean', up: 0, side: 0, speed: 1, launch: 0, spin: 1, error: 1, blocked: false, label: '' };
-  const on = (surface) => ({ surfaceAt: () => surface, ground: { sample: () => [elevation, 0, 0], max: elevation, size: 1200 } });
+  const lie = {
+    surface: Surface.fairway,
+    quality: 'clean',
+    up: 0,
+    side: 0,
+    speed: 1,
+    launch: 0,
+    spin: 1,
+    error: 1,
+    blocked: false,
+    label: '',
+  };
+  const on = (surface) => ({
+    surfaceAt: () => surface,
+    ground: { sample: () => [elevation, 0, 0], max: elevation, size: 1200 },
+  });
   const env = { air, wind: () => [0, 0, 0], obstacles: [], stimp: 10, wet: 0.4 };
   return CLUBS.map((c) => {
     if (c.id === 'pt') return { carry: 0, run: 0, runGreen: 0, apex: 0, land: 0 };
@@ -248,7 +365,13 @@ export function clubTable(elevation, tempC = 18) {
     const hit = (s) => play(on(s), null, env, [0, elevation, 400], launchFor(plan, lie, perfect(plan)));
     const f = hit(Surface.fairway);
     const g = hit(Surface.green);
-    return { carry: f.carry, run: f.total - f.carry, runGreen: g.total - g.carry, apex: f.apex, land: f.landDeg };
+    return {
+      carry: f.carry,
+      run: f.total - f.carry,
+      runGreen: g.total - g.carry,
+      apex: f.apex,
+      land: f.landDeg,
+    };
   });
 }
 
@@ -282,7 +405,15 @@ export function deriveStrokes(hole, d, closers) {
   for (let a = 0; a < cup; a++) {
     const from = zones[a];
     if (from.kind === 'green') {
-      cand[a].push({ to: cup, club: CLUBS.length - 1, carry: Math.round(from.pin), out: [[cup, 1, V[a] - 1]], risk: 0, by: 0, fixed: V[a] });
+      cand[a].push({
+        to: cup,
+        club: CLUBS.length - 1,
+        carry: Math.round(from.pin),
+        out: [[cup, 1, V[a] - 1]],
+        risk: 0,
+        by: 0,
+        fixed: V[a],
+      });
       continue;
     }
     const y0 = R.ground(from.x, from.z);
@@ -333,7 +464,8 @@ export function deriveStrokes(hole, d, closers) {
         let sf = R.surface(x, z);
         if (!hot(sf) && sf !== Surface.sand) {
           // Walk the run in metres so a ball can still reach sand or water.
-          let left = (sf === Surface.green ? Math.max(0, c.runGreen) * share + 1 : run) * (ROLL_BY_ID[sf] ?? 0.4);
+          let left =
+            (sf === Surface.green ? Math.max(0, c.runGreen) * share + 1 : run) * (ROLL_BY_ID[sf] ?? 0.4);
           while (left > 0) {
             const gx = (R.ground(x + 2, z) - R.ground(x - 2, z)) / 4;
             const gz = (R.ground(x, z + 2) - R.ground(x, z - 2)) / 4;
@@ -366,17 +498,31 @@ export function deriveStrokes(hole, d, closers) {
         e[1] += 1 / SAMPLES;
         e[2] += fix / SAMPLES;
         out.set(j, e);
-        if (penalty || sf === Surface.sand || ((sf === Surface.forest || sf === Surface.sage) && from.kind !== 'trees')) trouble += 1 / SAMPLES;
+        if (
+          penalty ||
+          sf === Surface.sand ||
+          ((sf === Surface.forest || sf === Surface.sage) && from.kind !== 'trees')
+        )
+          trouble += 1 / SAMPLES;
       }
       let by = 0;
       closers.forEach((q, bit) => {
         if (q.closes(from, to, apex, dist, R)) by |= 1 << bit;
       });
-      cand[a].push({ to: b, club: c.k, carry: Math.round(carry), out: [...out.values()], risk: trouble, by, share });
+      cand[a].push({
+        to: b,
+        club: c.k,
+        carry: Math.round(carry),
+        out: [...out.values()],
+        risk: trouble,
+        by,
+        share,
+      });
     }
   }
 
-  const cost = (e) => (e.fixed !== undefined ? e.fixed : e.out.reduce((s, [j, p, fix]) => s + p * V[j] + fix, 1));
+  const cost = (e) =>
+    e.fixed !== undefined ? e.fixed : e.out.reduce((s, [j, p, fix]) => s + p * V[j] + fix, 1);
   for (let sweep = 0; sweep < 25; sweep++) {
     let change = 0;
     for (let a = 0; a < cup; a++) {
@@ -421,21 +567,33 @@ export function deriveStrokes(hole, d, closers) {
     const keep = new Set(es.slice(0, zones[a].kind === 'tee' ? 7 : 5));
     const usable = es.filter((e) => e.q < best + 0.9);
     const far = usable.reduce((p, e) => (zones[e.to].pin < zones[p.to].pin - 1 ? e : p), es[0]);
-    const safe = usable.filter((e) => e.q < best + 0.6).reduce((p, e) => (e.risk < p.risk - 0.01 ? e : p), es[0]);
+    const safe = usable
+      .filter((e) => e.q < best + 0.6)
+      .reduce((p, e) => (e.risk < p.risk - 0.01 ? e : p), es[0]);
     keep.add(far).add(safe);
     // Whatever closes, a way round stays in the graph.
     cases.forEach((closed, i) => {
       const n = steps[i];
       if (n[a] === Infinity) return;
       // And from a tee the best of what is left, not just the shortest.
-      if (zones[a].kind === 'tee' && i < singles.length) keep.add(es.find((e) => !(e.by & closed) && n[e.to] < Infinity) ?? es[0]);
-      if (![...keep].some((e) => !(e.by & closed) && n[e.to] < n[a])) keep.add(es.find((e) => !(e.by & closed) && n[e.to] < n[a]));
+      if (zones[a].kind === 'tee' && i < singles.length)
+        keep.add(es.find((e) => !(e.by & closed) && n[e.to] < Infinity) ?? es[0]);
+      if (![...keep].some((e) => !(e.by & closed) && n[e.to] < n[a]))
+        keep.add(es.find((e) => !(e.by & closed) && n[e.to] < n[a]));
     });
     return [...keep].sort((p, q) => p.q - q.q);
   });
-  const stuck = steps.slice(0, singles.length).map((n, i) => ({ closed: i ? closers[i - 1].id : null, zones: zones.filter((_, a) => a !== cup && n[a] === Infinity).map((z) => z.id) })).filter((s) => s.zones.length);
+  const stuck = steps
+    .slice(0, singles.length)
+    .map((n, i) => ({
+      closed: i ? closers[i - 1].id : null,
+      zones: zones.filter((_, a) => a !== cup && n[a] === Infinity).map((z) => z.id),
+    }))
+    .filter((s) => s.zones.length);
   // Pairs that leave a tee without a way: the closing things may still overlap for a minute or two, so this is only reported.
-  const tight = pairs.filter((_, i) => zones.some((z, a) => z.kind === 'tee' && steps[singles.length + i][a] === Infinity)).map((p) => closers.filter((_, k) => p & (1 << k)).map((c) => c.id));
+  const tight = pairs
+    .filter((_, i) => zones.some((z, a) => z.kind === 'tee' && steps[singles.length + i][a] === Infinity))
+    .map((p) => closers.filter((_, k) => p & (1 << k)).map((c) => c.id));
   return { V, kept, cand, stuck, tight, table };
 }
 
@@ -468,14 +626,23 @@ export function route(zones, strokes, from, shut = () => false) {
 
 /** The sensible, the safe and the bold line from a tee on an ordinary day, chosen as the game chooses them (Park.choose): the places each goes through. */
 export function usualLines(zones, strokes, tee) {
-  const all = strokes[tee].map((e) => {
-    const r = route(zones, strokes, e.to);
-    return { cost: e.w + r.cost, risk: e.risk + r.risk, path: [e.to, ...r.path], left: zones[e.to].pin };
-  }).filter((l) => l.cost < Infinity).sort((a, b) => a.cost - b.cost);
+  const all = strokes[tee]
+    .map((e) => {
+      const r = route(zones, strokes, e.to);
+      return { cost: e.w + r.cost, risk: e.risk + r.risk, path: [e.to, ...r.path], left: zones[e.to].pin };
+    })
+    .filter((l) => l.cost < Infinity)
+    .sort((a, b) => a.cost - b.cost);
   const smart = all[0];
-  const calm = all.filter((l) => l.cost <= smart.cost + 0.45).reduce((p, l) => (l.risk < p.risk - 0.04 ? l : p), smart);
-  const bold = all.filter((l) => l.cost <= smart.cost + 0.6).reduce((p, l) => (l.left < p.left - 12 ? l : p), smart);
-  return [...new Set([smart, calm, bold])].map((l) => l.path.map((i) => zones[i]).filter((z) => z.kind !== 'cup'));
+  const calm = all
+    .filter((l) => l.cost <= smart.cost + 0.45)
+    .reduce((p, l) => (l.risk < p.risk - 0.04 ? l : p), smart);
+  const bold = all
+    .filter((l) => l.cost <= smart.cost + 0.6)
+    .reduce((p, l) => (l.left < p.left - 12 ? l : p), smart);
+  return [...new Set([smart, calm, bold])].map((l) =>
+    l.path.map((i) => zones[i]).filter((z) => z.kind !== 'cup'),
+  );
 }
 
 /**
@@ -490,13 +657,21 @@ export const geyserCloser = (g, scale = 1, wind = null) => ({
     if (wind && g.height >= 15) {
       const a = ((wind.from + 180) * Math.PI) / 180;
       const long = g.height * 3.2;
-      const c = crossing([from.x, from.z], [to.x, to.z], [x, z], [x + Math.sin(a) * long, z - Math.cos(a) * long]);
+      const c = crossing(
+        [from.x, from.z],
+        [to.x, to.z],
+        [x, z],
+        [x + Math.sin(a) * long, z - Math.cos(a) * long],
+      );
       if (c && 4 * apex * c[0] * (1 - c[0]) > 4) return true;
     }
     const spray = Math.max(9, g.height * 0.45) * scale;
     if (hyp(to.x - x, to.z - z) < spray) return true;
     if (toSegment(x, z, [from.x, from.z], [to.x, to.z]) > Math.max(6, g.height * 0.22) * scale) return false;
-    const t = Math.min(1, Math.max(0, ((x - from.x) * (to.x - from.x) + (z - from.z) * (to.z - from.z)) / (dist * dist)));
+    const t = Math.min(
+      1,
+      Math.max(0, ((x - from.x) * (to.x - from.x) + (z - from.z) * (to.z - from.z)) / (dist * dist)),
+    );
     const y0 = R.ground(from.x, from.z);
     const y = y0 + (R.ground(to.x, to.z) - y0) * t + 4 * apex * t * (1 - t);
     return y - R.ground(x, z) < g.height * 1.1;
@@ -513,7 +688,10 @@ function crossing(a, b, c, d) {
 }
 
 /** A herd closes every place that is too near it to play to. */
-export const herdCloser = (id, at, radius, keep) => ({ id, closes: (_from, to) => hyp(to.x - at[0], to.z - at[1]) < radius + keep });
+export const herdCloser = (id, at, radius, keep) => ({
+  id,
+  closes: (_from, to) => hyp(to.x - at[0], to.z - at[1]) < radius + keep,
+});
 
 /** Places on a hole where a herd can stand: the designer's first (`herds`, as in hole.json), then open ground spread along the hole, clear of tees and green. */
 export function deriveGrounds(hole, d, herds, keepOut) {
@@ -525,21 +703,46 @@ export function deriveGrounds(hole, d, herds, keepOut) {
     const q = zoneIndex(d.zones, x, z);
     const zone = d.zones[q];
     if (hyp(zone.x - x, zone.z - z) < 25 && zone.kind !== 'tee') return zone.name;
-    const land = s === Surface.fairway || s === Surface.firstCut ? 'the fairway' : s === Surface.sage ? 'the sagebrush' : s === Surface.forest ? 'the edge of the trees' : s === Surface.sinter ? 'the warm ground' : 'the meadow';
+    const land =
+      s === Surface.fairway || s === Surface.firstCut
+        ? 'the fairway'
+        : s === Surface.sage
+          ? 'the sagebrush'
+          : s === Surface.forest
+            ? 'the edge of the trees'
+            : s === Surface.sinter
+              ? 'the warm ground'
+              : 'the meadow';
     return `${land} ${COMPASS[Math.round(heading(mid, [x, z]) / 45) % 8]} of the green`;
   };
-  for (const w of herds) out.push({ at: w.at, radius: Math.max(8, Math.min(30, w.radius)), species: w.species, name: name(...w.at) });
+  for (const w of herds)
+    out.push({
+      at: w.at,
+      radius: Math.max(8, Math.min(30, w.radius)),
+      species: w.species,
+      name: name(...w.at),
+    });
   const radius = GROUND_RADIUS;
-  const open = (s) => s === Surface.meadow || s === Surface.sage || s === Surface.rough || s === Surface.fairway || s === Surface.firstCut;
+  const open = (s) =>
+    s === Surface.meadow ||
+    s === Surface.sage ||
+    s === Surface.rough ||
+    s === Surface.fairway ||
+    s === Surface.firstCut;
   /** Room for a herd: open ground, about level, and clear of tees and green by more than the distance people keep. */
   const fits = (x, z) => {
     if (!open(R.surface(x, z)) || R.canopy(x, z)) return false;
     if (edgeDistance(h.green, x, z) < radius + KEEP_BISON + 14 || inside(h.green, x, z)) return false;
-    if (Object.values(h.tees).some((t) => hyp(t.at[0] - x, t.at[1] - z) < radius + KEEP_BISON + 12)) return false;
+    if (Object.values(h.tees).some((t) => hyp(t.at[0] - x, t.at[1] - z) < radius + KEEP_BISON + 12))
+      return false;
     let ok = 0;
     for (let a = 0; a < 360; a += 45) {
       const [dx, dz] = along(a);
-      if (open(R.surface(x + dx * 12, z + dz * 12)) && Math.abs(R.ground(x + dx * 12, z + dz * 12) - R.ground(x, z)) < 2.4) ok++;
+      if (
+        open(R.surface(x + dx * 12, z + dz * 12)) &&
+        Math.abs(R.ground(x + dx * 12, z + dz * 12) - R.ground(x, z)) < 2.4
+      )
+        ok++;
     }
     return ok >= 7;
   };
@@ -555,7 +758,8 @@ export function deriveGrounds(hole, d, herds, keepOut) {
   while (out.length < Math.max(MAX_GROUNDS, herds.length + 3) && spots.length) {
     const next = out.length ? spots.reduce((p, q) => (gap(q) > gap(p) + 1 ? q : p)) : spots[0];
     if (out.length && gap(next) < 50) break;
-    if (!keepOut || keepOut([next.x, next.z], radius)) out.push({ at: [next.x, next.z], radius, species: null, name: name(next.x, next.z) });
+    if (!keepOut || keepOut([next.x, next.z], radius))
+      out.push({ at: [next.x, next.z], radius, species: null, name: name(next.x, next.z) });
     spots.splice(spots.indexOf(next), 1);
   }
   function gap(q) {
@@ -570,13 +774,23 @@ const BESIDE = 60;
 /** How far a ground is from the way that these lines take from the usual tee. */
 const away = (zones, lines) => {
   const legs = lines.flatMap((l) => [zones[usualTee(zones)], ...l].slice(0, -1).map((a, i) => [a, l[i]]));
-  return (g) => Math.min(...legs.map(([a, b]) => {
-    const [vx, vz] = [b.x - a.x, b.z - a.z];
-    const t = Math.min(1, Math.max(0, ((g.at[0] - a.x) * vx + (g.at[1] - a.z) * vz) / (vx * vx + vz * vz || 1)));
-    return hyp(g.at[0] - a.x - vx * t, g.at[1] - a.z - vz * t);
-  }));
+  return (g) =>
+    Math.min(
+      ...legs.map(([a, b]) => {
+        const [vx, vz] = [b.x - a.x, b.z - a.z];
+        const t = Math.min(
+          1,
+          Math.max(0, ((g.at[0] - a.x) * vx + (g.at[1] - a.z) * vz) / (vx * vx + vz * vz || 1)),
+        );
+        return hyp(g.at[0] - a.x - vx * t, g.at[1] - a.z - vz * t);
+      }),
+    );
 };
-const usualTee = (zones) => Math.max(0, zones.findIndex((z) => z.id === `tee-${USUAL_TEE}`));
+const usualTee = (zones) =>
+  Math.max(
+    0,
+    zones.findIndex((z) => z.id === `tee-${USUAL_TEE}`),
+  );
 
 /**
  * Adds grounds that are in the way of the lines a player is shown from the usual tee, where the hole has room for
@@ -588,7 +802,8 @@ export function addGrounds(d, strokes, grounds, own, say = () => {}) {
   const tees = zones.flatMap((z, i) => (z.kind === 'tee' ? [i] : []));
   const lines = usualLines(zones, strokes.kept, usualTee(zones));
   const best = new Map(tees.map((t) => [t, route(zones, strokes.cand, t).cost]));
-  const extra = (shut) => Math.max(...tees.map((t) => route(zones, strokes.cand, t, shut).cost - best.get(t)));
+  const extra = (shut) =>
+    Math.max(...tees.map((t) => route(zones, strokes.cand, t, shut).cost - best.get(t)));
   const shuts = (g) => lines.some((l) => l.some(near(g)));
 
   const keep = grounds.filter((g, i) => i < own || !shuts(g) || extra(near(g)) <= GOOD);
@@ -619,8 +834,16 @@ export function addGrounds(d, strokes, grounds, own, say = () => {}) {
   if (!keep.some((g) => to(g) < BESIDE)) {
     const spots = [];
     const [t, end] = [zones[usualTee(zones)], lines[0].at(-1)];
-    for (let x = Math.ceil((Math.min(t.x, end.x) - BESIDE) / 8) * 8; x <= Math.max(t.x, end.x) + BESIDE; x += 8)
-      for (let y = Math.ceil((Math.min(t.z, end.z) - BESIDE) / 8) * 8; y <= Math.max(t.z, end.z) + BESIDE; y += 8) {
+    for (
+      let x = Math.ceil((Math.min(t.x, end.x) - BESIDE) / 8) * 8;
+      x <= Math.max(t.x, end.x) + BESIDE;
+      x += 8
+    )
+      for (
+        let y = Math.ceil((Math.min(t.z, end.z) - BESIDE) / 8) * 8;
+        y <= Math.max(t.z, end.z) + BESIDE;
+        y += 8
+      ) {
         const g = { at: [x, y], radius: GROUND_RADIUS, species: null, name: grounds.name(x, y) };
         const far = to(g);
         if (far > BESIDE || shuts(g) || !grounds.fits(x, y)) continue;
@@ -634,10 +857,17 @@ export function addGrounds(d, strokes, grounds, own, say = () => {}) {
   // With everything beside the way taken as well.
   for (;;) {
     const beside = keep.filter((g) => !shuts(g));
-    const bad = keep.filter(shuts).find((g) => extra((z) => near(g)(z) || beside.some((b) => near(b)(z))) > GOOD);
+    const bad = keep
+      .filter(shuts)
+      .find((g) => extra((z) => near(g)(z) || beside.some((b) => near(b)(z))) > GOOD);
     if (!bad) break;
     // The one beside the way without which it is fine has to go, or else this one.
-    const guilty = beside.find((b) => keep.indexOf(b) >= own && extra((z) => near(bad)(z) || beside.some((o) => o !== b && near(o)(z))) <= GOOD) ?? bad;
+    const guilty =
+      beside.find(
+        (b) =>
+          keep.indexOf(b) >= own &&
+          extra((z) => near(bad)(z) || beside.some((o) => o !== b && near(o)(z))) <= GOOD,
+      ) ?? bad;
     if (keep.indexOf(guilty) < own) {
       say(`the herd at ${guilty.name} leaves no good line`);
       break;

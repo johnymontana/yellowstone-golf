@@ -34,7 +34,8 @@ describe('park sheet', () => {
       expect(Math.hypot(x - u, y - v), name).toBeLessThan(14);
     }
     // Names of hot ground share their dot with the drawing.
-    for (const l of sheet.labels) if (l.d && ['geyser', 'basin'].includes(l.k)) expect(sheet.thermal, l.t).toContainEqual(l.d);
+    for (const l of sheet.labels)
+      if (l.d && ['geyser', 'basin'].includes(l.k)) expect(sheet.thermal, l.t).toContainEqual(l.d);
   });
 
   it('has every name inside the country it shows, at a known level', () => {
@@ -82,32 +83,64 @@ describe('park sheet', () => {
 
 describe('marks', () => {
   it('parts holes that lie on one another, and leaves the others where they are', () => {
-    const m = [{ x: 100, y: 100 }, { x: 100, y: 109 }, { x: 118, y: 120 }, { x: 200, y: 100 }];
+    const m = [
+      { x: 100, y: 100 },
+      { x: 100, y: 109 },
+      { x: 118, y: 120 },
+      { x: 200, y: 100 },
+    ];
     spread(m, 28);
     for (let i = 0; i < m.length; i++)
-      for (let j = 0; j < i; j++) expect(Math.hypot(m[i]!.x - m[j]!.x, m[i]!.y - m[j]!.y)).toBeGreaterThan(27);
+      for (let j = 0; j < i; j++)
+        expect(Math.hypot(m[i]!.x - m[j]!.x, m[i]!.y - m[j]!.y)).toBeGreaterThan(27);
     expect(m[3]).toEqual({ x: 200, y: 100 });
     // The same place twice is no reason to divide by nothing.
-    const two = [{ x: 5, y: 5 }, { x: 5, y: 5 }];
+    const two = [
+      { x: 5, y: 5 },
+      { x: 5, y: 5 },
+    ];
     spread(two, 28);
     expect(Math.abs(two[0]!.y - two[1]!.y)).toBeCloseTo(28, 1);
   });
 
   it('opens an expedition with its holes clear of the buttons and the compass, on a phone', () => {
-    const holes = read<{ id: string; number: number; lon: number; lat: number }[]>('public/holes/index.json').sort((a, b) => a.number - b.number);
+    const holes = read<{ id: string; number: number; lon: number; lat: number }[]>(
+      'public/holes/index.json',
+    ).sort((a, b) => a.number - b.number);
     const at = holes.map((h) => toSheet(sheet.frame, h.lon, h.lat));
-    for (const [w, h] of [[390, 337], [360, 260], [340, 340]] as const) {
-      const blocks: [number, number, number, number][] = [[w - 58, 8, w, 146], [w - 147, h - 54, w, h], [0, h - 46, 184, h]];
-      const v = camera(w, h, 0, { bounds: () => [0, 0, 4096, 4096], minZoom: () => Math.min(w / 3900, h / 4000), maxZoom: () => 1.5 });
+    for (const [w, h] of [
+      [390, 337],
+      [360, 260],
+      [340, 340],
+    ] as const) {
+      const blocks: [number, number, number, number][] = [
+        [w - 58, 8, w, 146],
+        [w - 147, h - 54, w, h],
+        [0, h - 46, 184, h],
+      ];
+      const v = camera(w, h, 0, {
+        bounds: () => [0, 0, 4096, 4096],
+        minZoom: () => Math.min(w / 3900, h / 4000),
+        maxZoom: () => 1.5,
+      });
       for (let i = 0; i < 9; i++)
         for (const step of [1, 2]) {
           const stops = [0, 1, 2].map((n) => at[(i + n * step) % 9]!);
-          const c = clearView(v, v.fit(stops, [52, 48, 100, 48], 0.5), stops, at.filter((p) => !stops.includes(p)), 17, blocks, (q) => v.clampTo(q));
+          const c = clearView(
+            v,
+            v.fit(stops, [52, 48, 100, 48], 0.5),
+            stops,
+            at.filter((p) => !stops.includes(p)),
+            17,
+            blocks,
+            (q) => v.clampTo(q),
+          );
           Object.assign(v.cam, c);
           for (const [x, y] of stops.map((p) => v.px(p[0], p[1]))) {
             const where = `${w}x${h}, from hole ${i + 1}: ${x | 0},${y | 0}`;
             expect(x > 12 && y > 12 && x < w - 12 && y < h - 12, where).toBe(true);
-            for (const b of blocks) expect(x > b[0] - 12 && x < b[2] + 12 && y > b[1] - 12 && y < b[3] + 12, where).toBe(false);
+            for (const b of blocks)
+              expect(x > b[0] - 12 && x < b[2] + 12 && y > b[1] - 12 && y < b[3] + 12, where).toBe(false);
           }
         }
     }
@@ -129,7 +162,12 @@ describe('motion', () => {
     const v = camera(400, 300, 0, { bounds: () => [0, 0, 4000, 4000], minZoom: () => 0.1, maxZoom: () => 4 });
     v.invalidate = () => {};
     const classes = new Set<string>();
-    Object.assign(globalThis, { document: { ...globalThis.document, documentElement: { classList: { contains: (c: string) => classes.has(c) } } } });
+    Object.assign(globalThis, {
+      document: {
+        ...globalThis.document,
+        documentElement: { classList: { contains: (c: string) => classes.has(c) } },
+      },
+    });
     Object.assign(v, { glide: { x: 0, y: 0 }, cam: { x: 1000, y: 1000, k: 1 } });
     v.flyTo({ x: 2000 });
     expect(v.cam.x).toBe(1000);
@@ -231,7 +269,10 @@ describe('lettering', () => {
     const blocks = [label('a', 0, { at: [200, 128] }), label('b', 0, { at: [200, 172] })];
     for (const side of ['t', 'b'] as const) {
       const s = shown([...blocks, label('Old Faithful', 1, { dot: [200, 150], side })]);
-      expect(s.map((q) => q.id), side).toContain('Old Faithful');
+      expect(
+        s.map((q) => q.id),
+        side,
+      ).toContain('Old Faithful');
     }
   });
 
@@ -319,7 +360,10 @@ describe.each([
         first = wholeHole(v, j, ball, pin);
         Object.assign(v.cam, v.clampTo(first));
         const b = insetBox(w, h, insetCorner(v, j.path, [ball, pin]));
-        for (const [q, up] of [[ball, 7], [pin, 26]] as const) {
+        for (const [q, up] of [
+          [ball, 7],
+          [pin, 26],
+        ] as const) {
           const [x, y] = v.px(q[0], q[1]);
           expect(x > 8 && x < w - 8 && y - up > 0 && y < h - 8, `${id} ${q} at ${x | 0},${y | 0}`).toBe(true);
           expect(x > w - 58 && y < 146, `${id} under the buttons`).toBe(false);
@@ -330,7 +374,9 @@ describe.each([
         Object.assign(v.cam, v.clampTo({ ...first, k: 1e-6 }));
         for (const q of [ball, pin]) {
           const [x, y] = v.px(q[0], q[1]);
-          expect(x > 8 && x < w - 8 && y > 8 && y < h - 8, `${id} ${q} at ${x | 0},${y | 0}, all of it`).toBe(true);
+          expect(x > 8 && x < w - 8 && y > 8 && y < h - 8, `${id} ${q} at ${x | 0},${y | 0}, all of it`).toBe(
+            true,
+          );
         }
       }
   });

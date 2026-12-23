@@ -60,22 +60,40 @@ export class Post {
   fade = 1;
   private readonly chain: THREE.WebGLRenderTarget[] = [];
   private readonly quad = new FullScreenQuad();
-  private readonly down = this.mat(DOWN, { uMap: { value: null }, uPx: { value: new THREE.Vector2() }, uFirst: { value: 0 } });
+  private readonly down = this.mat(DOWN, {
+    uMap: { value: null },
+    uPx: { value: new THREE.Vector2() },
+    uFirst: { value: 0 },
+  });
   private readonly up = this.mat(UP, { uMap: { value: null }, uPx: { value: new THREE.Vector2() } });
   private readonly final = this.mat(FINAL, {
-    uMap: { value: null }, uBloom: { value: null }, uExposure: { value: 1 }, uBloomAmt: { value: 0.05 }, uTime: { value: 0 }, uFade: { value: 1 }, uPx: { value: new THREE.Vector2() },
+    uMap: { value: null },
+    uBloom: { value: null },
+    uExposure: { value: 1 },
+    uBloomAmt: { value: 0.05 },
+    uTime: { value: 0 },
+    uFade: { value: 1 },
+    uPx: { value: new THREE.Vector2() },
   });
 
   constructor(q: Quality) {
     this.target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: q.msaa });
     this.up.blending = THREE.NormalBlending;
     this.up.transparent = true;
-    if (q.bloom) for (let i = 0; i < 6; i++) this.chain.push(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }));
+    if (q.bloom)
+      for (let i = 0; i < 6; i++)
+        this.chain.push(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }));
     this.final.uniforms.uBloomAmt!.value = q.bloom ? 0.055 : 0;
   }
 
   private mat(fragmentShader: string, uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial {
-    return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false });
+    return new THREE.ShaderMaterial({
+      vertexShader: VERT,
+      fragmentShader,
+      uniforms,
+      depthTest: false,
+      depthWrite: false,
+    });
   }
 
   setSize(w: number, h: number): void {

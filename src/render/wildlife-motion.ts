@@ -176,13 +176,21 @@ export class Rig {
         lie[2] = -0.02;
         lie[3] = 0.05;
       }
-      return { j, l1: len(0), l2: len(1), a: [ang(0), ang(1), ang(2), ang(3)], bend: front ? 1 : -1, lie, reach: len(0) + len(1) + len(2) + (j[3]![1]! - j[4]![1]!) };
+      return {
+        j,
+        l1: len(0),
+        l2: len(1),
+        a: [ang(0), ang(1), ang(2), ang(3)],
+        bend: front ? 1 : -1,
+        lie,
+        reach: len(0) + len(1) + len(2) + (j[3]![1]! - j[4]![1]!),
+      };
     });
   }
 }
 
 let seedState = 1;
-const rnd = () => ((seedState = (seedState * 1664525 + 1013904223) >>> 0) / 4294967296);
+const rnd = () => (seedState = (seedState * 1664525 + 1013904223) >>> 0) / 4294967296;
 export const reseed = (s: number) => void (seedState = s >>> 0 || 1);
 
 /** One animal's body: where it is, where its feet are, and the slow variables of its pose. */
@@ -243,7 +251,10 @@ export class Body {
     this.psi = psi;
     this.speed = 0;
     this.legs.forEach((l, i) => {
-      const [nx, nz] = this.neutral(i, (i & 1 ? 1 : -1) * (i < 2 ? 0.09 : -0.07) * this.rig.data.height * (0.4 + rnd()));
+      const [nx, nz] = this.neutral(
+        i,
+        (i & 1 ? 1 : -1) * (i < 2 ? 0.09 : -0.07) * this.rig.data.height * (0.4 + rnd()),
+      );
       l.x = nx;
       l.z = nz;
       l.s = -1;
@@ -299,7 +310,11 @@ export class Body {
     // Tail: hangs, then a few switches at the flies.
     if ((this.tailNext -= dt) < 0) {
       const busy = Math.abs(this.tailTo) > 0.1;
-      this.tailTo = busy ? (rnd() < 0.72 ? -Math.sign(this.tailTo) * (0.35 + rnd() * 0.75) : 0) : 0.5 + rnd() * 0.6;
+      this.tailTo = busy
+        ? rnd() < 0.72
+          ? -Math.sign(this.tailTo) * (0.35 + rnd() * 0.75)
+          : 0
+        : 0.5 + rnd() * 0.6;
       this.tailNext = this.tailTo === 0 ? 2.5 + rnd() * 11 : 0.3 + rnd() * 0.16;
     }
     this.tail = toward(this.tail, this.tailTo, dt, 0.13);
@@ -337,7 +352,8 @@ export class Body {
       // Setting off, a foot whose turn is a whole cycle away must not be dragged behind.
       if (pace && l.s < 0) {
         const [nx, nz] = this.neutral(i, 0);
-        if ((l.x - nx) * Math.cos(this.psi) - (l.z - nz) * Math.sin(this.psi) < -0.62 * duty * len) this.lift(l, 0.4 * period);
+        if ((l.x - nx) * Math.cos(this.psi) - (l.z - nz) * Math.sin(this.psi) < -0.62 * duty * len)
+          this.lift(l, 0.4 * period);
       }
       if (l.s >= 1) {
         l.x = l.x1;
@@ -437,7 +453,10 @@ export class Body {
       const pv = rig.legs[i]!.j[0]!;
       const [nx, nz] = this.neutral(i, (pv[0]! - rig.data.toes[i]![0]!) * k);
       const far = Math.hypot(l.x - nx, l.z - nz) * (1 - (i < 2 ? GLIDE_FORE : GLIDE_HIND));
-      const most = Math.sqrt(Math.max(0, (rig.legs[i]!.reach * k * 0.992) ** 2 - far * far)) + ground(l.x, l.z) - pv[1]! * k;
+      const most =
+        Math.sqrt(Math.max(0, (rig.legs[i]!.reach * k * 0.992) ** 2 - far * far)) +
+        ground(l.x, l.z) -
+        pv[1]! * k;
       if (i < 2) yF = Math.min(yF, most);
       else yH = Math.min(yH, most);
     }
@@ -482,8 +501,16 @@ export class Body {
     this.bone(NECK, yaw * 0.25, n * 0.44, 0, k);
     this.bone(NECK + 1, yaw * 0.25, n * 0.31, 0, k, long);
     this.bone(NECK + 2, yaw * 0.25, n * 0.25, 0, k, long);
-    this.bone(HEAD, yaw * 0.25, style.grazeHead * gz + style.alertHead * al + tear * 2 - nod * 0.5, shakeHead + yaw * 0.12, k, long);
-    const grind = this.chew * (gz > 0.5 ? 0.5 + 0.5 * Math.sin(t * 10.8) : 0.5 + 0.5 * Math.sin(t * 7.5)) * 0.13;
+    this.bone(
+      HEAD,
+      yaw * 0.25,
+      style.grazeHead * gz + style.alertHead * al + tear * 2 - nod * 0.5,
+      shakeHead + yaw * 0.12,
+      k,
+      long,
+    );
+    const grind =
+      this.chew * (gz > 0.5 ? 0.5 + 0.5 * Math.sin(t * 10.8) : 0.5 + 0.5 * Math.sin(t * 7.5)) * 0.13;
     this.bone(JAW, this.chew * Math.sin(t * 7.5 + 1.2) * 0.07 * (1 - gz), -grind, 0, k);
     this.bone(JAW + 1, 0.1 * al + this.ear[0]! * 0.7, this.ear[0]! * 0.3 + al * 0.2, -al * 0.15, k);
     this.bone(JAW + 2, -0.1 * al - this.ear[1]! * 0.7, this.ear[1]! * 0.3 + al * 0.2, al * 0.15, k);
@@ -533,7 +560,9 @@ export class Body {
     const x = (j[0]! - q[0]!) * k;
     const y = (j[1]! - q[1]!) * k;
     const z = (j[2]! - q[2]!) * k;
-    for (let i = 0; i < 3; i++) P[b * 3 + i] = P[a * 3 + i]! + R[a * 9 + i * 3]! * x + R[a * 9 + i * 3 + 1]! * y + R[a * 9 + i * 3 + 2]! * z;
+    for (let i = 0; i < 3; i++)
+      P[b * 3 + i] =
+        P[a * 3 + i]! + R[a * 9 + i * 3]! * x + R[a * 9 + i * 3 + 1]! * y + R[a * 9 + i * 3 + 2]! * z;
   }
 
   private tip(b: number, at: number[], k: number): [number, number, number] {
@@ -541,7 +570,8 @@ export class Body {
     const x = (at[0]! - j[0]!) * k;
     const y = (at[1]! - j[1]!) * k;
     const z = (at[2]! - j[2]!) * k;
-    const v = (i: number) => P[b * 3 + i]! + R[b * 9 + i * 3]! * x + R[b * 9 + i * 3 + 1]! * y + R[b * 9 + i * 3 + 2]! * z;
+    const v = (i: number) =>
+      P[b * 3 + i]! + R[b * 9 + i * 3]! * x + R[b * 9 + i * 3 + 1]! * y + R[b * 9 + i * 3 + 2]! * z;
     return [v(0), v(1), v(2)];
   }
 
@@ -652,8 +682,60 @@ export class Body {
 
 /** Per species: speeds in m/s, lengths in metres for an adult of rest size. */
 export const STYLES: Record<string, Style> = {
-  bison: { tall: 1.8, walk: 1.15, stride: 0.84, duty: 0.64, lift: 0.062, knee: 0.95, hock: 0.62, graze: -1.2, grazeHead: 0.62, alert: 0.22, alertHead: 0.12, nod: 0.05 },
-  elk: { tall: 1.475, walk: 1.3, stride: 0.89, duty: 0.63, lift: 0.075, knee: 1.1, hock: 0.7, graze: -1.3, grazeHead: 0.5, alert: 0.52, alertHead: -0.3, nod: 0.035 },
-  pronghorn: { tall: 0.89, walk: 1.05, stride: 0.95, duty: 0.63, lift: 0.08, knee: 1.1, hock: 0.7, graze: -1.3, grazeHead: 0.5, alert: 0.55, alertHead: -0.32, nod: 0.03 },
-  bighorn: { tall: 1.0, walk: 0.95, stride: 0.9, duty: 0.65, lift: 0.07, knee: 1.0, hock: 0.65, graze: -1.3, grazeHead: 0.5, alert: 0.42, alertHead: -0.22, nod: 0.03 },
+  bison: {
+    tall: 1.8,
+    walk: 1.15,
+    stride: 0.84,
+    duty: 0.64,
+    lift: 0.062,
+    knee: 0.95,
+    hock: 0.62,
+    graze: -1.2,
+    grazeHead: 0.62,
+    alert: 0.22,
+    alertHead: 0.12,
+    nod: 0.05,
+  },
+  elk: {
+    tall: 1.475,
+    walk: 1.3,
+    stride: 0.89,
+    duty: 0.63,
+    lift: 0.075,
+    knee: 1.1,
+    hock: 0.7,
+    graze: -1.3,
+    grazeHead: 0.5,
+    alert: 0.52,
+    alertHead: -0.3,
+    nod: 0.035,
+  },
+  pronghorn: {
+    tall: 0.89,
+    walk: 1.05,
+    stride: 0.95,
+    duty: 0.63,
+    lift: 0.08,
+    knee: 1.1,
+    hock: 0.7,
+    graze: -1.3,
+    grazeHead: 0.5,
+    alert: 0.55,
+    alertHead: -0.32,
+    nod: 0.03,
+  },
+  bighorn: {
+    tall: 1.0,
+    walk: 0.95,
+    stride: 0.9,
+    duty: 0.65,
+    lift: 0.07,
+    knee: 1.0,
+    hock: 0.65,
+    graze: -1.3,
+    grazeHead: 0.5,
+    alert: 0.42,
+    alertHead: -0.22,
+    nod: 0.03,
+  },
 };

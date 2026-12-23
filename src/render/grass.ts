@@ -84,7 +84,15 @@ function patch(g: Grade, seed: number): THREE.InstancedBufferGeometry {
       put(h, 1);
     }
     put(1, 0);
-    for (let k = 0; k < g.rungs.length - 1; k++) index.push(base + k * 2, base + k * 2 + 1, base + k * 2 + 3, base + k * 2, base + k * 2 + 3, base + k * 2 + 2);
+    for (let k = 0; k < g.rungs.length - 1; k++)
+      index.push(
+        base + k * 2,
+        base + k * 2 + 1,
+        base + k * 2 + 3,
+        base + k * 2,
+        base + k * 2 + 3,
+        base + k * 2 + 2,
+      );
     index.push(v - 3, v - 2, v - 1);
   }
   const o = new THREE.InstancedBufferGeometry();
@@ -227,7 +235,14 @@ class Patches {
     this.from = index ? all[index - 1]!.to * q.grassRadius : 0;
     this.uniforms = {
       ...common,
-      uReach: { value: new THREE.Vector4(index ? this.from * (1 - BAND) : -1, index ? this.from : 0, this.to * (next ? 1 - BAND : 0.45), this.to) },
+      uReach: {
+        value: new THREE.Vector4(
+          index ? this.from * (1 - BAND) : -1,
+          index ? this.from : 0,
+          this.to * (next ? 1 - BAND : 0.45),
+          this.to,
+        ),
+      },
       uGrade: { value: new THREE.Vector3(g.wide, next ? Math.min((next.per / g.per) * 1.35, 1) : 0.45, 0) },
     };
     const geo = patch(g, 11 + index);
@@ -237,7 +252,16 @@ class Patches {
     geo.setAttribute('aTile', this.attr);
     this.mesh = new THREE.Mesh(
       geo,
-      plantMaterial({ key: 'blades', uniforms: this.uniforms, vertexHead: VERTEX_HEAD, vertex: VERTEX, fragmentHead: 'varying float vLit;', fragment: 'diffuseColor = vec4(vTint, 1.0); plantLit = vLit;', live: true, sheen: true }),
+      plantMaterial({
+        key: 'blades',
+        uniforms: this.uniforms,
+        vertexHead: VERTEX_HEAD,
+        vertex: VERTEX,
+        fragmentHead: 'varying float vLit;',
+        fragment: 'diffuseColor = vec4(vTint, 1.0); plantLit = vLit;',
+        live: true,
+        sheen: true,
+      }),
     );
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;

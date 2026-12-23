@@ -92,7 +92,10 @@ class Clip {
   }
 }
 
-const decay = (tau: number, attack = 0.0005) => (t: number) => Math.min(1, t / attack) * Math.exp(-t / tau);
+const decay =
+  (tau: number, attack = 0.0005) =>
+  (t: number) =>
+    Math.min(1, t / attack) * Math.exp(-t / tau);
 
 /** Water closing over a ball: the hole snaps shut and the trapped air rings upward. */
 function plunk(c: Clip, at: number, hz: number, amp: number): void {
@@ -105,8 +108,13 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
     (c) => {
       const r = 0.985 + c.rnd() * 0.03;
       c.noise(0, 0.004, 900, 14000, 0.9, decay(0.0008, 0.0001));
-      c.ring(0, 215 * r, 0.5, 0.02, 0.3).ring(0, 720 * r, 0.42, 0.015).ring(0, 1580 * r, 0.36, 0.012);
-      c.ring(0, 3340 * r, 0.52, 0.03).ring(0.0002, 4410 * r, 0.42, 0.024).ring(0.0002, 6080 * r, 0.22, 0.014).ring(0, 7900 * r, 0.1, 0.008);
+      c.ring(0, 215 * r, 0.5, 0.02, 0.3)
+        .ring(0, 720 * r, 0.42, 0.015)
+        .ring(0, 1580 * r, 0.36, 0.012);
+      c.ring(0, 3340 * r, 0.52, 0.03)
+        .ring(0.0002, 4410 * r, 0.42, 0.024)
+        .ring(0.0002, 6080 * r, 0.22, 0.014)
+        .ring(0, 7900 * r, 0.1, 0.008);
       c.noise(0.002, 0.09, 1800, 9000, 0.12, decay(0.022, 0.002));
     },
   ],
@@ -115,10 +123,20 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
     (c) => {
       const r = 0.98 + c.rnd() * 0.04;
       c.noise(0, 0.004, 1200, 15000, 0.95, decay(0.0007, 0.0001));
-      c.ring(0, 1240 * r, 0.42, 0.009).ring(0, 2170 * r, 0.42, 0.011).ring(0, 2960 * r, 0.34, 0.012).ring(0, 5230 * r, 0.2, 0.008);
+      c.ring(0, 1240 * r, 0.42, 0.009)
+        .ring(0, 2170 * r, 0.42, 0.011)
+        .ring(0, 2960 * r, 0.34, 0.012)
+        .ring(0, 5230 * r, 0.2, 0.008);
       // The club meets the turf a moment after the ball.
       c.ring(0.0025, 128 * r, 0.75, 0.042, 0.35);
-      c.noise(0.003, 0.16, 120, 1500, 0.4, decay(0.035, 0.004)).noise(0.006, 0.2, 1500, 6500, 0.07, decay(0.05, 0.012));
+      c.noise(0.003, 0.16, 120, 1500, 0.4, decay(0.035, 0.004)).noise(
+        0.006,
+        0.2,
+        1500,
+        6500,
+        0.07,
+        decay(0.05, 0.012),
+      );
     },
   ],
   'strike-wedge': [
@@ -126,9 +144,18 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
     (c) => {
       const r = 0.97 + c.rnd() * 0.06;
       c.noise(0, 0.004, 1000, 11000, 0.6, decay(0.0009, 0.0001));
-      c.ring(0, 1060 * r, 0.3, 0.007).ring(0, 1890 * r, 0.28, 0.009).ring(0, 3420 * r, 0.14, 0.007);
+      c.ring(0, 1060 * r, 0.3, 0.007)
+        .ring(0, 1890 * r, 0.28, 0.009)
+        .ring(0, 3420 * r, 0.14, 0.007);
       c.ring(0.001, 112 * r, 0.85, 0.05, 0.35);
-      c.noise(0.001, 0.22, 90, 1200, 0.55, decay(0.045, 0.004)).noise(0.004, 0.3, 1200, 5500, 0.12, decay(0.07, 0.02));
+      c.noise(0.001, 0.22, 90, 1200, 0.55, decay(0.045, 0.004)).noise(
+        0.004,
+        0.3,
+        1200,
+        5500,
+        0.12,
+        decay(0.07, 0.02),
+      );
     },
   ],
   'strike-putter': [
@@ -136,7 +163,10 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
     (c) => {
       const r = 0.985 + c.rnd() * 0.03;
       c.noise(0, 0.003, 700, 7000, 0.35, decay(0.0009, 0.0002));
-      c.ring(0, 420 * r, 0.3, 0.012).ring(0, 1120 * r, 0.6, 0.018).ring(0, 2310 * r, 0.32, 0.014).ring(0, 3890 * r, 0.1, 0.006);
+      c.ring(0, 420 * r, 0.3, 0.012)
+        .ring(0, 1120 * r, 0.6, 0.018)
+        .ring(0, 2310 * r, 0.32, 0.014)
+        .ring(0, 3890 * r, 0.1, 0.006);
     },
   ],
   bounce: [
@@ -144,7 +174,14 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
     (c) => {
       const r = 0.9 + c.rnd() * 0.2;
       c.ring(0, 150 * r, 1, 0.028, 0.45).ring(0, 74 * r, 0.5, 0.045, 0.2);
-      c.noise(0, 0.1, 80, 900, 0.5, decay(0.018, 0.001)).noise(0.001, 0.14, 1400, 5000, 0.07, decay(0.03, 0.004));
+      c.noise(0, 0.1, 80, 900, 0.5, decay(0.018, 0.001)).noise(
+        0.001,
+        0.14,
+        1400,
+        5000,
+        0.07,
+        decay(0.03, 0.004),
+      );
     },
   ],
   hard: [
@@ -152,7 +189,10 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
     (c) => {
       const r = 0.93 + c.rnd() * 0.14;
       c.noise(0, 0.003, 1500, 13000, 0.8, decay(0.0006, 0.0001));
-      c.ring(0, 340 * r, 0.4, 0.012, 0.2).ring(0, 1720 * r, 0.5, 0.007).ring(0, 2650 * r, 0.55, 0.009).ring(0, 4380 * r, 0.35, 0.006);
+      c.ring(0, 340 * r, 0.4, 0.012, 0.2)
+        .ring(0, 1720 * r, 0.5, 0.007)
+        .ring(0, 2650 * r, 0.55, 0.009)
+        .ring(0, 4380 * r, 0.35, 0.006);
       c.noise(0.004, 0.09, 2500, 9000, 0.06, decay(0.02, 0.003));
     },
   ],
@@ -162,7 +202,8 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
       c.ring(0, 105, 0.4, 0.03, 0.4);
       c.noise(0, 0.2, 350, 2600, 0.8, decay(0.045, 0.003));
       // Grains landing after the splash.
-      for (let i = 0; i < 26; i++) c.noise(0.03 + c.rnd() ** 1.4 * 0.24, 0.02, 2200, 8500, 0.05 + 0.1 * c.rnd(), decay(0.003, 0.0008));
+      for (let i = 0; i < 26; i++)
+        c.noise(0.03 + c.rnd() ** 1.4 * 0.24, 0.02, 2200, 8500, 0.05 + 0.1 * c.rnd(), decay(0.003, 0.0008));
       c.noise(0.02, 0.3, 1800, 7000, 0.1, decay(0.09, 0.02));
     },
   ],
@@ -173,7 +214,8 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
       c.noise(0.05, 0.6, 1300, 7500, 0.32, decay(0.11, 0.03));
       plunk(c, 0.055 + c.rnd() * 0.015, 330 + c.rnd() * 90, 0.95);
       plunk(c, 0.14 + c.rnd() * 0.04, 560 + c.rnd() * 200, 0.4);
-      for (let i = 0; i < 9; i++) plunk(c, 0.18 + c.rnd() ** 0.8 * 0.42, 900 + c.rnd() * 1700, 0.04 + 0.13 * c.rnd());
+      for (let i = 0; i < 9; i++)
+        plunk(c, 0.18 + c.rnd() ** 0.8 * 0.42, 900 + c.rnd() * 1700, 0.04 + 0.13 * c.rnd());
     },
   ],
   scald: [
@@ -196,7 +238,11 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
     (c) => {
       const r = 0.88 + c.rnd() * 0.24;
       c.noise(0, 0.004, 700, 9000, 0.7, decay(0.0009, 0.0001));
-      c.ring(0, 228 * r, 0.75, 0.034, 0.05).ring(0, 517 * r, 0.7, 0.024).ring(0, 905 * r, 0.5, 0.016).ring(0, 1480 * r, 0.36, 0.01).ring(0, 2240 * r, 0.2, 0.006);
+      c.ring(0, 228 * r, 0.75, 0.034, 0.05)
+        .ring(0, 517 * r, 0.7, 0.024)
+        .ring(0, 905 * r, 0.5, 0.016)
+        .ring(0, 1480 * r, 0.36, 0.01)
+        .ring(0, 2240 * r, 0.2, 0.006);
       c.noise(0.002, 0.06, 500, 3000, 0.12, decay(0.014, 0.001));
     },
   ],
@@ -210,7 +256,14 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
       });
       for (let i = 0; i < 5; i++) {
         const at = 0.005 + c.rnd() ** 1.3 * 0.3;
-        c.ring(at, 700 + c.rnd() * 1300, 0.35 * c.rnd() + 0.12, 0.006 + 0.006 * c.rnd()).noise(at, 0.004, 1500, 9000, 0.3, decay(0.0008, 0.0001));
+        c.ring(at, 700 + c.rnd() * 1300, 0.35 * c.rnd() + 0.12, 0.006 + 0.006 * c.rnd()).noise(
+          at,
+          0.004,
+          1500,
+          9000,
+          0.3,
+          decay(0.0008, 0.0001),
+        );
       }
     },
   ],
@@ -220,7 +273,11 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
       const r = 0.97 + c.rnd() * 0.06;
       const hit = (at: number, a: number) => {
         c.noise(at, 0.003, 1500, 12000, 0.6 * a, decay(0.0006, 0.0001));
-        c.ring(at, 318 * r, 0.32 * a, 0.05).ring(at, 1046 * r, 0.5 * a, 0.075).ring(at, 2290 * r, 0.42 * a, 0.09).ring(at, 3870 * r, 0.24 * a, 0.05).ring(at, 5620 * r, 0.12 * a, 0.025);
+        c.ring(at, 318 * r, 0.32 * a, 0.05)
+          .ring(at, 1046 * r, 0.5 * a, 0.075)
+          .ring(at, 2290 * r, 0.42 * a, 0.09)
+          .ring(at, 3870 * r, 0.24 * a, 0.05)
+          .ring(at, 5620 * r, 0.12 * a, 0.025);
       };
       hit(0, 1);
       // The stick knocks about in the cup.
@@ -232,7 +289,10 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
     0.2,
     (c) => {
       const r = 0.96 + c.rnd() * 0.08;
-      c.ring(0, 505 * r, 0.6, 0.022).ring(0, 1330 * r, 0.6, 0.02).ring(0, 2080 * r, 0.3, 0.012).noise(0, 0.003, 800, 7000, 0.3, decay(0.0008, 0.0002));
+      c.ring(0, 505 * r, 0.6, 0.022)
+        .ring(0, 1330 * r, 0.6, 0.02)
+        .ring(0, 2080 * r, 0.3, 0.012)
+        .noise(0, 0.003, 800, 7000, 0.3, decay(0.0008, 0.0002));
     },
   ],
   holed: [
@@ -245,7 +305,11 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
       for (let i = 0; i < 7; i++) {
         const r = 0.94 + c.rnd() * 0.12;
         c.noise(at, 0.003, 700, 6500, 0.35 * a, decay(0.0008, 0.0002));
-        c.ring(at, 246 * r, 0.55 * a, 0.045).ring(at, 492 * r, 0.6 * a, 0.05).ring(at, 1310 * r, 0.5 * a, 0.032).ring(at, 1960 * r, 0.26 * a, 0.02).ring(at, 3050 * r, 0.1 * a, 0.01);
+        c.ring(at, 246 * r, 0.55 * a, 0.045)
+          .ring(at, 492 * r, 0.6 * a, 0.05)
+          .ring(at, 1310 * r, 0.5 * a, 0.032)
+          .ring(at, 1960 * r, 0.26 * a, 0.02)
+          .ring(at, 3050 * r, 0.1 * a, 0.01);
         at += gap;
         gap *= 0.7;
         a *= i ? 0.66 : 1.15;
@@ -255,7 +319,9 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
   herd: [
     0.3,
     (c) => {
-      c.ring(0, 96, 1, 0.045, 0.35).ring(0, 190, 0.4, 0.02, 0.2).noise(0, 0.16, 100, 900, 0.5, decay(0.03, 0.003));
+      c.ring(0, 96, 1, 0.045, 0.35)
+        .ring(0, 190, 0.4, 0.02, 0.2)
+        .noise(0, 0.16, 100, 900, 0.5, decay(0.03, 0.003));
     },
   ],
   hooves: [
@@ -266,7 +332,14 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
         const start = c.rnd() * 0.3;
         for (let at = start; at < 2.1; at += pace * (0.9 + 0.2 * c.rnd())) {
           const a = (0.25 + 0.5 * c.rnd()) * Math.exp(-at / 1.1) * Math.min(1, 0.35 + at * 2);
-          c.ring(at, 78 + 45 * c.rnd(), a, 0.032, 0.35).noise(at, 0.06, 150, 1300, 0.28 * a, decay(0.014, 0.002));
+          c.ring(at, 78 + 45 * c.rnd(), a, 0.032, 0.35).noise(
+            at,
+            0.06,
+            150,
+            1300,
+            0.28 * a,
+            decay(0.014, 0.002),
+          );
         }
       }
     },
@@ -289,7 +362,10 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
       const r = 0.92 + c.rnd() * 0.16;
       const hit = (at: number, a: number) => {
         c.noise(at, 0.004, 600, 8000, 0.6 * a, decay(0.001, 0.0001));
-        c.ring(at, 172 * r, 0.8 * a, 0.05, 0.08).ring(at, 388 * r, 0.6 * a, 0.034).ring(at, 742 * r, 0.42 * a, 0.022).ring(at, 1240 * r, 0.3 * a, 0.012);
+        c.ring(at, 172 * r, 0.8 * a, 0.05, 0.08)
+          .ring(at, 388 * r, 0.6 * a, 0.034)
+          .ring(at, 742 * r, 0.42 * a, 0.022)
+          .ring(at, 1240 * r, 0.3 * a, 0.012);
       };
       hit(0, 1);
       hit(0.13 + 0.05 * c.rnd(), 0.22);
@@ -319,7 +395,12 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
     1.7,
     (c) => {
       // Two notes on a wooden bar, a fifth apart.
-      const bar = (at: number, hz: number, a: number) => c.ring(at, hz, a, 0.34).ring(at, hz * 2.003, a * 0.12, 0.2).ring(at, hz * 3.93, a * 0.22, 0.07).ring(at, hz * 9.2, a * 0.06, 0.018);
+      const bar = (at: number, hz: number, a: number) =>
+        c
+          .ring(at, hz, a, 0.34)
+          .ring(at, hz * 2.003, a * 0.12, 0.2)
+          .ring(at, hz * 3.93, a * 0.22, 0.07)
+          .ring(at, hz * 9.2, a * 0.06, 0.018);
       bar(0, 392, 0.75);
       bar(0.15, 587.3, 0.85);
       bar(0.15, 293.7, 0.25);

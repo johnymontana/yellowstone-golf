@@ -8,13 +8,41 @@ import { Surface } from '../course/surfaces.ts';
 
 /** Labels a save file contains, and the relationship types that belong to the player rather than to the park. */
 export const SAVE_LABELS = ['Player', 'Round', 'Card', 'Shot', 'Event', 'Eruption'] as const;
-export const SAVE_RELS = ['PLAYED', 'HAS_CARD', 'CARD_OF', 'THEN', 'HAS_SHOT', 'NEXT', 'FROM', 'TO', 'WITH', 'FOUND', 'AT', 'ABOUT', 'CAUSED_BY', 'OF', 'TALLY'] as const;
-export const PARK_LABELS = ['Meta', 'Hole', 'Zone', 'Club', 'Feature', 'Herd', 'Ground', 'Place', 'Reason'] as const;
+export const SAVE_RELS = [
+  'PLAYED',
+  'HAS_CARD',
+  'CARD_OF',
+  'THEN',
+  'HAS_SHOT',
+  'NEXT',
+  'FROM',
+  'TO',
+  'WITH',
+  'FOUND',
+  'AT',
+  'ABOUT',
+  'CAUSED_BY',
+  'OF',
+  'TALLY',
+] as const;
+export const PARK_LABELS = [
+  'Meta',
+  'Hole',
+  'Zone',
+  'Club',
+  'Feature',
+  'Herd',
+  'Ground',
+  'Place',
+  'Reason',
+] as const;
 export const LABELS = [...PARK_LABELS, ...SAVE_LABELS] as const;
 export type Label = (typeof LABELS)[number];
 
 export const DDL = [
-  ...LABELS.map((l) => `CREATE CONSTRAINT ${l.toLowerCase()}_id IF NOT EXISTS FOR (n:${l}) REQUIRE n.id IS UNIQUE`),
+  ...LABELS.map(
+    (l) => `CREATE CONSTRAINT ${l.toLowerCase()}_id IF NOT EXISTS FOR (n:${l}) REQUIRE n.id IS UNIQUE`,
+  ),
   'CREATE INDEX zone_hole IF NOT EXISTS FOR (z:Zone) ON (z.hole)',
   'CREATE INDEX shot_ground IF NOT EXISTS FOR (s:Shot) ON (s.ground)',
   'CREATE INDEX shot_round IF NOT EXISTS FOR (s:Shot) ON (s.round)',
@@ -376,6 +404,10 @@ DETACH DELETE s`,
 /** One statement per label: starting from the player's part keeps the thousands of strokes of the course out of it. */
 export const SAVE_NODES = SAVE_LABELS.map((l) => `MATCH (n:${l}) RETURN '${l}' AS l, properties(n) AS p`);
 const PAST = `RETURN type(r) AS t, labels(a)[0] AS al, a.id AS a, labels(b)[0] AS bl, b.id AS b, properties(r) AS p`;
-export const SAVE_EDGES = [...SAVE_LABELS.map((l) => `MATCH (a:${l})-[r]->(b) ${PAST}`), `MATCH (a:Herd)-[r:AT]->(b) ${PAST}`, `MATCH (a:Zone)-[r:TALLY]->(b) ${PAST}`];
+export const SAVE_EDGES = [
+  ...SAVE_LABELS.map((l) => `MATCH (a:${l})-[r]->(b) ${PAST}`),
+  `MATCH (a:Herd)-[r:AT]->(b) ${PAST}`,
+  `MATCH (a:Zone)-[r:TALLY]->(b) ${PAST}`,
+];
 
 export type QueryName = keyof typeof Q;

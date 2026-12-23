@@ -16,12 +16,17 @@ test.beforeEach(() => {
 test.use({ baseURL: `http://localhost:${PORT}/` });
 
 const bytes = () => asked.reduce((n, a) => n + a.bytes, 0);
-const engine = (page: Page) => expect.poll(() => page.evaluate(() => window.__game.game.graphState), { timeout: 90_000 }).toBe('ready');
+const engine = (page: Page) =>
+  expect.poll(() => page.evaluate(() => window.__game.game.graphState), { timeout: 90_000 }).toBe('ready');
 
 test('plays under the public policy, and comes back for almost nothing', async ({ page }) => {
   test.setTimeout(300_000);
   const broken: string[] = [];
-  await page.addInitScript(() => addEventListener('securitypolicyviolation', (e) => console.error(`policy: ${e.violatedDirective} ${e.blockedURI}`)));
+  await page.addInitScript(() =>
+    addEventListener('securitypolicyviolation', (e) =>
+      console.error(`policy: ${e.violatedDirective} ${e.blockedURI}`),
+    ),
+  );
   page.on('requestfailed', (r) => broken.push(`${r.url()} ${r.failure()?.errorText}`));
   page.on('console', (m) => {
     if (/polic/i.test(m.text())) broken.push(m.text());

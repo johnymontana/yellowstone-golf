@@ -6,8 +6,13 @@ import { part } from '../course/files.ts';
 
 type Load = () => Promise<unknown>;
 
-const scene = import.meta.glob(['../render/{forest,grass,golfer,course,ball,guides,effects,steam,geysers,falls,wildlife,birds}.ts']) as Record<string, Load>;
-const parts = import.meta.glob(['../graph/index.ts', '../audio/sound.ts', '../ui/map/index.ts']) as Record<string, Load>;
+const scene = import.meta.glob([
+  '../render/{forest,grass,golfer,course,ball,guides,effects,steam,geysers,falls,wildlife,birds}.ts',
+]) as Record<string, Load>;
+const parts = import.meta.glob(['../graph/index.ts', '../audio/sound.ts', '../ui/map/index.ts']) as Record<
+  string,
+  Load
+>;
 
 const told = new Set<string>();
 export const trouble: string[] = [];
@@ -33,7 +38,8 @@ async function load<T>(what: string, f: Load | undefined): Promise<T | null> {
   }
 }
 
-export const sceneModule = <T>(name: string): Promise<T | null> => load<T>(name, scene[`../render/${name}.ts`]);
+export const sceneModule = <T>(name: string): Promise<T | null> =>
+  load<T>(name, scene[`../render/${name}.ts`]);
 export const graphModule = <T>(): Promise<T | null> => load<T>('graph', parts['../graph/index.ts']);
 export const soundModule = <T>(): Promise<T | null> => load<T>('sound', parts['../audio/sound.ts']);
 export const mapModule = <T>(): Promise<T | null> => load<T>('maps', parts['../ui/map/index.ts']);

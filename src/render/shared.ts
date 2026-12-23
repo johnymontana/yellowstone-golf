@@ -118,7 +118,10 @@ export function attach<T extends THREE.Material>(m: T, o: AttachOptions = {}): T
       .replace('#include <common>', `#include <common>\nvarying vec3 vRay;\n${COMMON_GLSL}`)
       .replace('#include <fog_fragment>', '')
       // Before tone mapping, in linear light.
-      .replace('#include <tonemapping_fragment>', `gl_FragColor.rgb = aerial(gl_FragColor.rgb, vRay);\n#include <tonemapping_fragment>`);
+      .replace(
+        '#include <tonemapping_fragment>',
+        `gl_FragColor.rgb = aerial(gl_FragColor.rgb, vRay);\n#include <tonemapping_fragment>`,
+      );
     if (o.baked !== false) {
       s.fragmentShader = s.fragmentShader
         .replace(

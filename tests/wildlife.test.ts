@@ -5,8 +5,12 @@ import { BONES, Body, Rig, STYLES, type Intent, type RigData } from '../src/rend
 /** Rigs as shipped: read from the JSON chunk of the GLBs. */
 function rigs(name: string): Record<string, RigData> {
   const b = readFileSync(new URL(`../public/models/animal-${name}.glb`, import.meta.url));
-  const j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()) as { nodes: { name: string; extras?: { rig?: RigData } }[] };
-  return Object.fromEntries(j.nodes.filter((n) => n.extras?.rig).map((n) => [n.name.replace(/_0$/, ''), n.extras!.rig!]));
+  const j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()) as {
+    nodes: { name: string; extras?: { rig?: RigData } }[];
+  };
+  return Object.fromEntries(
+    j.nodes.filter((n) => n.extras?.rig).map((n) => [n.name.replace(/_0$/, ''), n.extras!.rig!]),
+  );
 }
 const idle: Intent = { speed: 0, psi: 0, graze: 0, alert: 0, look: 0, lie: 0, chew: 0 };
 const hill = (x: number, z: number) => 100 + x * 0.12 - z * 0.08 + Math.sin(x * 0.7) * 0.05;

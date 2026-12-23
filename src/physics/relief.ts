@@ -53,10 +53,12 @@ const tooClose = (o: Obstacle, x: number, z: number): boolean =>
 export function playable(hole: Hole, env: Env, x: number, z: number): boolean {
   if (!hole.ground.contains(x, z, MARGIN + 4)) return false;
   const s = hole.surfaceAt(x, z);
-  if (isThermal(s) || isWater(s) || s === Surface.boardwalk || s === Surface.paved || s === Surface.sand) return false;
+  if (isThermal(s) || isWater(s) || s === Surface.boardwalk || s === Surface.paved || s === Surface.sand)
+    return false;
   for (const o of env.obstacles) {
     if (tooClose(o, x, z) || byWall(o, x, z)) return false;
-    if ((o.kind === 'post' || o.kind === 'geyser') && Math.hypot(x - o.at[0], z - o.at[2]) < o.radius + 1) return false;
+    if ((o.kind === 'post' || o.kind === 'geyser') && Math.hypot(x - o.at[0], z - o.at[2]) < o.radius + 1)
+      return false;
   }
   // Nobody stands on thermal ground to play a shot, nor on an island in it.
   for (let i = 0; i < 16; i++) {
@@ -85,7 +87,8 @@ function nearest(hole: Hole, env: Env, x: number, z: number, pin: XZ, reach: num
       const a = back + ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * 2 * Math.PI) / n;
       const px = x + r * Math.cos(a);
       const pz = z + r * Math.sin(a);
-      if (Math.hypot(px - pin[0], pz - pin[1]) >= least && playable(hole, env, px, pz)) return at(hole, px, pz);
+      if (Math.hypot(px - pin[0], pz - pin[1]) >= least && playable(hole, env, px, pz))
+        return at(hole, px, pz);
     }
   }
   return null;
@@ -99,7 +102,8 @@ function behind(hole: Hole, env: Env, x: number, z: number, pin: XZ, reach: numb
   const uz = (z - pin[1]) / d;
   for (let r = 0.5; r <= reach; r += 1) {
     for (const s of [0, 1.5, -1.5, 3, -3]) {
-      if (playable(hole, env, x + ux * r - uz * s, z + uz * r + ux * s)) return at(hole, x + ux * r - uz * s, z + uz * r + ux * s);
+      if (playable(hole, env, x + ux * r - uz * s, z + uz * r + ux * s))
+        return at(hole, x + ux * r - uz * s, z + uz * r + ux * s);
     }
   }
   return null;
@@ -120,13 +124,20 @@ export function relief(hole: Hole, env: Env, r: Flown | ShotResult): Relief {
   const [x, , z] = r.end;
   const has = (k: string): boolean => r.events.some((e) => e.kind === k);
   const give = (penalty: Penalty | null, next: V3 | null, text: string): Relief => ({
-    penalty, next: next ?? r.start, strokes: penalty ? 1 : 0, free: !penalty && !!text,
+    penalty,
+    next: next ?? r.start,
+    strokes: penalty ? 1 : 0,
+    free: !penalty && !!text,
     text: next || !text ? text : `${text.split(':')[0]}: played again from the same spot.`,
   });
   if (r.holed) return give(null, r.end, '');
   if (has('out')) return give('out', null, 'Out of bounds: ');
   if (isThermal(r.endSurface)) {
-    return give('thermal', nearest(hole, env, x, z, pin, 120), 'Scalded: one stroke, dropped at the nearest safe ground.');
+    return give(
+      'thermal',
+      nearest(hole, env, x, z, pin, 120),
+      'Scalded: one stroke, dropped at the nearest safe ground.',
+    );
   }
   if (r.endSurface === Surface.water) {
     const [ex, ez] = entry(hole, r);
@@ -138,9 +149,23 @@ export function relief(hole: Hole, env: Env, r: Flown | ShotResult): Relief {
     const next = crowd ? nearest(hole, env, x, z, pin, 160) : r.end;
     return give('wildlife', next, 'Among the animals: one stroke, and give them room.');
   }
-  if (crowd) return give(null, nearest(hole, env, x, z, pin, 160), 'Too close to the animals: free drop at a safe distance.');
-  if (r.endSurface === Surface.boardwalk || r.endSurface === Surface.paved || env.obstacles.some((o) => byWall(o, x, z))) {
-    const what = r.endSurface === Surface.boardwalk ? 'On the boardwalk' : r.endSurface === Surface.paved ? 'On the road' : 'Beside a building';
+  if (crowd)
+    return give(
+      null,
+      nearest(hole, env, x, z, pin, 160),
+      'Too close to the animals: free drop at a safe distance.',
+    );
+  if (
+    r.endSurface === Surface.boardwalk ||
+    r.endSurface === Surface.paved ||
+    env.obstacles.some((o) => byWall(o, x, z))
+  ) {
+    const what =
+      r.endSurface === Surface.boardwalk
+        ? 'On the boardwalk'
+        : r.endSurface === Surface.paved
+          ? 'On the road'
+          : 'Beside a building';
     const next = nearest(hole, env, x, z, pin, 60);
     return next ? give(null, next, `${what}: free drop.`) : give(null, r.end, '');
   }
@@ -151,6 +176,16 @@ export function relief(hole: Hole, env: Env, r: Flown | ShotResult): Relief {
 export function unplayable(hole: Hole, env: Env, ball: V3, lastFrom: V3): Relief {
   const pin = pinOf(hole, env);
   const next =
-    nearest(hole, env, ball[0], ball[2], pin, 2.5) ?? behind(hole, env, ball[0], ball[2], pin, 40) ?? nearest(hole, env, ball[0], ball[2], pin, 40);
-  return { penalty: 'unplayable', next: next ?? lastFrom, strokes: 1, free: false, text: next ? 'Unplayable: one stroke and a drop.' : 'Unplayable: one stroke, played again from the same spot.' };
+    nearest(hole, env, ball[0], ball[2], pin, 2.5) ??
+    behind(hole, env, ball[0], ball[2], pin, 40) ??
+    nearest(hole, env, ball[0], ball[2], pin, 40);
+  return {
+    penalty: 'unplayable',
+    next: next ?? lastFrom,
+    strokes: 1,
+    free: false,
+    text: next
+      ? 'Unplayable: one stroke and a drop.'
+      : 'Unplayable: one stroke, played again from the same spot.',
+  };
 }

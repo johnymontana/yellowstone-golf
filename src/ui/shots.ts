@@ -12,15 +12,54 @@ export function openShots(screens: Screens, game: Game): void {
     const s = game.hud;
     let shape = p.plan.shape;
     let height = p.plan.height;
-    const bends = !s.putting && (s.type.id === 'full' || s.type.id === 'knockdown' || s.type.id === 'stinger');
+    const bends =
+      !s.putting && (s.type.id === 'full' || s.type.id === 'knockdown' || s.type.id === 'stinger');
     const set = () => game.setShape(shape, height);
     // A left-hander's draw bends the other way.
     const hand = game.settings.lefty ? -1 : 1;
     return {
-      el: h('div', { class: 'page shots' },
-        choice('Kind of shot', s.types.map((t) => ({ value: t.id, label: t.label, note: SHOT_NOTE[t.id] })), s.type.id, (v) => game.setType(v as ShotType)),
-        bends ? choice('Shape', [{ value: -2 * hand, label: 'Full draw' }, { value: -hand, label: 'Draw' }, { value: 0, label: 'Straight' }, { value: hand, label: 'Fade' }, { value: 2 * hand, label: 'Full fade' }], shape, (v) => { shape = v as ShotPlan['shape']; set(); }) : null,
-        bends || s.type.id === 'pitch' ? choice('Height', [{ value: -1, label: 'Low' }, { value: 0, label: 'Normal' }, { value: 1, label: 'High' }], height, (v) => { height = v as ShotPlan['height']; set(); }) : null),
+      el: h(
+        'div',
+        { class: 'page shots' },
+        choice(
+          'Kind of shot',
+          s.types.map((t) => ({ value: t.id, label: t.label, note: SHOT_NOTE[t.id] })),
+          s.type.id,
+          (v) => game.setType(v as ShotType),
+        ),
+        bends
+          ? choice(
+              'Shape',
+              [
+                { value: -2 * hand, label: 'Full draw' },
+                { value: -hand, label: 'Draw' },
+                { value: 0, label: 'Straight' },
+                { value: hand, label: 'Fade' },
+                { value: 2 * hand, label: 'Full fade' },
+              ],
+              shape,
+              (v) => {
+                shape = v as ShotPlan['shape'];
+                set();
+              },
+            )
+          : null,
+        bends || s.type.id === 'pitch'
+          ? choice(
+              'Height',
+              [
+                { value: -1, label: 'Low' },
+                { value: 0, label: 'Normal' },
+                { value: 1, label: 'High' },
+              ],
+              height,
+              (v) => {
+                height = v as ShotPlan['height'];
+                set();
+              },
+            )
+          : null,
+      ),
     };
   });
 }

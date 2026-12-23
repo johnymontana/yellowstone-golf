@@ -70,7 +70,12 @@ export class App {
       shots: () => (game.hud.putting ? game.freeLook(true) : openShots(this.screens, game)),
     });
     this.ruling = h('div', { class: 'ruling', role: 'alert', hidden: true });
-    this.veil = h('div', { class: 'veil', hidden: true }, h('p', { role: 'status' }), h('span', { class: 'veil-bar' }));
+    this.veil = h(
+      'div',
+      { class: 'veil', hidden: true },
+      h('p', { role: 'status' }),
+      h('span', { class: 'veil-bar' }),
+    );
     const layers = h('div', { class: 'layers' }, this.swing.el, this.hud.el, this.ruling, this.title.el);
     root.append(layers, this.veil);
     this.screens = new Screens(root, [layers]);
@@ -91,7 +96,8 @@ export class App {
     });
     addEventListener('resize', () => this.compose());
     // Safari counts the end of a tap, not its start.
-    for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => game.ears.wake(), { capture: true });
+    for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'])
+      addEventListener(e, () => game.ears.wake(), { capture: true });
     this.input = new Input(canvas, game, this.swing);
     this.input.onKey = (k) => this.key(k);
     this.large();
@@ -100,7 +106,9 @@ export class App {
         case 'hud':
           this.hud.render();
           // The movement alone for the first stroke. After that the caddie speaks too, and on a small phone in its place.
-          this.swing.teach(game.hud.teach && game.stage === 'aim' && !game.free && (game.hud.stroke === 1 || !SMALL.matches));
+          this.swing.teach(
+            game.hud.teach && game.stage === 'aim' && !game.free && (game.hud.stroke === 1 || !SMALL.matches),
+          );
           break;
         case 'stage':
           this.stage(e.stage);
@@ -120,11 +128,19 @@ export class App {
         case 'found': {
           const found = e.entries.filter((x) => x.state === 'found');
           // A tab that does not keep the journal has not written it down; there the way back is worth more.
-          if (found.length && !this.elsewhere) this.hud.say(`In your journal: ${found.map((x) => x.name).join(', ')}`, 5200, { label: 'Read', run: () => this.journal(found[0]!.id) });
+          if (found.length && !this.elsewhere)
+            this.hud.say(`In your journal: ${found.map((x) => x.name).join(', ')}`, 5200, {
+              label: 'Read',
+              run: () => this.journal(found[0]!.id),
+            });
           break;
         }
         case 'say':
-          this.hud.say(e.text, 5600, e.ref && game.graph.ready ? { label: 'Why?', run: () => this.why(e.ref!, 'Why') } : undefined);
+          this.hud.say(
+            e.text,
+            5600,
+            e.ref && game.graph.ready ? { label: 'Why?', run: () => this.why(e.ref!, 'Why') } : undefined,
+          );
           break;
         case 'holed':
           this.hud.hush();
@@ -133,10 +149,11 @@ export class App {
             next: () => {
               this.screens.clear();
               if (e.last || game.round!.setup.mode === 'hole') void this.go(() => game.next());
-              else openRoad(this.screens, game, (hole) => {
-                this.screens.clear();
-                void this.go(() => game.next(hole));
-              });
+              else
+                openRoad(this.screens, game, (hole) => {
+                  this.screens.clear();
+                  void this.go(() => game.next(hole));
+                });
             },
             again: () => {
               this.screens.clear();
@@ -152,11 +169,14 @@ export class App {
           void this.finished(e.round, e.recap);
           break;
         case 'slow':
-          this.hud.say('The picture is heavy for this device.', 9000, { label: 'Make it lighter', run: () => {
-            game.change({ quality: e.tier });
-            write('boot', 'ok');
-            location.reload();
-          } });
+          this.hud.say('The picture is heavy for this device.', 9000, {
+            label: 'Make it lighter',
+            run: () => {
+              game.change({ quality: e.tier });
+              write('boot', 'ok');
+              location.reload();
+            },
+          });
           break;
         case 'graph':
           if (game.stage === 'title') this.title.render();
@@ -174,7 +194,10 @@ export class App {
   /** Two tabs are open. Said once there is a strip to say it in. */
   private away(): void {
     if (!this.elsewhere || this.game.stage === 'title' || this.game.stage === 'loading') return;
-    this.hud.say('This game is open in another tab. Strokes here are not remembered.', 12_000, { label: 'Play here', run: () => void this.game.bringHere() });
+    this.hud.say('This game is open in another tab. Strokes here are not remembered.', 12_000, {
+      label: 'Play here',
+      run: () => void this.game.bringHere(),
+    });
   }
   private elsewhere = false;
 
@@ -186,7 +209,10 @@ export class App {
       if (this.hud.saying) return this.noRoom();
       if (this.game.stage !== 'aim') return;
       this.toldFull = true;
-      this.hud.say('This device has no room left. What you do from now on is remembered for this visit only.', 9000);
+      this.hud.say(
+        'This device has no room left. What you do from now on is remembered for this visit only.',
+        9000,
+      );
     }, 1500);
   }
   private roomTimer: ReturnType<typeof setTimeout> | undefined;
@@ -199,10 +225,17 @@ export class App {
     try {
       await f();
       // A part of the program is missing, such as the maps or the sound.
-      if (outdated()) this.hud.say('A newer version of the game has come out, and this page lacks parts of it.', 12_000, { label: 'Load again', run: () => location.reload() });
+      if (outdated())
+        this.hud.say('A newer version of the game has come out, and this page lacks parts of it.', 12_000, {
+          label: 'Load again',
+          run: () => location.reload(),
+        });
     } catch (e) {
       console.error(e);
-      if (outdated()) this.fail('A newer version of the game has come out since this page was opened. It has to be loaded again. What you have played is kept.');
+      if (outdated())
+        this.fail(
+          'A newer version of the game has come out since this page was opened. It has to be loaded again. What you have played is kept.',
+        );
       else this.fail('This hole could not be loaded. Check the connection and try again.', f);
     } finally {
       this.busy = false;
@@ -222,7 +255,10 @@ export class App {
     if (s !== 'loading') this.hud.render();
     if (s === 'aim') {
       const c = this.game.hud;
-      if (c.hole) announce(`Hole ${c.hole.number}, shot ${c.stroke}. ${c.toPin.n} ${c.toPin.unit} to the pin. ${c.lie}.`);
+      if (c.hole)
+        announce(
+          `Hole ${c.hole.number}, shot ${c.stroke}. ${c.toPin.n} ${c.toPin.unit} to the pin. ${c.lie}.`,
+        );
     }
     if (s === 'flight') this.ruling.hidden = true;
     // Until the player decides, it is said again before every stroke.
@@ -240,11 +276,18 @@ export class App {
     if (!rig) return;
     const sheet = document.querySelector<HTMLElement>('.sheet-holed');
     if (this.game.stage === 'title') rig.middle = this.title.middle;
-    else if (sheet && sheet.offsetWidth >= innerWidth - 2) rig.middle = Math.max(0.22, sheet.offsetTop / 2 / innerHeight + 0.03);
+    else if (sheet && sheet.offsetWidth >= innerWidth - 2)
+      rig.middle = Math.max(0.22, sheet.offsetTop / 2 / innerHeight + 0.03);
     else rig.middle = 0.5;
     // A sheet at the side leaves the other side free.
     const side = sheet && sheet.offsetWidth < innerWidth - 2 ? sheet.getBoundingClientRect() : null;
-    rig.across = side ? (side.left + side.width / 2 > innerWidth / 2 ? side.left / 2 / innerWidth : (innerWidth + side.right) / 2 / innerWidth) : this.game.stage === 'title' ? this.title.across : 0.5;
+    rig.across = side
+      ? side.left + side.width / 2 > innerWidth / 2
+        ? side.left / 2 / innerWidth
+        : (innerWidth + side.right) / 2 / innerWidth
+      : this.game.stage === 'title'
+        ? this.title.across
+        : 0.5;
   }
 
   private load(note: string, fraction: number): void {
@@ -265,9 +308,23 @@ export class App {
       void this.go(f);
     };
     this.screens.open({ title: 'Something went wrong', fixed: true, cls: 'sheet-slip' }, () => ({
-      el: h('div', { class: 'page' }, h('p', { class: 'reading' }, message), h('div', { class: 'actions' },
-        button('Try again', again ? run(again) : () => location.reload()),
-        again ? button('Back to the start', run(() => this.game.home()), 'button button-plain') : null)),
+      el: h(
+        'div',
+        { class: 'page' },
+        h('p', { class: 'reading' }, message),
+        h(
+          'div',
+          { class: 'actions' },
+          button('Try again', again ? run(again) : () => location.reload()),
+          again
+            ? button(
+                'Back to the start',
+                run(() => this.game.home()),
+                'button button-plain',
+              )
+            : null,
+        ),
+      ),
     }));
   }
 
@@ -280,7 +337,10 @@ export class App {
   }
   private ruleTimer = 0;
 
-  private async finished(round: NonNullable<Game['round']>, recap: Parameters<typeof openRecap>[3]): Promise<void> {
+  private async finished(
+    round: NonNullable<Game['round']>,
+    recap: Parameters<typeof openRecap>[3],
+  ): Promise<void> {
     const { setup } = round;
     let quest: string | null = null;
     let next: string | null = null;
@@ -288,24 +348,35 @@ export class App {
       // It counts for the day it was set, whenever it is finished.
       const day = setup.day ?? dayOf(new Date());
       next = comingUp(setup.day, this.game.cards);
-      const q = await quarry(this.game, { ...expedition(day, this.game.cards), holes: setup.holes, seed: setup.seed });
+      const q = await quarry(this.game, {
+        ...expedition(day, this.game.cards),
+        holes: setup.holes,
+        seed: setup.seed,
+      });
       if (q) quest = `${q.name}. ${q.found ? 'Found.' : 'Not found yet.'}`;
       const all = readJson<Record<string, string>>('expeditions', {});
       const t = totals(round.scores);
       all[day] ??= `${t.strokes}, ${toParWords(t.toPar)}, ${setup.tee} tees, ${setup.difficulty}`;
       write('expeditions', JSON.stringify(Object.fromEntries(Object.entries(all).slice(-40))));
     }
-    openRecap(this.screens, this.game, round, recap, { quest, next }, {
-      why: (ref, title) => this.why(ref, title),
-      home: () => {
-        this.screens.clear();
-        this.game.leave();
+    openRecap(
+      this.screens,
+      this.game,
+      round,
+      recap,
+      { quest, next },
+      {
+        why: (ref, title) => this.why(ref, title),
+        home: () => {
+          this.screens.clear();
+          this.game.leave();
+        },
+        again: () => {
+          this.screens.clear();
+          void this.go(() => this.game.begin({ ...setup, seed: (setup.seed + 1) >>> 0 }, round.condition));
+        },
       },
-      again: () => {
-        this.screens.clear();
-        void this.go(() => this.game.begin({ ...setup, seed: (setup.seed + 1) >>> 0 }, round.condition));
-      },
-    });
+    );
   }
 
   private why(ref: Ref, title: string): void {
@@ -325,7 +396,12 @@ export class App {
   }
 
   private parkMap(): void {
-    openParkMap(this.screens, this.game, () => {}, (id) => this.journal(id));
+    openParkMap(
+      this.screens,
+      this.game,
+      () => {},
+      (id) => this.journal(id),
+    );
   }
 
   private holeMap(): void {

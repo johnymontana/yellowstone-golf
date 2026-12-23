@@ -76,7 +76,8 @@ describe('the wheel', () => {
 
   it('starts again after a pause or a turn', () => {
     const w = new ClubWheel();
-    const swipe = (dy: number, t: number) => [...Array(12).keys()].reduce((n, i) => n + w.turn(dy, t + i * 16), 0);
+    const swipe = (dy: number, t: number) =>
+      [...Array(12).keys()].reduce((n, i) => n + w.turn(dy, t + i * 16), 0);
     expect([swipe(20, 0), swipe(20, 600), swipe(-20, 800)]).toEqual([1, 1, -1]);
   });
 });
@@ -102,33 +103,84 @@ describe('the hands on the game', () => {
     calls = [];
     focus = null;
     const kept = new Map<string, string>();
-    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) });
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => kept.set(k, v),
+      removeItem: (k: string) => kept.delete(k),
+    });
     vi.stubGlobal('innerWidth', 390);
     vi.stubGlobal('innerHeight', 844);
     vi.stubGlobal('HTMLElement', class {});
     vi.stubGlobal('Element', Button);
     vi.stubGlobal('HTMLButtonElement', Button);
-    vi.stubGlobal('document', { get activeElement() { return focus; } });
+    vi.stubGlobal('document', {
+      get activeElement() {
+        return focus;
+      },
+    });
     vi.stubGlobal('addEventListener', (k: string, f: (e: unknown) => void) => (wide[k] = f));
-    const log = (name: string) => (...a: unknown[]) => (calls.push([name, ...a.map((v) => (typeof v === 'number' ? Math.sign(v) : typeof v === 'object' ? '' : v))].join(' ').trim()), true);
+    const log =
+      (name: string) =>
+      (...a: unknown[]) => (
+        calls.push(
+          [name, ...a.map((v) => (typeof v === 'number' ? Math.sign(v) : typeof v === 'object' ? '' : v))]
+            .join(' ')
+            .trim(),
+        ),
+        true
+      );
     game = {
-      stage: 'aim', free: false, tempo: RHYTHM, assist: ASSIST.standard,
+      stage: 'aim',
+      free: false,
+      tempo: RHYTHM,
+      assist: ASSIST.standard,
       hud: { putting: false, teach: false },
-      settings: { swing: 'flick', units: 'yards', difficulty: 'standard', large: false, lefty: false, meterPace: 1 },
+      settings: {
+        swing: 'flick',
+        units: 'yards',
+        difficulty: 'standard',
+        large: false,
+        lefty: false,
+        meterPace: 1,
+      },
       planner: { plan: { power: 1 }, scale: () => ({ marks: [], target: null, targetLabel: '' }), types: [] },
-      touched: () => {}, learn: () => {},
-      backswing: () => { game.stage = 'swing'; },
-      cancelSwing: () => { game.stage = 'aim'; },
-      chance: () => 1, hit: () => ((game.stage = 'aim'), calls.push('hit'), true), nudge: log('nudge'), stepClub: log('club'), aimAtScreen: log('target'), skip: log('skip'),
+      touched: () => {},
+      learn: () => {},
+      backswing: () => {
+        game.stage = 'swing';
+      },
+      cancelSwing: () => {
+        game.stage = 'aim';
+      },
+      chance: () => 1,
+      hit: () => ((game.stage = 'aim'), calls.push('hit'), true),
+      nudge: log('nudge'),
+      stepClub: log('club'),
+      aimAtScreen: log('target'),
+      skip: log('skip'),
     };
-    const view = { begin: () => {}, pull: () => {}, meter: () => {}, needle: () => {}, hint: () => said.push('hint'), end: (w: string | null) => said.push(w) };
+    const view = {
+      begin: () => {},
+      pull: () => {},
+      meter: () => {},
+      needle: () => {},
+      hint: () => said.push('hint'),
+      end: (w: string | null) => said.push(w),
+    };
     const el = { style: {}, addEventListener: (k: string, f: (e: unknown) => void) => (on[k] = f) };
     input = new Input(el as unknown as HTMLElement, game as unknown as Game, view as unknown as SwingView);
   });
   afterEach(() => vi.unstubAllGlobals());
 
   const press = (x: number, y: number, way: Sample[]) => {
-    const e = (s: Sample) => ({ pointerId: 1, pointerType: 'touch', button: 0, clientX: x + s.x, clientY: y + s.y, timeStamp: s.t });
+    const e = (s: Sample) => ({
+      pointerId: 1,
+      pointerType: 'touch',
+      button: 0,
+      clientX: x + s.x,
+      clientY: y + s.y,
+      timeStamp: s.t,
+    });
     on['pointerdown']!(e(way[0]!));
     for (const s of way.slice(1)) on['pointermove']!(e(s));
     on['pointerup']!(e(way[way.length - 1]!));
@@ -142,7 +194,11 @@ describe('the hands on the game', () => {
   it('still aims with a drag beside him, above him or to the side', () => {
     press(370, 395, thumb([300, 120]));
     press(170, 200, thumb([300, 120]));
-    press(170, 395, thumb([300, 60]).map((s) => ({ ...s, x: s.y })));
+    press(
+      170,
+      395,
+      thumb([300, 60]).map((s) => ({ ...s, x: s.y })),
+    );
     expect(new Set(calls.map((c) => c.split(' ')[0]))).toEqual(new Set(['nudge']));
   });
 
@@ -157,9 +213,15 @@ describe('the hands on the game', () => {
     press(200, 520, thumb([600, 200], [2200, -5]));
     press(200, 520, thumb([200, 25]));
     press(200, 520, thumb([600, 200]));
-    press(200, 520, [{ x: 0, y: 0, t: 0 }, { x: 0, y: 0, t: 90 }]);
+    press(200, 520, [
+      { x: 0, y: 0, t: 0 },
+      { x: 0, y: 0, t: 90 },
+    ]);
     // Only a touch to look.
-    press(200, 520, [{ x: 0, y: 0, t: 0 }, { x: 0, y: 0, t: 900 }]);
+    press(200, 520, [
+      { x: 0, y: 0, t: 0 },
+      { x: 0, y: 0, t: 900 },
+    ]);
     expect(said).toEqual([FASTER, HOW, null, 'hint']);
     expect(calls).toEqual([]);
   });
@@ -185,7 +247,8 @@ describe('the hands on the game', () => {
   });
 
   it('stops a swing in three presses on Escape or when the menu opens, before the power is set and after', () => {
-    const press = (key: string, timeStamp: number) => wide['keydown']!({ key, timeStamp, preventDefault: () => {} });
+    const press = (key: string, timeStamp: number) =>
+      wide['keydown']!({ key, timeStamp, preventDefault: () => {} });
     const menu = vi.fn(() => true);
     input.onKey = menu;
     for (const stop of [() => press('Escape', 730), () => (input.enabled = false)])

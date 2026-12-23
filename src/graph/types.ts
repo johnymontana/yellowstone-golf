@@ -41,7 +41,18 @@ export interface ShotRecord {
 
 /** A thing the UI can put "Why?" beside: a herd's place, a closed line, a piece of advice. */
 export interface Ref {
-  label: 'Shot' | 'Herd' | 'Eruption' | 'Line' | 'Advice' | 'Entry' | 'Round' | 'Hole' | 'Zone' | 'Feature' | 'Reason';
+  label:
+    | 'Shot'
+    | 'Herd'
+    | 'Eruption'
+    | 'Line'
+    | 'Advice'
+    | 'Entry'
+    | 'Round'
+    | 'Hole'
+    | 'Zone'
+    | 'Feature'
+    | 'Reason';
   id: string;
 }
 
@@ -62,7 +73,15 @@ export interface Advice {
   /** What the caddie says: one or two short sentences. */
   line: string;
   /** Your shots it relied on; empty when it speaks from the yardage book alone. */
-  evidence: { shot: string; round: string; club: ClubId; carry: number; side: number; surface: SurfaceId; when: string }[];
+  evidence: {
+    shot: string;
+    round: string;
+    club: ClubId;
+    carry: number;
+    side: number;
+    surface: SurfaceId;
+    when: string;
+  }[];
   /** What it remembers of the player's full swings from here with other clubs, in a sentence each. */
   memory?: Partial<Record<ClubId, string>>;
   ref: Ref;
@@ -84,7 +103,27 @@ export interface PlayLine {
   lead?: number;
 }
 
-export type FeatureKind = 'geyser' | 'spring' | 'mudpot' | 'terrace' | 'fumarole' | 'waterfall' | 'river' | 'lake' | 'canyon' | 'mountain' | 'rock' | 'animal' | 'bird' | 'fish' | 'plant' | 'microbe' | 'building' | 'road' | 'person' | 'event';
+export type FeatureKind =
+  | 'geyser'
+  | 'spring'
+  | 'mudpot'
+  | 'terrace'
+  | 'fumarole'
+  | 'waterfall'
+  | 'river'
+  | 'lake'
+  | 'canyon'
+  | 'mountain'
+  | 'rock'
+  | 'animal'
+  | 'bird'
+  | 'fish'
+  | 'plant'
+  | 'microbe'
+  | 'building'
+  | 'road'
+  | 'person'
+  | 'event';
 
 export interface JournalEntry {
   id: string;
@@ -182,7 +221,10 @@ export interface GraphApi {
    * Herds and conditions for a hole, given what happened before. Call on arrival. `known`: the graph has this
    * hole and has answered, so an empty list of herds means that no herd is here.
    */
-  arrive(hole: string, clock: number): Promise<{ known: boolean; herds: HerdState[]; forecasts: Forecast[]; traces: PastTrace[] }>;
+  arrive(
+    hole: string,
+    clock: number,
+  ): Promise<{ known: boolean; herds: HerdState[]; forecasts: Forecast[]; traces: PastTrace[] }>;
   /** Tell the graph about the world, so lines open and close and the journal grows. */
   eruption(geyser: string, hole: string, clock: number, phase: 'began' | 'ended'): Promise<void>;
   see(feature: string, hole: string, how: 'near' | 'eruption' | 'ball' | 'looked'): Promise<JournalEntry[]>;
@@ -190,8 +232,19 @@ export interface GraphApi {
   finishHole(hole: string, strokes: number, putts: number): Promise<void>;
   finishRound(): Promise<Recap | null>;
 
-  advise(q: { hole: string; at: V3; surface: SurfaceId; toPin: number; wind: { speed: number; from: number }; lie: Lie }): Promise<Advice | null>;
-  lines(hole: string, from: XZ, closed: { zones?: string[]; herds?: HerdState[]; geysers?: string[] }): Promise<PlayLine[]>;
+  advise(q: {
+    hole: string;
+    at: V3;
+    surface: SurfaceId;
+    toPin: number;
+    wind: { speed: number; from: number };
+    lie: Lie;
+  }): Promise<Advice | null>;
+  lines(
+    hole: string,
+    from: XZ,
+    closed: { zones?: string[]; herds?: HerdState[]; geysers?: string[] },
+  ): Promise<PlayLine[]>;
   /** Empty when there is nothing true to say: offer no "Why?" then. */
   why(ref: Ref): Promise<CausalStep[]>;
   /** Rejects when it could not be read. */
@@ -202,7 +255,9 @@ export interface GraphApi {
 
   neighbourhood(ref: Ref, hops?: number): Promise<GraphSlice>;
   /** Read-only Cypher for the graph lens. */
-  cypher(q: string): Promise<{ columns: string[]; rows: Record<string, unknown>[]; error: string | null; ms: number }>;
+  cypher(
+    q: string,
+  ): Promise<{ columns: string[]; rows: Record<string, unknown>[]; error: string | null; ms: number }>;
   exportSave(): Promise<string>;
   importSave(json: string): Promise<boolean>;
   /** False when there was nothing to erase it from: the engine is not there, or another tab has the save. */

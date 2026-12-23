@@ -12,8 +12,14 @@ import { diskFetcher, holeIds } from './helpers.ts';
 import { load } from './models.ts';
 
 const HEAD = 0.135;
-const PHONES = [[390, 844], [360, 640]] as const;
-const WIDE = [[1280, 720], [844, 390]] as const;
+const PHONES = [
+  [390, 844],
+  [360, 640],
+] as const;
+const WIDE = [
+  [1280, 720],
+  [844, 390],
+] as const;
 
 interface Tee {
   id: string;
@@ -36,7 +42,10 @@ beforeAll(async () => {
     const [x, z] = hole.json.pins[0]!;
     const pin: V3 = [x, hole.ground.height(x, z), z];
     const sim = new Sim(hole, pin, 'standard');
-    sim.set({ wind: { from: 250, speed: 2.5, gust: 4, seed: 1 }, tempC: 14, stimp: 10, wet: 0.3 }, { herds: [], geysers: [], flag: true });
+    sim.set(
+      { wind: { from: 250, speed: 2.5, gust: 4, seed: 1 }, tempC: 14, stimp: 10, wet: 0.3 },
+      { herds: [], geysers: [], flag: true },
+    );
     for (const [tee, { at }] of Object.entries(hole.json.tees)) {
       const ball: V3 = [at[0], hole.ground.height(...at), at[1]];
       const plan = new Planner(sim, ball, 'standard', (aim) => sim.lie(ball, aim, 1, null, false));
@@ -46,7 +55,14 @@ beforeAll(async () => {
 }, 120_000);
 
 /** The rig as it stands once it has settled behind the ball. */
-function settle(hole: Hole, ball: V3, aim: number, [w, h]: readonly [number, number], lefty = false, putt = false) {
+function settle(
+  hole: Hole,
+  ball: V3,
+  aim: number,
+  [w, h]: readonly [number, number],
+  lefty = false,
+  putt = false,
+) {
   const camera = new THREE.PerspectiveCamera(46, w / h, 0.08, 40_000);
   const rig = new CameraRig(camera, hole);
   rig.lefty = lefty;
@@ -90,10 +106,14 @@ describe('behind the ball on the tee', () => {
         const head = figureHead(player);
         for (const size of PHONES) {
           const { camera, screen } = settle(hole, ball, plan.plan.aimDeg, size, lefty);
-          const radius = ((HEAD / head.distanceTo(camera.position)) * size[1]) / 2 / Math.tan((camera.fov * Math.PI) / 360);
+          const radius =
+            ((HEAD / head.distanceTo(camera.position)) * size[1]) /
+            2 /
+            Math.tan((camera.fov * Math.PI) / 360);
           const at = new THREE.Vector3(plan.target[0], hole.ground.height(...plan.target), plan.target[1]);
           const apart = screen(head).distanceTo(screen(at)) / radius;
-          if (apart < 1.5) near.push(`${id} ${tee}${lefty ? ' left-handed' : ''} ${size.join('x')}: ${apart.toFixed(1)}`);
+          if (apart < 1.5)
+            near.push(`${id} ${tee}${lefty ? ' left-handed' : ''} ${size.join('x')}: ${apart.toFixed(1)}`);
         }
       }
     expect(near).toEqual([]);
@@ -130,7 +150,12 @@ describe('behind the ball on the tee', () => {
 });
 
 describe('the way over the hole', () => {
-  const fly = (hole: Hole, ball: V3, flag: number, each: (camera: THREE.PerspectiveCamera, progress: number, pin: THREE.Vector3) => void) => {
+  const fly = (
+    hole: Hole,
+    ball: V3,
+    flag: number,
+    each: (camera: THREE.PerspectiveCamera, progress: number, pin: THREE.Vector3) => void,
+  ) => {
     const { rig, camera } = settle(hole, ball, 0, PHONES[0]);
     rig.setHole(hole, flag);
     const [x, z] = hole.json.pins[flag]!;
@@ -165,8 +190,13 @@ describe('the way over the hole', () => {
       t.hole.json.pins.forEach((_, flag) =>
         fly(t.hole, t.ball, flag, (camera, progress, pin) => {
           if (progress < 0.65) return;
-          expect(inside(pin, camera, 1), `${t.id}, flag ${flag}, ${progress.toFixed(2)} of the way`).toBe(true);
-          expect(cut(t.hole, camera.position, [pin.x, pin.y + 1, pin.z]), `${t.id}, flag ${flag}, ${progress.toFixed(2)} of the way`).toBe(0);
+          expect(inside(pin, camera, 1), `${t.id}, flag ${flag}, ${progress.toFixed(2)} of the way`).toBe(
+            true,
+          );
+          expect(
+            cut(t.hole, camera.position, [pin.x, pin.y + 1, pin.z]),
+            `${t.id}, flag ${flag}, ${progress.toFixed(2)} of the way`,
+          ).toBe(0);
         }),
       );
   });
@@ -190,12 +220,19 @@ describe('the lens in flight', () => {
     const o = Math.min(r.track.length / 4 - 1, Math.round(t * 120)) * 4;
     return new THREE.Vector3(r.track[o + 1], r.track[o + 2]! + 0.03, r.track[o + 3]);
   };
-  const landing = (r: ShotResult) => r.events.find((e) => e.kind !== 'canopy' && e.kind !== 'trunk')?.t ?? r.duration;
+  const landing = (r: ShotResult) =>
+    r.events.find((e) => e.kind !== 'canopy' && e.kind !== 'trunk')?.t ?? r.duration;
   const white = () => tees.filter((t) => t.tee === 'white');
 
   function* fly(t: Tee, size: readonly [number, number], still = false) {
     const p = t.plan.plan;
-    const r = t.sim.shoot(p, { power: p.power, pathDeg: 0, faceDeg: 0, strikeQ: 1, tempo: 0 }, t.ball, t.plan.lie, 5);
+    const r = t.sim.shoot(
+      p,
+      { power: p.power, pathDeg: 0, faceDeg: 0, strikeQ: 1, tempo: 0 },
+      t.ball,
+      t.plan.lie,
+      5,
+    );
     const view = settle(t.hole, t.ball, p.aimDeg, size);
     view.rig.still = still;
     view.rig.follow(r, p.aimDeg, false);
@@ -214,7 +251,10 @@ describe('the lens in flight', () => {
           const u = f.ball.clone().project(f.camera);
           expect(Math.max(Math.abs(u.x), Math.abs(u.y)), `${t.id} at ${f.s.toFixed(1)} s`).toBeLessThan(0.9);
           expect(u.z).toBeLessThan(1);
-          expect(cut(t.hole, f.camera.position, [f.ball.x, f.ball.y, f.ball.z]), `${t.id} at ${f.s.toFixed(1)} s`).toBe(0);
+          expect(
+            cut(t.hole, f.camera.position, [f.ball.x, f.ball.y, f.ball.z]),
+            `${t.id} at ${f.s.toFixed(1)} s`,
+          ).toBe(0);
         }
   });
 
@@ -237,7 +277,8 @@ describe('the lens in flight', () => {
       for (const f of fly(t, PHONES[0], true)) {
         const u = f.ball.clone().project(f.camera);
         expect(Math.max(Math.abs(u.x), Math.abs(u.y)), `${t.id} at ${f.s.toFixed(1)} s`).toBeLessThan(0.9);
-        if (!spots.length || spots[spots.length - 1]!.distanceTo(f.camera.position) > 0.05) spots.push(f.camera.position.clone());
+        if (!spots.length || spots[spots.length - 1]!.distanceTo(f.camera.position) > 0.05)
+          spots.push(f.camera.position.clone());
       }
       expect(spots.length, t.id).toBeLessThanOrEqual(2);
     }
@@ -255,7 +296,18 @@ describe('beside the hole after a short putt', () => {
             const z = pin[2] + total;
             const ball: V3 = [x, hole.ground.height(x, z), z];
             const { rig, camera, screen } = settle(hole, ball, 0, size, lefty, true);
-            rig.follow({ track: new Float32Array([0, ...ball, 1, ...pin]), duration: 1, events: [], start: ball, end: pin, holed: true } as unknown as ShotResult, 0, true);
+            rig.follow(
+              {
+                track: new Float32Array([0, ...ball, 1, ...pin]),
+                duration: 1,
+                events: [],
+                start: ball,
+                end: pin,
+                holed: true,
+              } as unknown as ShotResult,
+              0,
+              true,
+            );
             rig.setShotTime(1);
             for (let i = 0; i < 120; i++) rig.update(1 / 30);
             camera.updateMatrixWorld();
@@ -264,7 +316,10 @@ describe('beside the hole after a short putt', () => {
             const [cap, shoes, cup] = [at(1.85), at(0), screen(new THREE.Vector3(...pin))];
             const [w, h] = size;
             const inside = (p: THREE.Vector2) => p.x > w * 0.1 && p.x < w * 0.9 && p.y > 50 && p.y < h * 0.95;
-            if (!inside(cap) || !inside(shoes) || !inside(cup)) bad.push(`${id} ${total} m${lefty ? ' left-handed' : ''} ${size.join('x')}: ${[cap, shoes, cup].map((p) => p.toArray().map(Math.round).join()).join(' ')}`);
+            if (!inside(cap) || !inside(shoes) || !inside(cup))
+              bad.push(
+                `${id} ${total} m${lefty ? ' left-handed' : ''} ${size.join('x')}: ${[cap, shoes, cup].map((p) => p.toArray().map(Math.round).join()).join(' ')}`,
+              );
           }
     expect(bad).toEqual([]);
   });

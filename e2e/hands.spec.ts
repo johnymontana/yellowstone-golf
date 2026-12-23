@@ -6,19 +6,25 @@ async function thumb(page: Page, way: [number, number, number][]): Promise<void>
   const cdp = await page.context().newCDPSession(page);
   for (const [i, [x, y, wait]] of way.entries()) {
     if (wait) await page.waitForTimeout(wait);
-    await cdp.send('Input.dispatchTouchEvent', { type: i ? 'touchMove' : 'touchStart', touchPoints: [{ x, y }] });
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: i ? 'touchMove' : 'touchStart',
+      touchPoints: [{ x, y }],
+    });
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-const line = (x: number, from: number, to: number, ms: number, n = 10): [number, number, number][] => Array.from({ length: n }, (_, i) => [x, from + ((to - from) * (i + 1)) / n, ms / n]);
+const line = (x: number, from: number, to: number, ms: number, n = 10): [number, number, number][] =>
+  Array.from({ length: n }, (_, i) => [x, from + ((to - from) * (i + 1)) / n, ms / n]);
 
 test('says what was wrong with a swing, and says it inside the picture', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone');
   await page.setViewportSize({ width: 360, height: 640 });
   await open(page);
   await teeOff(page);
-  const lesson = page.getByText('Pull down, then flick up', { exact: true }).and(page.locator('.lesson-text'));
+  const lesson = page
+    .getByText('Pull down, then flick up', { exact: true })
+    .and(page.locator('.lesson-text'));
   await expect(lesson).toBeVisible();
   const word = page.locator('.swing-word');
   const fits = async () => {
@@ -36,17 +42,23 @@ test('says what was wrong with a swing, and says it inside the picture', async (
   await fits();
   expect(await stage(page)).toBe('aim');
   await expect(lesson).toBeVisible();
-  await page.evaluate(() => window.__game.game.hit({ power: 1, pathDeg: 0, faceDeg: -2, strikeQ: 0.9, tempo: -0.5 }));
+  await page.evaluate(() =>
+    window.__game.game.hit({ power: 1, pathDeg: 0, faceDeg: -2, strikeQ: 0.9, tempo: -0.5 }),
+  );
   await step(page, 2000);
   await expect(word).toHaveText('A little heavy: quick, face closed');
   await fits();
 });
 
-test('gives Space back to the swing after a click, and leaves the focus where the keys put it', async ({ page }, info) => {
+test('gives Space back to the swing after a click, and leaves the focus where the keys put it', async ({
+  page,
+}, info) => {
   test.skip(info.project.name !== 'desktop');
   await open(page);
   await teeOff(page);
-  await expect(page.locator('.lesson-text')).toHaveText('Pull down, then flick up, or press Space three times');
+  await expect(page.locator('.lesson-text')).toHaveText(
+    'Pull down, then flick up, or press Space three times',
+  );
   const club = () => page.evaluate(() => window.__game.game.planner!.plan.club);
   const shorter = page.getByRole('button', { name: 'Shorter club' });
   const was = await club();
@@ -82,5 +94,7 @@ test('leaves the flag in the hole for all but the short putts', async ({ page },
   expect(await out(5)).toEqual([true, false]);
   expect(await out(2)).toEqual([true, true]);
   await page.evaluate(() => window.__game.game.showTitle());
-  expect(await page.evaluate(() => (window.__game.game as unknown as { flagIsOut: boolean }).flagIsOut)).toBe(false);
+  expect(await page.evaluate(() => (window.__game.game as unknown as { flagIsOut: boolean }).flagIsOut)).toBe(
+    false,
+  );
 });

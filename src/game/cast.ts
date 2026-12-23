@@ -1,7 +1,16 @@
 /** The actors of a hole. Each may be missing; the game asks for things here and never checks. */
 import type { HerdState } from '../graph/types.ts';
 import type { ShotEvent, ShotResult, V3 } from '../physics/types.ts';
-import type { Actor, BallActor, CourseActor, EffectsActor, GeyserActor, GolferActor, GuidesActor, WildlifeActor } from '../render/types.ts';
+import type {
+  Actor,
+  BallActor,
+  CourseActor,
+  EffectsActor,
+  GeyserActor,
+  GolferActor,
+  GuidesActor,
+  WildlifeActor,
+} from '../render/types.ts';
 import type { ForestActor } from '../render/forest.ts';
 import type { GrassActor } from '../render/grass.ts';
 import type { SteamActor } from '../render/steam.ts';
@@ -88,9 +97,14 @@ export class Cast {
         if (!this.gone) report('the ground', e);
       });
     const view = (async () => {
-      await Promise.all(behind ? VIEW.map((p) => part(p, false)) : [...[...VIEW, ...REST].map((p) => part(p, false)), ground()]);
+      await Promise.all(
+        behind
+          ? VIEW.map((p) => part(p, false))
+          : [...[...VIEW, ...REST].map((p) => part(p, false)), ground()],
+      );
       if (!this.gone) await world.prepare();
-      if (!this.gone) attempt('the first picture', () => world.rehearse(undefined, this.parts.course), undefined);
+      if (!this.gone)
+        attempt('the first picture', () => world.rehearse(undefined, this.parts.course), undefined);
     })();
     const whole = !behind
       ? view
@@ -154,7 +168,17 @@ export class Cast {
 
   /** Turf, sand and splashes of one event. */
   burst(e: ShotEvent, r: ShotResult): void {
-    const kind = ({ sand: 'sand', splash: 'splash', scald: 'scald', trunk: 'wood', canopy: 'needles', hard: 'dust', bounce: 'turf' } as const)[e.kind as 'sand'];
+    const kind = (
+      {
+        sand: 'sand',
+        splash: 'splash',
+        scald: 'scald',
+        trunk: 'wood',
+        canopy: 'needles',
+        hard: 'dust',
+        bounce: 'turf',
+      } as const
+    )[e.kind as 'sand'];
     if (!kind || (e.kind === 'bounce' && e.speed < 5)) return;
     const dir = (Math.atan2(r.end[0] - r.start[0], -(r.end[2] - r.start[2])) * 180) / Math.PI;
     this.ask('effects', (a) => a.burst(kind, e.at, e.speed, dir));

@@ -91,7 +91,10 @@ class Shades {
     const reach = Math.min((0.055 * l) / Math.max(s.y, 0.08), 0.45) + r;
     const dx = -s.x / l;
     const dz = -s.z / l;
-    const rail = (k: number): P3[] => [0.4 * r, r + (reach - r) * 0.5, reach, reach + 0.05].map((d) => g(x + dx * d - dz * k, z + dz * d + dx * k));
+    const rail = (k: number): P3[] =>
+      [0.4 * r, r + (reach - r) * 0.5, reach, reach + 0.05].map((d) =>
+        g(x + dx * d - dz * k, z + dz * d + dx * k),
+      );
     const o = this.pos.length / 3;
     const a = rail(-r * 0.9);
     const b = rail(r * 0.9);
@@ -230,7 +233,12 @@ class Flag {
     const id = (i: number, j: number) => j * (COLS + 1) + i;
     const link = (a: [number, number], b: [number, number], k: number) => {
       if (b[0] < 0 || b[0] > COLS || b[1] > ROWS) return;
-      this.links.push({ a: id(...a), b: id(...b), l: Math.hypot(((a[0] - b[0]) * FLY) / COLS, ((a[1] - b[1]) * HOIST) / ROWS), k });
+      this.links.push({
+        a: id(...a),
+        b: id(...b),
+        l: Math.hypot(((a[0] - b[0]) * FLY) / COLS, ((a[1] - b[1]) * HOIST) / ROWS),
+        k,
+      });
     };
     for (let j = 0; j <= ROWS; j++) {
       for (let i = 0; i <= COLS; i++) {
@@ -246,7 +254,10 @@ class Flag {
       key: 'flag',
       patch: (s) => {
         s.fragmentShader = s.fragmentShader
-          .replace('#include <map_fragment>', 'diffuseColor.rgb *= texture2D(map, gl_FrontFacing ? vMapUv : vec2(1.0 - vMapUv.x, vMapUv.y)).rgb;')
+          .replace(
+            '#include <map_fragment>',
+            'diffuseColor.rgb *= texture2D(map, gl_FrontFacing ? vMapUv : vec2(1.0 - vMapUv.x, vMapUv.y)).rgb;',
+          )
           // Thin cloth: the sun behind it shows through.
           .replace(
             '#include <aomap_fragment>',
@@ -289,7 +300,8 @@ class Flag {
       this.time += h;
       const t = this.time;
       // Gusts pass every few seconds; small eddies shed from the stick make the cloth run.
-      const gust = 1.25 * (1 + 0.35 * Math.sin(t * 0.7) * Math.sin(t * 0.31 + 1) + 0.18 * Math.sin(t * 2.3 + 2));
+      const gust =
+        1.25 * (1 + 0.35 * Math.sin(t * 0.7) * Math.sin(t * 0.31 + 1) + 0.18 * Math.sin(t * 2.3 + 2));
       const sx = w.x * gust;
       const sz = w.z * gust;
       const sp = Math.hypot(sx, sz);
@@ -412,7 +424,11 @@ function flagTexture(n: number): THREE.Texture {
 }
 
 /** Dark stained board with letters cut by a router and painted yellow. */
-function signTextures(wood: THREE.Texture, lines: { n: number; name: string; par: number; length: string }, big: boolean): { map: THREE.Texture; normalMap: THREE.Texture } {
+function signTextures(
+  wood: THREE.Texture,
+  lines: { n: number; name: string; par: number; length: string },
+  big: boolean,
+): { map: THREE.Texture; normalMap: THREE.Texture } {
   const W = big ? 1024 : 512;
   const H = Math.round(W * 0.46);
   const c = new OffscreenCanvas(W, H);
@@ -454,10 +470,15 @@ function signTextures(wood: THREE.Texture, lines: { n: number; name: string; par
   text(g, 0);
   // Paint has thinned in the high spots.
   for (let i = 0; i < 900; i++) {
-    g.fillStyle = `rgba(70,42,24,${0.10 + 0.25 * rand(i, 1)})`;
+    g.fillStyle = `rgba(70,42,24,${0.1 + 0.25 * rand(i, 1)})`;
     g.fillRect(rand(i, 2) * W, rand(i, 3) * H, (4 + 26 * rand(i, 4)) * k, 1.2 * k);
   }
-  for (const [grow, v] of [[6, 190], [3, 130], [0, 70], [-3, 30]] as const) {
+  for (const [grow, v] of [
+    [6, 190],
+    [3, 130],
+    [0, 70],
+    [-3, 30],
+  ] as const) {
     h.strokeStyle = `rgb(${v},${v},${v})`;
     text(h, grow * k);
   }
@@ -470,8 +491,8 @@ function signTextures(wood: THREE.Texture, lines: { n: number; name: string; par
   };
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
-      const gx = (at(x + 1, y) - at(x - 1, y)) * 0.018 / k;
-      const gy = (at(x, y + 1) - at(x, y - 1)) * 0.018 / k;
+      const gx = ((at(x + 1, y) - at(x - 1, y)) * 0.018) / k;
+      const gy = ((at(x, y + 1) - at(x, y - 1)) * 0.018) / k;
       const l = 1 / Math.hypot(gx, gy, 1);
       const o = (y * W + x) * 4;
       n[o] = 127.5 - gx * l * 127;
@@ -524,7 +545,17 @@ function lay(hole: Hole, a: XZ, b: XZ, up: number): THREE.Matrix4 {
   return new THREE.Matrix4().makeBasis(e1, n3, e2).setPosition(a[0], y + up, a[1]);
 }
 
-const TURF = new Set<number>([Surface.fairway, Surface.firstCut, Surface.rough, Surface.fringe, Surface.green, Surface.tee, Surface.meadow, Surface.sage, Surface.forest]);
+const TURF = new Set<number>([
+  Surface.fairway,
+  Surface.firstCut,
+  Surface.rough,
+  Surface.fringe,
+  Surface.green,
+  Surface.tee,
+  Surface.meadow,
+  Surface.sage,
+  Surface.forest,
+]);
 const LIP_RANGE = { low: 26, medium: 45, high: 80 } as const;
 
 export async function create(w: World): Promise<CourseActor> {
@@ -533,7 +564,12 @@ export async function create(w: World): Promise<CourseActor> {
   const inn = j.buildings.findIndex((b) => /old faithful inn/i.test(b.name ?? ''));
   const laid = layDecks(hole);
   // Most holes have no buildings: they skip the wall and roof sheets.
-  const [kit, sheets, innModel, landmarks] = await Promise.all([loadModel('course-kit'), j.buildings.length || laid.roads.length ? loadModel('course-lodge') : null, inn >= 0 ? loadModel('course-inn') : null, j.landmarks?.length ? loadModel('landmarks') : null]);
+  const [kit, sheets, innModel, landmarks] = await Promise.all([
+    loadModel('course-kit'),
+    j.buildings.length || laid.roads.length ? loadModel('course-lodge') : null,
+    inn >= 0 ? loadModel('course-inn') : null,
+    j.landmarks?.length ? loadModel('landmarks') : null,
+  ]);
   const ground = hole.ground;
   const group = new THREE.Group();
   const owned: { dispose(): void }[] = [];
@@ -545,7 +581,14 @@ export async function create(w: World): Promise<CourseActor> {
   painted.vertexColors = true;
 
   // ---------------------------------------------------------------- decks and bridges
-  const deck = new Walks(hole, laid, wood, sheets && material(sheets, 'stone'), part(kit, 'plank'), w.quality);
+  const deck = new Walks(
+    hole,
+    laid,
+    wood,
+    sheets && material(sheets, 'stone'),
+    part(kit, 'plank'),
+    w.quality,
+  );
   walks = deck;
   group.add(deck.group);
 
@@ -570,7 +613,14 @@ export async function create(w: World): Promise<CourseActor> {
           gl_Position.z = (n.z / n.w - 0.00006) * gl_Position.w;
         }`,
       fragmentShader: CUP_FRAG,
-      uniforms: { ...shared, uToLocal: { value: new THREE.Matrix3() }, uBall: cup.uBall, uPole: { value: 1 }, uSign: { value: new THREE.Vector2(0, 1) }, uWide: { value: new THREE.Vector4(1, 0, 1, 1) } },
+      uniforms: {
+        ...shared,
+        uToLocal: { value: new THREE.Matrix3() },
+        uBall: cup.uBall,
+        uPole: { value: 1 },
+        uSign: { value: new THREE.Vector2(0, 1) },
+        uWide: { value: new THREE.Vector4(1, 0, 1, 1) },
+      },
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
@@ -593,7 +643,8 @@ export async function create(w: World): Promise<CourseActor> {
   const down = new THREE.Vector3();
   let out = false;
   let lift = 0;
-  const floor = (x: number, z: number) => ground.height(pin.position.x + x, pin.position.z + z) - pin.position.y;
+  const floor = (x: number, z: number) =>
+    ground.height(pin.position.x + x, pin.position.z + z) - pin.position.y;
 
   const setPin = (index: number) => {
     const p = j.pins[Math.min(Math.max(index, 0), j.pins.length - 1)]!;
@@ -609,7 +660,7 @@ export async function create(w: World): Promise<CourseActor> {
     const l = Math.hypot(tx - p[0], tz - p[1]) || 1;
     const px = (tz - p[1]) / l;
     const pz = -(tx - p[0]) / l;
-    const s = (shared.uWind.value.x * px + shared.uWind.value.z * pz) > 0 ? 1 : -1;
+    const s = shared.uWind.value.x * px + shared.uWind.value.z * pz > 0 ? 1 : -1;
     lieAt.set(px * s * 2.6 - ((tx - p[0]) / l) * 2.2, 0, pz * s * 2.6 - ((tz - p[1]) / l) * 2.2);
     const d = v3.set(px * s * 0.35 - (tx - p[0]) / l, 0, pz * s * 0.35 - (tz - p[1]) / l).normalize();
     const y0 = floor(lieAt.x, lieAt.z);
@@ -624,7 +675,8 @@ export async function create(w: World): Promise<CourseActor> {
     const b = Math.min(Math.max((lift - 0.2) / 0.8, 0), 1);
     const s = b * b * (3 - 2 * b);
     pole.position.copy(poleUp).lerp(lieAt, s);
-    pole.position.y += 0.45 * Math.sin(Math.min(a, 1) * Math.PI * 0.5) * (1 - s) + 0.5 * Math.sin(Math.PI * s);
+    pole.position.y +=
+      0.45 * Math.sin(Math.min(a, 1) * Math.PI * 0.5) * (1 - s) + 0.5 * Math.sin(Math.PI * s);
     pole.quaternion.copy(upQ).slerp(lieQ, s);
     cupMat.uniforms.uPole!.value = lift < 0.3 ? 1 : 0;
   };
@@ -636,9 +688,15 @@ export async function create(w: World): Promise<CourseActor> {
     const near = Math.min(Math.max((45 - dist) / 20, 0), 1);
     const across = Math.max((near * HOLE_PX[0] * px) / CUP_RADIUS, 1);
     // Seen from low down a circle is a line: it is drawn longer, away from the eye.
-    const deep = Math.min(Math.max((near * HOLE_PX[1] * px * dist) / Math.max(-v3.y, 0.05) / CUP_RADIUS, 1), 14);
+    const deep = Math.min(
+      Math.max((near * HOLE_PX[1] * px * dist) / Math.max(-v3.y, 0.05) / CUP_RADIUS, 1),
+      14,
+    );
     (u.uWide!.value as THREE.Vector4).set(v3.x / flat, v3.z / flat, deep, across);
-    (u.uSign!.value as THREE.Vector2).set(Math.min(Math.max((Math.max(deep, across) - 1.1) / 0.6, 0), 1), 1.2 * dpr);
+    (u.uSign!.value as THREE.Vector2).set(
+      Math.min(Math.max((Math.max(deep, across) - 1.1) / 0.6, 0), 1),
+      1.2 * dpr,
+    );
   };
   setPin(0);
 
@@ -671,11 +729,19 @@ export async function create(w: World): Promise<CourseActor> {
       const spot = signSpot(hole, t.at, t.yaw);
       if (!spot) continue;
       signs.push(t.at);
-      const face = (Math.atan2(t.at[0] - fx * 2.2 - spot.at[0], -(t.at[1] - fz * 2.2 - spot.at[1])) * 180) / Math.PI;
+      const face =
+        (Math.atan2(t.at[0] - fx * 2.2 - spot.at[0], -(t.at[1] - fz * 2.2 - spot.at[1])) * 180) / Math.PI;
       const m = stand(hole, spot.at[0], spot.at[1], face, 0, 0.02);
       props.add(part(kit, 'sign', 'wood'), m);
-      const paint = (u: Units) => signTextures(wood.map!, { n: j.number, name: j.name, par: j.par, length: holeLength(t.yards, u, true) }, w.quality.tier === 'high');
-      const fm = own(attach(new THREE.MeshStandardMaterial({ ...paint(lengths), roughness: 0.72 }), { key: 'sign' }));
+      const paint = (u: Units) =>
+        signTextures(
+          wood.map!,
+          { n: j.number, name: j.name, par: j.par, length: holeLength(t.yards, u, true) },
+          w.quality.tier === 'high',
+        );
+      const fm = own(
+        attach(new THREE.MeshStandardMaterial({ ...paint(lengths), roughness: 0.72 }), { key: 'sign' }),
+      );
       boards.push((u) => {
         fm.map!.dispose();
         fm.normalMap!.dispose();
@@ -692,7 +758,14 @@ export async function create(w: World): Promise<CourseActor> {
         v3.set(k, 0, 0).applyMatrix4(m);
         shades.foot(hole, v3.x, v3.z, 0.085);
       }
-      const seat = stand(hole, spot.bench[0], spot.bench[1], t.yaw + (spot.side > 0 ? -90 : 90) + spot.side * 25, 0.8, 0.02);
+      const seat = stand(
+        hole,
+        spot.bench[0],
+        spot.bench[1],
+        t.yaw + (spot.side > 0 ? -90 : 90) + spot.side * 25,
+        0.8,
+        0.02,
+      );
       props.add(part(kit, 'bench'), seat);
       for (const k of [-0.55, 0.55]) {
         for (const q of [-0.14, 0.14]) {
@@ -738,10 +811,29 @@ export async function create(w: World): Promise<CourseActor> {
     }
 
   // ---------------------------------------------------------------- buildings
-  const shadeMat = own(new THREE.ShaderMaterial({ vertexShader: SHADE_VERT, fragmentShader: SHADE_FRAG, uniforms: shared, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, side: THREE.DoubleSide }));
+  const shadeMat = own(
+    new THREE.ShaderMaterial({
+      vertexShader: SHADE_VERT,
+      fragmentShader: SHADE_FRAG,
+      uniforms: shared,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.ZeroFactor,
+      blendDst: THREE.SrcColorFactor,
+      side: THREE.DoubleSide,
+    }),
+  );
   if (sheets && j.buildings.length) {
     const o = new THREE.Vector3(0, ground.height(0, 0), 0);
-    const k: LodgeKit = { logs: new Builder(o), shingle: new Builder(o), stone: new Builder(o), window: new Builder(o), wood: new Builder(o), log: part(kit, 'log') };
+    const k: LodgeKit = {
+      logs: new Builder(o),
+      shingle: new Builder(o),
+      stone: new Builder(o),
+      window: new Builder(o),
+      wood: new Builder(o),
+      log: part(kit, 'log'),
+    };
     j.buildings.forEach((b, i) => {
       if (/lookout/i.test(b.name ?? '')) tower(k, hole, b);
       else if (i !== inn) lodge(k, hole, b, i + j.number * 40);
@@ -749,7 +841,9 @@ export async function create(w: World): Promise<CourseActor> {
     });
     const mats: Record<string, THREE.Material> = { wood: painted };
     for (const n of ['logs', 'shingle', 'stone', 'window'] as const) {
-      const m = own(attach(material(sheets, n), n === 'window' ? { key: 'sheet' } : { key: 'untiled', patch: untile }));
+      const m = own(
+        attach(material(sheets, n), n === 'window' ? { key: 'sheet' } : { key: 'untiled', patch: untile }),
+      );
       m.vertexColors = true;
       for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = w.quality.anisotropy;
       if (n === 'window') m.envMapIntensity = 1.1;
@@ -758,7 +852,8 @@ export async function create(w: World): Promise<CourseActor> {
       else if (n === 'logs') m.color.setRGB(0.68, 0.54, 0.43);
       mats[n] = m;
     }
-    for (const n of ['logs', 'shingle', 'stone', 'window', 'wood'] as const) if (!k[n].empty) group.add(k[n].mesh(mats[n]!));
+    for (const n of ['logs', 'shingle', 'stone', 'window', 'wood'] as const)
+      if (!k[n].empty) group.add(k[n].mesh(mats[n]!));
     if (innModel) {
       const house = placeInn(innModel, hole, j.buildings[inn]!.poly, mats);
       owned.push(house);
@@ -793,11 +888,26 @@ export async function create(w: World): Promise<CourseActor> {
 
   if (!props.empty) group.add(props.mesh(painted));
   if (!disc.empty) {
-    const m = own(attach(new THREE.MeshPhysicalMaterial({ roughness: 0.35, vertexColors: true, clearcoat: 0.6, clearcoatRoughness: 0.2 }), { key: 'enamel' }));
+    const m = own(
+      attach(
+        new THREE.MeshPhysicalMaterial({
+          roughness: 0.35,
+          vertexColors: true,
+          clearcoat: 0.6,
+          clearcoatRoughness: 0.2,
+        }),
+        { key: 'enamel' },
+      ),
+    );
     group.add(disc.mesh(m));
   }
   if (!sod.empty) {
-    const m = own(attach(new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true }), { key: 'sod', patch: soil }));
+    const m = own(
+      attach(new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true }), {
+        key: 'sod',
+        patch: soil,
+      }),
+    );
     const cut = sod.mesh(m, true);
     cut.castShadow = false;
     group.add(cut);
@@ -818,7 +928,8 @@ export async function create(w: World): Promise<CourseActor> {
     update(dt, world) {
       const c = world.camera;
       deck.update(c);
-      for (const l of lips) l.mesh.visible = Math.hypot(c.position.x - l.at[0], c.position.z - l.at[1]) < range + l.r;
+      for (const l of lips)
+        l.mesh.visible = Math.hypot(c.position.x - l.at[0], c.position.z - l.at[1]) < range + l.r;
       if (out ? lift < 1 : lift > 0) {
         lift = Math.min(Math.max(lift + (out ? dt : -dt) / 1.1, 0), 1);
         pose();
@@ -837,7 +948,9 @@ export async function create(w: World): Promise<CourseActor> {
       // The cloth is simulated life-size around its upper hoist corner and drawn larger from afar.
       flag.mesh.scale.setScalar(big);
       flag.mesh.position.copy(topAt).multiplyScalar(1 - big);
-      flag.mesh.visible = frustum.setFromProjectionMatrix(m4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)).intersectsSphere(sphere.set(v3.copy(pin.position).add(topAt), 1.6));
+      flag.mesh.visible = frustum
+        .setFromProjectionMatrix(m4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse))
+        .intersectsSphere(sphere.set(v3.copy(pin.position).add(topAt), 1.6));
       const pace = flagPace(flag.time, dist, flag.mesh.visible || (lift > 0 && lift < 1));
       if (pace) flag.step(dt * pace, topAt, down, floor);
     },
@@ -875,14 +988,23 @@ function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: n
   for (const side of [-1, 1]) {
     for (const f of [3.4, 2.2, 1, -0.5, -2]) {
       for (const s of [4.7, 5.6, 6.6]) {
-        const p = (a: number, b: number): XZ => [at[0] + fx * a - fz * side * b, at[1] + fz * a + fx * side * b];
+        const p = (a: number, b: number): XZ => [
+          at[0] + fx * a - fz * side * b,
+          at[1] + fz * a + fx * side * b,
+        ];
         const q = p(f, s);
         const b = p(-3.4, s + 0.6);
         if (!hole.ground.contains(q[0], q[1], 4) || !hole.ground.contains(b[0], b[1], 4)) continue;
         const y = hole.ground.height(...at);
         const bad = [q, b].reduce((a, r) => {
           const n = hole.natural(...r);
-          return a + (n === Surface.water || n === Surface.hotwater ? 50 : 0) + (n === Surface.paved || n === Surface.boardwalk ? 8 : 0) + (hole.distance('tee', ...r) > -0.3 ? 4 : 0) + Math.abs(hole.ground.height(...r) - y) * 1.6;
+          return (
+            a +
+            (n === Surface.water || n === Surface.hotwater ? 50 : 0) +
+            (n === Surface.paved || n === Surface.boardwalk ? 8 : 0) +
+            (hole.distance('tee', ...r) > -0.3 ? 4 : 0) +
+            Math.abs(hole.ground.height(...r) - y) * 1.6
+          );
         }, 0);
         const score = bad + hides(q) * 34 + (s - 4.7) * 0.3 + (3.4 - f) * 0.4 + (side > 0 ? 0.1 : 0);
         if (score < best) {
@@ -897,7 +1019,10 @@ function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: n
 
 /** Shade where walls meet the ground, and the sun a building takes from the ground beyond the live shadows. */
 function skirt(s: Shades, hole: Hole, poly: XZ[], height: number): void {
-  const p = poly.length > 1 && poly[0]![0] === poly.at(-1)![0] && poly[0]![1] === poly.at(-1)![1] ? poly.slice(0, -1) : poly;
+  const p =
+    poly.length > 1 && poly[0]![0] === poly.at(-1)![0] && poly[0]![1] === poly.at(-1)![1]
+      ? poly.slice(0, -1)
+      : poly;
   const n = p.length;
   if (n < 3) return;
   let a = 0;
@@ -946,7 +1071,11 @@ function tuft(): THREE.BufferGeometry {
     const o = pos.length / 3;
     const cx = Math.cos(a);
     const cz = Math.sin(a);
-    for (const [t, k] of [[0, 1], [0.55, 0.8], [1, 0]] as const) {
+    for (const [t, k] of [
+      [0, 1],
+      [0.55, 0.8],
+      [1, 0],
+    ] as const) {
       const y = h * (t - 0.22 * t * t);
       const z = bz + lean * h * t * t;
       const x = bx + (rand(b, 7) - 0.5) * 0.5 * t * t;
@@ -969,39 +1098,58 @@ function tuft(): THREE.BufferGeometry {
 }
 
 function tuftMaterial(): THREE.MeshStandardMaterial {
-  return attach(new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: 0.6, vertexColors: true, side: THREE.DoubleSide }), {
-    key: 'lip',
-    patch: (s) => {
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uWind;').replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
+  return attach(
+    new THREE.MeshStandardMaterial({
+      roughness: 1,
+      envMapIntensity: 0.6,
+      vertexColors: true,
+      side: THREE.DoubleSide,
+    }),
+    {
+      key: 'lip',
+      patch: (s) => {
+        s.vertexShader = s.vertexShader
+          .replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uWind;')
+          .replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
          vec2 rootAt = instanceMatrix[3].xz;
          float sway = sin(uTime * 2.1 + rootAt.x * 1.7 + rootAt.y * 1.1) * 0.5 + sin(uTime * 5.3 + rootAt.x * 5.0) * 0.2;
          transformed.xz += (0.10 + 0.05 * sway) * min(length(uWind.xz) * 0.25, 1.2) * position.y * position.y * vec2(sin(rootAt.x), 0.4);`,
-      );
-      s.fragmentShader = s.fragmentShader
-        // Both faces of a blade take the light from above.
-        .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
-        .replace(
-          '#include <aomap_fragment>',
-          `#include <aomap_fragment>
+          );
+        s.fragmentShader = s.fragmentShader
+          // Both faces of a blade take the light from above.
+          .replace(
+            '#include <normal_fragment_begin>',
+            'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;',
+          )
+          .replace(
+            '#include <aomap_fragment>',
+            `#include <aomap_fragment>
            reflectedLight.directDiffuse *= 1.0 + 0.8 * pow(max(dot(normalize(vRay), uSunDir), 0.0), 3.0);`,
-        );
+          );
+      },
     },
-  });
+  );
 }
 
 /** The cut face of a bunker: dark under the roots, then packed soil in thin beds. Vertex colour: how far down, metres along the edge. */
 function soil(s: THREE.WebGLProgramParametersWithUniforms): void {
   s.fragmentShader = s.fragmentShader
-    .replace('#include <common>', `#include <common>
+    .replace(
+      '#include <common>',
+      `#include <common>
       float bit(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-      float crumb(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(bit(i), bit(i + vec2(1, 0)), f.x), mix(bit(i + vec2(0, 1)), bit(i + vec2(1, 1)), f.x), f.y); }`)
-    .replace('#include <color_fragment>', `float down = vColor.r, far = vColor.g;
+      float crumb(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(bit(i), bit(i + vec2(1, 0)), f.x), mix(bit(i + vec2(0, 1)), bit(i + vec2(1, 1)), f.x), f.y); }`,
+    )
+    .replace(
+      '#include <color_fragment>',
+      `float down = vColor.r, far = vColor.g;
       float rough = crumb(vec2(far * 2.3, down * 1.5)) * 0.6 + crumb(vec2(far * 13.0, down * 5.0)) * 0.4;
       float fine = 1.0 - smoothstep(0.01, 0.05, fwidth(far));
       float grit = mix(0.5, crumb(vec2(far * 90.0, down * 9.0)), fine);
-      diffuseColor.rgb = mix(vec3(0.050, 0.042, 0.026), vec3(0.150, 0.116, 0.074), smoothstep(0.0, 0.75, down + (rough - 0.5) * 0.9)) * (0.6 + 0.8 * grit);`);
+      diffuseColor.rgb = mix(vec3(0.050, 0.042, 0.026), vec3(0.150, 0.116, 0.074), smoothstep(0.0, 0.75, down + (rough - 0.5) * 0.9)) * (0.6 + 0.8 * grit);`,
+    );
 }
 
 interface Lip {
@@ -1032,7 +1180,8 @@ export function lip(hole: Hole, poly: XZ[], seed: number, sparse: number, sod: B
     // Outward normal: away from the sand.
     const nx = (sg * (bz - az)) / l;
     const nz = (-sg * (bx - ax)) / l;
-    for (let s = 0; s < l; s += step) pts.push({ x: ax + ((bx - ax) * s) / l, z: az + ((bz - az) * s) / l, nx, nz });
+    for (let s = 0; s < l; s += step)
+      pts.push({ x: ax + ((bx - ax) * s) / l, z: az + ((bz - az) * s) / l, nx, nz });
   }
   const mats: number[] = [];
   const cols: number[] = [];
@@ -1073,7 +1222,10 @@ export function lip(hole: Hole, poly: XZ[], seed: number, sparse: number, sod: B
       const x = p.x - p.nx * 0.9;
       const z = p.z - p.nz * 0.9;
       const [, gx, gz] = g.sample(x, z);
-      const score = Math.hypot(gx, gz) * 8 - Math.min(Math.hypot(x - pin[0], z - pin[1]), 25) * 0.06 + (hole.distance('sand', x, z) < 0.5 ? 5 : 0);
+      const score =
+        Math.hypot(gx, gz) * 8 -
+        Math.min(Math.hypot(x - pin[0], z - pin[1]), 25) * 0.06 +
+        (hole.distance('sand', x, z) < 0.5 ? 5 : 0);
       if (score < bestRake) {
         bestRake = score;
         // Along the edge, handle a little toward the bank.
@@ -1097,8 +1249,8 @@ export function lip(hole: Hole, poly: XZ[], seed: number, sparse: number, sod: B
       mats.push(...m4.elements);
       const t = 0.7 + 0.5 * rand(k, 14);
       const dry = rand(k, 15) < (wild ? 0.6 : rows === 2 ? 0.28 : 0.08);
-      if (dry) cols.push(0.150 * t, 0.127 * t, 0.068 * t);
-      else if (rows === 1) cols.push(0.104 * t, 0.140 * t, 0.055 * t);
+      if (dry) cols.push(0.15 * t, 0.127 * t, 0.068 * t);
+      else if (rows === 1) cols.push(0.104 * t, 0.14 * t, 0.055 * t);
       else cols.push(0.098 * t, 0.114 * t, 0.049 * t);
     }
   });
