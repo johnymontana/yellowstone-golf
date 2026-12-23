@@ -375,6 +375,8 @@ class Impostors {
     paint.dispose();
     shrink.dispose();
     quad.dispose();
+    // Only their pictures were wanted: the trees that are drawn have geometries of their own.
+    for (const m of models) m.lods[0].dispose();
   }
 
   dispose(): void {
