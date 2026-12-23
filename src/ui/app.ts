@@ -1,0 +1,288 @@
+/** Ties the interface to the game: which layer shows, what opens what. */
+import type { Game } from '../game/game.ts';
+import { Input } from '../game/input.ts';
+import { dayOf, expedition, toParWords, totals } from '../game/state.ts';
+import { readJson, write } from '../game/store.ts';
+import type { Ref } from '../graph/types.ts';
+import { announce, button, h, show } from './dom.ts';
+import { openCredits } from './credits.ts';
+import { Hud } from './hud.ts';
+import { openJournal } from './journal.ts';
+import { openLens } from './lens.ts';
+import { openHoleMap, openParkMap } from './maps.ts';
+import { openMenu } from './menu.ts';
+import { openRecap } from './recap.ts';
+import { openRoad } from './road.ts';
+import { Screens } from './screens.ts';
+import { openCard, openHoled } from './scorecard.ts';
+import { openExpedition, openSetup, quarry, type Start } from './setup.ts';
+import { openSettings } from './settings.ts';
+import { openShots } from './shots.ts';
+import { SwingView } from './swingview.ts';
+import { Title } from './title.ts';
+import { openWhy } from './why.ts';
+
+export class App {
+  readonly screens: Screens;
+  readonly input: Input;
+  private readonly game: Game;
+  private readonly title: Title;
+  private readonly hud: Hud;
+  private readonly swing = new SwingView();
+  private readonly ruling: HTMLElement;
+  private readonly veil: HTMLElement;
+  private busy = false;
+
+  constructor(root: HTMLElement, canvas: HTMLCanvasElement, game: Game) {
+    this.game = game;
+    const start: Start = (setup, condition) => {
+      this.screens.clear();
+      void this.go(() => game.begin(setup, condition));
+    };
+    this.title = new Title(game, {
+      resume: () => {
+        const r = game.saved();
+        if (r) void this.go(() => game.resume(r));
+      },
+      loop: () => openSetup(this.screens, game, 'loop', start),
+      hole: () => openSetup(this.screens, game, 'hole', start),
+      expedition: () => openExpedition(this.screens, game, start),
+      map: () => this.parkMap(),
+      journal: () => this.journal(),
+      settings: () => this.settings(),
+      credits: () => openCredits(this.screens),
+    });
+    this.hud = new Hud(game, {
+      menu: () => this.menu(),
+      map: () => this.holeMap(),
+      why: (ref, title) => this.why(ref, title),
+      shots: () => (game.hud.putting ? game.freeLook(true) : openShots(this.screens, game)),
+    });
+    this.ruling = h('div', { class: 'ruling', role: 'alert', hidden: true });
+    this.veil = h('div', { class: 'veil', hidden: true }, h('p', { role: 'status' }), h('span', { class: 'veil-bar' }));
+    const layers = h('div', { class: 'layers' }, this.swing.el, this.hud.el, this.ruling, this.title.el);
+    root.append(layers, this.veil);
+    this.screens = new Screens(root, [layers]);
+    let was = false;
+    this.screens.onChange = (open, covered) => {
+      if (open !== was) game.ears.play('ui-page', null, 0.7);
+      was = open;
+      game.paused = open;
+      game.covered = covered;
+      this.input.enabled = !open;
+      this.compose();
+    };
+    addEventListener('resize', () => this.compose());
+    for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => game.ears.wake(), { capture: true });
+    this.input = new Input(canvas, game, this.swing);
+    this.input.onKey = (k) => this.key(k);
+    this.large();
+    game.listen((e) => {
+      switch (e.type) {
+        case 'hud':
+          this.hud.render();
+          this.swing.teach(game.hud.teach && game.stage === 'aim' && !game.free);
+          break;
+        case 'stage':
+          this.stage(e.stage);
+          break;
+        case 'load':
+          this.load(e.note, e.fraction);
+          break;
+        case 'fail':
+          this.fail(e.message);
+          break;
+        case 'strike':
+          this.swing.end(e.words);
+          break;
+        case 'ruling':
+          this.rule(e.ruling);
+          break;
+        case 'found': {
+          const found = e.entries.filter((x) => x.state === 'found');
+          if (found.length) this.hud.say(`In your journal: ${found.map((x) => x.name).join(', ')}`, 5200, { label: 'Read', run: () => this.journal(found[0]!.id) });
+          break;
+        }
+        case 'say':
+          this.hud.say(e.text, 5600, e.ref && game.graph.ready ? { label: 'Why?', run: () => this.why(e.ref!, 'Why') } : undefined);
+          break;
+        case 'holed':
+          this.hud.hush();
+          this.ruling.hidden = true;
+          openHoled(this.screens, game, e.score, e.card, e.last, e.best, () => {
+            this.screens.clear();
+            if (e.last || game.round!.setup.mode === 'hole') void this.go(() => game.next());
+            else openRoad(this.screens, game, (hole) => {
+              this.screens.clear();
+              void this.go(() => game.next(hole));
+            });
+          });
+          break;
+        case 'finished':
+          void this.finished(e.round, e.recap);
+          break;
+        case 'slow':
+          this.hud.say('The picture is heavy for this device.', 9000, { label: 'Make it lighter', run: () => {
+            game.change({ quality: e.tier });
+            write('boot', 'ok');
+            location.reload();
+          } });
+          break;
+        case 'graph':
+          if (game.stage === 'title') this.title.render();
+          break;
+      }
+    });
+  }
+
+  /** Run something that loads, once at a time. */
+  private async go(f: () => Promise<void>): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      await f();
+    } catch (e) {
+      console.error(e);
+      this.fail('This hole could not be loaded. Check the connection and try again.');
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private stage(s: Game['stage']): void {
+    show(this.title.el, s === 'title');
+    show(this.veil, s === 'loading');
+    if (s === 'title') {
+      document.getElementById('first')?.remove();
+      this.title.loading(null);
+      this.title.render();
+      this.hud.hush();
+    }
+    this.compose();
+    if (s !== 'loading') this.hud.render();
+    if (s === 'aim') {
+      const c = this.game.hud;
+      if (c.hole) announce(`Hole ${c.hole.number}, shot ${c.stroke}. ${c.toPin.n} ${c.toPin.unit} to the pin. ${c.lie}.`);
+    }
+    if (s === 'flight') this.ruling.hidden = true;
+  }
+
+  /** Tell the camera which part of the picture the paper leaves free. */
+  private compose(): void {
+    const rig = this.game.rig;
+    if (!rig) return;
+    const sheet = document.querySelector<HTMLElement>('.sheet-holed');
+    if (this.game.stage === 'title') rig.middle = this.title.middle;
+    else if (sheet && sheet.offsetWidth >= innerWidth - 2) rig.middle = Math.max(0.22, sheet.offsetTop / 2 / innerHeight + 0.03);
+    else rig.middle = 0.5;
+    // A sheet at the side leaves the other side free.
+    const side = sheet && sheet.offsetWidth < innerWidth - 2 ? sheet.getBoundingClientRect() : null;
+    rig.across = side ? (side.left + side.width / 2 > innerWidth / 2 ? side.left / 2 / innerWidth : (innerWidth + side.right) / 2 / innerWidth) : this.game.stage === 'title' ? this.title.across : 0.5;
+  }
+
+  private load(note: string, fraction: number): void {
+    const first = document.querySelector<HTMLElement>('#first .first-note');
+    for (const e of [first, this.veil.querySelector<HTMLElement>('p')]) {
+      if (!e) continue;
+      e.textContent = note;
+    }
+    document.documentElement.style.setProperty('--load', String(fraction));
+  }
+
+  fail(message: string): void {
+    document.getElementById('first')?.remove();
+    this.veil.hidden = true;
+    this.screens.open({ title: 'Something went wrong', fixed: true, cls: 'sheet-slip' }, () => ({
+      el: h('div', { class: 'page' }, h('p', { class: 'reading' }, message), h('div', { class: 'actions' }, button('Try again', () => location.reload()))),
+    }));
+  }
+
+  private rule(r: { title: string; text: string; strokes: number }): void {
+    this.ruling.replaceChildren(h('strong', null, r.title), h('p', null, r.text));
+    this.ruling.dataset.kind = (r as { kind?: string }).kind ?? '';
+    show(this.ruling, true);
+    clearTimeout(this.ruleTimer);
+    this.ruleTimer = window.setTimeout(() => show(this.ruling, false), 6500);
+  }
+  private ruleTimer = 0;
+
+  private async finished(round: NonNullable<Game['round']>, recap: Parameters<typeof openRecap>[3]): Promise<void> {
+    const { setup } = round;
+    let quest: string | null = null;
+    if (setup.mode === 'expedition') {
+      const q = await quarry(this.game, expedition(dayOf(new Date()), this.game.cards));
+      if (q) quest = q.found ? `You were asked to find ${q.name.replace(/^The /, 'the ')}, and you did.` : `${q.name} is still out there.`;
+      const all = readJson<Record<string, string>>('expeditions', {});
+      const day = dayOf(new Date());
+      const t = totals(round.scores);
+      all[day] ??= `${t.strokes}, ${toParWords(t.toPar)}`;
+      write('expeditions', JSON.stringify(Object.fromEntries(Object.entries(all).slice(-40))));
+    }
+    openRecap(this.screens, this.game, round, recap, quest, {
+      why: (ref, title) => this.why(ref, title),
+      home: () => {
+        this.screens.clear();
+        this.game.leave();
+      },
+      again: () => {
+        this.screens.clear();
+        void this.go(() => this.game.begin({ ...setup, seed: (setup.seed + 1) >>> 0 }, round.condition));
+      },
+    });
+  }
+
+  private why(ref: Ref, title: string): void {
+    openWhy(this.screens, this.game, ref, title, (r) => this.lens(r));
+  }
+
+  lens(ref: Ref | null): void {
+    openLens(this.screens, this.game, ref);
+  }
+
+  journal(id?: string): void {
+    openJournal(this.screens, this.game, (r) => this.lens(r), id);
+  }
+
+  private settings(): void {
+    openSettings(this.screens, this.game, () => this.large());
+  }
+
+  private parkMap(): void {
+    openParkMap(this.screens, this.game, () => {}, (id) => this.journal(id));
+  }
+
+  private holeMap(): void {
+    if (this.game.stage === 'aim') openHoleMap(this.screens, this.game, (ref, title) => this.why(ref, title));
+  }
+
+  private menu(): void {
+    openMenu(this.screens, this.game, {
+      card: () => openCard(this.screens, this.game),
+      map: () => this.parkMap(),
+      journal: () => this.journal(),
+      settings: () => this.settings(),
+      credits: () => openCredits(this.screens),
+      leave: () => this.game.leave(),
+    });
+  }
+
+  private large(): void {
+    document.documentElement.classList.toggle('large', this.game.settings.large);
+    document.documentElement.classList.toggle('lefty', this.game.settings.lefty);
+  }
+
+  private key(k: string): boolean {
+    const play = this.game.round !== null;
+    if (k === 'm') {
+      if (this.game.stage === 'aim') this.holeMap();
+      else this.parkMap();
+    } else if (k === 'j') this.journal();
+    else if (k === '`') this.lens(null);
+    else if (k === 'c' && play) openCard(this.screens, this.game);
+    else if (k === 'escape' && play) {
+      if (this.game.free) this.game.freeLook(false);
+      else this.menu();
+    } else return false;
+    return true;
+  }
+}

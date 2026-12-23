@@ -1,0 +1,54 @@
+import { Game } from './game/game.ts';
+import { App } from './ui/app.ts';
+
+const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
+const game = new Game(canvas);
+const app = new App(document.querySelector<HTMLElement>('#ui')!, canvas, game);
+
+let ready = false;
+/** For tests and for the curious: drive the game from the console. */
+const hooks = {
+  get ready() {
+    return ready;
+  },
+  state: () => ({ stage: game.stage, round: game.round, hud: game.hud, graph: game.graph.ready, wind: game.debug.wind, pin: game.debug.pin }),
+  advance: (ms: number, render = false) => game.advance(ms, render),
+  swing: (s: { power?: number; pathDeg?: number; faceDeg?: number } = {}) => game.hit({ power: s.power ?? game.planner?.plan.power ?? 1, pathDeg: s.pathDeg ?? 0, faceDeg: s.faceDeg ?? 0, strikeQ: 1, tempo: 0 }),
+  goto: (id: string) => game.goto(id),
+  get actors() {
+    return game.cast?.parts ?? {};
+  },
+  get world() {
+    return game.world;
+  },
+  game,
+  app,
+};
+declare global {
+  interface Window {
+    __game: typeof hooks;
+  }
+}
+window.__game = hooks;
+
+addEventListener('resize', () => game.world?.resize());
+
+const last = { t: performance.now() };
+const tick = (t: number) => {
+  app.input.frame(t, Math.min(0.1, (t - last.t) / 1000));
+  last.t = t;
+  requestAnimationFrame(tick);
+};
+
+try {
+  await game.boot();
+  game.start();
+  requestAnimationFrame(tick);
+  ready = true;
+  // Let the first picture reach the screen before the engine's download competes with it.
+  setTimeout(() => void game.bootGraph(), 400);
+} catch (e) {
+  console.error(e);
+  const gl = !document.createElement('canvas').getContext('webgl2');
+  app.fail(gl ? 'Grand Loop needs WebGL 2, which this browser does not offer. A current version of Safari, Chrome, Edge or Firefox does.' : 'The game could not start. Check the connection and try again.');
+}

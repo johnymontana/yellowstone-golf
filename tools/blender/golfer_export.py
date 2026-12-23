@@ -31,7 +31,7 @@ def quats(R):
 def corners(m, w, keep=4):
     """Triangle soup to an indexed mesh, split where uvs are cut; the four strongest weights of each vertex."""
     key = np.concatenate([m.t.reshape(-1, 1), np.round(m.uv.reshape(-1, 2) * 65536)], 1).astype(np.int64)
-    u, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
     v = m.t.reshape(-1)[first]
     n = m.normals()
     j = np.argsort(-w[v], 1)[:, :keep]

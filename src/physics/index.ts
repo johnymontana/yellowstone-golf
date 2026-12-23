@@ -53,6 +53,10 @@ export function fixtures(hole: Hole, pin: V3 | null): Obstacle[] {
     const radius = Math.max(...b.poly.map((p) => Math.hypot(p[0] - x, p[1] - z)));
     return { id: b.name ?? `building-${i}`, kind: 'building', at: [x, y, z], radius, height: b.height ?? 5, poly: b.poly };
   });
+  for (const k of hole.json.landmarks ?? []) {
+    const poly = Array.from({ length: 10 }, (_, i): [number, number] => [k.at[0] + k.radius * Math.cos(i * 0.6283), k.at[1] + k.radius * Math.sin(i * 0.6283)]);
+    list.push({ id: k.name, kind: 'building', at: [k.at[0], hole.ground.height(...k.at), k.at[1]], radius: k.radius, height: k.height, poly });
+  }
   if (pin) list.push({ id: 'flagstick', kind: 'flagstick', at: [pin[0], hole.ground.height(pin[0], pin[2]), pin[2]], radius: 0.0095, height: 2.13 });
   return list;
 }

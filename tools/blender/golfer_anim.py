@@ -9,7 +9,7 @@ Golfer space: x toward the ball (toes), y up, z away from the target. The target
 side of this right-handed golfer is -z. The origin is on the ground midway between the ankles.
 """
 import numpy as np
-from scipy.interpolate import CubicSpline, PchipInterpolator
+from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter1d
 from scipy.spatial.transform import Rotation as Rn
 
@@ -486,7 +486,7 @@ class Swing:
         sh = self.shoulder('l', G, P, Gc, Gc @ c['arm']['l']['dir'])
         s = self.plane(cl.lean0, cl.play)
         R0 = self.square(s, self.spec.open_)
-        Rh, off = self.H['l']
+        off = self.H['l'][1]
         # Butt height follows from the club standing on the ground; find how far out the hands hang.
         y = cl.length * -s[1] + cl.hang
         z = -cl.ball_z  # ball ahead of the middle of the stance
@@ -591,7 +591,7 @@ class Swing:
         A = self.arc(u)
         if u <= 2:
             return self._roll(u, self.flat(-A[:, 1], norm(w - e)))
-        i, r, c = self.rig.ix, self.rig, self.cap.at(u)
+        r, c = self.rig, self.cap.at(u)
         a = self.shoulder('r', G, P, Gc, Gc @ c['arm']['r']['dir'])
         roll = 70.0
         for _ in range(12):

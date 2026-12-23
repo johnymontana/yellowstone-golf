@@ -132,7 +132,7 @@ def decimate(m, count, keep=None):
     return out
 
 
-def visible(m, others, rays=48, reach=0.5, seed=1):
+def visible(m, others, rays=48, reach=0.5):
     """Which triangles can be seen from anywhere outside: some ray from their middle gets away."""
     n = np.cross(m.v[m.t[:, 1]] - m.v[m.t[:, 0]], m.v[m.t[:, 2]] - m.v[m.t[:, 0]])
     n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
@@ -198,7 +198,7 @@ def push_out(m, colliders, gap, steps=6, where=None):
             for i, p in enumerate(m.v):
                 if where is not None and not where[i]:
                     continue
-                q, n, _, d = tree.find_nearest(Vector(p), 0.06)
+                q, n, _, _ = tree.find_nearest(Vector(p), 0.06)
                 if q is None:
                     continue
                 s = (Vector(p) - q).dot(n)
@@ -355,7 +355,7 @@ def cap(head, eye_y, ease=0.0):
     f = np.linspace(0, 1, R)[:, None]
     front = np.clip(cos, 0, 1)[None] ** 1.5
     # Structured front: the first two panels stand away from the forehead.
-    gap = 0.0015 + (0.0035 + ease) * np.clip(f * 7, 0, 1) + 0.007 * np.sin(np.clip(f * 1.5, 0, 1) * math.pi / 2) + front * 0.010 * np.sin(np.clip(f, 0, 0.85) / 0.85 * math.pi) ** 0.8
+    gap = 0.0030 + (0.0020 + ease) * np.clip(f * 7, 0, 1) + 0.007 * np.sin(np.clip(f * 1.5, 0, 1) * math.pi / 2) + front * 0.010 * np.sin(np.clip(f, 0, 0.85) / 0.85 * math.pi) ** 0.8
     # Panel seams pull in very slightly.
     seam = np.abs(((a / (2 * math.pi) * 6) + 0.5) % 1 - 0.5)[None]
     gap = gap + 0.0016 * np.minimum(seam * 6, 1) * np.sin(f * math.pi)

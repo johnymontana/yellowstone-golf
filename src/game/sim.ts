@@ -1,0 +1,180 @@
+/** The ball simulation as the game asks for it: one hole, one set of conditions, plans in, shots out. */
+import type { Hole } from '../course/hole.ts';
+import type { GeyserDef, XZ } from '../course/types.ts';
+import type { HerdState } from '../graph/types.ts';
+import { isThermal, isWater, Surface } from '../course/surfaces.ts';
+import * as P from '../physics/index.ts';
+import { play } from '../physics/sim.ts';
+import type { ClubId, Difficulty, Env, Lie, Obstacle, ShotPlan, ShotResult, Swing, V3 } from '../physics/types.ts';
+import { clamp } from './random.ts';
+import type { Found } from './rules.ts';
+
+/** Metres below both the player and the green from which a ball is not fetched. */
+const EDGE = 30;
+const BALL = 0.02135;
+
+export interface Conditions {
+  wind: { from: number; speed: number; gust: number; seed: number };
+  tempC: number;
+  stimp: number;
+  wet: number;
+}
+
+export interface Living {
+  herds: HerdState[];
+  /** Vents throwing water now. */
+  geysers: { def: GeyserDef; radius: number }[];
+  flag: boolean;
+}
+
+export class Sim {
+  readonly hole: Hole;
+  readonly pin: V3;
+  readonly difficulty: Difficulty;
+  private env!: Env;
+  private calm!: Env;
+  private readonly walls: Obstacle[];
+
+  constructor(hole: Hole, pin: V3, difficulty: Difficulty) {
+    this.hole = hole;
+    this.pin = pin;
+    this.difficulty = difficulty;
+    this.walls = P.fixtures(hole, null);
+  }
+
+  /** Call when the wind, the herds, the flag or the geysers change. */
+  set(c: Conditions, l: Living): void {
+    const h = this.hole;
+    const y = (p: XZ) => h.ground.height(p[0], p[1]);
+    const obstacles: Obstacle[] = [
+      ...this.walls,
+      ...l.herds.map((x): Obstacle => ({ id: x.id, kind: 'herd', at: [x.at[0], y(x.at), x.at[1]], radius: x.radius, height: 1.7, keep: x.keep })),
+      ...l.geysers.map((g): Obstacle => ({ id: g.def.id, kind: 'geyser', at: [g.def.at[0], y(g.def.at), g.def.at[1]], radius: g.radius, height: g.def.height })),
+    ];
+    if (l.flag) obstacles.push(...P.fixtures(h, this.pin).filter((o) => o.kind === 'flagstick'));
+    this.env = { air: P.airFor(this.pin[1], c.tempC), wind: P.makeWind(c.wind), obstacles, stimp: c.stimp, wet: c.wet };
+    this.calm = P.steady(this.env);
+  }
+
+  lie(at: V3, aimDeg: number, seed: number, last: ShotResult | null, lefty: boolean): Lie {
+    const l = P.lieAt(this.hole, at[0], at[2], aimDeg, P.seeded(seed), last ?? undefined, lefty);
+    // A steep stance costs accuracy, which the lie already says. Only a trunk or ground nobody may stand on forbids the swing.
+    const barred = isThermal(l.surface) || isWater(l.surface) || Math.abs(l.up) > 40 || Math.abs(l.side) > 34;
+    return { ...l, blocked: l.blocked && (barred || /trunk/.test(l.label)) };
+  }
+
+  /** What the player's hands did to the plan. */
+  shoot(plan: ShotPlan, swing: Swing, from: V3, lie: Lie, seed: number): ShotResult {
+    const r = P.simulate(this.hole, this.env, from, P.launchFor(plan, lie, swing), { pin: this.pin, seed, putt: plan.type === 'putt', mercy: this.difficulty === 'casual' ? 1.15 : 1 });
+    return r.holed ? this.falling(r) : r;
+  }
+
+  /** The simulation stops at the rim; the picture needs the last ten centimetres. */
+  private falling(r: ShotResult): ShotResult {
+    const n = 26;
+    const at = r.track.length;
+    const track = new Float32Array(at + n * 4);
+    track.set(r.track);
+    const [x, y, z] = [track[at - 3]!, track[at - 2]!, track[at - 1]!];
+    const floor = this.pin[1] - 0.1 + BALL;
+    for (let i = 1; i <= n; i++) {
+      const t = i / 120;
+      const k = Math.min(1, t / 0.12) * 0.7;
+      track.set([track[at - 4]! + t, x + (this.pin[0] - x) * k, Math.max(floor, y - 4.9 * t * t), z + (this.pin[2] - z) * k], at + (i - 1) * 4);
+    }
+    return { ...r, track, duration: r.duration + n / 120 };
+  }
+
+  /** The same shot struck perfectly, without gusts or luck. */
+  preview(plan: ShotPlan, from: V3, lie: Lie): ShotResult {
+    const f = play(this.hole, this.hole, this.calm, from, P.launchFor(plan, lie, P.perfect(plan)), { pin: this.pin, putt: plan.type === 'putt' });
+    return { ...f, penalty: null, next: f.end };
+  }
+
+  /** Metres the shot travels along the ground, water or not. */
+  private reachOf(plan: ShotPlan, from: V3, lie: Lie): number {
+    const f = play(this.hole, this.hole, this.calm, from, P.launchFor(plan, lie, P.perfect(plan)), { trees: false });
+    return Math.hypot(f.end[0] - from[0], f.end[2] - from[2]);
+  }
+
+  /** Power that brings this shot to rest `want` metres away, and what a full swing would reach. */
+  solve(plan: ShotPlan, from: V3, lie: Lie, want: number, rounds: number): { power: number; reach: number } {
+    const at = (power: number) => this.reachOf({ ...plan, power }, from, lie);
+    const reach = at(1);
+    if (reach <= want * 1.004) return { power: 1, reach };
+    let lo = 0;
+    let hi = 1;
+    let dlo = -want;
+    let dhi = reach - want;
+    let best = { power: 1, miss: dhi };
+    for (let i = 0; i < rounds; i++) {
+      const p = i % 3 === 2 ? (lo + hi) / 2 : lo + (hi - lo) * clamp(-dlo / (dhi - dlo), 0.06, 0.94);
+      const e = at(p) - want;
+      if (Math.abs(e) < Math.abs(best.miss)) best = { power: p, miss: e };
+      if (Math.abs(e) < Math.max(0.3, want * 0.006)) break;
+      if (e < 0) {
+        lo = p;
+        dlo = e;
+      } else {
+        hi = p;
+        dhi = e;
+      }
+    }
+    return { power: clamp(best.power, 0.02, 1), reach };
+  }
+
+  /** The club, shot and power a good player would take to a target. */
+  best(from: V3, target: XZ, lie: Lie): ShotPlan {
+    return P.planTo(this.hole, this.calm, from, target, lie);
+  }
+
+  playsLike(from: V3, to: V3): number {
+    return P.playsLike(this.hole, this.calm, from, to);
+  }
+
+  read(from: V3): ReturnType<typeof P.puttLine> {
+    return P.puttLine(this.hole, this.calm, from, this.pin);
+  }
+
+  puttRange(metres: number): number {
+    return P.puttRangeFor(metres);
+  }
+
+  /** Carry on level ground in this air: the number beside a club. */
+  carry(id: ClubId): number {
+    return P.carryOf(id, this.env.air);
+  }
+
+  spread(plan: ShotPlan, lie: Lie): { along: number; across: number } {
+    return P.spread(plan.club, lie, this.difficulty, plan);
+  }
+
+  usable(id: ClubId, lie: Lie): boolean {
+    return P.usable(id, lie);
+  }
+
+  /** The rules, asked after the fact. */
+  relief(r: ShotResult): Found {
+    const [x, y, z] = r.end;
+    const floor = Math.min(r.start[1], this.pin[1]);
+    if (r.holed || y > floor - EDGE || r.events.some((e) => e.kind === 'out')) return P.relief(this.hole, this.env, r);
+    // Down the canyon wall or off the mountain: nobody climbs after it. Dropped on the last level ground it passed over.
+    const t = r.track;
+    for (let o = t.length - 4; o >= 0; o -= 12) {
+      const [px, pz] = [t[o + 1]!, t[o + 3]!];
+      const g = this.hole.ground.contains(px, pz, 8) ? this.hole.ground.height(px, pz) : -Infinity;
+      if (g > floor - EDGE / 3 && Math.hypot(px - x, pz - z) > 3 && Math.hypot(px - this.pin[0], pz - this.pin[2]) > 4 && this.hole.surfaceAt(px, pz) !== Surface.green && P.playable(this.hole, this.env, px, pz)) {
+        return { penalty: 'unplayable', strokes: 1, free: false, next: [px, g + BALL, pz], edge: true };
+      }
+    }
+    return { penalty: 'unplayable', strokes: 1, free: false, next: r.start, edge: true };
+  }
+
+  unplayable(ball: V3, lastFrom: V3): P.Relief {
+    return P.unplayable(this.hole, this.env, ball, lastFrom);
+  }
+}
+
+export const clubs = P.CLUBS;
+export const club = P.club;
+export const strokesFrom = P.expectedStrokes;

@@ -1,0 +1,41 @@
+import type { Difficulty } from '../physics/types.ts';
+import type { Tier } from '../render/quality.ts';
+import { readJson, write } from './store.ts';
+
+export type SwingMethod = 'flick' | 'meter' | 'tap';
+
+export interface Settings {
+  difficulty: Difficulty;
+  swing: SwingMethod;
+  lefty: boolean;
+  units: 'yards' | 'metres';
+  /** 0-1 */
+  volume: number;
+  quality: 'auto' | Tier;
+  /** Null follows the device. */
+  still: boolean | null;
+  large: boolean;
+  /** Slower meter for players who need more time. */
+  meterPace: 1 | 1.5 | 2.2;
+}
+
+export const DEFAULTS: Settings = { difficulty: 'standard', swing: 'flick', lefty: false, units: 'yards', volume: 0.8, quality: 'auto', still: null, large: false, meterPace: 1 };
+
+export function loadSettings(): Settings {
+  const s = { ...DEFAULTS, ...readJson<Partial<Settings>>('settings', {}) };
+  const one = <K extends keyof Settings>(k: K, ok: readonly Settings[K][]) => {
+    if (!ok.includes(s[k])) s[k] = DEFAULTS[k];
+  };
+  one('difficulty', ['casual', 'standard', 'pro', 'sim']);
+  one('swing', ['flick', 'meter', 'tap']);
+  one('units', ['yards', 'metres']);
+  one('quality', ['auto', 'low', 'medium', 'high']);
+  one('meterPace', [1, 1.5, 2.2]);
+  if (!(s.volume >= 0 && s.volume <= 1)) s.volume = DEFAULTS.volume;
+  return s;
+}
+
+export const saveSettings = (s: Settings): void => write('settings', JSON.stringify(s));
+
+export const systemStill = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const isStill = (s: Settings): boolean => s.still ?? systemStill();

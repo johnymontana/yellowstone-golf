@@ -507,7 +507,7 @@ export async function create(w: World): Promise<CourseActor> {
   const inn = j.buildings.findIndex((b) => /old faithful inn/i.test(b.name ?? ''));
   const laid = layDecks(hole);
   // Most holes have no buildings: they skip the wall and roof sheets.
-  const [kit, sheets, innModel] = await Promise.all([loadModel('course-kit'), j.buildings.length || laid.roads.length ? loadModel('course-lodge') : null, inn >= 0 ? loadModel('course-inn') : null]);
+  const [kit, sheets, innModel, landmarks] = await Promise.all([loadModel('course-kit'), j.buildings.length || laid.roads.length ? loadModel('course-lodge') : null, inn >= 0 ? loadModel('course-inn') : null, j.landmarks?.length ? loadModel('landmarks') : null]);
   const ground = hole.ground;
   const group = new THREE.Group();
   const owned: { dispose(): void }[] = [];
@@ -665,6 +665,20 @@ export async function create(w: World): Promise<CourseActor> {
     if (l.rake) props.add(part(kit, 'rake'), l.rake);
   });
 
+  // ---------------------------------------------------------------- landmarks
+  if (landmarks)
+    for (const k of j.landmarks!) {
+      const m = own(attach(material(landmarks, k.model), { key: 'sheet' }));
+      for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = w.quality.anisotropy;
+      const src = landmarks.scene.getObjectByName(k.model) as THREE.Mesh;
+      const mesh = new THREE.Mesh(src.geometry.clone(), m);
+      mesh.applyMatrix4(src.matrixWorld);
+      mesh.position.add(new THREE.Vector3(k.at[0], hole.ground.height(...k.at), k.at[1]));
+      mesh.rotation.y = (-(k.yaw ?? 0) * Math.PI) / 180;
+      mesh.castShadow = mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+
   // ---------------------------------------------------------------- buildings
   const shadeMat = own(new THREE.ShaderMaterial({ vertexShader: SHADE_VERT, fragmentShader: SHADE_FRAG, uniforms: shared, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, side: THREE.DoubleSide }));
   if (sheets && j.buildings.length) {
@@ -681,6 +695,9 @@ export async function create(w: World): Promise<CourseActor> {
       m.vertexColors = true;
       for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = w.quality.anisotropy;
       if (n === 'window') m.envMapIntensity = 1.1;
+      // A century of sun and creosote: the sheets are new wood.
+      else if (n === 'shingle') m.color.setRGB(0.5, 0.4, 0.33);
+      else if (n === 'logs') m.color.setRGB(0.68, 0.54, 0.43);
       mats[n] = m;
     }
     for (const n of ['logs', 'shingle', 'stone', 'window', 'wood'] as const) if (!k[n].empty) group.add(k[n].mesh(mats[n]!));
@@ -798,7 +815,7 @@ function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: n
           const n = hole.natural(...r);
           return a + (n === Surface.water || n === Surface.hotwater ? 50 : 0) + (n === Surface.paved || n === Surface.boardwalk ? 8 : 0) + (hole.distance('tee', ...r) > -0.3 ? 4 : 0) + Math.abs(hole.ground.height(...r) - y) * 1.6;
         }, 0);
-        const score = bad + hides(q) * 14 + (s - 4.7) * 0.3 + (3.4 - f) * 0.4 + (side > 0 ? 0.1 : 0);
+        const score = bad + hides(q) * 34 + (s - 4.7) * 0.3 + (3.4 - f) * 0.4 + (side > 0 ? 0.1 : 0);
         if (score < best) {
           best = score;
           hit = { at: q, bench: b, side };
@@ -806,7 +823,7 @@ function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: n
       }
     }
   }
-  return best < 40 ? hit : null;
+  return best < 60 ? hit : null;
 }
 
 /** Shade where walls meet the ground, and the sun a building takes from the ground beyond the live shadows. */

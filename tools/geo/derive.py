@@ -190,10 +190,11 @@ def main():
     gy, gx = np.gradient(dem)
     slope = np.hypot(gx, gy)
     slope2 = nd.zoom(slope, n / slope.shape[0], order=1)[:n, :n]
-    # Some mapped "springs" are placeholder outlines around a whole basin: real pools are flat in the lidar.
+    # Some mapped "springs" are placeholder outlines around a whole basin, or say so in their name: real pools are flat in the lidar.
     for f in [f for f in osm if f["geom"] == "area" and is_water(f["tags"])]:
         m = rasterize([f], n, res, size, lambda _: 0)
-        if f["tags"].get("natural") == "hot_spring" and m.sum() * res**2 > 400 and (slope2[m] < 0.02).mean() < 0.5:
+        area = m.sum() * res**2
+        if f["tags"].get("natural") == "hot_spring" and ((area > 400 and (slope2[m] < 0.02).mean() < 0.5) or "Numerous" in f["tags"].get("name", "")):
             f["tags"]["natural"] = "thermal_area"
             f["tags"]["_edited"] = "yes"
     if any("_edited" in f["tags"] for f in osm):

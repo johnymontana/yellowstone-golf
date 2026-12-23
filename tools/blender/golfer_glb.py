@@ -39,7 +39,7 @@ class Glb:
             self.j['nodes'][parent].setdefault('children', []).append(i)
         return i
 
-    def image(self, path, srgb=None):
+    def image(self, path):
         for k in ('images', 'textures', 'samplers'):
             self.j.setdefault(k, [])
         self.j['images'].append(dict(bufferView=self.view(open(path, 'rb').read()), mimeType='image/png'))

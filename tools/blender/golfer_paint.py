@@ -1,6 +1,7 @@
 """Bakes the golfer's fine parts to one atlas and paints cloth, leather and skin on it (numpy, no render engine)."""
 import math
 
+import bpy  # noqa: F401  mathutils comes with it
 import numpy as np
 from mathutils import Vector
 from PIL import Image, ImageDraw
@@ -190,11 +191,11 @@ def fbm(p, octaves=3):
 
 
 class Picture:
-    def __init__(self, path, linear=False):
+    def __init__(self, path):
         a = np.asarray(Image.open(path)).astype(np.float32) / 255
         self.a = a if a.ndim == 3 else a[..., None]
 
-    def __call__(self, uv, blur=None):
+    def __call__(self, uv):
         h, w = self.a.shape[:2]
         x, y = uv[:, 0] * w - 0.5, (1 - uv[:, 1]) * h - 0.5
         return np.stack([map_coordinates(self.a[..., k], [y, x], order=1, mode='nearest') for k in range(self.a.shape[2])], 1)
@@ -211,11 +212,24 @@ class Texels:
         n = np.einsum('nk,nkj->nj', b, lo.normals()[lo.t[tri]])
         self.n = n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9)
         self.tri = tri
-        # The cap is double at its rim: look from outside.
+        # Cap and collar are double at their edges: look from outside.
         if p.name == 'cap':
+            # Crown, peak and button each from their own, or the peak's colour bleeds up the crown.
+            i, w = np.zeros(len(tri), int), np.zeros((len(tri), 3))
+            for k in range(3):
+                me = p.kinds[0][tri] == k
+                of = np.nonzero(p.kinds[1] == k)[0]
+                j, w[me] = nearest((self.p + self.n * 0.0018)[me], Mesh(hi.v, hi.t[of], hi.uv[of]))
+                i[me] = of[j]
+        elif p.name == 'collar':
             i, w = nearest(self.p + self.n * 0.0018, hi)
         else:
-            i, w = nearest(np.einsum('nk,nkj->nj', b, lo.rest[lo.t[tri]]), hi.as_built())
+            # Where sleeve and chest or two fingers touch, the nearest point may be on the wrong one.
+            i, w = nearest(self.p, hi)
+            r = np.einsum('nk,nkj->nj', b, lo.rest[lo.t[tri]])
+            bad = np.linalg.norm(np.einsum('nk,nkj->nj', w, hi.rest[hi.t[i]]) - r, axis=1) > 0.015
+            if bad.any():
+                i[bad], w[bad] = nearest(r[bad], hi.as_built())
         at = lambda A: np.einsum('nk,nk...->n...', w, A[hi.t[i]])
         self.N = at(hi.normals())
         self.N /= np.linalg.norm(self.N, axis=1, keepdims=True) + 1e-12
@@ -248,7 +262,7 @@ class Texels:
         self.N /= np.linalg.norm(self.N, axis=1, keepdims=True)
 
 
-def seams(m, rest=True, border=True, step=0.004):
+def seams(m, rest=True, step=0.004):
     """Points along the seams of a garment: edges where the uvs are cut, and open borders."""
     e = {}
     for i, t in enumerate(m.t):
@@ -268,7 +282,7 @@ def seams(m, rest=True, border=True, step=0.004):
     return (np.concatenate(q) if q else far for q in (cut, rim))
 
 
-def finish(parts_t, atlas, size, out, name, strength=1.0):
+def finish(parts_t, size, out, name):
     """Normals to the tangent space three.js derives from the uvs, padding, files."""
     color = np.zeros((size, size, 3))
     orm = np.zeros((size, size, 3))
@@ -583,7 +597,7 @@ def paint(who, parts, meta, files, H, rig, size, out, log=print):
             x.ao = 0.55 + 0.45 * x.ao
         x.color = x.color * (0.80 + 0.20 * x.ao)[:, None]
         todo.append(x)
-    fill = finish(todo, None, size, out, who)
+    fill = finish(todo, size, out, who)
     log(who, f'atlas {fill:.0%} full')
     return todo
 

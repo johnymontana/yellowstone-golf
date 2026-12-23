@@ -69,6 +69,19 @@
   "min": 1,
   "max": 5
  },
+ "landmarks": [
+  {
+   "model": "liberty-cap",
+   "name": "Liberty Cap",
+   "at": [
+    62.9,
+    -118.5
+   ],
+   "yaw": 20,
+   "radius": 3.6,
+   "height": 11.3
+  }
+ ],
  "lon": -110.7052,
  "lat": 44.9718,
  "e0": 523246,
@@ -655,7 +668,7 @@
    ]
   ]
  ],
- "trees": 7087,
+ "trees": 7038,
  "springs": [],
  "boardwalks": [
   [

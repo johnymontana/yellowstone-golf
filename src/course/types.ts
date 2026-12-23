@@ -106,5 +106,7 @@ export interface HoleJson {
   roads: { kind: string; pts: XZ[]; bridge: boolean }[];
   streams: { kind: string; name: string | null; pts: XZ[] }[];
   buildings: { name: string | null; poly: XZ[]; height?: number }[];
+  /** Cones and pillars with a model of their own (public/models/landmarks.glb); a ball bounces off them. */
+  landmarks?: { model: string; name: string; at: XZ; yaw?: number; radius: number; height: number }[];
   sources: Record<string, string[]>;
 }

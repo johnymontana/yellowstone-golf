@@ -57,6 +57,9 @@ export class Hole {
       at('light.bin').then((b) => planes8(b, n, 3)),
       at('surface.bin').then((b) => planes8(b, n, 1)),
     ]);
+    // The bake counts open sky only. Light also bounces between trunks, litter and lit crowns: under trees it stays above a quarter.
+    const sky = light[1]!;
+    for (let i = 0; i < sky.length; i++) sky[i] = 68 + sky[i]! * 0.7334;
     return new Hole(json, ground, trees, masks, cover, light, surface[0]!);
   }
 

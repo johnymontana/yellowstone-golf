@@ -206,7 +206,6 @@ def iron(name, loft, lie, size=1.0, sole=0.019, toe_h=0.056, heel_h=0.030, bounc
     lo = math.radians(loft)
     m = 22
     rings = []
-    fuv = []
     for i in range(m):
         u = i / (m - 1)
         x = -0.004 + (length + 0.004) * u * size
@@ -244,7 +243,7 @@ def iron(name, loft, lie, size=1.0, sole=0.019, toe_h=0.056, heel_h=0.030, bounc
             ring.append(np.array([x, yy, zz - math.tan(lo) * 0.018 + offset]) @ g)
         rings.append(ring)
 
-    def cellof(i, k):
+    def cellof(k):
         return 'face' if k < 3 else 'chrome' if k in (3, 4, 5) else 'steel' if k < 9 else 'chrome'
 
     R = [[p.bm.verts.new(q) for q in r] for r in rings]
@@ -254,7 +253,7 @@ def iron(name, loft, lie, size=1.0, sole=0.019, toe_h=0.056, heel_h=0.030, bounc
             q = (k + 1) % K
             u0, u1 = i / (m - 1), (i + 1) / (m - 1)
             v = lambda a: 1 - min(a, 3) / 3
-            c = cellof(i, k)
+            c = cellof(k)
             uv = [(u0, v(k)), (u0, v(k + 1)), (u1, v(k + 1)), (u1, v(k))] if c == 'face' else [(u0, k / K), (u0, (k + 1) / K), (u1, (k + 1) / K), (u1, k / K)]
             p.face([R[i][k], R[i][q], R[i + 1][q], R[i + 1][k]], c, uv)
     p.face(R[0][::-1], 'chrome')
@@ -271,7 +270,7 @@ iron('wedge', 56, 64, 1.0, sole=0.024, toe_h=0.061, heel_h=0.030, bounce=9, leng
 # ---- woods: a pear-shaped shell. Direction (azimuth, elevation) → radius along a superellipse, cut by the face.
 
 
-def wood(name, loft, lie, width, depth, tall, cg, crown_h, sole_flat, roll=0.28, graph=True):
+def wood(name, loft, lie, width, depth, tall, cg, crown_h, sole_flat, roll=0.28):
     p = Part()
     g = ground_frame(lie)
     lo = math.radians(loft)
@@ -305,7 +304,6 @@ def wood(name, loft, lie, width, depth, tall, cg, crown_h, sole_flat, roll=0.28,
             x_, z_ = ox * c, oz * c
             # The face: a plane leaning back by the loft, slightly bulged.
             zf = -depth * 0.20 + math.tan(lo) * y + (x_ * x_ + y * y) / (2 * roll)
-            hit = z_ < zf or (z_ < -depth * 0.12)
             z_ = max(z_, zf) if z_ < zf else z_
             ring.append((x_, y, z_, z_ <= zf + 1e-4))
         rings.append(ring)

@@ -10,7 +10,7 @@ from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation as Rn
 
-from golfer_anim import between, norm
+from golfer_anim import between, norm, smooth
 
 LIMBS = {'upperarm_l': 1, 'lowerarm_l': 1, 'hand_l': 1, 'upperarm_r': 2, 'lowerarm_r': 2, 'hand_r': 2, 'thigh_l': 3, 'calf_l': 3, 'foot_l': 3, 'ball_l': 3, 'thigh_r': 4, 'calf_r': 4, 'foot_r': 4, 'ball_r': 4}
 
@@ -107,7 +107,6 @@ def dual_skin(G, P, p0, V, W):
     t = P - np.einsum('kij,kj->ki', G, p0)
     x, y, z, w = q.T
     d = 0.5 * np.stack([t[:, 0] * w + t[:, 1] * z - t[:, 2] * y, -t[:, 0] * z + t[:, 1] * w + t[:, 2] * x, t[:, 0] * y - t[:, 1] * x + t[:, 2] * w, -t[:, 0] * x - t[:, 1] * y - t[:, 2] * z], 1)
-    s = np.where(q @ q[0] < 0, -1.0, 1.0)
     # Hemisphere per vertex, from its strongest bone.
     main = q[np.argmax(W, 1)]
     sign = np.where(main @ q.T < 0, -1.0, 1.0)
@@ -157,12 +156,12 @@ def limb_weights(names, W):
 class Body:
     """The body as a collider: points with normals, one tree per limb."""
 
-    def __init__(self, rig, V, F, W, names):
+    def __init__(self, F, W, names):
         self.F = F
         self.lw = limb_weights(names, W)
         self.fl = self.lw[F].mean(1)
 
-    def update(self, V, extra=None):
+    def update(self, V):
         n, fn = quad_normals(V, self.F)
         p = np.concatenate([V, V[self.F].mean(1)])
         n = np.concatenate([n, fn])

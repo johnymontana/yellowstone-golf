@@ -194,7 +194,7 @@ def drape(who, work):
 
     # The body at address. Skinning alone leaves the shoulders too square: relax them.
     bw = split_weights(rig, rig.V, rig.W)
-    body = Body(rig, rig.V, rig.F, bw, names)
+    body = Body(rig.F, bw, names)
     body.update(rig.V)
     bx = dual_skin(G, P, p0, rig.V, bw)
     edges = Cloth(rig.V, rig.F).E
@@ -280,6 +280,10 @@ def drape(who, work):
     close(x, ~arms)
     open_folds(x, 'top', v, w, cl.E)
     out.update(top_v=x, top_r=v, top_f=F, top_u=U, top_w=w)
+    # What the hem hides of the trousers draws back, so that it cannot show when hips and chest turn against each other.
+    hem = v[:, 1].min()
+    r = out['legs_r']
+    out['legs_v'] = out['legs_v'] - quad_normals(out['legs_v'], out['legs_f'])[0] * 0.012 * smooth(hem + 0.005, hem + 0.05, r[:, 1])[:, None]
     np.savez(f'{work}/{who}_drape.npz', **out)
 
 

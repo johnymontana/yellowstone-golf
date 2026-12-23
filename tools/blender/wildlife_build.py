@@ -205,6 +205,9 @@ def build(a, seed=1):
     dw = skin(dv, df, a)
     tree = cKDTree(dv)
     out = []
+    # Height of the underside at the chest and at the flank: how far the animal sinks when it lies down.
+    under = lambda x: dv[(np.abs(dv[:, 0] - x) < 0.06 * a.size) & (np.abs(dv[:, 2]) < 0.05 * a.size), 1].min()
+    a.rig['keel'] = [round(float(under(a.rig['joints'][B[n]][0])), 4) for n in ('chest', 'belly')]
     keep = np.clip(a.keep(hv), 0, 1)
     for li, faces in enumerate(a.levels):
         last = li == len(a.levels) - 1

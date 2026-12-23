@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import re
 import math
 from datetime import datetime, timedelta, timezone
 
@@ -412,7 +413,9 @@ def main():
     wt = {k: nd.gaussian_filter((cov == v).astype("f4"), 1.5).reshape(size, 2, size, 2).mean((1, 3)) for k, v in COVER.items()}
     water = q["water"].reshape(size, 2, size, 2).mean((1, 3))
     # Mapped shores wander up the banks: water is only where the ground is level with the water beside it.
+    # (an opening, not a minimum: that would call the fall of a rapid a bank).
     low = nd.minimum_filter(np.where(water > 0.5, dem[:-1, :-1], 1e4), 11)
+    low = nd.maximum_filter(np.where(water > 0.5, low, -1e4), 11)
     water = water * (1 - smooth(0.18, 0.5, dem[:-1, :-1] - low))
     built = np.maximum.reduce([fw, gr + 1.5, sand, tee + 0.5])
     water = water * (built < 0)
@@ -438,6 +441,8 @@ def main():
     for f in d_osm(c):
         t, p = f["tags"], f["pts"]
         nat = t.get("natural")
+        if nat == "water" and (t.get("spring:type") == "hot" or re.search(r"Prismatic|Geyser|Hot Spring", t.get("name") or "")):
+            nat = "hot_spring"
         if nat in ("hot_spring", "geyser") and any(inside(k) for k in p):
             x, y = np.mean(p, 0)
             springs.append(dict(name=t.get("name"), kind=nat, at=[round(float(x), 1), round(float(y), 1)], y=round(zat(x, y), 2),
@@ -467,7 +472,7 @@ def main():
     T = q["trees"]
     ix, iy = np.clip((T[:, 0] + half).astype(int), 0, size - 1), np.clip((T[:, 1] + half).astype(int), 0, size - 1)
     clear = open_
-    keep = (clear[iy, ix] < 0) & (water[iy, ix] < 0.5)
+    keep = (clear[iy, ix] < 0) & (water[iy, ix] < 0.5) & ~np.isin(surf[iy, ix], [SURFACE["paved"], SURFACE["boardwalk"]])
     T = T[keep]
     ix, iy = ix[keep], iy[keep]
     rng = np.random.default_rng(11)

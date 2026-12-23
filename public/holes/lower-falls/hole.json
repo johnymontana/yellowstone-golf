@@ -30,16 +30,7 @@
   ],
   "text": "Into the canyon. One stroke; drop on the terrace beside the green."
  },
- "steam": [
-  {
-   "at": [
-    -108,
-    -28
-   ],
-   "radius": 20,
-   "rate": 1
-  }
- ],
+ "steam": [],
  "wildlife": [
   {
    "species": "osprey",

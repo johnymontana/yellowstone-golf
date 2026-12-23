@@ -3,7 +3,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from golfer_anim import norm, smooth
-from golfer_cloth import split_weights, subdivide, twist_names, with_twist
+from golfer_cloth import subdivide, twist_names, with_twist
 from golfer_mesh import Mesh, boundary_loops, cap, collar, from_quads, join, spread, transfer, visible
 
 
@@ -91,7 +91,7 @@ def build(who, rig, G1, P1, D, H, log=print):
 
     # Skin that is covered draws back from what covers it: scalp under the cap, neck inside the collar.
     y = headm.rest[:, 1] - np.interp(np.arctan2(headm.rest[:, 2], headm.rest[:, 0] - cap_c[0]), *rim_height(cap_rim, cap_c))
-    headm.v -= norms(headm.v - (PH + GH @ (cap_c - H0))) * (0.006 * smooth(-0.001, 0.012, y))[:, None]
+    headm.v -= norms(headm.v - (PH + GH @ (cap_c - H0))) * (0.009 * smooth(-0.003, 0.006, y))[:, None]
     i = cKDTree(base).query(headm.v)[1]
     h = (headm.v - base[i]) @ up
     neckish = headm.rest[:, 1] < eye - 0.11
@@ -134,6 +134,7 @@ def build(who, rig, G1, P1, D, H, log=print):
     lo = join([coarse, peak, button])
     lo.w = solid(len(lo.v), 'head', names)
     p.start = p.lo = pose_rigid(lo, GH, PH, H0)
+    p.kinds = np.repeat([0, 1, 2], [len(coarse.t), len(peak.t), len(button.t)]), kind
     p.keep = None
     parts.append(p)
     ev = pose_rigid(Mesh(H['eyes_v'], H['eyes_t'], H['eyes_u'], None, solid(len(H['eyes_v']), 'head', names)), GH, PH, H0)

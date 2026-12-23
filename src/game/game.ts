@@ -1,0 +1,1326 @@
+/**
+ * The game: one round on real ground, from the title to the recap. It owns the loop and the rules'
+ * order of events; drawing, ball flight, memory and sound are other modules' work, asked through
+ * contracts. All motion comes from step(dt), so tests can run the world without a screen.
+ */
+import { Vector3 } from 'three';
+import { Hole, heading, httpFetcher, type Fetcher } from '../course/hole.ts';
+import { Surface, SURFACE_LABEL, surfaceName } from '../course/surfaces.ts';
+import type { GeyserDef, TeeId, XZ } from '../course/types.ts';
+import type { Forecast, GraphApi, HerdState, JournalEntry, PastTrace, PlayLine, Ref, RoundSetup, ShotRecord } from '../graph/types.ts';
+import type { ClubId, Lie, ShotPlan, ShotResult, ShotType, Swing, V3 } from '../physics/types.ts';
+import type { Quality, Tier } from '../render/quality.ts';
+import { guessTier } from '../render/quality.ts';
+import { shared } from '../render/shared.ts';
+import { World } from '../render/world.ts';
+import { CameraRig } from './camera.ts';
+import { Cast } from './cast.ts';
+import { loadCards } from './course.ts';
+import { GeyserClock, notice, splashRadius } from './geysers.ts';
+import { Governor } from './governor.ts';
+import { noGraph } from './graph-null.ts';
+import { graphModule, report } from './modules.ts';
+import { Planner, SHOT_LABEL } from './plan.ts';
+import { clamp, hash, rng, smooth } from './random.ts';
+import { herdGap, rule } from './rules.ts';
+import { isStill, loadSettings, saveSettings, type Settings } from './settings.ts';
+import { club, Sim, type Conditions } from './sim.ts';
+import { Ears } from './ears.ts';
+import * as S from './state.ts';
+import { read, readJson, write } from './store.ts';
+import { ASSIST, RHYTHM, learnRhythm, strikeWords } from './swing.ts';
+import { duration, long, short, text, windSpeed, windWords } from './units.ts';
+import type { GameEvent, HudState, Stage } from './view.ts';
+
+const STEP = 1 / 60;
+const flat = (a: V3 | XZ, b: V3 | XZ): number => Math.hypot(b[0] - a[0], (b.length === 3 ? b[2] : b[1]) - (a.length === 3 ? a[2] : a[1]));
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Keep-away distances by kind of animal, metres (NPS: 25 and 100 yards). */
+const KEEP: Record<string, number> = { bear: 91, grizzly: 91, 'black-bear': 91, wolf: 91 };
+const HERD_NAME: Record<string, string> = { bison: 'the bison', elk: 'the elk', wolf: 'the wolves', bear: 'the bear', pronghorn: 'the pronghorn' };
+
+const nameOf = (id: ClubId): string => club(id).name;
+
+export class Game {
+  settings: Settings = loadSettings();
+  cards: S.HoleCard[] = [];
+  cardMap = new Map<string, S.HoleCard>();
+  round: S.Round | null = null;
+  stage: Stage = 'loading';
+  graph: GraphApi = noGraph;
+  world!: World;
+  rig!: CameraRig;
+  cast!: Cast;
+  hole: Hole | null = null;
+  planner: Planner | null = null;
+  herds: HerdState[] = [];
+  lines: PlayLine[] = [];
+  traces: PastTrace[] = [];
+  hud: HudState;
+  /** A sheet is open: the clock stands still. */
+  paused = false;
+  /** Nothing of the scene is visible: do not draw. */
+  covered = false;
+  readonly ears = new Ears();
+  readonly governor = new Governor();
+  private sim: Sim | null = null;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly get: Fetcher;
+  private readonly listeners = new Set<(e: GameEvent) => void>();
+  private geysers: GeyserClock | null = null;
+  private forecasts: Forecast[] = [];
+  private advice: HudState['advice'] = null;
+  private wind = { from: 250, speed: 3, gust: 5 };
+  private pin: V3 = [0, 0, 0];
+  private pinIndex = 0;
+  private lastShot: { r: ShotResult; aim: number; putt: boolean; plan: ShotPlan } | null = null;
+  private result: ShotResult | null = null;
+  private playT = 0;
+  private event = 0;
+  /** Seconds until the club meets the ball when there is no golfer to say so, or the golfer is late. */
+  private impactIn = Infinity;
+  private struck = false;
+  private restT = 0;
+  private replaying = false;
+  private lastSwing: Swing | null = null;
+  private fade = { from: 1, to: 1, t: 1, time: 0.3, then: null as (() => void) | null };
+  private isFree = false;
+  private dirty = true;
+  private hudT = 0;
+  private raf = 0;
+  private lastFrame = 0;
+  private skipDraw = false;
+  private lastTouch = 0;
+  private token = 0;
+  private roundStarted = false;
+  private entered = 0;
+  private flying = '';
+  private rhythm = readJson<{ r: number; n: number }>('rhythm', { r: RHYTHM, n: 0 });
+  private closedNow = new Set<string>();
+  private readonly facing = new Vector3();
+  /** Tells the graph's wording which units to use. */
+  private speak: (u: Settings['units']) => void = () => {};
+  /** Last shot as the graph knows it, for the lens. */
+  lastShotRef: Ref | null = null;
+
+  constructor(canvas: HTMLCanvasElement, get: Fetcher = httpFetcher) {
+    this.canvas = canvas;
+    this.get = get;
+    this.hud = this.makeHud();
+  }
+
+  listen(f: (e: GameEvent) => void): () => void {
+    this.listeners.add(f);
+    return () => this.listeners.delete(f);
+  }
+
+  private emit(e: GameEvent): void {
+    for (const f of this.listeners) f(e);
+  }
+
+  /* Start */
+
+  /** Everything up to the first picture. Throws only if there is nothing to play. */
+  async boot(): Promise<void> {
+    this.cards = await loadCards(this.get);
+    if (!this.cards.length) throw new Error('No holes found');
+    this.cardMap = new Map(this.cards.map((c) => [c.id, c]));
+    this.emit({ type: 'load', note: 'Drawing the sky', fraction: 0.05 });
+    this.world = await World.create(this.canvas, this.tier());
+    this.governor.onScale = (s) => this.world.setScale(s);
+    this.governor.onSlow = () => {
+      const lower: Record<Tier, Tier | null> = { high: 'medium', medium: 'low', low: null };
+      const t = lower[this.world.quality.tier];
+      if (t) this.emit({ type: 'slow', tier: t });
+    };
+    const saved = this.saved();
+    const day = hash(S.dayOf(new Date()));
+    // A new player first sees the most famous water in the park; later the title travels.
+    const famous = read('explored') === null ? this.cards.find((c) => c.id === 'midway') : undefined;
+    const first = saved?.setup.holes[saved.index] ?? famous?.id ?? this.cards[day % this.cards.length]!.id;
+    await this.loadHole(first);
+    this.showTitle();
+    void this.ears.load(this.settings.volume);
+  }
+
+  private tier(): Tier {
+    const want = this.settings.quality === 'auto' ? guessTier() : this.settings.quality;
+    // The flag stays set when the page was killed while visible, which on a phone means out of memory.
+    const crashed = read('boot') === 'running';
+    const mark = () => write('boot', document.hidden ? 'ok' : 'running');
+    document.addEventListener('visibilitychange', mark);
+    addEventListener('pagehide', () => write('boot', 'ok'));
+    mark();
+    return crashed && this.settings.quality === 'auto' ? (want === 'high' ? 'medium' : 'low') : want;
+  }
+
+  get quality(): Quality {
+    return this.world.quality;
+  }
+
+  /** The graph comes after the first picture and is never waited for. */
+  async bootGraph(): Promise<void> {
+    const m = await graphModule<typeof import('../graph/index.ts')>();
+    if (!m) return;
+    const api = m.createGraph({ units: this.settings.units });
+    this.speak = (u) => api.setUnits(u);
+    try {
+      const ok = await api.boot();
+      if (!ok) return;
+      this.graph = api;
+      this.emit({ type: 'graph', ready: true });
+      if (this.round && this.hole && this.stage !== 'title') {
+        await this.graph.startRound(this.round.setup);
+        this.roundStarted = true;
+        await this.arrived();
+        if (this.stage === 'aim') void this.think();
+      }
+    } catch (e) {
+      report('the graph', e);
+    }
+  }
+
+  /** The saved round, if it still makes sense. */
+  saved(): S.Round | null {
+    return S.parseRound(read('round'), new Set(this.cards.map((c) => c.id)));
+  }
+
+  private save(): void {
+    write('round', this.round && this.round.phase !== 'finished' ? JSON.stringify(this.round) : null);
+  }
+
+  /* Holes */
+
+  private async loadHole(id: string): Promise<void> {
+    if (this.hole?.json.id === id) return;
+    const t = ++this.token;
+    const name = this.cardMap.get(id)?.name ?? id;
+    let done = 0;
+    const steps = 24;
+    const tell = (note: string) => this.emit({ type: 'load', note, fraction: clamp(++done / steps, 0.06, 0.98) });
+    this.setStage('loading');
+    const hole = await Hole.load(id, async (p) => {
+      const b = await this.get(p);
+      tell(`Laying out ${name}`);
+      return b;
+    });
+    if (t !== this.token) return;
+    this.cast?.leave();
+    this.planner = null;
+    await this.world.setHole(hole);
+    if (t !== this.token) return;
+    this.hole = hole;
+    this.ears.place(hole);
+    this.rig ??= new CameraRig(this.world.camera, hole);
+    this.pinIndex = 0;
+    this.rig.setHole(hole, 0);
+    this.setPin(0);
+    this.cast = new Cast(this.world);
+    const cast = this.cast;
+    // Enough to play with comes first; the rest may arrive while the camera is still flying over.
+    const all = cast.load((part) => {
+      tell(({ forest: 'Planting the trees', grass: 'Letting the grass grow', golfer: 'Finding your clubs', course: 'Cutting the hole', wildlife: 'Counting the herds' } as Record<string, string>)[part] ?? `Laying out ${name}`);
+      this.dressed(part);
+    });
+    await Promise.race([all, sleep(25_000)]);
+    this.governor.reset(performance.now());
+  }
+
+  /** A part of the scene has arrived: bring it up to date. */
+  private dressed(part: string): void {
+    const c = this.cast;
+    if (part === 'golfer') {
+      c.ask('golfer', (g) => {
+        g.lefty = this.settings.lefty;
+        g.setVisible(this.stage === 'aim' || this.stage === 'swing' || this.stage === 'flight');
+      });
+      this.stand();
+    }
+    if (part === 'course') c.ask('course', (a) => a.setPin(this.pinIndex));
+    if (part === 'wildlife') c.herds(this.herds);
+    if (part === 'ball' && this.round && this.hole) c.place(this.round.ball);
+    if (part === 'guides') this.planner?.touch();
+  }
+
+  private setPin(i: number): void {
+    const p = this.hole!.json.pins[i] ?? this.hole!.json.pins[0]!;
+    this.pinIndex = i;
+    this.pin = [p[0], this.hole!.ground.height(p[0], p[1]), p[1]];
+    this.sim = new Sim(this.hole!, this.pin, this.settings.difficulty);
+    this.cast?.ask('course', (a) => a.setPin(i));
+  }
+
+  /* Rounds */
+
+  showTitle(): void {
+    this.planner = null;
+    this.isFree = false;
+    this.result = null;
+    this.cast.ask('golfer', (g) => g.setVisible(false));
+    this.cast.ask('guides', (g) => {
+      g.preview(null);
+      g.grid(null);
+      g.target(null);
+    });
+    this.herds = this.usualHerds();
+    this.cast.herds(this.herds);
+    this.geysers = new GeyserClock(this.hole!.json.geysers ?? [], hash(S.dayOf(new Date())), 0);
+    this.rig.vista();
+    this.fadeTo(1, 0.8);
+    this.setStage('title');
+  }
+
+  async begin(setup: RoundSetup, condition: S.ConditionId | null = null): Promise<void> {
+    const pars = Object.fromEntries(this.cards.map((c) => [c.id, c.par]));
+    this.round = S.startRound(setup, pars, condition);
+    this.roundStarted = false;
+    this.lastShot = null;
+    await this.enter();
+  }
+
+  async resume(r: S.Round): Promise<void> {
+    this.round = r;
+    this.roundStarted = false;
+    this.lastShot = null;
+    await this.enter();
+  }
+
+  /** The same hole once more. */
+  async again(): Promise<void> {
+    const r = this.round!;
+    await this.begin({ ...r.setup, seed: (r.setup.seed + 1) >>> 0 }, r.condition);
+  }
+
+  leave(): void {
+    this.save();
+    this.round = null;
+    this.showTitle();
+  }
+
+  /** Arrive at the current hole of the round, fresh or half played. */
+  private async enter(): Promise<void> {
+    const r = this.round!;
+    const me = ++this.entered;
+    const cur = S.current(r);
+    if (this.hole && this.hole.json.id !== cur.hole && this.stage !== 'title') await this.fadeOut();
+    await this.loadHole(cur.hole);
+    if (me !== this.entered || this.round !== r) return;
+    const j = this.hole!.json;
+    const card = this.cardMap.get(cur.hole)!;
+    this.setPin(hash(`${r.setup.seed}/${j.id}`) % j.pins.length);
+    this.rig.setHole(this.hole!, this.pinIndex);
+    this.lefty();
+    this.weather(0);
+    this.geysers = new GeyserClock(j.geysers ?? [], (r.setup.seed ^ hash(j.id)) >>> 0, r.clock);
+    this.forecasts = [];
+    this.lines = [];
+    this.advice = null;
+    this.closedNow.clear();
+    this.herds = this.usualHerds();
+    this.cast.herds(this.herds);
+    this.cast.ask('course', (c) => c.flagOut(false));
+    this.explored(cur.hole);
+
+    if (r.phase === 'arrive') {
+      const tee = j.tees[S.teeFor(card, r.setup.tee)] ?? Object.values(j.tees)[0]!;
+      this.round = S.teeUp(r, [tee.at[0], this.hole!.ground.height(...tee.at), tee.at[1]]);
+    }
+    this.cast.place(this.round!.ball);
+    this.world.focus.set(...this.round!.ball);
+    this.save();
+    void this.tellGraph();
+    if (r.phase === 'arrive') {
+      this.stand();
+      this.setStage('intro');
+      this.rig.flyover(this.round!.ball);
+      this.fadeTo(1, 0.6);
+    } else {
+      this.toBall();
+      this.fadeTo(1, 0.5);
+    }
+  }
+
+  private lefty(): void {
+    this.rig.lefty = this.settings.lefty;
+    this.rig.still = isStill(this.settings);
+    this.cast.ask('golfer', (g) => (g.lefty = this.settings.lefty));
+  }
+
+  private explored(hole: string): void {
+    const s = new Set(readJson<string[]>('explored', []));
+    if (!s.has(hole)) write('explored', JSON.stringify([...s, hole]));
+  }
+
+  private usualHerds(): HerdState[] {
+    const j = this.hole!.json;
+    return (j.wildlife ?? []).map((w, i) => ({ id: `${j.id}/${w.species}-${i}`, species: w.species, name: HERD_NAME[w.species] ?? `the ${w.species}`, count: w.count, hole: j.id, at: w.at, radius: w.radius, keep: KEEP[w.species] ?? 23, moved: null }));
+  }
+
+  /** Draw the wind and set the simulation for this hole. `turn` changes with every wait. */
+  private weather(turn: number): void {
+    const r = this.round!;
+    const j = this.hole!.json;
+    const c = S.conditionOf(r.condition);
+    const q = rng(hash(`${r.setup.seed}/${j.id}/wind/${turn}`));
+    const w = j.wind ?? { from: 250, min: 1, max: 4 };
+    const from = (c?.windFrom ?? w.from) + (q() - 0.5) * 50;
+    const speed = (w.min + (w.max - w.min) * q() ** 1.3) * (c?.windScale ?? 1);
+    this.wind = { from: (from + 360) % 360, speed, gust: speed * (1.25 + 0.35 * q()) };
+    const a = (this.wind.from * Math.PI) / 180;
+    shared.uWind.value.set(-Math.sin(a) * speed, clamp(speed / 8, 0.1, 1), Math.cos(a) * speed);
+    this.setEnv();
+  }
+
+  private conditions(): Conditions {
+    const c = S.conditionOf(this.round?.condition ?? null);
+    const month = Number(this.hole!.json.light.date.slice(0, 2));
+    const hour = Number(this.hole!.json.light.time.slice(0, 2));
+    // Mild afternoons, cold mornings: near the park's normals at 2,300 m.
+    const temp = ({ 5: 9, 6: 14, 7: 19, 8: 18, 9: 12, 10: 5 } as Record<number, number>)[month] ?? 10;
+    return { wind: { ...this.wind, seed: this.round?.setup.seed ?? 1 }, tempC: temp - (hour < 9 ? 8 : 0) + (c?.warmth ?? 0), stimp: c?.stimp ?? 10, wet: c?.wet ?? 0.35 };
+  }
+
+  private setEnv(): void {
+    if (!this.sim || !this.hole) return;
+    const on = this.geysers?.erupting(this.round?.clock ?? 0) ?? [];
+    this.sim.set(this.conditions(), { herds: this.herds, flag: !this.flagIsOut, geysers: on.map((def) => ({ def, radius: splashRadius(def) * 0.4 })) });
+    this.planner?.touch();
+  }
+  private flagIsOut = false;
+
+  /* The graph, always in the background */
+
+  private async tellGraph(): Promise<void> {
+    if (!this.graph.ready || !this.round) return;
+    const me = this.entered;
+    try {
+      if (!this.roundStarted) {
+        this.roundStarted = true;
+        await this.graph.startRound(this.round.setup);
+      }
+      if (me === this.entered) await this.arrived();
+    } catch (e) {
+      report('the graph', e);
+    }
+  }
+
+  private async arrived(): Promise<void> {
+    const me = this.entered;
+    const a = await this.graph.arrive(this.hole!.json.id, this.round!.clock);
+    if (me !== this.entered || !this.round) return;
+    if (a.herds.length) {
+      this.herds = a.herds.filter((x) => x.hole === this.hole!.json.id);
+      this.cast.herds(this.herds);
+    }
+    this.forecasts = a.forecasts;
+    this.traces = a.traces;
+    this.dirty = true;
+  }
+
+  /** Ask for advice and lines from here. Answers that come too late are dropped. */
+  private async think(): Promise<void> {
+    const p = this.planner;
+    const r = this.round;
+    if (!p || !r) return;
+    this.advice = this.plainAdvice(p);
+    this.dirty = true;
+    if (!this.graph.ready) return;
+    try {
+      const hole = this.hole!.json.id;
+      const [a, lines] = await Promise.all([
+        p.putting ? null : this.graph.advise({ hole, at: p.ball, surface: p.lie.surface, toPin: p.toPin, wind: { speed: this.wind.speed, from: this.wind.from }, lie: p.lie }),
+        this.graph.lines(hole, [p.ball[0], p.ball[2]], { geysers: this.erupting().map((g) => g.id), herds: this.herds }),
+      ]);
+      if (this.planner !== p) return;
+      const said = a && this.checked(p, { line: a.line, ref: a.ref, club: a.club, type: a.type, target: a.target });
+      if (said) this.advice = said;
+      this.tellClosed(lines);
+      this.lines = lines;
+      this.dirty = true;
+    } catch (e) {
+      report('the caddie', e);
+    }
+  }
+
+  /**
+   * The caddie remembers; the simulation measures. If the club it names cannot get there today, it names
+   * the one that can, and both speak of the same distance. Null when no club can: then the plan speaks.
+   */
+  private checked(p: Planner, a: NonNullable<HudState['advice']>): HudState['advice'] {
+    if (!a.club || !a.target) return a;
+    const plan = { ...p.plan, club: a.club, type: a.type ?? p.plan.type, power: 1 };
+    const want = Math.hypot(a.target[0] - p.ball[0], a.target[1] - p.ball[2]);
+    let { club: id, type, line } = a;
+    if (plan.type === 'full' && this.sim!.solve(plan, p.ball, p.lie, want, 0).reach < want * 0.98) {
+      const best = this.sim!.best(p.ball, a.target, p.lie);
+      if (this.sim!.solve({ ...best, power: 1 }, p.ball, p.lie, want, 0).reach < want * 0.95) return null;
+      line = line.replace(new RegExp(nameOf(a.club), 'i'), (m) => (m[0] === m[0]!.toUpperCase() ? nameOf(best.club) : nameOf(best.club).toLowerCase()));
+      id = best.club;
+      type = best.type;
+    }
+    if (Math.hypot(a.target[0] - this.pin[0], a.target[1] - this.pin[2]) < 6) line = line.replace(/playing \d+/, `playing ${long(p.plays, this.settings.units).n}`);
+    return { ...a, line: line + this.lead(p, want), club: id, type };
+  }
+
+  /** "Start it 12 yd left." where slope or wind asks for it, unless the aim is already on that line. */
+  private lead(p: Planner, d: number): string {
+    const off = Math.tan((p.lead * Math.PI) / 180) * d;
+    return this.settings.difficulty === 'casual' || Math.abs(off) < Math.max(3.5, d * 0.03) ? '' : ` Start it ${text(long(Math.abs(off), this.settings.units))} ${off > 0 ? 'right' : 'left'}.`;
+  }
+
+  private tellClosed(lines: PlayLine[]): void {
+    for (const l of lines) {
+      if (l.open) this.closedNow.delete(l.id);
+      else if (!this.closedNow.has(l.id)) {
+        this.closedNow.add(l.id);
+        if (l.closedBy && this.lines.length) this.emit({ type: 'say', text: `${l.name} is closed. ${l.closedBy.text}`, ref: l.closedBy.ref });
+      }
+    }
+  }
+
+  /** The yardage book speaks when the caddie has nothing to remember. */
+  private plainAdvice(p: Planner): HudState['advice'] {
+    const u = this.settings.units;
+    const target: XZ = [...p.target];
+    const base = { ref: null, club: p.plan.club, type: p.plan.type, target };
+    if (p.putting) {
+      const hard = this.settings.difficulty === 'pro' || this.settings.difficulty === 'sim';
+      if (hard || !p.read) return null;
+      const off = Math.tan(((p.read.aimDeg - heading([p.ball[0], p.ball[2]], [this.pin[0], this.pin[2]])) * Math.PI) / 180) * p.toPin;
+      const cups = Math.abs(off) / 0.108;
+      const where = cups < 0.5 ? 'Straight in' : `Aim ${cups < 1.25 ? 'a cup' : cups < 6 ? `${Math.round(cups)} cups` : text(short(Math.abs(off), u))} ${off > 0 ? 'right' : 'left'}`;
+      const slope = this.pin[1] - p.ball[1];
+      const pace = Math.abs(slope) < 0.012 * p.toPin ? '' : slope > 0 ? ', and it is uphill' : ', and it is downhill';
+      return { ...base, line: `${where}${pace}.` };
+    }
+    const name = club(p.plan.club).name;
+    const d = flat(p.ball, target);
+    const pinShot = flat(target, this.pin) < 4;
+    const shot = p.plan.type === 'full' ? name : `${name}, ${SHOT_LABEL[p.plan.type].toLowerCase()}`;
+    const plays = pinShot ? p.plays : this.sim!.playsLike(p.ball, [target[0], this.hole!.ground.height(...target), target[1]]);
+    const diff = Math.round((plays - d) / 0.9144);
+    const reason = this.reason(p, target);
+    const why = Math.abs(diff) < 4 ? '' : ` It plays ${text(long(plays, u))}${reason && `, ${reason}`}.`;
+    return { ...base, line: (pinShot ? `${shot}. ${text(long(d, u))} to the flag.${why}` : `${shot} to the ${SURFACE_LABEL[surfaceName(this.hole!.surfaceAt(...target))].toLowerCase()}, ${text(long(d, u))}. ${text(long(flat(target, this.pin), u))} will be left.`) + this.lead(p, d) };
+  }
+
+  private reason(p: Planner, target: XZ): string {
+    const rise = this.hole!.ground.height(...target) - p.ball[1];
+    const parts: string[] = [];
+    if (Math.abs(rise) > 3) parts.push(rise > 0 ? 'uphill' : 'downhill');
+    const a = Math.cos(((this.wind.from - p.plan.aimDeg) * Math.PI) / 180) * this.wind.speed;
+    if (Math.abs(a) > 1.2) parts.push(a > 0 ? 'into the wind' : 'wind behind');
+    return parts.join(' and ');
+  }
+
+  /* Playing */
+
+  private setStage(s: Stage): void {
+    this.stage = s;
+    this.dirty = true;
+    this.hud = this.makeHud();
+    this.emit({ type: 'stage', stage: s });
+    this.emit({ type: 'hud' });
+  }
+
+  /** Put the golfer at the ball. */
+  private stand(): void {
+    const r = this.round;
+    if (!r || !this.hole) return;
+    const p = this.planner;
+    const aim = p?.plan.aimDeg ?? heading([r.ball[0], r.ball[2]], this.hole.json.path[0] ?? [this.pin[0], this.pin[2]]);
+    this.cast.ask('golfer', (g) => {
+      g.setVisible(true);
+      g.address(r.ball, aim, p?.plan.club ?? 'dr', p?.plan.type ?? 'full');
+    });
+  }
+
+  /** Ready for the next stroke. */
+  private toBall(): void {
+    const r = (this.round = S.address(this.round!));
+    this.result = null;
+    this.replaying = false;
+    this.isFree = false;
+    const near = flat(r.ball, this.pin);
+    this.flagIsOut = r.putting && near < 14;
+    this.cast.ask('course', (c) => c.flagOut(this.flagIsOut));
+    this.setEnv();
+    const seed = hash(`${r.setup.seed}/${this.hole!.json.id}/lie/${S.current(r).strokes}`);
+    this.planner = new Planner(this.sim!, r.ball, this.settings.difficulty, (aim) => this.sim!.lie(r.ball, aim, seed, this.lastShot?.r ?? null, this.settings.lefty));
+    this.cast.place(r.ball);
+    this.stand();
+    this.world.focus.set(...r.ball);
+    this.rig.lean = 0;
+    this.rig.address(r.ball, this.planner.plan.aimDeg, this.planner.putting);
+    this.planner.update(true);
+    this.save();
+    this.setStage('aim');
+    this.draw();
+    void this.think();
+    void this.look();
+  }
+
+  /** Things of note close by go into the journal. */
+  private async look(): Promise<void> {
+    if (!this.graph.ready || !this.round) return;
+    const at = this.round.ball;
+    const id = this.hole!.json.id;
+    for (const g of this.hole!.json.geysers ?? []) {
+      if (flat(at, g.at) > 130 || this.seen.has(g.id)) continue;
+      this.seen.add(g.id);
+      await this.note(g.id, id, 'near');
+    }
+  }
+  private readonly seen = new Set<string>();
+
+  private async note(feature: string, hole: string, how: 'near' | 'eruption' | 'ball' | 'looked'): Promise<void> {
+    try {
+      const entries = await this.graph.see(feature, hole, how);
+      if (entries.length) this.tellFound(entries);
+    } catch (e) {
+      report('the journal', e);
+    }
+  }
+
+  /** Aim arc, landing ellipse and putting grid. */
+  private guide(): void {
+    const p = this.planner;
+    if (!p) return;
+    p.update(true);
+    this.draw();
+  }
+
+  private draw(): void {
+    const p = this.planner!;
+    const show = this.stage === 'aim' || this.stage === 'swing' || this.stage === 'intro';
+    const l = p.landing();
+    this.cast.ask('guides', (g) => {
+      if (p.plan.type === 'putt') {
+        g.preview(null);
+        const d = this.settings.difficulty;
+        const gridOn = d !== 'sim' || this.isFree || this.walked;
+        g.grid(show && gridOn ? { from: p.ball, to: this.pin, line: d === 'casual' && p.preview ? this.lineOf(p.preview) : null } : null);
+        if (d === 'standard' && p.read && show) {
+          const a = (p.read.aimDeg * Math.PI) / 180;
+          g.target([p.ball[0] + Math.sin(a) * p.toPin, p.ball[2] - Math.cos(a) * p.toPin]);
+        } else g.target(null);
+      } else {
+        g.grid(null);
+        g.preview(show && l && p.preview ? { track: p.preview.track, land: l.at, spreadAlong: l.along, spreadAcross: l.across, aimDeg: p.plan.aimDeg } : null);
+        g.target(show ? p.target : null);
+      }
+    });
+  }
+  /** On Sim the grid shows once the player has walked round the green. */
+  private walked = false;
+
+  private lineOf(r: ShotResult): V3[] {
+    const out: V3[] = [];
+    const n = r.track.length / 4;
+    const step = Math.max(1, Math.floor(n / 60));
+    for (let i = 0; i < n; i += step) out.push([r.track[i * 4 + 1]!, r.track[i * 4 + 2]!, r.track[i * 4 + 3]!]);
+    out.push(r.end);
+    return out;
+  }
+
+  private changed(): void {
+    const p = this.planner;
+    if (!p) return;
+    this.lastTouch = performance.now();
+    if (!this.isFree) this.rig.address(p.ball, p.plan.aimDeg, p.plan.type === 'putt');
+    this.cast.ask('golfer', (g) => g.address(p.ball, p.plan.aimDeg, p.plan.club, p.plan.type));
+    this.dirty = true;
+  }
+
+  private get canPlan(): Planner | null {
+    return this.stage === 'aim' ? this.planner : null;
+  }
+
+  nudge(deg: number, metres = 0): void {
+    this.canPlan?.nudge(deg, metres);
+    this.changed();
+  }
+
+  aimAt(at: XZ): void {
+    this.canPlan?.aimAt(at);
+    this.changed();
+  }
+
+  /** Aim at what is under a point of the screen. */
+  aimAtScreen(nx: number, ny: number): void {
+    const at = this.stage === 'aim' && !this.isFree ? this.rig.pick(nx, ny) : null;
+    if (at && this.hole!.ground.contains(at[0], at[1], 8)) this.aimAt(at);
+  }
+
+  stepClub(d: -1 | 1): void {
+    this.canPlan?.step(d);
+    this.ears.play('ui-tick');
+    this.changed();
+  }
+
+  setClub(id: ClubId): void {
+    this.canPlan?.setClub(id);
+    this.changed();
+  }
+
+  setType(t: ShotType): void {
+    this.canPlan?.setType(t);
+    this.changed();
+  }
+
+  setShape(shape: ShotPlan['shape'], height: ShotPlan['height']): void {
+    this.canPlan?.shape(shape, height);
+    this.changed();
+  }
+
+  takeAdvice(): void {
+    const a = this.advice;
+    const p = this.canPlan;
+    if (!a || !p) return;
+    p.setClub(a.club, a.type);
+    if (!p.putting) p.aimAt(a.target);
+    this.changed();
+  }
+
+  /** Club back, 0-1. */
+  backswing(k: number): void {
+    if (this.stage === 'aim') this.setStage('swing');
+    if (this.stage !== 'swing') return;
+    this.rig.lean = k;
+    this.cast.ask('golfer', (g) => g.backswing(Math.min(1, k)));
+  }
+
+  cancelSwing(): void {
+    if (this.stage !== 'swing') return;
+    this.rig.lean = 0;
+    this.cast.ask('golfer', (g) => g.cancel());
+    this.setStage('aim');
+  }
+
+  get assist(): (typeof ASSIST)['standard'] {
+    return ASSIST[this.settings.difficulty];
+  }
+
+  get tempo(): number {
+    return this.rhythm.r;
+  }
+
+  /** Remember how this player swings. */
+  learn(raw: number): void {
+    this.rhythm = { r: learnRhythm(this.rhythm.r, raw, this.rhythm.n), n: this.rhythm.n + 1 };
+    write('rhythm', JSON.stringify(this.rhythm));
+  }
+
+  hit(s: Swing): boolean {
+    const p = this.planner;
+    if (!p || !this.sim || (this.stage !== 'aim' && this.stage !== 'swing')) return false;
+    if (p.lie.blocked && p.plan.type !== 'putt') {
+      this.cancelSwing();
+      this.emit({ type: 'say', text: 'There is no swing on this line. Turn the aim, or take a drop.' });
+      return false;
+    }
+    const putt = p.plan.type === 'putt';
+    this.isFree = false;
+    this.round = S.strike(this.round!, putt);
+    const seed = hash(`${this.round.setup.seed}/${this.hole!.json.id}/${S.current(this.round).strokes}`);
+    this.setEnv();
+    this.result = this.sim.shoot(p.plan, s, p.ball, p.lie, seed);
+    this.lastSwing = s;
+    this.lastShot = { r: this.result, aim: p.plan.aimDeg, putt, plan: { ...p.plan } };
+    this.struck = false;
+    this.playT = 0;
+    this.event = 0;
+    this.flying = '';
+    this.impactIn = 0.12;
+    this.setStage('flight');
+    this.cast.ask('guides', (g) => {
+      g.preview(null);
+      g.target(null);
+      if (this.settings.difficulty !== 'casual') g.grid(null);
+    });
+    this.cast.ask('golfer', (g) => {
+      // The club decides when it meets the ball, but never leaves the game waiting.
+      this.impactIn = 1.6;
+      g.strike(Math.min(1, s.power), () => (this.impactIn = 0));
+    });
+    write('played', '1');
+    this.emit({ type: 'strike', words: strikeWords(s, putt), swing: s, putt });
+    return true;
+  }
+
+  private impact(): void {
+    const s = this.lastShot!;
+    this.struck = true;
+    this.impactIn = Infinity;
+    this.rig.lean = 0;
+    this.rig.follow(s.r, s.aim, s.putt);
+    this.ears.strike(s.plan.club, this.lastSwing!, s.r.start);
+    if (!s.putt) {
+      const surface = this.planner?.lie.surface ?? Surface.fairway;
+      const kind = surface === Surface.sand ? 'sand' : surface === Surface.tee && s.plan.club === 'dr' ? null : 'turf';
+      if (kind) this.cast.ask('effects', (e) => e.burst(kind, s.r.start, 26 * (this.lastSwing?.power ?? 1), s.aim));
+    }
+    this.cast.ask('ball', (b) => (b.tracer = !s.putt));
+  }
+
+  /** Straight to the end of what is on screen. */
+  skip(): void {
+    if (this.stage === 'intro') this.afterIntro();
+    else if (this.stage === 'flight' && this.struck && this.result) this.playT = Math.max(this.playT, this.result.duration - 0.05);
+  }
+
+  private afterIntro(): void {
+    if (this.stage !== 'intro') return;
+    this.fadeTo(0, 0.22, () => {
+      if (this.stage !== 'intro') return;
+      this.rig.cut();
+      this.toBall();
+      this.fadeTo(1, 0.4);
+    });
+  }
+
+  replay(): void {
+    if (this.stage !== 'aim' || !this.lastShot) return;
+    this.result = this.lastShot.r;
+    this.replaying = true;
+    this.playT = 0;
+    this.event = 0;
+    this.cast.ask('golfer', (g) => {
+      g.address(this.lastShot!.r.start, this.lastShot!.aim, this.lastShot!.plan.club, this.lastShot!.plan.type);
+      g.react('watch');
+    });
+    this.rig.address(this.lastShot.r.start, this.lastShot.aim, this.lastShot.putt);
+    this.rig.cut();
+    this.cast.place(this.lastShot.r.start);
+    this.setStage('flight');
+    this.cast.ask('guides', (g) => {
+      g.preview(null);
+      g.target(null);
+      g.grid(null);
+    });
+    this.struck = false;
+    this.impactIn = 0.7;
+  }
+
+  /* Ball in the air */
+
+  private fly(dt: number): void {
+    if (!this.struck) {
+      this.impactIn -= dt;
+      if (this.impactIn <= 0) this.impact();
+      return;
+    }
+    const r = this.result!;
+    const i = Math.min(r.track.length / 4 - 2, Math.max(0, Math.floor(this.playT * 120))) * 4;
+    const b: V3 = [r.track[i + 1]!, r.track[i + 2]!, r.track[i + 3]!];
+    const v = Math.hypot(r.track[i + 5]! - b[0], r.track[i + 6]! - b[1], r.track[i + 7]! - b[2]) * 120;
+    // Hold the breath near the hole; do not make anyone watch a long roll in full.
+    const close = flat(b, this.pin) < 2 && v < 4 && b[1] - this.pin[1] < 0.3;
+    const roll = this.event > 0 && this.playT - (r.events[0]?.t ?? 0) > 5 && !close && !this.lastShot!.putt;
+    const pace = close && !this.rig.still ? 0.6 : roll ? 1.8 : 1;
+    this.playT = Math.min(r.duration, this.playT + dt * pace);
+    this.cast.ask('ball', (a) => a.show(r, this.playT));
+    this.rig.setShotTime(this.playT);
+    if (this.playT > 1.2 || this.lastShot!.putt) this.world.focus.set(...b);
+    while (this.event < r.events.length && r.events[this.event]!.t <= this.playT) this.happen(r.events[this.event++]!, r);
+    this.flown(b);
+    if (this.playT >= r.duration - 1e-6) {
+      this.restT = 0;
+      this.setStage('rest');
+      if (!this.replaying) this.atRest(r);
+    }
+  }
+
+  private happen(e: ShotResult['events'][number], r: ShotResult): void {
+    this.cast.burst(e, r);
+    this.ears.event(e);
+    if (e.kind === 'herd' || e.kind === 'bounce' || e.kind === 'sand') this.disturb(e.at, e.kind === 'herd');
+  }
+
+  /** A ball among animals: they look up, then walk away from it. */
+  private disturb(at: V3, sure: boolean): void {
+    if (this.replaying) return;
+    this.herds = this.herds.map((h) => {
+      if (!sure && herdGap(h, at[0], at[2]) > 6) return h;
+      const away = Math.atan2(h.at[0] - at[0], h.at[1] - at[2]);
+      const to: XZ = [h.at[0] + Math.sin(away) * 60, h.at[1] + Math.cos(away) * 60];
+      this.cast.ask('wildlife', (w) => w.startle(h.id, [at[0], at[2]], to));
+      this.ears.herd(h.species, [h.at[0], this.hole!.ground.height(...h.at), h.at[1]]);
+      return h;
+    });
+  }
+
+  private flown(b: V3): void {
+    const r = this.result!;
+    if (this.lastShot!.putt) return;
+    const u = this.settings.units;
+    const d = text(long(flat(r.start, b), u));
+    if (d !== this.flying) {
+      this.flying = d;
+      this.dirty = true;
+    }
+  }
+
+  private atRest(r: ShotResult): void {
+    const good = r.holed ? 'holed' : r.penalty ? 'bad' : r.endSurface === Surface.green || (r.endSurface === Surface.fairway && !this.lastShot!.putt) || flat(r.end, this.pin) < 1.5 ? 'good' : 'watch';
+    this.cast.ask('golfer', (g) => g.react(good));
+  }
+
+  private rest(dt: number): void {
+    this.restT += dt;
+    const r = this.result!;
+    const pause = this.replaying ? 0.6 : r.holed ? 2.4 : this.lastShot!.putt ? 0.9 : 1.5;
+    if (this.restT < pause || this.fade.then) return;
+    this.restT = -Infinity;
+    if (this.replaying) {
+      this.go(() => this.toBall());
+      return;
+    }
+    this.settle(r);
+  }
+
+  private settle(r: ShotResult): void {
+    const before = this.round!;
+    const stroke = S.current(before).strokes;
+    // Asked again now: a herd may have moved or a geyser stopped while the ball was in the air.
+    const ruling = rule(this.sim!.relief(r), r.end, r.endSurface, this.herds, (x, z) => this.hole!.surfaceAt(x, z));
+    this.round = S.walk(S.settle(before, { holed: r.holed, end: r.end, endSurface: r.endSurface, ruling }), flat(r.start, r.end));
+    this.record(r, stroke, before.clock);
+    if (ruling?.herd) this.herdMovesOff(ruling.herd, r.end);
+    this.walked = false;
+    this.save();
+    if (this.round.phase === 'holed') {
+      const s = S.current(this.round);
+      if (ruling) this.emit({ type: 'ruling', ruling });
+      void this.holedOut(s);
+      return;
+    }
+    if (ruling) {
+      this.emit({ type: 'ruling', ruling });
+    }
+    this.go(() => this.toBall());
+  }
+
+  /** Fade when the walk is long, glide when it is not. */
+  private go(then: () => void): void {
+    const cam = this.world.camera.position;
+    const b = this.round!.ball;
+    const far = Math.hypot(cam.x - b[0], cam.z - b[2]) > 16 || this.rig.still;
+    if (!far) {
+      then();
+      return;
+    }
+    this.fadeTo(0, 0.28, () => {
+      this.rig.cut();
+      then();
+      this.fadeTo(1, 0.4);
+    });
+  }
+
+  /** After relief the herd has moved on, so nobody is stuck behind it. */
+  private herdMovesOff(id: string, from: V3): void {
+    this.herds = this.herds.map((h) => {
+      if (h.id !== id) return h;
+      const away = Math.atan2(h.at[0] - from[0], h.at[1] - from[2]);
+      const d = h.keep + h.radius + 30;
+      const at: XZ = [clamp(from[0] + Math.sin(away) * d, -480, 480), clamp(from[2] + Math.cos(away) * d, -480, 480)];
+      return { ...h, at };
+    });
+    this.cast.herds(this.herds);
+  }
+
+  private tellFound(entries: JournalEntry[]): void {
+    if (entries.some((e) => e.state === 'found')) this.ears.play('found');
+    this.emit({ type: 'found', entries });
+  }
+
+  private record(r: ShotResult, stroke: number, clock: number): void {
+    const p = this.planner;
+    if (!p || !this.graph.ready) return;
+    const rec: ShotRecord = {
+      hole: this.hole!.json.id, stroke, club: p.plan.club, type: p.plan.type, lie: p.lie, from: p.ball, target: p.target, toPin: p.toPin,
+      swing: this.lastSwing!, wind: { speed: this.wind.speed, from: this.wind.from }, result: r, clock,
+    };
+    const me = this.entered;
+    this.graph.shot(rec).then(
+      (a) => {
+        if (a.id) this.lastShotRef = { label: 'Shot', id: a.id };
+        if (a.found.length) this.tellFound(a.found);
+        if (me !== this.entered || !a.herdsMoved.length) return;
+        const moved = new Map(a.herdsMoved.map((h) => [h.id, h]));
+        this.herds = [...this.herds.filter((h) => !moved.has(h.id)), ...a.herdsMoved.filter((h) => h.hole === this.hole!.json.id)];
+        this.cast.herds(this.herds);
+        this.dirty = true;
+      },
+      (e) => report('the graph', e),
+    );
+  }
+
+  private async holedOut(s: S.HoleScore): Promise<void> {
+    const card = this.cardMap.get(s.hole)!;
+    let best = readJson<number | null>(`best/${s.hole}`, null);
+    if (!s.pickedUp && (best === null || s.strokes < best)) write(`best/${s.hole}`, String(s.strokes));
+    if (this.graph.ready) {
+      try {
+        const b = await Promise.race([this.graph.best(s.hole), sleep(400).then(() => null)]);
+        if (b) best = best === null ? b.strokes : Math.min(best, b.strokes);
+        void this.graph.finishHole(s.hole, s.strokes, s.putts).catch((e: unknown) => report('the graph', e));
+      } catch (e) {
+        report('the graph', e);
+      }
+    }
+    this.setStage('holed');
+    const r = this.round!;
+    this.emit({ type: 'holed', score: s, card, last: r.index + 1 >= r.setup.holes.length, best });
+  }
+
+  /** From the card to the next tee, or to the recap. */
+  async next(choice?: string): Promise<void> {
+    let r = this.round!;
+    if (r.phase !== 'holed') return;
+    if (choice) r = S.choose(r, choice, this.cardMap.get(choice)?.par ?? 4);
+    r = this.round = S.nextHole(r);
+    this.save();
+    if (r.phase === 'finished') {
+      let recap = null;
+      if (this.graph.ready) {
+        try {
+          recap = await Promise.race([this.graph.finishRound(), sleep(6000).then(() => null)]);
+        } catch (e) {
+          report('the recap', e);
+        }
+      }
+      this.emit({ type: 'finished', round: r, recap });
+      return;
+    }
+    await this.enter();
+  }
+
+  /** Where the road leads from the hole just played: hole ids, nearest first. */
+  async ways(): Promise<{ hole: string; miles: number | null; via: string[] }[]> {
+    const r = this.round!;
+    const left = r.setup.holes.slice(r.index + 1);
+    if (!left.length) return [];
+    if (this.graph.ready && r.setup.mode === 'loop') {
+      try {
+        const roads = await Promise.race([this.graph.roads(r.setup.holes[r.index]!), sleep(1500).then(() => [])]);
+        const open = roads.filter((x) => left.includes(x.hole));
+        if (open.length) return open;
+      } catch (e) {
+        report('the road map', e);
+      }
+    }
+    return left.map((hole) => ({ hole, miles: null, via: [] }));
+  }
+
+  pickUp(): void {
+    if (this.stage !== 'aim' && this.stage !== 'intro') return;
+    this.round = S.pickUp(this.round!);
+    this.save();
+    void this.holedOut(S.current(this.round));
+  }
+
+  drop(): void {
+    if (this.stage !== 'aim') return;
+    const r = this.round!;
+    const ruling = rule(this.sim!.unplayable(r.ball, this.lastShot?.r.start ?? r.ball), r.ball, r.surface, this.herds, (x, z) => this.hole!.surfaceAt(x, z))!;
+    this.round = S.takeDrop(r, ruling);
+    this.emit({ type: 'ruling', ruling });
+    if (this.round.phase === 'holed') void this.holedOut(S.current(this.round));
+    else this.go(() => this.toBall());
+  }
+
+  /* Time */
+
+  private erupting(): GeyserDef[] {
+    return this.geysers && this.round ? this.geysers.erupting(this.round.clock) : [];
+  }
+
+  /** Seconds until what "Wait" is waiting for, and what to call it. */
+  private waiting(): { seconds: number; label: string; why: string } | null {
+    const g = this.geysers;
+    const t = this.round?.clock ?? 0;
+    const n = g?.next(t);
+    if (!n) return null;
+    const s = n.at - t;
+    if (n.kind === 'end') return { seconds: s + 5, label: s < 2700 ? 'Wait it out' : 'Wait 5 min', why: `${n.name} has stopped` };
+    if (s < 45 * 60) return { seconds: Math.max(5, s - 6), label: 'Wait for it', why: `${n.name} is about to go` };
+    return { seconds: 300, label: 'Wait 5 min', why: '' };
+  }
+
+  async wait(until: 'event' | 'five'): Promise<void> {
+    if (this.stage !== 'aim') return;
+    const w = until === 'event' ? this.waiting() : null;
+    const s = w ? Math.min(w.seconds, 45 * 60) : 300;
+    const me = this.entered;
+    await new Promise<void>((done) => this.fadeTo(0, 0.35, done));
+    if (me !== this.entered || !this.round) return;
+    this.round = S.pass(this.round, s);
+    this.weather(Math.round(this.round.clock / 60));
+    this.tickGeysers(true);
+    this.toBall();
+    this.fadeTo(1, 0.6);
+    this.emit({ type: 'say', text: `${s < 60 ? 'A moment' : duration(s)} later.${w?.why ? ` ${w.why}.` : ''}` });
+  }
+
+  private tickGeysers(quiet = false): void {
+    const g = this.geysers;
+    if (!g || !this.hole) return;
+    const t = this.round?.clock ?? this.world.time;
+    for (const e of g.step(t)) {
+      const def = this.hole.json.geysers!.find((x) => x.id === e.id)!;
+      if (e.kind === 'preplay') this.cast.ask('geysers', (a) => a.setPreplay(e.id, true));
+      else this.cast.ask('geysers', (a) => a.setPreplay(e.id, false));
+      if (!this.round || this.stage === 'title') continue;
+      if (e.kind !== 'preplay') {
+        this.setEnv();
+        void this.graph.eruption(e.id, this.hole.json.id, t, e.kind).catch((x: unknown) => report('the graph', x));
+        if (e.kind === 'began') {
+          void this.note(e.id, this.hole.json.id, 'eruption');
+          if (!quiet) this.emit({ type: 'say', text: `${def.name} is going up.`, ref: { label: 'Feature', id: e.id } });
+        }
+        if (this.stage === 'aim') void this.think();
+      }
+      this.dirty = true;
+    }
+    for (const def of this.hole.json.geysers ?? []) {
+      const power = g.power(def.id, t);
+      this.cast.ask('geysers', (a) => a.setPower(def.id, power));
+      this.ears.geyser(def.id, [def.at[0], this.hole.ground.height(...def.at), def.at[1]], power);
+    }
+  }
+
+  /** Ground shut for now, for the hole map. */
+  closures(): { at: XZ; radius: number; text: string }[] {
+    const wet = this.erupting().map((g) => ({ at: g.at, radius: splashRadius(g), text: `${g.name} is erupting` }));
+    return [...wet, ...this.herds.map((h) => ({ at: h.at, radius: h.radius + h.keep, text: `Give ${h.name} room` }))];
+  }
+
+  /* Looking */
+
+  freeLook(on: boolean): void {
+    if (this.stage !== 'aim' || !this.planner || on === this.isFree) return;
+    this.isFree = on;
+    if (on) {
+      this.rig.free(this.planner.ball, this.planner.plan.aimDeg);
+      if (this.planner.putting) this.walked = true;
+    } else this.rig.address(this.planner.ball, this.planner.plan.aimDeg, this.planner.putting);
+    this.guide();
+    this.dirty = true;
+  }
+
+  get free(): boolean {
+    return this.isFree;
+  }
+
+  orbit(yaw: number, pitch: number, zoom: number): void {
+    const o = this.rig.orbit;
+    o.yaw = (o.yaw + yaw + 360) % 360;
+    o.pitch = clamp(o.pitch + pitch, 0.03, 1.45);
+    o.dist = clamp(o.dist * zoom, 2.2, 70);
+    this.lastTouch = performance.now();
+  }
+
+  /* Settings */
+
+  change(patch: Partial<Settings>): void {
+    this.settings = { ...this.settings, ...patch };
+    saveSettings(this.settings);
+    this.ears.volume(this.settings.volume);
+    if (patch.units) this.speak(patch.units);
+    if (this.world && this.cast && this.rig) {
+      this.lefty();
+      if ('difficulty' in patch && this.hole) this.sim = new Sim(this.hole, this.pin, this.settings.difficulty);
+      if (this.stage === 'aim' && patch.units) void this.think();
+      if (this.stage === 'aim' && ('lefty' in patch || 'difficulty' in patch)) {
+        if ('lefty' in patch) this.stand();
+        this.toBall();
+        this.rig.cut();
+      }
+      this.dirty = true;
+    }
+  }
+
+  /* Interface state */
+
+  private makeHud(): HudState {
+    const r = this.round;
+    const h = this.hole;
+    const card = r && this.cardMap.get(S.current(r).hole);
+    const u = this.settings.units;
+    const p = this.planner;
+    const base: HudState = {
+      stage: this.stage, hole: card ?? null, yards: 0, tee: r?.setup.tee ?? 'white', stroke: r ? (r.phase === 'holed' || r.phase === 'finished' ? S.current(r).strokes : S.strokeNo(r)) : 1, toPar: null, putting: false, toPin: { n: '', unit: '' }, playsLike: null, rise: '',
+      lie: '', blocked: false, wind: { n: '', unit: '', turn: 0, words: '', calm: true }, club: { id: '7i', name: '', short: '', reach: '' }, type: { id: 'full', label: 'Full' }, types: [], shape: 0, height: 0,
+      advice: null, geyser: null, result: null, free: this.isFree, canReplay: this.lastShot !== null, teach: read('played') === null && this.settings.swing === 'flick',
+    };
+    if (!r || !h || !card) return base;
+    base.yards = card.yards[S.teeFor(card, r.setup.tee)] ?? 0;
+    const t = S.totals(r.scores);
+    base.toPar = t.holes ? t.toPar : null;
+    base.geyser = this.geyserLine();
+    if (this.result && (this.stage === 'flight' || this.stage === 'rest')) base.result = this.resultText(this.result);
+    if (!p || !this.sim) return base;
+    const d = p.toPin;
+    base.putting = p.putting;
+    base.toPin = base.putting ? short(d, u) : long(d, u);
+    const pl = base.putting ? short(p.plays, u) : long(p.plays, u);
+    base.playsLike = pl.n !== base.toPin.n && !(base.putting && this.settings.difficulty === 'sim') ? pl : null;
+    const rise = this.pin[1] - p.ball[1];
+    if (base.putting ? Math.abs(rise) > 0.03 && this.settings.difficulty !== 'sim' : Math.abs(rise) > 1.5) {
+      base.rise = base.putting ? `${u === 'yards' ? `${Math.round(Math.abs(rise) / 0.0254)} in` : `${Math.round(Math.abs(rise) * 100)} cm`} ${rise > 0 ? 'uphill' : 'downhill'}` : `${text(short(Math.abs(rise), u))} ${rise > 0 ? 'up' : 'down'}`;
+    }
+    base.lie = p.lie.label;
+    base.blocked = p.lie.blocked;
+    const w = windSpeed(this.wind.speed, u);
+    base.wind = { ...w, turn: (this.wind.from + 180 - p.plan.aimDeg + 720) % 360, words: windWords(this.wind.from, p.plan.aimDeg, this.wind.speed), calm: this.wind.speed < 0.7 };
+    const c = club(p.plan.club);
+    base.club = { id: c.id, name: c.name, short: c.short, reach: p.plan.type === 'putt' ? `Full pull ${text(short(p.plan.puttRange!, u))}` : `Full ${p.plan.type === 'full' ? 'swing' : SHOT_LABEL[p.plan.type].toLowerCase()} ${text(long(p.reach, u))}` };
+    base.type = { id: p.plan.type, label: SHOT_LABEL[p.plan.type] };
+    base.types = p.types.map((id) => ({ id, label: SHOT_LABEL[id] }));
+    base.shape = p.plan.shape;
+    base.height = p.plan.height;
+    base.advice = this.advice;
+    return base;
+  }
+
+  private geyserLine(): HudState['geyser'] {
+    const g = this.geysers;
+    const t = this.round?.clock ?? 0;
+    if (!g?.ids.length) return null;
+    const on = this.erupting()[0];
+    const n = g.next(t);
+    const id = on?.id ?? n?.id;
+    const def = this.hole!.json.geysers!.find((x) => x.id === id);
+    if (!def) return null;
+    const f = this.forecasts.find((x) => x.geyser === def.id) ?? null;
+    // Rare geysers with nothing to say stay out of the way.
+    if (!on && !f && !g.forecast(def.id, t) && !g.preplay(def.id, t)) return null;
+    return { text: notice(g, def.id, def.name, t, f), state: on ? 'erupting' : g.preplay(def.id, t) ? 'preplay' : 'quiet', ref: f?.ref ?? { label: 'Feature', id: def.id }, wait: this.waiting()?.label ?? null };
+  }
+
+  private resultText(r: ShotResult): HudState['result'] {
+    const u = this.settings.units;
+    if (this.lastShot?.putt) {
+      if (this.stage !== 'rest') return null;
+      return r.holed ? { big: 'In', small: '' } : { big: text(short(flat(r.end, this.pin), u)), small: 'to the hole' };
+    }
+    if (this.stage !== 'rest') return this.struck ? { big: this.flying, small: '' } : null;
+    if (r.holed) return { big: 'Holed', small: `from ${text(long(flat(r.start, this.pin), u))}` };
+    const where = SURFACE_LABEL[surfaceName(r.endSurface)].toLowerCase();
+    return { big: text(long(flat(r.start, r.end), u)), small: `Carry ${text(long(r.carry || 0, u))}, ${r.endSurface === Surface.green ? `${text(short(flat(r.end, this.pin), u))} from the hole` : `in the ${where}`}` };
+  }
+
+  /* Loop */
+
+  private fadeTo(to: number, time: number, then: (() => void) | null = null): void {
+    const f = this.fade;
+    const old = f.then;
+    f.from = this.world.post.fade;
+    f.to = to;
+    f.t = 0;
+    f.time = this.rig?.still ? 0.05 : time;
+    f.then = then;
+    // Whoever waited for the fade that this one replaces must not wait for ever.
+    old?.();
+  }
+
+  private fadeOut(): Promise<void> {
+    return new Promise((r) => this.fadeTo(0, 0.3, r));
+  }
+
+  /** Advance the whole world by `dt` seconds. */
+  step(dt: number): void {
+    if (!this.hole || !this.cast) return;
+    const f = this.fade;
+    if (f.t < 1) {
+      f.t = Math.min(1, f.t + dt / f.time);
+      this.world.post.fade = f.from + (f.to - f.from) * smooth(0, 1, f.t);
+      if (f.t >= 1) {
+        const then = f.then;
+        f.then = null;
+        then?.();
+      }
+    }
+    if (this.round && !this.paused && (this.stage === 'aim' || this.stage === 'flight' || this.stage === 'swing' || this.stage === 'rest' || this.stage === 'intro')) this.round = S.pass(this.round, dt);
+    if (!this.paused || this.stage === 'title') this.tickGeysers();
+    if (this.stage === 'intro' && this.rig.progress >= 1) this.afterIntro();
+    else if (this.stage === 'flight') this.fly(dt);
+    else if (this.stage === 'rest') this.rest(dt);
+    if (this.stage === 'aim' && this.planner?.update(performance.now() - this.lastTouch > 160)) this.draw();
+    this.rig.update(dt);
+    this.world.update(dt);
+    const c = this.world.camera;
+    c.getWorldDirection(this.facing);
+    this.ears.update(dt, [c.position.x, c.position.y, c.position.z], (Math.atan2(this.facing.x, -this.facing.z) * 180) / Math.PI);
+    this.hudT += dt;
+    if (this.dirty || this.hudT > 0.5) {
+      this.hudT = 0;
+      this.dirty = false;
+      this.hud = this.makeHud();
+      this.emit({ type: 'hud' });
+    }
+  }
+
+  start(): void {
+    const frame = (now: number) => {
+      this.raf = requestAnimationFrame(frame);
+      const ms = now - this.lastFrame;
+      this.lastFrame = now;
+      if (document.hidden || !this.hole || this.stage === 'loading') return;
+      // Golf is mostly standing still: half the frames will do while nothing is happening, and the phone stays cool.
+      const idle = (this.stage === 'aim' || this.stage === 'title') && now - this.lastTouch > 1500 && this.world.quality.tier !== 'high';
+      this.acc += Math.min(0.1, ms / 1000);
+      this.skipDraw = idle && !this.skipDraw;
+      if (this.skipDraw) return;
+      const dt = this.acc;
+      this.acc = 0;
+      if (this.covered) return;
+      this.step(dt);
+      this.world.render();
+      this.governor.target = idle ? 1000 / 30 : 1000 / 60;
+      this.governor.frame(idle ? ms * 2 : ms, now);
+    };
+    this.lastFrame = performance.now();
+    this.raf = requestAnimationFrame(frame);
+  }
+  private acc = 0;
+
+  stop(): void {
+    cancelAnimationFrame(this.raf);
+  }
+
+  /** Tests: run the world forward without waiting for it. */
+  advance(ms: number, render = false): void {
+    const n = Math.max(1, Math.round(ms / 1000 / (2 * STEP)));
+    for (let i = 0; i < n; i++) this.step(2 * STEP);
+    if (render) this.world.render();
+  }
+
+  /** Tests and links: straight to the first tee of a hole. */
+  async goto(id: string, tee: TeeId = 'white', seed = 1): Promise<void> {
+    await this.begin({ mode: 'hole', holes: [id], tee, difficulty: this.settings.difficulty, seed });
+    this.skip();
+    this.advance(400);
+  }
+
+  /** For tests: carry on from anywhere on the hole. */
+  debugPlace(at: V3): void {
+    this.round = { ...S.address(this.round!), ball: at, surface: this.hole!.surfaceAt(at[0], at[2]), putting: this.hole!.surfaceAt(at[0], at[2]) === Surface.green };
+    this.rig.cut();
+    this.toBall();
+  }
+
+  get debug(): { pin: V3; wind: { from: number; speed: number }; lie: Lie | null } {
+    return { pin: this.pin, wind: this.wind, lie: this.planner?.lie ?? null };
+  }
+
+  touched(): void {
+    this.lastTouch = performance.now();
+  }
+
+  whyRef(): Ref | null {
+    return this.advice?.ref ?? null;
+  }
+}

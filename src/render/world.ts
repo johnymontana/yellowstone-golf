@@ -16,6 +16,8 @@ export interface Actor {
 
 /** Sunlight on level ground, 13 degrees up in clear air, for which 0.62 is the right exposure. */
 const DAY_REF = 2.6;
+/** Distances ahead of the camera, in metres, where adapt() reads the light on the ground. */
+const LOOK = [2, 6, 11, 18, 28, 42];
 
 /**
  * The near world gets the first nine tenths of the depth buffer, with no far limit. The rest belongs to the
@@ -47,6 +49,9 @@ export class World {
   private actors: Actor[] = [];
   private readonly detail: GroundTextures;
   private scale = 1;
+  private day = 0.7;
+  private eye = 1;
+  private readonly from = new THREE.Vector2();
 
   private constructor(canvas: HTMLCanvasElement, q: Quality, detail: GroundTextures, noise: Uint8Array<ArrayBuffer>) {
     this.quality = q;
@@ -82,7 +87,9 @@ export class World {
     // The eye adapts, but not fully: noon stays brighter than morning.
     const c = shared.uSunColor.value;
     const day = (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) * Math.max(Math.sin((hole.json.sun.altitude * Math.PI) / 180), 0.02);
-    this.post.exposure = 0.62 * mood.exposure * Math.pow(DAY_REF / day, 0.4);
+    this.day = 0.62 * mood.exposure * Math.pow(DAY_REF / day, 0.3);
+    this.eye = 0;
+    this.post.exposure = this.day;
     const w = hole.json.wind ?? { from: 250, min: 1, max: 3 };
     const a0 = (w.from * Math.PI) / 180;
     const v = (w.min + w.max) / 2;
@@ -140,7 +147,31 @@ export class World {
     this.camera.updateMatrixWorld();
     this.sky.follow(this.focus.x, this.focus.y, this.focus.z, this.quality.shadowRadius);
     this.terrain?.update(this.camera, this.quality);
+    this.adapt(dt);
     for (const a of this.actors) a.update?.(dt, this);
+  }
+
+  /** Under trees the eye opens: how dark is the ground in view, from the baked light? */
+  private adapt(dt: number): void {
+    const hole = this.hole;
+    if (!hole) return;
+    const e = this.camera.matrixWorld.elements;
+    const [x, z] = [e[12]!, e[14]!];
+    const flat = Math.hypot(e[8]!, e[10]!) || 1;
+    let lit = 0;
+    for (const d of LOOK) {
+      const i = Math.round(x - (e[8]! / flat) * d + hole.n / 2);
+      const j = Math.round(z - (e[10]! / flat) * d + hole.n / 2);
+      const k = Math.min(hole.n - 1, Math.max(0, j)) * hole.n + Math.min(hole.n - 1, Math.max(0, i));
+      lit += (hole.light[0]![k]! * 0.7 + hole.light[1]![k]! * 0.3) / 255 / LOOK.length;
+    }
+    const up = hole.ground.contains(x, z, 2) ? e[13]! - hole.ground.height(x, z) : 99;
+    const near = Math.min(1, Math.max(0, (12 - up) / 8));
+    const want = 1 + near * (Math.min(1.75, Math.max(1, Math.pow(0.8 / (lit + 0.08), 0.8))) - 1);
+    const cut = Math.hypot(x - this.from.x, z - this.from.y) > 12;
+    this.from.set(x, z);
+    this.eye = this.eye && !cut ? this.eye + (want - this.eye) * (1 - Math.exp(-dt * 1.6)) : want;
+    this.post.exposure = this.day * this.eye;
   }
 
   render(): void {

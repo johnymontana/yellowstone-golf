@@ -306,13 +306,23 @@ const HOLE_COLOR = /* glsl */ `
   else if (rough > 0.5) { la = 1.0; lb = 1.0; }
   if (sandM > 0.5) { la = 6.0; lb = 6.0; }
   float near = uGrade.w * exp(-dist / 55.0);
-  float scaleA = la < 0.5 ? mix(0.62, 0.42, green) : 2.6;
-  // Offset by a large, smooth noise: no two tiles line up.
-  vec2 wob = vec2(vnoise(vXZ * 0.13), vnoise(vXZ * 0.13 + 19.0)) * (la < 0.5 ? 3.1 : 1.7);
-  vec2 tu = vXZ / scaleA + wob;
+  float scaleA = la < 0.5 ? mix(0.42, 0.2, green) : 2.6;
+  // Patches of the same sheet, each shifted by its own amount and joined where they match best: no tiles in sight.
+  float patchN = vnoise(vXZ * 0.55) * 7.0;
+  float patchI = floor(patchN), patchF = patchN - patchI;
+  vec2 offA = sin(vec2(3.0, 7.0) * patchI) * 5.3, offB = sin(vec2(3.0, 7.0) * (patchI + 1.0)) * 5.3;
+  vec2 tu = vXZ / scaleA + offA, tv = vXZ / scaleA + offB;
   vec2 dx = dFdx(vXZ) / scaleA, dy = dFdy(vXZ) / scaleA;
+  bool two = near > 0.04 && patchF > 0.3 && patchF < 0.7;
+  if (patchF >= 0.7) tu = tv;
   vec4 da = textureGrad(uDetail, vec3(tu, la), dx, dy);
   vec4 na = textureGrad(uDetailN, vec3(tu, la), dx, dy);
+  if (two) {
+    vec4 d2 = textureGrad(uDetail, vec3(tv, la), dx, dy);
+    float k = smoothstep(0.3, 0.7, patchF + 0.6 * (d2.a - da.a) * (0.2 - abs(patchF - 0.5)) * 5.0);
+    da = mix(da, d2, k);
+    na = mix(na, textureGrad(uDetailN, vec3(tv, la), dx, dy), k);
+  }
   float bl = 0.0;
   if (la != lb) {
     vec4 db = textureGrad(uDetail, vec3(tu, lb), dx, dy);
@@ -344,6 +354,8 @@ const HOLE_COLOR = /* glsl */ `
   na.rg = mix(na.rg, vec2(0.5), soft * 0.55);
   // A second, much larger sample keeps texture alive at mid distance.
   vec4 dm = textureGrad(uDetail, vec3(vXZ / 17.0, la), dFdx(vXZ) / 17.0, dFdy(vXZ) / 17.0);
+  // Mown turf seen from further off is a soft, uneven nap, without the shape of a blade.
+  dm.rgb = mix(dm.rgb, vec3(0.5) + (fbm(vXZ * vec2(2.6, 2.1)) - 0.5) * 0.34 + (fbm(vXZ * vec2(11.0, 9.0)) - 0.5) * mix(0.55, 0.3, green) * exp(-dist / 24.0), mown);
   float mid = uGrade.w * exp(-dist / 260.0) * 0.6;
   vec3 det = mix(vec3(1.0), da.rgb * 2.0, near) * mix(vec3(1.0), dm.rgb * 2.0, mid);
 
