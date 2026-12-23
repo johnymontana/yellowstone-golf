@@ -444,14 +444,21 @@ const HOLE_COLOR = /* glsl */ `
   na.rg = mix(na.rg, vec2(0.5), soft * 0.55);
   // A second, much larger sample keeps texture alive at mid distance: on mown turf, tufts a hand wide.
   float broad = la < 0.5 ? mix(3.1, 1.3, green) : 17.0;
+  // On a wall it is rock, and comes from the side; seen from above it would run down in streaks.
+  bool wall = steep > 0.5;
   // The meadow's own picture is flat at this size, from the air it was one smooth smear: take the dry grass's, without its colour.
-  float wild = la == 1.0 && rough < 0.5 ? 1.0 : 0.0;
-  vec4 dm = textureGrad(uDetail, vec3(vXZ / broad, la + wild), dFdx(vXZ) / broad, dFdy(vXZ) / broad);
+  float wild = la == 1.0 && rough < 0.5 && !wall ? 1.0 : 0.0;
+  vec3 wx = dFdx(wp), wy = dFdy(wp);
+  vec2 bu = vXZ, bx = dFdx(vXZ), by = dFdy(vXZ);
+  if (wall) { bool e = kx > 0.5; bu = e ? wp.yz : wp.yx; bx = e ? wx.yz : wx.yx; by = e ? wy.yz : wy.yx; }
+  vec4 dm = textureGrad(uDetail, vec3(bu / broad, wall ? 5.0 : la + wild), bx / broad, by / broad);
   dm.rgb = mix(dm.rgb, vec3(dm.g), wild * 0.6);
   dm.rgb = mix(dm.rgb, mix(vec3(0.5), dm.rgb, mix(0.8, 0.5, green)), mown);
-  float mid = uGrade.w * exp(-dist / 320.0) * (la == 1.0 || la == 2.0 ? 0.95 : 0.6);
+  // Close to the eye so large a pattern shows as blotches: there it gives way to the fine one.
+  float lie = exp(-dist / 320.0) * (la == 1.0 || la == 2.0 ? mix(0.25, 0.95, smoothstep(8.0, 45.0, dist)) : 0.6);
   // It shows the stronger material only: faded out where two change places, or they meet in a straight cut.
-  if (la != lb) mid *= smoothstep(0.5, 0.42, wb / max(wa + wb, 1e-3));
+  if (la != lb) lie *= smoothstep(0.5, 0.42, wb / max(wa + wb, 1e-3));
+  float mid = uGrade.w * mix(lie, exp(-dist / 900.0) * smoothstep(-30.0, 80.0, dist) * smoothstep(0.0, 0.15, abs(kx - 0.5)), steep) * abs(steep * 2.0 - 1.0);
   vec3 det = mix(vec3(1.0), da.rgb * 2.0, near) * mix(vec3(1.0), dm.rgb * 2.0, mid);
 
   vec3 base = photo;
@@ -517,8 +524,16 @@ const RING_COLOR = /* glsl */ `
   vec3 photo = texture2D(uPhoto, vec2(fuv.x, 1.0 - fuv.y)).rgb;
   photo = pow(photo, vec3(uGrade.z)) * uGrade.x;
   photo = max(mix(vec3(dot(photo, vec3(0.2126, 0.7152, 0.0722))), photo, chroma(photo)), 0.0);
-  float grain = fbm(vXZ / (uField.y / 700.0));
-  diffuseColor.rgb = photo * (0.82 + 0.36 * grain);
+  // Walls that lay in shade when the photo was taken are grey and near black in it: lift them to rock. Forest is dark as well, but green.
+  float lift = clamp(photo.g / 0.24, 0.016, 1.0);
+  photo = mix(photo, vec3(0.274, 0.24, 0.182) * pow(lift, 0.35),
+    smoothstep(0.62, 0.92, (photo.b + 0.006) / (photo.g + 0.006)) * (1.0 - smoothstep(0.4, 1.0, lift)) * smoothstep(0.16, 0.26, 1.0 - groundN.y));
+  // On a wall the grain is read from the side and runs down it in gullies; from above it would only smear.
+  float gs = uField.y / 700.0, steep = smoothstep(0.20, 0.32, 1.0 - groundN.y);
+  vec2 an = abs(groundN.xz), gq = vXZ / gs;
+  if (steep > 0.5) gq = vec2((an.x > an.y ? vXZ.y : vXZ.x) / gs, (cameraPosition.y + vRay.y) / (gs * 2.6));
+  float grain = 0.5 + (fbm(gq) - 0.5) * mix(1.0, smoothstep(0.0, 0.2, abs(an.x - an.y) / (an.x + an.y + 1e-4)), steep) * abs(steep * 2.0 - 1.0);
+  diffuseColor.rgb = photo * (1.0 + (grain - 0.5) * mix(0.36, 1.3, steep * exp(-length(vRay) / (gs * 250.0))));
   vec4 rl = texture2D(uRingLight, fuv), rw = texture2D(uRingWater, fuv);
   vec2 ringL = vec2(dot(vec3(rl.rb, rw.a), uRing), dot(vec3(rl.ga, 0.95), uRing));
   float waterM = smoothstep(0.35, 0.65, dot(rw.rgb, uRing)), thermalNear = 0.0;
@@ -618,6 +633,12 @@ function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean, d
         'bakedL = vec3(ringL, 0.0); liveL = 0.0; reflectedLight.directDiffuse *= bakedL.r * cloudL;',
       );
     }
+    // Where the sky is hemmed in, the ground around sends sunlight back in its own colour: the shade of a canyon is not blue-black.
+    s.fragmentShader = s.fragmentShader.replace(
+      'reflectedLight.indirectDiffuse *= bakedL.g;',
+      `reflectedLight.indirectDiffuse *= bakedL.g;
+       reflectedLight.indirectDiffuse += diffuseColor.rgb * diffuseColor.rgb * uSunColor * max(uSunDir.y, 0.0) * 0.16 * (1.0 - bakedL.g);`,
+    );
     // Rough ground hides its own grazing highlights: blades and crumbs stand in each other's way.
     s.fragmentShader = s.fragmentShader.replace(
       '#include <aomap_fragment>',

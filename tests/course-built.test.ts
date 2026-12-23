@@ -6,7 +6,9 @@ import { Surface } from '../src/course/surfaces.ts';
 import type { XZ } from '../src/course/types.ts';
 import { afterglow, dimples, sample, touch } from '../src/render/ball.ts';
 import { flight, travel } from '../src/render/effects.ts';
+import { lip } from '../src/render/course.ts';
 import { plan, polyArea } from '../src/render/course-lodges.ts';
+import { Builder } from '../src/render/course-parts.ts';
 import { fit, lineWidth } from '../src/render/course-sign.ts';
 import { clip, layDecks, resample } from '../src/render/course-walks.ts';
 import { diskFetcher, holeIds } from './helpers.ts';
@@ -108,6 +110,29 @@ describe('walks', () => {
         expect(steep, `${id} step`).toBeLessThan(0.24);
       }
       for (const r of roads) for (const p of r.pts) expect(p.y, `${id} road bridge`).toBeGreaterThan(p.bed);
+    }
+  });
+});
+
+describe('the edge of a bunker', () => {
+  it('is cut no higher than the turf behind it, on banks too, and faces the sand', async () => {
+    for (const id of await holeIds()) {
+      const hole = await Hole.load(id, diskFetcher);
+      hole.json.bunkers.forEach((poly, k) => {
+        const sod = new Builder(new THREE.Vector3());
+        lip(hole, poly, k, 1, sod);
+        let high = 0;
+        for (let i = 0; i < sod.pos.length; i += 6) high = Math.max(high, sod.pos[i + 1]! - hole.ground.height(sod.pos[i]!, sod.pos[i + 2]!));
+        expect(high, `${id} bunker ${k}`).toBeLessThan(0.03);
+        // Both corners of a stretch, and the way it looks.
+        let away = 0;
+        for (let i = 0; i < sod.idx.length; i += 6) {
+          const [a, b, c] = [0, 1, 2].map((n) => new THREE.Vector3().fromArray(sod.pos, sod.idx[i + n]! * 3)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+          const n = b.clone().sub(a).cross(c.clone().sub(a)).setY(0).normalize();
+          if (hole.surfaceAt(a.x + n.x * 0.4, a.z + n.z * 0.4) !== Surface.sand) away++;
+        }
+        expect(away / Math.max(sod.idx.length / 6, 1), `${id} bunker ${k}`).toBeLessThan(0.05);
+      });
     }
   });
 });

@@ -225,7 +225,8 @@ const FAR_FRAGMENT = /* glsl */ `
   vec4 tx = mix(texture2D(uFarColor, vFar.xy), texture2D(uFarColor, vFar.zw), side);
   vec2 dx = dFdx(vFar.xy) * uFarSize, dy = dFdy(vFar.xy) * uFarSize;
   float lod = max(0.5 * log2(max(dot(dx, dx), dot(dy, dy))), 0.0);
-  diffuseColor.a = tx.a * (1.0 + 0.08 * lod);
+  // A bare trunk is thinner than a pixel long before its crown is. Without more weight it is cut away, and the tree hangs in the air.
+  diffuseColor.a = tx.a * (1.0 + 0.08 * lod + 0.9 * max(lod - 1.0, 0.0) * (1.0 - smoothstep(0.25, 0.55, vFarT.y)));
   if (diffuseColor.a < 0.12) discard;
   vec3 col = tx.rgb / max(tx.a, 1e-3);
   col *= col;

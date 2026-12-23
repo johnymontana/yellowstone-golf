@@ -15,16 +15,17 @@ type RGB = readonly [number, number, number];
 
 const G = 9.81;
 /** As the terrain draws them. */
-const SAND: Record<NonNullable<HoleJson['sand']>, RGB> = { pale: [0.56, 0.47, 0.33], black: [0.052, 0.05, 0.052], ochre: [0.44, 0.29, 0.15] };
-const SOIL: RGB = [0.062, 0.041, 0.024];
-const GRASS: RGB = [0.082, 0.128, 0.026];
+const SAND: Record<NonNullable<HoleJson['sand']>, RGB> = { pale: [0.56, 0.47, 0.33], black: [0.104, 0.099, 0.097], ochre: [0.44, 0.29, 0.15] };
+const SOIL: RGB = [0.060, 0.047, 0.032];
+/** In the tones of TURF in terrain.ts: brighter or greener, a divot glows. */
+const GRASS: RGB = [0.082, 0.106, 0.043];
 const STRAW: RGB = [0.24, 0.19, 0.075];
 const BARK: RGB = [0.15, 0.095, 0.058];
 const WOOD: RGB = [0.40, 0.27, 0.15];
 const NEEDLE: RGB = [0.048, 0.082, 0.026];
 const WATER: RGB = [0.80, 0.85, 0.87];
 const WHITE: RGB = [0.86, 0.87, 0.88];
-const DENT: RGB = [0.045, 0.062, 0.02];
+const DENT: RGB = [0.046, 0.058, 0.026];
 const DRY_DUST: RGB = [0.3, 0.24, 0.17];
 const BARK_DUST: RGB = [0.3, 0.24, 0.18];
 const POLLEN: RGB = [0.34, 0.33, 0.17];
@@ -545,7 +546,7 @@ export async function create(w: World): Promise<EffectsActor> {
       for (let i = 0; i < 3 + 3 * p; i++) bit(mid(2.5, 7.5) * p, mid(-0.7, 0.7), mid(2.2, 4) * p, 0.5, mid(0.018, 0.044), mid(0.007, 0.013), mid(0.014, 0.028), i % 2 ? SOIL : green, mid(0.8, 1.2), mid(14, 22));
       for (let i = 0; i < 14 + 24 * p; i++) bit(mid(0.8, 6.5) * p, mid(-1.2, 1.2), mid(1, 4.4) * p, 0.8, mid(0.003, 0.014), mid(0.003, 0.010), mid(0.003, 0.012), SOIL, mid(0.8, 1.9), mid(8, 15));
       for (let i = 0; i < 26 + 40 * p; i++) bit(mid(0.6, 7) * p, mid(-1.4, 1.4), mid(1, 5) * p, 2.8, mid(0.008, 0.024), 0.0009, mid(0.0011, 0.002), green, mid(0.8, 1.7), mid(6, 12));
-      for (let i = 0; i < 7; i++) cloud(TILE.grain, mid(1.5, 5.5) * p, mid(-0.5, 0.5), mid(1, 3.4) * p, 2, 0.08, mid(0.28, 0.55), i % 2 ? SOIL : green, 0.85 * p, mid(0.35, 0.65), 6, 0, 0.7);
+      for (let i = 0; i < 7; i++) cloud(TILE.grain, mid(1.5, 5.5) * p, mid(-0.5, 0.5), mid(1, 3.4) * p, 2, 0.08, mid(0.28, 0.55), i % 2 ? SOIL : green, 0.5 * p, mid(0.35, 0.65), 6, 0, 0.7);
       if (dry) for (let i = 0; i < 4; i++) cloud(TILE.puff, mid(0.5, 2) * p, mid(-0.4, 0.4), mid(0.3, 0.9), 3, 0.08, mid(0.4, 0.7), DRY_DUST, 0.26 * p, mid(0.9, 1.6), 0.4, 0.5);
     },
     sand(p) {

@@ -126,8 +126,9 @@ float cloud(vec3 p, float h, bool fine) {
   float s = noise(q * vec3(2.1, 3.0, 2.1));
   float d = clamp(cov * prof - (1.0 - s) * 0.85 * (0.4 + h), 0.0, 1.0);
   if (fine && d > 0.0) {
-    float e = noise(q * 8.7) * 0.62 + noise(q * 23.3 + 0.31) * 0.38;
-    d = clamp(d - (1.0 - e) * 0.42 * (1.0 - d), 0.0, 1.0);
+    // Lumps of three sizes bite into the edge; the narrow step keeps them apart, or a lone cloud is a ball of cotton wool.
+    float e = noise(q * 4.1 + 0.6) * 0.35 + noise(q * 8.7) * 0.4 + noise(q * 23.3 + 0.31) * 0.25;
+    d = clamp((d - (1.0 - smoothstep(0.36, 0.68, e)) * 0.45) / 0.55, 0.0, 1.0);
   }
   return d;
 }
