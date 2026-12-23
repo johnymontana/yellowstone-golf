@@ -15,7 +15,7 @@ The game keeps the park and everything the player does in it as one graph, in an
 | `tools/graph/validate.mjs` | Is that file fit to ship? |
 
 ```
-node tools/graph/build.mjs       # after any change to a hole or to content/park.json; about half a minute
+node tools/graph/build.mjs       # after any change to a hole or to content/park.json; about a minute for eighteen holes
 node tools/graph/validate.mjs    # fails when the file is stale, a hole cannot be played, an entry cannot be found, a claim has no source
 npx vitest run tests/graph       # the same code on the real engine, in Node
 ```
@@ -90,7 +90,7 @@ At play time `mine` moves `w` by how each club has done for this player, and `no
 
 ### Where the herds stand
 
-`src/graph/herds.ts` puts every herd on one of these grounds when a round begins. The round's seed decides, so the Expedition is the same for everyone. A hole that can have a herd in the way has one about half the time. Midway has no herd of its own: one of its neighbours comes by on three days in four. Over the nine holes a line from the white tee is closed on arrival on about one in three (a test measures it over 600 seeds). On days of the elk rut the elk stand in the way, or as near to it as their holes allow.
+`src/graph/herds.ts` puts every herd on one of these grounds when a round begins. The round's seed decides, so the Expedition is the same for everyone. About half the holes have a ground in the way of the usual line. `herds.ts` works out how often a herd stands there, so that over the whole course a line from the white tee is closed on arrival on about one hole in three, however many holes there are (a test measures it over 600 seeds). Midway has no herd of its own: one of its neighbours comes by on three days in four. On days of the elk rut the elk stand in the way, or as near to it as their holes allow.
 
 A herd that a ball came near goes to another ground of the hole, and to another hole of its range when the round is over. It is still there when the next round begins, whatever the seed says, and until a round with a card has been played; then it goes by the seed again. Going on with a round that was left puts the herds back where they were in it.
 
@@ -100,13 +100,32 @@ A herd that a ball came near goes to another ground of the hole, and to another 
 
 Median and worst engine time in milliseconds of processor time, measured in Node 22 on one shared 4-core x86 server, with a save of 878 strokes after 28 full rounds unless marked. **No phone has been measured.** Plan for about four times these numbers, plus roughly a millisecond each way to the worker, and look at the real ones in the graph lens (`graph.timings` keeps the latest statements).
 
+These tables were measured with nine holes. With eighteen the questions about a hole take as long as before, because each of them starts from that hole:
+
+| Median in milliseconds, the same 950 strokes, both runs side by side on a busy server | 9 holes | 18 holes |
+|---|---|---|
+| Build the store (first start, or new content) | 1,280 | 1,690 |
+| Arrive at a hole | 22 | 23 |
+| Advice at the ball | 9 | 9 |
+| Write a stroke down | 6 | 7 |
+| Everything after a hole, most of it the checkpoint | 193 | 317 |
+| Everything after a round | 210 | 337 |
+| Open the journal | 7 | 11 |
+| Roads to all other holes | 1.8 | 3.0 |
+| "Why?" | 2.7 | 2.5 |
+| Worst: the first arrival at a hole, which loads its zones and strokes | 977 | 1,119 |
+| `content.json`, and packed | 378 KB, 115 KB | 769 KB, 246 KB |
+| WebAssembly memory after the first round and after 950 strokes | 50, 74 MB | 90, 117 MB |
+
+The last two rows were taken with rough versions of holes 10 to 18. The answers come from a worker, so none of this holds up a picture.
+
 "Graph?" is an honest answer: **yes** where the question is about how things hang together and would be painful otherwise; **handy** where it is easier here because the rest is here; **no** where a table or an array would do as well, and it is asked here only because the data already lives here.
 
 ### Arriving at a hole
 
 | Question | Median | Worst | Graph? |
 |---|---|---|---|
-| `mapPlays`, `mapNear`: load the hole's strokes and neighbours, once per save (1) | 58, 15 | 230, 76 | It is the graph |
+| `mapZones`, `mapPlays`, `mapNear`: load the hole's zones, strokes and neighbours, once per save (1) | 40, 58, 15 | 250, 230, 76 | It is the graph |
 | `clubForm`: how each club does for this player | 2.1 | 9.8 | No. An average per club |
 | `weigh`: what each stroke costs this player | 6.2 | 9.4 | No. A pass over the edges, done here so that Dijkstra can use the result |
 | `herdsOn`: who is here | 0.6 | 1.5 | Handy |
@@ -149,7 +168,7 @@ Median and worst engine time in milliseconds of processor time, measured in Node
 | `why`: from the newest thing that happened, back to the first cause (2) | 1.4 | 3.5 | **Yes.** A chain of unknown length through different kinds of things |
 | `whyEruption`, `whyVent`, `shotById` (2) | 1.1, 0.6 | 14, 3.3 | **Yes**, **yes**, no |
 | `whyHere`, `whyGeyser`, `reasons`: what the park says about it | not timed | | **Yes**, small: species, habit, ground and hole, then reasons of unknown number |
-| `roads`: the way to every other hole | 0.9 | 1.2 | **Yes**, but it is a very small graph. Nine holes and eight junctions could be a table |
+| `roads`: the way to every other hole | 0.9 | 1.2 | **Yes**, but it is a very small graph. Eighteen holes and ten junctions could be a table |
 | `around`, `node`: the lens (2) | 1.0, 0.1 | 16, 0.4 | It shows the graph |
 
 ### End of a hole and of a round
@@ -193,11 +212,11 @@ Checked in headless Chromium against a production build: OPFS start, reload, tak
 
 ## 6. Keeping it small
 
-- At most 1,000 strokes are kept one by one, some 30 full rounds. Then the oldest rounds are folded into `TALLY` (count and average per zone, ground and club) and their strokes deleted, except those that explain something still told. Cards and discoveries stay.
+- At most 1,000 strokes are kept one by one: some 14 rounds of eighteen, or twice as many of nine. Then the oldest rounds are folded into `TALLY` (count and average per zone, ground and club) and their strokes deleted, except those that explain something still told. Cards and discoveries stay.
 - Eruptions are kept for one round.
 - A save is close to 1 KB per stroke: 796 KB at 878 strokes.
-- Strokes between zones are the big part of the park, so a hole's are loaded the first time the player gets there.
-- WebAssembly memory never shrinks. It was 70 MB after those 28 rounds on nine holes. Two things keep it there: `weigh` writes only what differs, and there is a checkpoint after every hole, in memory mode too. Without them 300 arrivals took it from 30 to 306 MB.
+- Zones and the strokes between them are the big part of the park, so a hole's are loaded the first time the player gets there. Building a store, at the first start and after every change of the content, costs about the same for eighteen holes as for nine.
+- WebAssembly memory never shrinks. A hole that has been visited takes about 3 MB. It was 74 MB after 26 rounds on nine holes and 117 MB after 13 on eighteen. Two things keep it there: `weigh` writes only what differs, and there is a checkpoint after every hole, in memory mode too. Without them 300 arrivals took it from 30 to 306 MB.
 
 ## 7. Adding content
 
@@ -234,7 +253,7 @@ Everything is in `content/park.json`.
 
 Then build, validate, and run the tests. The build refuses to write a file with a problem in it.
 
-**Left out on purpose**, because the sources disagree, are old, or are not ours to tell in a sentence: links between Splendid, Bonita and Daisy and between Grotto and Giant; Obsidian Cliff; the history of the Tribes connected with the park. These deserve their own words from better sources. The Credits say in the park's words that 27 Tribes are associated with it, and link to its page about them.
+**Left out on purpose**, because the sources disagree, are old, or are not ours to tell in a sentence: links between Splendid, Bonita and Daisy and between Grotto and Giant; Obsidian Cliff; almost all of the history of the Tribes connected with the park. These deserve their own words from better sources. The journal tells of one ford and one camp and names the peoples in the text, as the park does. No entry is called after a Tribe: entries are found and counted, and a people is not a find. The Credits say in the park's words that 27 Tribes are associated with it, and link to its page about them.
 
 **One soft spot.** Beehive's Indicator has a `lag` of 2 to 30 minutes. The USGS page says only "a few minutes", and so does the journal; the wider range decides only whether the game links two eruptions it has seen.
 

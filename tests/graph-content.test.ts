@@ -17,7 +17,7 @@ describe('the content', () => {
   it('has no problems in the engine', async () => expect(await askEngine(content, wasm)).toEqual([]));
 
   it('stays small enough to load beside a hole', () =>
-    expect(JSON.stringify(content).length).toBeLessThan(600_000));
+    expect(JSON.stringify(content).length).toBeLessThan(120_000 + 45_000 * content.holes.length));
 
   it('would be refused with a mistake in it', () => {
     const broken = (f: (c: Content) => void) => {

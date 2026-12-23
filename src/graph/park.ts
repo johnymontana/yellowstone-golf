@@ -119,7 +119,7 @@ interface ClubPast {
   shots: PastShot[];
 }
 
-/** Shots kept one by one. More than twenty full loops; older rounds are folded into averages (research: cap history from day one). */
+/** Shots kept one by one: some fourteen rounds of eighteen, or twice as many of nine. Older rounds are folded into averages (research: cap history from day one). */
 const MAX_SHOTS = 1000;
 /** Weight of the yardage book against the player's own shots. */
 const PRIOR = 8;

@@ -916,26 +916,32 @@ describe('lines of play', () => {
     for (const herd of content.herds) {
       const hole = herd.home.split('/')[0]!;
       const { herds } = await park.arrive(hole, 0);
+      const here = herds.find((h) => h.id === herd.id);
+      // Out on another hole of its range in this round.
+      if (!here) continue;
       const at: [number, number] = [tee(hole).x, tee(hole).z];
       const lines = await park.lines(hole, at, {});
       const smart = lines.find((l) => l.kind === 'smart' && l.open)!;
-      const there: HerdState = { ...herds.find((h) => h.id === herd.id)!, at: smart.points[1]! };
+      const there: HerdState = { ...here, at: smart.points[1]! };
+      // From the first place of a line that is too near to them.
+      const far = (l: { points: [number, number][] }, [hx, hz]: readonly [number, number]): number =>
+        l.points
+          .slice(1)
+          .map((q) => Math.hypot(q[0] - hx, q[1] - hz))
+          .find((q) => q < there.radius + there.keep)!;
       const now = await park.lines(hole, at, { herds: [there] });
       const shut = now.find((l) => !l.open)!;
-      expect(shut.closedBy).toMatchObject({
-        text: expect.stringMatching(/ are standing there$/) as string,
-        ref: { label: 'Herd', id: herd.id },
-      });
+      expect(shut.closedBy!.ref).toEqual({ label: 'Herd', id: herd.id });
+      expect(shut.closedBy!.text).toMatch(
+        far(shut, there.at) < there.radius ? / are standing there$/ : / are too close to it$/,
+      );
       // Beside the place the ball goes to, but nearer than one may come: then it is not said to be there.
       const [x, z] = smart.points[1]!;
       const beside: [number, number] = [x + there.radius + 5, z];
       for (const l of (await park.lines(hole, at, { herds: [{ ...there, at: beside }] })).filter(
         (q) => !q.open,
       )) {
-        const d = l.points
-          .slice(1)
-          .map((q) => Math.hypot(q[0] - beside[0], q[1] - beside[1]))
-          .find((q) => q < there.radius + there.keep)!;
+        const d = far(l, beside);
         expect(l.closedBy!.text).toMatch(d < there.radius ? / are standing there$/ : / are too close to it$/);
         if (d >= there.radius) near++;
       }

@@ -360,10 +360,9 @@ export async function askEngine(
   // A MATCH that finds nothing writes nothing and says nothing, so count what arrived.
   const [arrived] = await ask(
     'counts',
-    `MATCH (z:Zone) WITH count(z) AS zones MATCH (f:Feature) WITH zones, count(f) AS features MATCH (:Feature)-[l]->(:Feature) RETURN zones, features, count(l) AS links`,
+    `MATCH (f:Feature) WITH count(f) AS features MATCH (:Feature)-[l]->(:Feature) RETURN features, count(l) AS links`,
   );
   const sent = {
-    zones: c.holes.reduce((n, h) => n + h.zones.length, 0),
     features: c.features.length,
     links: c.links.length,
   };
@@ -416,9 +415,19 @@ export async function askEngine(
   for (const h of c.holes) {
     const steps = holeSteps(h, atlas);
     await db.tx(steps);
-    const [n] = await ask('strokes', 'MATCH (:Zone {hole: $hole})-[r:PLAYS_TO]->() RETURN count(r) AS n', {
-      hole: h.id,
-    });
+    const here = { hole: h.id };
+    const [z] = await ask(
+      'zones',
+      'MATCH (:Hole {id: $hole})-[:HAS_ZONE]->(z:Zone) RETURN count(z) AS n',
+      here,
+    );
+    if (z?.['n'] !== h.zones.length)
+      bad.push(`${h.id}: ${h.zones.length} zones in the file, ${String(z?.['n'])} in the store`);
+    const [n] = await ask(
+      'strokes',
+      'MATCH (:Zone {hole: $hole})-[r:PLAYS_TO]->() RETURN count(r) AS n',
+      here,
+    );
     if (n?.['n'] !== h.plays.length / 7)
       bad.push(`${h.id}: ${h.plays.length / 7} strokes in the file, ${String(n?.['n'])} in the store`);
     for (const what of [null, ...h.closers]) {
