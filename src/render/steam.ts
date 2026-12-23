@@ -319,7 +319,7 @@ export class Vapor implements Actor {
   private readonly eye = new THREE.Vector3();
   private readonly px = { value: new THREE.Vector2() };
   private readonly scene = new THREE.Scene();
-  readonly apart = this.scene;
+  readonly apart = [this.scene];
   private readonly size = new THREE.Vector2();
   private readonly clear = new THREE.Color();
 

@@ -15,6 +15,8 @@ let crate: { at: string; files: Promise<Record<string, string>> } | null = null;
 
 /** A fault that asking again will not mend. */
 class Refused extends Error {}
+/** Answers of a host that is only slow or asked too often. */
+const BUSY = [408, 429];
 /** Pauses before asking again, milliseconds. */
 const PAUSES = [500, 2000];
 
@@ -35,7 +37,7 @@ export async function again<T>(f: () => Promise<T>, pauses: readonly number[] = 
 export const load = <T>(path: string, read: (r: Response) => Promise<T>): Promise<T> =>
   again(async () => {
     const r = await fetch(new URL(path, document.baseURI));
-    if (!r.ok) throw new (r.status < 500 ? Refused : Error)(`${path}: HTTP ${r.status}`);
+    if (!r.ok) throw new (r.status < 500 && !BUSY.includes(r.status) ? Refused : Error)(`${path}: HTTP ${r.status}`);
     return read(r);
   });
 

@@ -26,12 +26,20 @@ afterEach(() => {
 });
 
 describe('downloads', () => {
-  it('ask again twice after a fault of the network or the host', async () => {
-    const asked = host('broken', 503, 200);
+  it('ask again twice after a fault of the host', async () => {
+    const asked = host(429, 503, 200);
     const p = httpFetcher('holes/a/height.bin');
     await vi.runAllTimersAsync();
     expect(text(await p)).toBe('bytes');
     expect(asked).toEqual(Array(3).fill('/game/holes/a/height.bin'));
+  });
+
+  it('ask again when the line was dead', async () => {
+    const asked = host('broken', 200);
+    const p = httpFetcher('a.bin');
+    await vi.runAllTimersAsync();
+    expect(text(await p)).toBe('bytes');
+    expect(asked.length).toBe(2);
   });
 
   it('ask again when the line breaks in the middle of a file', async () => {

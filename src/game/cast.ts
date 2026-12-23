@@ -26,7 +26,7 @@ export type Part = keyof Parts;
 /** What the title shows. The rest may arrive behind it, what the player touches first before the others. */
 const VIEW: Part[] = ['course', 'forest', 'steam', 'geysers', 'falls'];
 const REST: Part[] = ['ball', 'golfer', 'guides', 'grass', 'effects', 'wildlife', 'birds'];
-export const PARTS = VIEW.length + REST.length;
+export const PARTS = { view: VIEW.length, rest: REST.length };
 
 type Module = { create(w: World, o?: { who: 'a' | 'b' }): Promise<Actor> };
 
@@ -60,7 +60,7 @@ export class Cast {
       if (m?.create && !this.gone) {
         try {
           a = await (name === 'golfer' ? m.create(world, { who: this.golfer }) : m.create(world));
-          if (shown) await world.prepare(a.object);
+          if (shown) await world.prepare(a);
         } catch (e) {
           if (!this.gone) report(`the ${name}`, e);
         }
@@ -73,20 +73,26 @@ export class Cast {
         world.add(a);
         (this.parts as Record<string, Actor>)[name] = a;
         // The driver compiles while the next part is built.
-        if (!shown) void world.prepare(a.object);
+        if (!shown) void world.prepare(a);
       }
       onPart(name);
       return a;
     };
+    const ground = () =>
+      world.sharpen().catch((e) => {
+        if (!this.gone) report('the ground', e);
+      });
     const view = (async () => {
-      await Promise.all((behind ? VIEW : [...VIEW, ...REST]).map((p) => part(p, false)));
+      await Promise.all(behind ? VIEW.map((p) => part(p, false)) : [...[...VIEW, ...REST].map((p) => part(p, false)), ground()]);
       if (!this.gone) await world.prepare();
-      if (!this.gone) world.rehearse();
+      if (!this.gone) attempt('the first picture', () => world.rehearse(), undefined);
     })();
     const whole = !behind
       ? view
       : (async () => {
           await view;
+          if (this.gone) return;
+          const near = ground();
           const late: Actor[] = [];
           for (const p of REST) {
             await new Promise((r) => setTimeout(r));
@@ -94,7 +100,8 @@ export class Cast {
             const a = await part(p, true);
             if (a) late.push(a);
           }
-          if (!this.gone) world.rehearse(late);
+          await near;
+          if (!this.gone) attempt('the first picture', () => world.rehearse(late), undefined);
         })();
     this.loading = whole.catch(() => {});
     return { view, whole };

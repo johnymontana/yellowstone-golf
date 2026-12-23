@@ -53,7 +53,7 @@ async function start(data: unknown): Promise<void> {
     requestAnimationFrame(tick);
     ready = true;
     // First the picture, then what the player will hold in hand, then the engine: its download is the largest.
-    await game.arriving;
+    await Promise.race([game.arriving, new Promise((r) => setTimeout(r, 25_000))]);
     setTimeout(() => void game.bootGraph(), 400);
   } catch (e) {
     console.error(e);

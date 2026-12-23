@@ -27,7 +27,8 @@ function world() {
     log,
     world: {
       add: (a: { object: unknown }) => log.push(`add ${name(a)}`),
-      prepare: async (o?: { name: string }) => void log.push(o ? `compile ${o.name}` : 'compile all'),
+      sharpen: async () => void log.push('ground'),
+      prepare: async (a?: { object: unknown }) => void log.push(a ? `compile ${name(a)}` : 'compile all'),
       rehearse: (only?: { object: unknown }[]) => log.push(only ? `rehearse ${only.map(name)}` : 'rehearse all'),
     } as unknown as World,
   };
@@ -46,7 +47,8 @@ describe('the parts of a hole', () => {
     const { view, whole } = new Cast(w, 'a').load(false, (p) => got.push(p));
     await view;
     await whole;
-    expect(got.length).toBe(PARTS);
+    expect(got.length).toBe(PARTS.view + PARTS.rest);
+    expect(log).toContain('ground');
     expect(log.slice(-2)).toEqual(['compile all', 'rehearse all']);
   });
 
@@ -58,9 +60,11 @@ describe('the parts of a hole', () => {
     const { view, whole } = cast.load(true, () => {});
     await view;
     expect(Object.keys(cast.parts).sort()).toEqual(['course', 'falls', 'forest', 'geysers', 'steam']);
+    expect(log.indexOf('ground')).toBeGreaterThan(log.indexOf('rehearse all'));
     grass();
     await whole;
-    expect(Object.keys(cast.parts).length).toBe(PARTS);
+    expect(Object.keys(cast.parts).length).toBe(PARTS.view + PARTS.rest);
+    expect(log).toContain('ground');
     // What joins a picture that is shown has its shaders ready first.
     expect(log.indexOf('compile golfer')).toBeLessThan(log.indexOf('add golfer'));
     expect(log.at(-1)).toMatch(/^rehearse ball,golfer/);

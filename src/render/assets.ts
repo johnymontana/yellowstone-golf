@@ -28,27 +28,60 @@ async function pixels(path: string): Promise<ImageData> {
 }
 
 /** The ground detail strips (tools/textures/ground.py) as two texture arrays. */
-export async function groundTextures(q: Quality): Promise<GroundTextures> {
+export interface Detail extends GroundTextures {
+  /** Only the colours are there at first, and small: from afar nothing else shows. This fetches the rest, once. */
+  sharpen(): Promise<void>;
+}
+const ROUGH = 512;
+
+export async function groundTextures(q: Quality): Promise<Detail> {
   const s = q.detailSize;
-  const [c, n, r] = await Promise.all(['color', 'surface', 'relief'].map((f) => pixels(`textures/ground-${s}-${f}.webp`)));
-  const color = c!.data;
-  const normal = n!.data;
-  const relief = r!.data;
-  for (let i = 0; i < relief.length; i += 4) {
-    color[i + 3] = relief[i]!;
-    normal[i + 3] = relief[i + 1]!;
-  }
-  const make = (d: Uint8ClampedArray) => {
-    const t = new THREE.DataArrayTexture(new Uint8Array(d.buffer as ArrayBuffer), s, s, DETAIL.length);
+  const strip = (f: string, size: number) => pixels(`textures/ground-${size}-${f}.webp`).then((i) => i.data);
+  const fill = (t: THREE.DataArrayTexture, d: Uint8ClampedArray<ArrayBuffer>, size: number) => {
+    // The size may change, and the memory of a texture does not.
+    t.dispose();
+    t.image = { data: new Uint8Array(d.buffer), width: size, height: size, depth: DETAIL.length };
+    t.needsUpdate = true;
+  };
+  const make = (d: Uint8ClampedArray<ArrayBuffer>, size: number) => {
+    const t = new THREE.DataArrayTexture();
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.minFilter = THREE.LinearMipmapLinearFilter;
     t.magFilter = THREE.LinearFilter;
     t.generateMipmaps = true;
     t.anisotropy = q.anisotropy;
-    t.needsUpdate = true;
+    fill(t, d, size);
     return t;
   };
-  return { color: make(color), normal: make(normal) };
+  let first: Uint8ClampedArray<ArrayBuffer> | null = await strip('color', ROUGH);
+  // Level, and as high, rough and open as the strips are on average.
+  for (let i = 3; i < first.length; i += 4) first[i] = 112;
+  const flat = new Uint8ClampedArray(DETAIL.length * 4).map((_, i) => [128, 128, 190, 219][i % 4]!);
+  const color = make(first, ROUGH);
+  const normal = make(flat, 1);
+  if (s !== ROUGH) first = null;
+
+  let coming: Promise<void> | null = null;
+  const rest = async () => {
+    const [c, n, relief] = await Promise.all([first ?? strip('color', s), strip('surface', s), strip('relief', s)]);
+    for (let i = 0; i < relief.length; i += 4) {
+      c[i + 3] = relief[i]!;
+      n[i + 3] = relief[i + 1]!;
+    }
+    fill(color, c, s);
+    fill(normal, n, s);
+    first = null;
+  };
+  return {
+    color,
+    normal,
+    sharpen: () =>
+      (coming ??= rest().catch((e: unknown) => {
+        // The next hole asks again.
+        coming = null;
+        throw e;
+      })),
+  };
 }
 
 /** What the ground of a hole is made of. Forest, grass and steam take their share from here too, so nothing is fetched or decoded twice. */

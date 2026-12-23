@@ -154,7 +154,7 @@ export class Game {
     await this.loadHole(first, { tier, world });
     if (this.gone) return;
     this.showTitle();
-    void this.ears.load(this.settings.volume);
+    void Promise.resolve(this.arriving).then(() => this.ears.load(this.settings.volume));
   }
 
   private tier(): Tier {
@@ -277,7 +277,7 @@ export class Game {
     const t = ++this.token;
     const name = this.cardMap.get(id)?.name ?? id;
     let done = 0;
-    const steps = 16 + (first ? 6 : PARTS);
+    let steps = 15 + PARTS.view + (first ? 1 : PARTS.rest);
     const tell = (note = `Laying out ${name}`) => this.emit({ type: 'load', note, fraction: clamp(++done / steps, 0.06, 0.98) });
     this.setStage('loading');
     const get: Fetcher = async (p) => {
@@ -295,7 +295,8 @@ export class Game {
     ]);
     if (t !== this.token) return;
     this.planner = null;
-    await this.cast?.leave();
+    // A part that never comes must not keep the player here.
+    if (this.cast) await Promise.race([this.cast.leave(), sleep(8000)]);
     if (t !== this.token) return;
     await this.world.setHole(hole, land);
     if (t !== this.token) return;
@@ -316,6 +317,8 @@ export class Game {
     });
     this.arriving = arriving;
     await Promise.race([first ? view : whole, sleep(25_000)]);
+    // Whoever starts on this hole before the rest is in waits for that alone.
+    [done, steps] = [0, PARTS.rest];
     this.governor.reset();
   }
   /** Resolves when all parts of this hole are in; null once they are. */
