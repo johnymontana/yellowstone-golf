@@ -467,14 +467,21 @@ class Log:
             v = (0.51, 0.99) if strip == "char" else (rng.uniform(0, 1),) * 2
             v = (v[0], v[1] if strip == "char" else v[0] + 1.5)
             pole(m, [-long / 2, 0, 0], [long / 2, 0, 0], 1.0, taper, sides, u, rings, bow, 0.10 if lod == 0 else 0, rng, *v)
-            some = roots if lod == 0 else min(roots, 3)
-            if some:  # the root plate that came out of the ground with it: a flared stump, and roots bent every way
-                pole(m, [-long / 2 - 0.5, 0, 0], [-long / 2 + 3.0, 0, 0], 1.55, 0.97, sides, u, 1, 0, 0.12, rng)
+            # The root plate that came out of the ground with it: a flare, and around it roots that broke off short and forked.
+            some = roots if lod == 0 else min(roots, 4)
+            if some:
+                pole(m, [-long / 2 - 0.2, 0, 0], [-long / 2 + 3.4, 0, 0], 1.32, 0.97, sides, u, 1, 0, 0.12, rng)
             for i in range(some):
-                a = 2 * np.pi * (i + rng.uniform(-0.35, 0.35)) / some
-                d = np.array([-rng.uniform(-0.1, 0.8), np.cos(a), np.sin(a)])
-                hub = np.array([-long / 2 + 0.2, np.cos(a) * 0.6, np.sin(a) * 0.6])
-                pole(m, hub, hub + d * rng.uniform(1.5, 3.4), rng.uniform(0.34, 0.52), 0.05, 5 if lod == 0 else 3, u, 3 if lod == 0 else 1, rng.uniform(-0.55, 0.55), 0.1, rng, ends=False, ao=0.8)
+                a = 2 * np.pi * (i + rng.uniform(-0.4, 0.4)) / some
+                out = np.array([0, np.cos(a), np.sin(a)])
+                side = np.array([0, -np.sin(a), np.cos(a)])
+                hub = out * 0.75 + [-long / 2 + rng.uniform(0.1, 0.7), 0, 0]
+                reach, thick = np.clip(rng.gamma(5, 0.26), 0.6, 2.4), rng.uniform(0.22, 0.40)
+                knee = hub + (out + side * rng.normal(0, 0.35) - [rng.uniform(-0.1, 0.45), 0, 0]) * reach * 0.6
+                pole(m, hub, knee, thick, thick * 0.6, 4 if lod == 0 else 3, u, 1, 0, 0, rng, ends=False, ao=0.75)
+                for turn in (-1, 1) if lod == 0 else (0,):
+                    tip = knee + (out * rng.uniform(0.3, 1.0) + side * (turn * rng.uniform(0.2, 0.9)) - [rng.uniform(0.0, 0.7), 0, 0]) * reach * 0.55
+                    pole(m, knee, tip, thick * (0.56 if turn < 1 else 0.4), 0.05, 3, u, 1, 0, 0, rng, ends=False, ao=0.85)
             for i in range(stubs if lod == 0 else stubs // 3):  # broken branches; those below lie in the ground
                 x, a = long * rng.uniform(-0.20, 0.46), rng.uniform(-0.3, np.pi + 0.3)
                 d = np.array([rng.uniform(0.5, 1.6), np.cos(a), np.sin(a)])
@@ -498,8 +505,8 @@ def all_groves():
         "burnt_2": burnt(73, 14.0, 0.120, False, 54, 1.0, 1.4, 0.16),
         "burnt_3": burnt(74, 7.5, 0.140, True, 9, 0.6, 7.0, 0.2, 2.4, True),
         "burnt_4": burnt(75, 2.6, 0.165, True, 2, 0.3, 3.0, 0.05, 1.7),
-        "log_0": Log(81, "silver", 0.34, roots=9, stubs=9, bow=0.5),
+        "log_0": Log(81, "silver", 0.34, roots=13, stubs=9, bow=0.5),
         "log_1": Log(82, "silver", 0.45, stubs=9, bow=-0.4),
         "log_2": Log(83, "char", 0.62, stubs=3, long=34.0),
-        "log_3": Log(84, "silver", 0.55, roots=7, stubs=1, bow=1.6, long=26.0),
+        "log_3": Log(84, "silver", 0.55, roots=12, stubs=1, bow=0.9, long=26.0),
     }

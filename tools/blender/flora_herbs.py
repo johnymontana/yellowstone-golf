@@ -19,7 +19,7 @@ CELLS = {
     "aster": (896, 0, 128, 256, 680),
     "monkey": (640, 256, 256, 256, 900),
     "panic": (896, 256, 128, 128, 800),
-    "leaves": (0, 384, 256, 128, 213),
+    "leaves": (0, 384, 512, 128, 213),
 }
 GREEN = np.array((0.092, 0.128, 0.040))
 STRAW = np.array((0.300, 0.245, 0.140))
@@ -52,10 +52,10 @@ def daisy(c, p, size, tilt, rays, petal, eye, rng):
 def sedge(c, rng):
     # Beaked sedge: stiff leaves that stand up, and on some stems a few upright cylinders of green turning brown.
     leaf = lambda r: GREEN * (1.0, 1.02, 0.95) * r.uniform(0.8, 1.2) + STRAW * 0.30 * (r.random() < 0.22)
-    blades(c, rng, 74, 0.030, 0.20, (0.45, 0.97), 0.0030, leaf, (0.1, 1.5))
+    blades(c, rng, 96, 0.085, 0.24, (0.34, 0.86), 0.0028, leaf, (0.1, 1.5))
     for _ in range(7):
         a = rng.normal(0, 0.12)
-        b = curve((rng.normal(0, 0.03), 0), a, c.tall * rng.uniform(0.74, 0.95), a, 14, wide=c.wide * 0.9)
+        b = curve((rng.normal(0, 0.09), 0), a, c.tall * rng.uniform(0.66, 0.92), a, 14, wide=c.wide * 0.9)
         c.stem(b, 0.0014, 0.0010, GREEN * 0.9, rng, 1)
         for q in (8.3, 9.9, 11.6):
             for k in np.linspace(0, 1.15, 15):
@@ -77,11 +77,11 @@ def elephant(c, rng):
             for i in range(1, 11):
                 for r in (-1, 1):
                     c.petal(b[i], s * 0.8 + r * 0.9, 0.013 * (1.15 - i * 0.07), 0.0042, GREEN * (0.9, 0.95, 1.1) * rng.uniform(0.85, 1.25), rng)
-        for q in np.linspace(8.5, 16.6, 25):
+        for q in np.linspace(8.5, 16.6, 19):
             p, _ = on(st, q)
-            w = 0.0125 * (1.15 - 0.55 * (q - 8.5) / 8.1)
+            w = 0.0098 * (1.15 - 0.55 * (q - 8.5) / 8.1)
             for s in rng.permutation([-1, 0, 1]):
-                pink = np.array((0.43, 0.085, 0.25)) * rng.uniform(0.75, 1.2)
+                pink = np.array((0.35, 0.11, 0.24)) * rng.uniform(0.6, 1.25)
                 at = p + (s * w * 0.75, rng.uniform(-0.002, 0.002))
                 for ear in (-1, 1):
                     c.petal(at, s * 1.2 + ear * 0.9, w * 0.75, w * 0.62, pink * 0.85, rng, tip=0.6)
@@ -177,13 +177,14 @@ def panic(c, rng):
 
 def leaves(c, rng):
     # What lies under an aspen in late September, seen from above: gold on top, brown below.
-    for i in range(330):
-        z = i / 330
-        x, y = rng.normal(0, 0.42, 2)
-        if abs(x) > 0.95 or abs(y) > 0.92:
+    # Thinner toward the border, so that strips which overlap make one cover without an edge.
+    for i in range(260):
+        z = i / 260
+        x, y = rng.uniform(-0.97, 0.97), rng.uniform(-0.88, 0.88)
+        if rng.random() > min((1 - x * x) * 1.6, 1) * min((1 - y * y) * 1.3, 1):
             continue
         fresh = np.array((0.52, 0.33, 0.03)) if rng.random() < 0.25 + 0.6 * z else np.array((0.23, 0.125, 0.045))
-        c.petal((x * c.wide, (y * 0.5 + 0.5) * c.tall), rng.uniform(-np.pi, np.pi), 0.046, 0.043, fresh * rng.uniform(0.6, 1.15), rng, tip=0.45)
+        c.petal((x * c.wide, (y * 0.5 + 0.5) * c.tall), rng.uniform(-np.pi, np.pi), 0.044, 0.041, fresh * rng.uniform(0.6, 1.15), rng, tip=0.45)
 
 
 def atlas(out, seed=31):
