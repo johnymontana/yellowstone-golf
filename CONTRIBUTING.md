@@ -42,7 +42,7 @@ npm run e2e -- --project=desktop --grep "remembered"
 
 Traces of failed tests are in `node_modules/.cache/e2e/`. Open one with `npx playwright show-trace <trace.zip>`.
 
-Prettier is set to 110 columns and single quotes. Most files have not been formatted as a whole, and CI does not check it. Format what you write, and leave the rest of a file as it is.
+Prettier is set to 110 columns and single quotes. Run `npm run format` before you commit; CI checks it.
 
 ## Try a change
 

@@ -23,6 +23,8 @@
     "preview": "vite preview",
     "preview:vercel": "node tools/preview-vercel.mjs",
     "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test": "vitest run",
     "graph:build": "node tools/graph/build.mjs",
     "graph:validate": "node tools/graph/validate.mjs",

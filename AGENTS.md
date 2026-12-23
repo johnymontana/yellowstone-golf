@@ -10,7 +10,7 @@ Use Node.js 22.12 or later and npm. Run `npm ci`, then `npm run dev`. No API key
 - CI also plays the built game: `npm run e2e`, or half of it with `npm run e2e -- --project=phone`. It needs Chromium once: `npx playwright install --only-shell chromium`. It is slow, because it draws without a graphics card. Run it locally when a change touches start-up, the loop, input or saving. One test runs with `npm run e2e -- --project=desktop --grep "part of its name"`.
 - For anything that can be seen, look at it at 390 × 844 and at 1280 × 800, on the holes it touches. `node tools/shot.cjs` takes pictures from the hole viewer ([Try a change](CONTRIBUTING.md#try-a-change)).
 - Say what you checked and what you did not. A test in headless Chromium says nothing about frame rate, Safari, Firefox or a real phone.
-- Prettier is set to 110 columns and single quotes. Format the lines you touch. Most files are not formatted as a whole yet, so do not run it over a file you only change in part.
+- Prettier is set to 110 columns and single quotes. Run `npm run format` before you commit; CI runs `npm run format:check`.
 
 ## Keep these boundaries
 
