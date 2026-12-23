@@ -124,6 +124,43 @@ test('controls are large enough and nothing runs off a narrow screen', async ({ 
   await check('shot');
 });
 
+test('tees and difficulty are in view when a hole is chosen', async ({ page }, info) => {
+  const sizes = info.project.name === 'phone' ? [[390, 844], [360, 640]] : [[1280, 720], [1366, 768], [1024, 768]];
+  await page.setViewportSize({ width: sizes[0]![0]!, height: sizes[0]![1]! });
+  await open(page);
+  for (const [width, height] of sizes as [number, number][]) {
+    await page.setViewportSize({ width, height });
+    await page.getByRole('button', { name: /^One hole/ }).click();
+    const go = (await page.getByRole('button', { name: /^Play / }).boundingBox())!;
+    for (const name of ['Tees', 'Difficulty']) {
+      const box = (await page.getByRole('group', { name }).boundingBox())!;
+      expect(box.y + box.height, `${name} at ${width}x${height}`).toBeLessThanOrEqual(go.y);
+    }
+    await page.locator(close).click();
+  }
+});
+
+test('a line on the hole map takes the club it names', async ({ page }) => {
+  await open(page);
+  await page.waitForFunction(() => window.__game.game.graph.ready, null, { timeout: 60_000 });
+  await teeOff(page);
+  await expect.poll(() => page.evaluate(() => window.__game.game.lines.length)).toBeGreaterThan(1);
+  await page.getByRole('button', { name: 'Hole map' }).click();
+  const rows = page.locator('.line-list button[aria-pressed]:enabled');
+  for (let i = 0; i < (await rows.count()); i++) {
+    await rows.nth(i).click();
+    await expect(rows.nth(i)).toHaveAttribute('aria-pressed', 'true');
+    const [named, taken] = await page.evaluate((n) => {
+      const g = window.__game.game;
+      return [g.lines.filter((l) => l.open && l.points.length)[n]!.clubs[0], g.planner!.plan.club];
+    }, i);
+    expect(taken).toBe(named);
+    // The sentence above the lines says the same club.
+    const club = (await page.locator('.plate-aim').textContent())!.split(',')[0]!;
+    expect((await rows.nth(i).textContent())!.toLowerCase()).toContain(club.toLowerCase());
+  }
+});
+
 test('runs without storage', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone');
   await page.addInitScript(() => {

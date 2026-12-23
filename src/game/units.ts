@@ -7,6 +7,18 @@ export const long = (m: number, u: Units): { n: string; unit: string } => ({ n: 
 /** Putting distances: feet, or metres with one decimal. */
 export const short = (m: number, u: Units): { n: string; unit: string } => (u === 'yards' ? { n: String(Math.max(1, Math.round(m / FOOT))), unit: 'ft' } : { n: m < 10 ? m.toFixed(1) : String(Math.round(m)), unit: 'm' });
 export const text = (d: { n: string; unit: string }): string => `${d.n} ${d.unit}`;
+/** A length on the course: "437 yd", or "437 yards" where a sentence has room for the word. */
+export const length = (m: number, u: Units, word = false): string => text({ ...long(m, u), ...(word ? { unit: u } : {}) });
+/** The same from the yards that a hole's card holds. */
+export const holeLength = (yards: number, u: Units, word = false): string => length(yards * YARD, u, word);
+/** A way by road, from miles. */
+export function byRoad(miles: number, u: Units): string {
+  const n = Math.round(u === 'yards' ? miles : miles * 1.609344);
+  return `${n} ${u === 'metres' ? 'km' : n === 1 ? 'mile' : 'miles'}`;
+}
+/** Feet and yards inside a written sentence. */
+export const prose = (s: string, u: Units): string =>
+  u === 'yards' ? s : s.replace(/(\d[\d,]*) (feet|yards)\b/g, (_, n: string, unit: string) => `${Math.round(Number(n.replace(/,/g, '')) * (unit === 'feet' ? FOOT : YARD))} metres`);
 
 export const windSpeed = (ms: number, u: Units): { n: string; unit: string } => (u === 'yards' ? { n: String(Math.round(ms / 0.44704)), unit: 'mph' } : { n: ms.toFixed(ms < 10 ? 1 : 0), unit: 'm/s' });
 

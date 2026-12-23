@@ -1,5 +1,6 @@
 import type { Game } from '../game/game.ts';
 import { h } from './dom.ts';
+import { hasKeys, openKeys } from './keys.ts';
 import type { Screens } from './screens.ts';
 
 export interface MenuActions {
@@ -31,6 +32,7 @@ export function openMenu(screens: Screens, game: Game, act: MenuActions): void {
           row('Take a drop', 'One penalty stroke', leaveTo(() => game.drop()), !aim || game.hud.stroke === 1),
           row('Pick up', 'Five over on the card', leaveTo(() => game.pickUp()), !aim),
           row('Settings', '', act.settings),
+          hasKeys() ? row('Keys', '', () => openKeys(screens, game.settings)) : null,
           row('Credits', '', act.credits),
           row('Leave the round', 'It is saved', leaveTo(act.leave)))),
     };

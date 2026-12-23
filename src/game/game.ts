@@ -1242,7 +1242,7 @@ export class Game {
     const before = this.round!;
     const stroke = S.current(before).strokes;
     // Asked again now: a herd may have moved or a geyser stopped while the ball was in the air.
-    const ruling = rule(this.sim!.relief(r), r.end, r.endSurface, this.herds, (x, z) => this.hole!.surfaceAt(x, z));
+    const ruling = rule(this.sim!.relief(r), r.end, r.endSurface, this.herds, (x, z) => this.hole!.surfaceAt(x, z), this.settings.units);
     this.round = S.walk(S.settle(before, { holed: r.holed, end: r.end, endSurface: r.endSurface, ruling }), flat(r.start, r.end));
     this.record(r, stroke, before.clock);
     if (ruling?.herd) this.herdMovesOff(ruling.herd, r.end);
@@ -1388,7 +1388,7 @@ export class Game {
   drop(): void {
     if (this.stage !== 'aim' || this.busy) return;
     const r = this.round!;
-    const ruling = rule(this.sim!.unplayable(r.ball, this.lastShot?.r.start ?? r.ball), r.ball, r.surface, this.herds, (x, z) => this.hole!.surfaceAt(x, z))!;
+    const ruling = rule(this.sim!.unplayable(r.ball, this.lastShot?.r.start ?? r.ball), r.ball, r.surface, this.herds, (x, z) => this.hole!.surfaceAt(x, z), this.settings.units)!;
     this.round = S.takeDrop(r, ruling);
     this.emit({ type: 'ruling', ruling });
     if (this.round.phase === 'holed') void this.holedOut(S.current(this.round));

@@ -2,6 +2,7 @@
 import type { Game } from '../game/game.ts';
 import type { HudState } from '../game/view.ts';
 import { toParText } from '../game/state.ts';
+import { holeLength, prose } from '../game/units.ts';
 import { button, h, icon, iconButton, put, show, svg } from './dom.ts';
 
 export interface HudActions {
@@ -73,6 +74,7 @@ export class Hud {
 
   render(): void {
     const s = this.game.hud;
+    const u = this.game.settings.units;
     const r = this.refs;
     const play = s.stage !== 'title' && s.stage !== 'loading';
     show(this.el, play && s.hole !== null);
@@ -84,7 +86,7 @@ export class Hud {
 
     put(r.num!, String(s.hole.number));
     put(r.name!, s.hole.name);
-    put(r.par!, `Par ${s.hole.par}, ${s.yards} yd`);
+    put(r.par!, `Par ${s.hole.par}, ${holeLength(s.yards, u)}`);
     put(r.stroke!, s.stage === 'holed' ? `${s.stroke} ${s.stroke === 1 ? 'stroke' : 'strokes'}` : `Shot ${s.stroke}`);
     put(r.topar!, s.toPar === null ? '' : `${toParText(s.toPar)} so far`);
 
@@ -132,8 +134,8 @@ export class Hud {
     if (s.stage === 'intro') {
       put(r.introNum!, String(s.hole.number));
       put(r.introName!, s.hole.name);
-      put(r.introPlace!, `${s.hole.place}. Par ${s.hole.par}, ${s.yards} yards`);
-      put(r.introText!, s.hole.blurb);
+      put(r.introPlace!, `${s.hole.place}. Par ${s.hole.par}, ${holeLength(s.yards, u, true)}`);
+      put(r.introText!, prose(s.hole.blurb, u));
     }
     show(r.skip!, s.stage === 'intro' || s.stage === 'flight');
     show(r.free!, s.free && aim);

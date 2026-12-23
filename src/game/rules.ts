@@ -38,7 +38,7 @@ export interface Found {
 
 const WORDS: Record<Penalty | 'edge', [title: string, text: string]> = {
   water: ['In the water', 'One penalty stroke. You drop behind the point where the ball went in.'],
-  thermal: ['Scalded', 'Thermal ground is out of play: the crust is thin and the water close to boiling. One penalty stroke, and a drop on safe ground.'],
+  thermal: ['Scalded', 'Thermal ground is out of play: the crust is thin and the water close to boiling. One penalty stroke, and a drop on safe ground. Nothing may be thrown into a hot spring in the park: it does lasting harm.'],
   out: ['Out of bounds', 'One penalty stroke. Play again from the same spot.'],
   edge: ['Over the edge', 'One penalty stroke. Nobody climbs down for a ball: you drop on level ground beside the way it went.'],
   unplayable: ['Unplayable', 'One penalty stroke, and a drop where you can stand and swing.'],
@@ -51,7 +51,7 @@ export const herdGap = (h: Pick<HerdState, 'at' | 'radius'>, x: number, z: numbe
 const nearestHerd = (herds: readonly HerdState[], p: V3): HerdState | undefined => [...herds].sort((a, b) => herdGap(a, p[0], p[2]) - herdGap(b, p[0], p[2]))[0];
 
 /** Null: play it as it lies. `end` is where the ball stopped, `surfaceAt` tells what it is dropped on. */
-export function rule(f: Found, end: V3, endSurface: SurfaceId, herds: readonly HerdState[], surfaceAt: (x: number, z: number) => SurfaceId): Ruling | null {
+export function rule(f: Found, end: V3, endSurface: SurfaceId, herds: readonly HerdState[], surfaceAt: (x: number, z: number) => SurfaceId, units: 'yards' | 'metres' = 'yards'): Ruling | null {
   const drop = { drop: f.next, surface: surfaceAt(f.next[0], f.next[2]) };
   const herd = nearestHerd(f.herds ?? herds, end);
   if (f.penalty) {
@@ -61,8 +61,8 @@ export function rule(f: Found, end: V3, endSurface: SurfaceId, herds: readonly H
   }
   if (!f.free) return null;
   if (herd && herdGap(herd, end[0], end[2]) < herd.keep) {
-    const yards = Math.round(herd.keep / 0.9144 / 5) * 5;
-    return { kind: 'room', strokes: 0, title: 'Give them room', text: `Free drop. In the park you stay ${yards} yards from ${herd.name.replace(/^The /, 'the ')}, and here too.`, ...drop, herd: herd.id };
+    const room = units === 'yards' ? Math.round(herd.keep / 0.9144 / 5) * 5 : Math.round(herd.keep);
+    return { kind: 'room', strokes: 0, title: 'Give them room', text: `Free drop. In the park you stay ${room} ${units} from ${herd.name.replace(/^The /, 'the ')}, and here too.`, ...drop, herd: herd.id };
   }
   const by = endSurface === Surface.paved ? 'by the road' : endSurface === Surface.boardwalk ? 'by the boardwalk' : f.beside ? `by ${f.beside}` : 'where you cannot swing';
   return { kind: 'relief', strokes: 0, title: 'Free relief', text: `The ball stopped ${by}. You drop it clear, no penalty.`, ...drop };

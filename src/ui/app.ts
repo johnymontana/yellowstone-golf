@@ -1,6 +1,7 @@
 /** Ties the interface to the game: which layer shows, what opens what. */
 import type { Game } from '../game/game.ts';
 import { Input } from '../game/input.ts';
+import { isStill } from '../game/settings.ts';
 import { dayOf, expedition, toParWords, totals } from '../game/state.ts';
 import { readJson, write } from '../game/store.ts';
 import type { Ref } from '../graph/types.ts';
@@ -16,7 +17,7 @@ import { comingUp, openRecap } from './recap.ts';
 import { openRoad } from './road.ts';
 import { Screens } from './screens.ts';
 import { openCard, openHoled } from './scorecard.ts';
-import { openExpedition, openSetup, quarry, type Start } from './setup.ts';
+import { openExpedition, openSetup, quarry, type Resume, type Start } from './setup.ts';
 import { openSettings } from './settings.ts';
 import { openShots } from './shots.ts';
 import { SwingView } from './swingview.ts';
@@ -41,14 +42,18 @@ export class App {
       this.screens.clear();
       void this.go(() => game.begin(setup, condition));
     };
+    const carry: Resume = (r) => {
+      this.screens.clear();
+      void this.go(() => game.resume(r));
+    };
     this.title = new Title(game, {
       resume: () => {
         const r = game.saved();
         if (r) void this.go(() => game.resume(r));
       },
-      loop: () => openSetup(this.screens, game, 'loop', start),
-      hole: () => openSetup(this.screens, game, 'hole', start),
-      expedition: () => openExpedition(this.screens, game, start),
+      loop: () => openSetup(this.screens, game, 'loop', start, carry),
+      hole: () => openSetup(this.screens, game, 'hole', start, carry),
+      expedition: () => openExpedition(this.screens, game, start, carry),
       map: () => this.parkMap(),
       journal: () => this.journal(),
       settings: () => this.settings(),
@@ -261,7 +266,7 @@ export class App {
       if (q) quest = q.found ? `You were asked to find ${q.name.replace(/^The /, 'the ')}, and you did.` : `${q.name} is still out there.`;
       const all = readJson<Record<string, string>>('expeditions', {});
       const t = totals(round.scores);
-      all[day] ??= `${t.strokes}, ${toParWords(t.toPar)}`;
+      all[day] ??= `${t.strokes}, ${toParWords(t.toPar)}, ${setup.tee} tees, ${setup.difficulty}`;
       write('expeditions', JSON.stringify(Object.fromEntries(Object.entries(all).slice(-40))));
     }
     openRecap(this.screens, this.game, round, recap, { quest, next }, {
@@ -315,6 +320,7 @@ export class App {
   private large(): void {
     document.documentElement.classList.toggle('large', this.game.settings.large);
     document.documentElement.classList.toggle('lefty', this.game.settings.lefty);
+    document.documentElement.classList.toggle('motion-still', isStill(this.game.settings));
   }
 
   private key(k: string): boolean {
