@@ -79,7 +79,6 @@ export class Input {
   private spread = 0;
   private meter: Meter | null = null;
   private readonly keys = new Set<string>();
-  private readonly dice = rng((Date.now() & 0xffffffff) >>> 0);
   /** False while a sheet is open. */
   enabled = true;
 
@@ -288,7 +287,7 @@ export class Input {
     const p = g.planner;
     if (!p || !this.canSwing) return;
     if (g.settings.swing === 'tap') {
-      g.hit(oneTap(p.plan.power, g.hud.putting, this.dice, g.settings.difficulty));
+      g.hit(oneTap(p.plan.power, g.hud.putting, rng(g.chance('tap')), g.settings.difficulty));
       return;
     }
     const k = g.settings.meterPace;

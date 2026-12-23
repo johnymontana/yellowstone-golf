@@ -15,6 +15,8 @@ const KINDS = ['geyser', 'spring', 'mudpot', 'terrace', 'fumarole', 'waterfall',
 const SEASONS = ['winter', 'spring', 'summer', 'autumn'];
 const LANDS = ['grass', 'sage', 'warm', 'trees'];
 const GREEN = Surface.green;
+/** The park asks for 100 yards from these, and for 25 from everything else. */
+const FAR = new Set(['grizzly', 'black-bear', 'wolf', 'cougar']);
 const HERD_KEYS = ['id', 'name', 'species', 'model', 'count', 'keep', 'home', 'range', 'source'];
 
 const trusted = (url: string | undefined): boolean => {
@@ -189,7 +191,8 @@ export function check(c: Content): string[] {
   for (const h of c.herds) {
     need(grounds.has(h.home), `${h.id}: its home ground ${h.home} does not exist`);
     need(features.has(h.species), `${h.id}: no journal entry for ${h.species}`);
-    need(h.keep >= 23, `${h.id}: the park asks for at least 23 metres`);
+    const room = FAR.has(h.species) ? 91 : 23;
+    need(h.keep >= room, `${h.id}: the park asks for at least ${room} metres`);
     need(h.count > 1, `${h.id}: one animal is not a herd`);
     need(h.range.some((r) => h.home.startsWith(`${r.hole}/`)), `${h.id}: its range leaves out its home`);
     for (const r of h.range) need(holes.has(r.hole) && r.seasons.length > 0 && r.seasons.every((s) => SEASONS.includes(s)), `${h.id}: bad range`);

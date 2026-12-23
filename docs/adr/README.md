@@ -55,6 +55,7 @@ The format follows the [Agent Memory ADR vault](https://github.com/neo4j-labs/ag
 | [0045](ADR/0045.md) | Distribution | Decision records in a Relate Markdown vault                                |
 | [0046](ADR/0046.md) | Graph        | What the graph advises is tried in the simulation first                    |
 | [0047](ADR/0047.md) | Content      | Only material that is free for a public game, credited in the game         |
+| [0048](ADR/0048.md) | Distribution | Apache 2.0 for the code, their own terms for everything else               |
 
 `status` tracks review (`proposed`, `accepted`, `rejected` or `superseded`). `availability` tracks the code (`planned`, `implemented` or `historical`). A record stays a proposal until a maintainer reviews it, also when the game already works that way. The records accepted on 23 December 2026 are those that the owner's own requests decided. In these the owner chose the thing itself; how it is carried out is this project's reading and as open to review as a proposal. Use current source and tests to establish behaviour.
 

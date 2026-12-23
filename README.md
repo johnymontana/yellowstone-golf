@@ -6,7 +6,7 @@ Nine holes of golf along Yellowstone's Grand Loop Road, on the real ground, in t
 
 The land is measured, not modelled: the 1 m elevation survey of 2020, aerial photographs, every tree placed and sized from the lidar points, and a skyline that is correct out to 65 km. The maps follow Tom Patterson's work for the National Park Service. Under it all runs [Relate](docs/research/relate-capabilities.md), an embedded graph database, on the player's own device. It remembers your shots and links them to the park: it is why the caddie knows your 8-iron, why a line of play closes when a geyser goes up, and why the bison are standing somewhere else this time.
 
-> **A work of fiction.** Golf is not allowed in Yellowstone. Leaving the boardwalk in a thermal area is dangerous and illegal, and so is throwing or hitting anything into a hot spring or a canyon: it does lasting harm. This game is not affiliated with the National Park Service. The course's local rules are the park's safety rules turned into golf rules.
+> **A work of fiction.** Golf is not allowed in Yellowstone. Leaving the boardwalk in a thermal area is dangerous and illegal, and so is throwing or hitting anything into a hot spring or a canyon: it does lasting harm. This game is not affiliated with or endorsed by the National Park Service or any Tribe. The course's local rules are the park's safety rules turned into golf rules.
 
 ## Play
 

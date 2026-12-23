@@ -15,7 +15,7 @@ import type { Wind } from './wind.ts';
 
 export type * from './types.ts';
 export type { Relief } from './relief.ts';
-export type { Sample, SwingResult, SwingWindow } from './swing.ts';
+export type { SwingWindow } from './swing.ts';
 export type { SimOptions } from './sim.ts';
 export type { Wind, WindSpec } from './wind.ts';
 export type { Rnd } from './rng.ts';
@@ -28,7 +28,7 @@ export { gauss, seeded } from './rng.ts';
 export { HOLE_R, MARGIN, RATE } from './sim.ts';
 export { carryOf, planTo, playsLike, puttLine, puttPace, PUTT_RANGES, puttRangeFor, spread, usable } from './solve.ts';
 export { expectedStrokes } from './strokes.ts';
-export { evaluateMeter, evaluatePutt, evaluateSwing, oneTap, pullLength, WINDOWS } from './swing.ts';
+export { WINDOWS } from './swing.ts';
 export { makeWind } from './wind.ts';
 export { trunkRadius } from './woods.ts';
 

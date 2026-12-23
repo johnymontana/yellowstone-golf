@@ -5,8 +5,8 @@ import { Surface, type SurfaceId } from '../src/course/surfaces.ts';
 import { TreeSet } from '../src/course/trees.ts';
 import type { HoleJson } from '../src/course/types.ts';
 import {
-  airFor, carryOf, club, CLUBS, evaluateMeter, evaluatePutt, evaluateSwing, expectedStrokes, fixtures, launchFor, lieAt, makeWind, oneTap, perfect, planTo,
-  playsLike, puttLine, RADIUS, relief, seeded, simulate, spread, steady, unplayable, type Sample,
+  airFor, carryOf, club, CLUBS, expectedStrokes, fixtures, launchFor, lieAt, makeWind, perfect, planTo,
+  playsLike, puttLine, RADIUS, relief, seeded, simulate, spread, steady, unplayable,
 } from '../src/physics/index.ts';
 import { greenRoll } from '../src/physics/turf.ts';
 import type { ClubId, Env, Lie, Obstacle, ShotPlan, ShotType, V3 } from '../src/physics/types.ts';
@@ -532,57 +532,6 @@ describe('planning', () => {
         last = expectedStrokes(d, s);
       }
     }
-  });
-});
-
-describe('swing (research 9.2, 9.3)', () => {
-  const L = 200;
-  /** Straight pull of `pull` px in 620 ms, then a flick in `down` ms that crosses the line `dx` px to the side. */
-  const pull = (px: number, down = 208, dx = 0, hz = 120): Sample[] => {
-    const pts: Sample[] = [{ x: 100, y: 500, t: 0 }];
-    for (let t = 1000 / hz; t < 624; t += 1000 / hz) pts.push({ x: 100, y: 500 + (px * t) / 624, t });
-    pts.push({ x: 100, y: 500 + px, t: 624 });
-    for (let t = 1000 / hz; t < down * 1.15; t += 1000 / hz) pts.push({ x: 100 + (dx * t) / down, y: 500 + px * (1 - t / down), t: 624 + t });
-    return pts;
-  };
-  it('a clean swing is perfect at every level', () => {
-    for (const d of ['casual', 'standard', 'pro', 'sim'] as const) {
-      const s = evaluateSwing(pull(L), L, d)!;
-      expect(s.power).toBeCloseTo(1, 5);
-      expect(s.strikeQ).toBe(1);
-      expect(s.pathDeg).toBeCloseTo(0, 6);
-      expect(s.faceDeg).toBeCloseTo(0, 6);
-      expect(Math.abs(s.tempo)).toBeLessThan(0.08);
-    }
-  });
-  it('reads power, tempo and direction; frame rate does not matter', () => {
-    expect(evaluateSwing(pull(100), L, 'pro')!.power).toBeCloseTo(0.5, 5);
-    expect(evaluateSwing(pull(102), L, 'standard', 0.5)!.power).toBe(0.5);
-    expect(evaluateSwing(pull(230), L, 'sim')!).toMatchObject({ power: 1.08 });
-    expect(evaluateSwing(pull(230), L, 'sim')!.strikeQ).toBeCloseTo(0.92, 2);
-    const quick = evaluateSwing(pull(L, 110), L, 'sim')!;
-    expect(quick.tempo).toBeLessThan(-0.4);
-    expect(quick.faceDeg).toBeLessThan(0);
-    expect(evaluateSwing(pull(L, 110), L, 'sim', 1, false)!.faceDeg).toBeGreaterThan(0);
-    expect(quick.strikeQ).toBeLessThan(0.95);
-    const a = evaluateSwing(pull(L, 208, 14, 120), L, 'sim')!;
-    const b = evaluateSwing(pull(L, 208, 14, 60), L, 'sim')!;
-    expect(a.faceDeg).toBeGreaterThan(2);
-    expect(Math.abs(a.faceDeg - b.faceDeg)).toBeLessThan(0.3);
-    expect(evaluateSwing(pull(15), L, 'sim')).toBeNull();
-    expect(evaluateSwing(pull(L).slice(0, 70), L, 'sim')).toBeNull();
-  });
-  it('putts, meter and one tap', () => {
-    const p = evaluatePutt(pull(120, 300, 6), L, 'sim')!;
-    expect(p.power).toBeCloseTo(0.6, 5);
-    expect(p.faceDeg).toBeCloseTo(1.35, 1);
-    expect(p.strikeQ).toBe(1);
-    expect(evaluateMeter(0.98, 20, 'standard')).toMatchObject({ power: 1, faceDeg: 0, strikeQ: 1 });
-    expect(evaluateMeter(0.8, 120, 'sim', 0.8).faceDeg).toBeGreaterThan(4);
-    expect(evaluateMeter(0.8, -120, 'sim', 0.8).faceDeg).toBeLessThan(-4);
-    const s = oneTap(0.7, seeded(1));
-    expect(s.power).toBeCloseTo(0.7, 1);
-    expect(s.strikeQ).toBeGreaterThan(0.9);
   });
 });
 

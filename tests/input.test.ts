@@ -119,7 +119,7 @@ describe('the hands on the game', () => {
       touched: () => {}, learn: () => {},
       backswing: () => { game.stage = 'swing'; },
       cancelSwing: () => { game.stage = 'aim'; },
-      hit: () => ((game.stage = 'aim'), calls.push('hit'), true), nudge: log('nudge'), stepClub: log('club'), aimAtScreen: log('target'), skip: log('skip'),
+      chance: () => 1, hit: () => ((game.stage = 'aim'), calls.push('hit'), true), nudge: log('nudge'), stepClub: log('club'), aimAtScreen: log('target'), skip: log('skip'),
     };
     const view = { begin: () => {}, pull: () => {}, meter: () => {}, needle: () => {}, hint: () => said.push('hint'), end: (w: string | null) => said.push(w) };
     const el = { style: {}, addEventListener: (k: string, f: (e: unknown) => void) => (on[k] = f) };

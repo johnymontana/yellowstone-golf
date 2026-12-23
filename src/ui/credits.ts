@@ -13,7 +13,7 @@ interface Credit {
 const files = import.meta.glob<Credit[]>('../content/credits/*.json', { import: 'default' });
 const TITLES: Record<string, string> = { shell: 'Game and interface', geo: 'Land', maps: 'Maps and type', flora: 'Trees and plants', golfer: 'Golfer', course: 'On the course', wildlife: 'Animals', thermal: 'Sound', graph: 'Facts in the journal', physics: 'Ball flight' };
 
-export const NOTICE = 'A work of fiction. Golf is not allowed in Yellowstone. Leaving the boardwalk in a thermal area is dangerous and illegal, and so is throwing or hitting anything into a hot spring or a canyon: it does lasting harm. This game is not affiliated with the National Park Service.';
+export const NOTICE = 'A work of fiction. Golf is not allowed in Yellowstone. Leaving the boardwalk in a thermal area is dangerous and illegal, and so is throwing or hitting anything into a hot spring or a canyon: it does lasting harm. This game is not affiliated with or endorsed by the National Park Service or any Tribe.';
 
 const out = (href: string, text: string) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
 const safe = (u: string) => (/^https?:\/\//.test(u) ? u : '');

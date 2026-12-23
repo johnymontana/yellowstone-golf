@@ -141,3 +141,7 @@ Every file under `public/` has a row in [docs/assets.md](docs/assets.md) and a l
 Say what changed and why, link the issue, and list the checks you ran and what they said. Add pictures from before and after for what can be seen. For speed, give hole, hardware, browser, size of the window and the numbers. Keep `package-lock.json` in step with `package.json`. The game has two run-time libraries, three.js and Relate, and a third needs a decision record first.
 
 Keep builds, caches, raw data, working scenes and videos out of the pull request.
+
+## Licence
+
+The original code is under [Apache 2.0](LICENSE), and a contribution is taken under the same licence unless you say otherwise. Material from others keeps its own terms, which stand in [docs/assets.md](docs/assets.md).

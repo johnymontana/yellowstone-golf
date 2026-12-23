@@ -28,6 +28,7 @@ describe('the content', () => {
     expect(broken((c) => (c.links = c.links.slice(0, 5)))).toMatch(/no clue leads to it/);
     expect(broken((c) => c.features.push(c.features[0]!))).toMatch(/appears twice/);
     expect(broken((c) => Object.assign(c.herds[0]!, { leader: 'b7' }))).toMatch(/unexpected property leader/);
+    expect(broken((c) => Object.assign(c.herds[0]!, { species: 'wolf' }))).toMatch(/at least 91 metres/);
     expect(broken((c) => (c.roads = c.roads.slice(0, 2)))).toMatch(/no road to/);
     expect(
       broken((c) => {

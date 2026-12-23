@@ -617,16 +617,19 @@ export class Game {
     this.setEnv();
   }
 
+  /** The seed for one thing that happens by chance: another for each stroke, and the same again for whoever plays the same round. */
+  chance(what: string): number {
+    const r = this.round;
+    return r ? hash(`${r.setup.seed}/${this.hole!.json.id}/${what}/${S.current(r).strokes}`) : 1;
+  }
+
   private conditions(): Conditions {
     const c = S.conditionOf(this.round?.condition ?? null);
     const month = Number(this.hole!.json.light.date.slice(0, 2));
     const hour = Number(this.hole!.json.light.time.slice(0, 2));
     // Mild afternoons, cold mornings: near the park's normals at 2,300 m.
     const temp = ({ 5: 9, 6: 14, 7: 19, 8: 18, 9: 12, 10: 5 } as Record<number, number>)[month] ?? 10;
-    const r = this.round;
-    // Gusts come by chance: another one for each stroke, and the same again for whoever plays the same round.
-    const gusts = r ? hash(`${r.setup.seed}/${this.hole!.json.id}/gusts/${S.current(r).strokes}`) : 1;
-    return { wind: { ...this.wind, seed: gusts }, tempC: temp - (hour < 9 ? 8 : 0) + (c?.warmth ?? 0), stimp: c?.stimp ?? 10, wet: c?.wet ?? 0.35 };
+    return { wind: { ...this.wind, seed: this.chance('gusts') }, tempC: temp - (hour < 9 ? 8 : 0) + (c?.warmth ?? 0), stimp: c?.stimp ?? 10, wet: c?.wet ?? 0.35 };
   }
 
   private setEnv(): void {

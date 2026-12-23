@@ -1,4 +1,4 @@
-/** Three tiers. `auto` starts from a guess and the frame governor moves render scale, then tier. */
+/** Three tiers. `auto` starts from a guess. The frame governor moves the render scale; when that is not enough it offers a lower tier. */
 export type Tier = 'low' | 'medium' | 'high';
 
 export interface Quality {
