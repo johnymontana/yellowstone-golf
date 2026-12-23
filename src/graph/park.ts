@@ -14,7 +14,7 @@ import { type Envelope, GraphError, type Step } from './protocol.ts';
 import { LABELS, Q } from './queries.ts';
 import { BEFORE, BEST_STROKE, DECIDER, FIRSTS, FOUND_IN, LONGEST, PATTERNS, TOLD } from './sift.ts';
 import type { SaveStore } from './store.ts';
-import type { Advice, CausalStep, Forecast, GraphApi, GraphSlice, HerdState, JournalEntry, PastTrace, PlayLine, QueryTiming, Recap, Ref, RoundSetup, ShotRecord, Sight, Storage } from './types.ts';
+import type { Advice, CausalStep, Forecast, GraphApi, GraphSlice, HerdState, JournalEntry, PlayLine, QueryTiming, Recap, Ref, RoundSetup, ShotRecord, Sight, Storage } from './types.ts';
 import { FROM_GROUND, cap, clubName, clubTitle, count, ended, far, farWords, groundKind, leaning, minutes, puttWords, scoreName, toParWords, when } from './words.ts';
 
 /** A store with an owner: the browser's worker client, or the engine in this process for the tests. */
@@ -287,12 +287,12 @@ export class Park implements GraphApi {
     });
   }
 
-  arrive(hole: string, clock: number): Promise<{ herds: HerdState[]; forecasts: Forecast[]; traces: PastTrace[] }> {
+  arrive(hole: string, clock: number): ReturnType<GraphApi['arrive']> {
     this.hole = hole;
     this.strokes = 0;
     this.met = { all: 0, lead: false };
-    return this.ask({ herds: [], forecasts: [], traces: [] }, async () => {
-      if (!this.atlas.holes.has(hole)) return { herds: [], forecasts: [], traces: [] };
+    return this.ask({ known: false, herds: [], forecasts: [], traces: [] }, async () => {
+      if (!this.atlas.holes.has(hole)) return { known: false, herds: [], forecasts: [], traces: [] };
       await this.map(hole);
       const form = await this.rows<{ club: string; extra: number }>('clubForm');
       await this.db.query(step('weigh', { hole, extra: Object.fromEntries(form.map((r) => [r.club, Math.round((r.extra ?? 0) * 20) / 20])) }));
@@ -304,7 +304,7 @@ export class Park implements GraphApi {
       const forecasts = await this.predict(hole, clock);
       const past = await this.rows<{ round: string; at: string; strokes: number; froms: XZ[]; ends: XZ[] }>('traces', { hole, round: this.round?.id ?? '' });
       const traces = past.map((p) => ({ round: p.round, when: when(p.at, this.now()), strokes: p.strokes, points: [...p.froms.slice(0, 1), ...p.ends] }));
-      return { herds: this.herds, forecasts, traces };
+      return { known: true, herds: this.herds, forecasts, traces };
     });
   }
 
@@ -1122,10 +1122,11 @@ export class Park implements GraphApi {
     });
   }
 
-  reset(): Promise<void> {
-    return this.ask(undefined, async () => {
+  reset(): Promise<boolean> {
+    return this.ask(false, async () => {
       await this.o.store.clear();
       await this.replace(null);
+      return true;
     });
   }
 

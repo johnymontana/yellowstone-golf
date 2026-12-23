@@ -21,6 +21,20 @@ export function write(key: string, value: string | null): void {
   }
 }
 
+/** All keys there are, without the prefix. */
+export function keys(): string[] {
+  const all = new Set(memory.keys());
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)!;
+      if (k.startsWith(KEY)) all.add(k.slice(KEY.length));
+    }
+  } catch {
+    // Only what this visit wrote.
+  }
+  return [...all];
+}
+
 /** Everything written in this visit, for a host that swaps in a new version of the page. */
 export const kept = (): Record<string, string> => Object.fromEntries(memory);
 export function restore(data: unknown): void {

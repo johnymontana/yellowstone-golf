@@ -6,7 +6,7 @@ export const noGraph: GraphApi = {
   storage: null,
   boot: async () => false,
   startRound: async () => '',
-  arrive: async () => ({ herds: [], forecasts: [], traces: [] }),
+  arrive: async () => ({ known: false, herds: [], forecasts: [], traces: [] }),
   eruption: async () => {},
   see: async () => [],
   shot: async () => ({ id: '', found: [], herdsMoved: [] }),
@@ -22,5 +22,5 @@ export const noGraph: GraphApi = {
   cypher: async () => ({ columns: [], rows: [], error: 'The graph has not loaded.', ms: 0 }),
   exportSave: async () => '',
   importSave: async () => false,
-  reset: async () => {},
+  reset: async () => false,
 };

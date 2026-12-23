@@ -194,6 +194,21 @@ export class Game {
   }
   private elsewhere = false;
 
+  /** For the journal and the settings: whether the player's record can be read, is still coming, or could not be fetched. */
+  graphState: 'loading' | 'ready' | 'failed' = 'loading';
+
+  /** The player asks for the graph again after it failed. */
+  retryGraph(): void {
+    void this.bootGraph();
+  }
+
+  /** The graph's past was erased or replaced under a round in progress: tell it about this round again. */
+  async recordReplaced(): Promise<void> {
+    this.roundStarted = false;
+    if (this.stage !== 'title') await this.tellGraph();
+    if (this.stage === 'aim') void this.think();
+  }
+
   async bringHere(): Promise<void> {
     if (!(await this.graph.takeOver?.())) return;
     this.roundStarted = false;
@@ -204,6 +219,12 @@ export class Game {
   /** The saved round, if it still makes sense. */
   saved(): S.Round | null {
     return S.parseRound(read('round'), new Set(this.cards.map((c) => c.id)));
+  }
+
+  /** Every saved round, one of a kind (loop, hole, Expedition), the latest first. */
+  savedAll(): S.Round[] {
+    const r = this.saved();
+    return r ? [r] : [];
   }
 
   private save(): void {

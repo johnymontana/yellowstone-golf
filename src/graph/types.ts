@@ -16,6 +16,8 @@ export interface RoundSetup {
   tee: TeeId;
   difficulty: Difficulty;
   seed: number;
+  /** The day an Expedition belongs to, YYYY-MM-DD, whenever it is finished. */
+  day?: string;
 }
 
 export interface ShotRecord {
@@ -166,9 +168,13 @@ export interface GraphApi {
   /** Load the engine and content. Safe to call once at start; never blocks play. */
   boot(onProgress?: (fraction: number, note: string) => void): Promise<boolean>;
 
-  startRound(s: RoundSetup): Promise<string>;
-  /** Herds and conditions for a hole, given what happened before. Call on arrival. */
-  arrive(hole: string, clock: number): Promise<{ herds: HerdState[]; forecasts: Forecast[]; traces: PastTrace[] }>;
+  /** `resume`: this is a saved round carried on, however old. Only then may an open round with this seed and mode be joined. */
+  startRound(s: RoundSetup, resume?: boolean): Promise<string>;
+  /**
+   * Herds and conditions for a hole, given what happened before. Call on arrival. `known`: the graph has this
+   * hole and has answered, so an empty list of herds means that no herd is here.
+   */
+  arrive(hole: string, clock: number): Promise<{ known: boolean; herds: HerdState[]; forecasts: Forecast[]; traces: PastTrace[] }>;
   /** Tell the graph about the world, so lines open and close and the journal grows. */
   eruption(geyser: string, hole: string, clock: number, phase: 'began' | 'ended'): Promise<void>;
   see(feature: string, hole: string, how: 'near' | 'eruption' | 'ball' | 'looked'): Promise<JournalEntry[]>;
@@ -189,7 +195,8 @@ export interface GraphApi {
   cypher(q: string): Promise<{ columns: string[]; rows: Record<string, unknown>[]; error: string | null; ms: number }>;
   exportSave(): Promise<string>;
   importSave(json: string): Promise<boolean>;
-  reset(): Promise<void>;
+  /** False when there was nothing to erase it from: the engine is not there, or another tab has the save. */
+  reset(): Promise<boolean>;
 
   // Added by the graph module; optional so that a stand-in without them still satisfies the contract.
 
@@ -203,5 +210,7 @@ export interface GraphApi {
   readonly timings?: readonly QueryTiming[];
   /** Another tab holds the save: `held` from the start, `paused` when it was taken away. `takeOver` brings it here. */
   readonly tab?: 'mine' | 'held' | 'paused';
+  /** The device has no room left: what happens from now on is remembered for this visit only. */
+  readonly full?: boolean;
   takeOver?(): Promise<boolean>;
 }

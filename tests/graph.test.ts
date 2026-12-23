@@ -97,7 +97,7 @@ describe('a new player', () => {
     const p = parkOf(content, wasm);
     await p.boot();
     expect(await p.finishRound()).toBeNull();
-    expect(await p.arrive('nowhere', 0)).toEqual({ herds: [], forecasts: [], traces: [] });
+    expect(await p.arrive('nowhere', 0)).toEqual({ known: false, herds: [], forecasts: [], traces: [] });
     expect(await p.lines('nowhere', [0, 0], {})).toEqual([]);
     expect(await p.see('unicorn', holes[0]!, 'near')).toEqual([]);
     expect(await p.neighbourhood({ label: 'Herd', id: 'unicorns' })).toEqual({ nodes: [], edges: [] });
