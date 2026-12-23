@@ -128,14 +128,15 @@ export function openSetup(screens: Screens, game: Game, mode: 'loop' | 'hole', s
     };
     pick(hole);
     list.tell();
-    const first = forNew() ? ` A good start is ${mode === 'loop' ? 'from the red tees' : 'hole 1 from the red tees'}: they are the nearest, so there is less to carry.` : '';
+    // Hole 1 from the red tees is what a new player finds chosen, and why.
+    const first = !forNew() ? '' : mode === 'loop' ? ' The red tees are a good start: there is less to carry.' : 'New here? Hole 1 from the red tees is a good start: there is less to carry.';
     return {
       el: h('div', { class: 'page setup' },
         h('div', { class: 'setup-map' }, map.el),
         h('div', { class: 'setup-side setup-two' },
           h('div', { class: 'setup-top' },
             putAside(game, mode, resume),
-            h('p', { class: 'reading' }, `${mode === 'loop' ? 'Nine holes, joined by the park road. Start anywhere; after each hole you choose which way the road goes.' : 'Pick a hole on the map or in the list.'}${first}`)),
+            h('p', { class: 'reading' }, mode === 'loop' ? `Nine holes, joined by the park road. Start anywhere; after each hole you choose which way the road goes.${first}` : first || 'Pick a hole on the map or in the list.')),
           h('div', { class: 'setup-pick' }, list.el),
           h('div', { class: 'setup-how' },
             blurb, terms.tees, terms.level,
