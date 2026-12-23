@@ -1,6 +1,6 @@
 /** What the player means to do next: club, shot, aim point and power, with the preview that follows from them. */
 import { along, heading } from '../course/hole.ts';
-import { Surface, isThermal, isWater } from '../course/surfaces.ts';
+import { Surface, isThermal, isWater, type SurfaceId } from '../course/surfaces.ts';
 import type { XZ } from '../course/types.ts';
 import type { Club, ClubId, Difficulty, Lie, ShotPlan, ShotResult, ShotType, V3 } from '../physics/types.ts';
 import { clamp } from './random.ts';
@@ -34,6 +34,13 @@ export interface Idea {
 }
 /** Lets the screen draw between two flights: each takes a phone a few milliseconds. */
 export type Rest = () => Promise<void>;
+
+/** Where a steady amateur's long shots come down round the spot they are meant for: share, and metres right and beyond for each metre of the shot. */
+const SCATTER = [[0.3, 0, 0], [0.15, 0.055, -0.02], [0.15, -0.055, -0.02], [0.2, 0, -0.06], [0.1, 0.11, -0.05], [0.1, -0.11, -0.05]] as const;
+/** Ground from which the next stroke is a real one. */
+const TURF: ReadonlySet<SurfaceId> = new Set([Surface.fairway, Surface.firstCut, Surface.rough, Surface.meadow, Surface.fringe, Surface.green]);
+/** Two ways that begin nearer to each other than this are the same, metres. */
+export const APART = 25;
 
 export class Planner {
   plan: ShotPlan = { club: '7i', type: 'full', aimDeg: 0, power: 1, shape: 0, height: 0 };
@@ -204,18 +211,7 @@ export class Planner {
       if (near < 0) spots.push({ at: p, v });
       else if (v < spots[near]!.v) spots[near] = { at: p, v };
     };
-    if (!spots.length) {
-      let from: XZ = here;
-      for (const p of [...hole.json.path, pin]) {
-        const n = Math.max(1, Math.ceil(Math.hypot(p[0] - from[0], p[1] - from[1]) / 10));
-        for (let k = 1; k <= n; k++) weigh([from[0] + ((p[0] - from[0]) * k) / n, from[1] + ((p[1] - from[1]) * k) / n]);
-        from = p;
-      }
-      for (let turn = -50; turn <= 50; turn += 5) {
-        const a = along(bearing + turn);
-        for (let d = 0.45; d <= 1.01; d += 0.11) weigh([here[0] + a[0] * range * d, here[1] + a[1] * range * d]);
-      }
-    }
+    if (!spots.length) for (const p of this.sweep(range)) weigh(p);
     if (!spots.length) return pin;
     let best = pin;
     let value = Infinity;
@@ -230,6 +226,58 @@ export class Planner {
     return best;
   }
 
+  /** Spots to look at: along the way of the hole, and fanned out from the ball. */
+  private *sweep(range: number): Generator<XZ> {
+    const pin: XZ = [this.pin[0], this.pin[2]];
+    const here: XZ = [this.ball[0], this.ball[2]];
+    let from = here;
+    for (const p of [...this.sim.hole.json.path, pin]) {
+      const n = Math.max(1, Math.ceil(Math.hypot(p[0] - from[0], p[1] - from[1]) / 10));
+      for (let k = 1; k <= n; k++) yield [from[0] + ((p[0] - from[0]) * k) / n, from[1] + ((p[1] - from[1]) * k) / n];
+      from = p;
+    }
+    const bearing = heading(here, pin);
+    for (let turn = -50; turn <= 50; turn += 5) {
+      const a = along(bearing + turn);
+      for (let d = 0.45; d <= 1.01; d += 0.11) yield [here[0] + a[0] * range * d, here[1] + a[1] * range * d];
+    }
+  }
+
+  /** Strokes from here by way of a spot, with a usual scatter round it, and the share of the shots at it that end in trouble. */
+  odds(at: XZ): { strokes: number; risk: number; lost: number } {
+    const d = to(this.ball, at);
+    const a = along(heading([this.ball[0], this.ball[2]], at));
+    let strokes = 1;
+    let risk = 0;
+    let gone = 0;
+    for (const [share, right, on] of SCATTER) {
+      const p: XZ = [at[0] + (a[0] * on - a[1] * right) * d, at[1] + (a[1] * on + a[0] * right) * d];
+      const s = this.sim.hole.surfaceAt(p[0], p[1]);
+      const lost = this.barred(p) || this.sheer(at, p);
+      // Nobody hits the very spot.
+      const left = Math.hypot(to(this.pin, p), d * 0.04);
+      strokes += share * (lost ? 1 + strokesFrom(left, Surface.rough) : strokesFrom(left, s));
+      if (lost) gone += share;
+      if (lost || s === Surface.sand || s === Surface.sage || s === Surface.forest) risk += share;
+    }
+    return { strokes, risk, lost: gone };
+  }
+
+  /** Coming down at `p`, off the spot, a ball falls down a wall or rolls on over its edge. */
+  private sheer(at: XZ, p: XZ): boolean {
+    const g = this.sim.hole.ground;
+    const d = Math.hypot(p[0] - at[0], p[1] - at[1]);
+    if (d < 1) return false;
+    const y = (m: number) => g.height(at[0] + ((p[0] - at[0]) / d) * m, at[1] + ((p[1] - at[1]) / d) * m);
+    for (let m = d % 4; m <= d; m += 4) if (y(m) - y(m + 8) > 3.2 && y(0) - y(m + 8) > 3.2) return true;
+    return false;
+  }
+
+  /** A ball can be meant for here. */
+  open(at: XZ): boolean {
+    return this.sim.hole.ground.contains(at[0], at[1], 20) && !this.barred(at) && !this.sim.crowded(at);
+  }
+
   /** What a short shot at a spot is worth, clean or a little hot. */
   private over(at: XZ): number {
     const plan = this.sim.best(this.ball, at, this.lie);
@@ -242,24 +290,32 @@ export class Planner {
     return isThermal(s) || isWater(s);
   }
 
+  private lost(r: ShotResult): boolean {
+    return isThermal(r.endSurface) || isWater(r.endSurface) || !!this.sim.relief(r).edge;
+  }
+
   /** Strokes still to come after this shot, struck cleanly; `miss` metres off is what is usual. */
   private worth(plan: ShotPlan, miss = 0): number {
-    const r = this.sim.preview(plan, this.ball, this.lie);
-    if (isThermal(r.endSurface) || isWater(r.endSurface) || this.sim.relief(r).edge) return strokesFrom(this.toPin, this.lie.surface) + 1.4;
+    return this.after(this.sim.preview(plan, this.ball, this.lie), miss);
+  }
+
+  private after(r: ShotResult, miss: number): number {
+    if (this.lost(r)) return strokesFrom(this.toPin, this.lie.surface) + 1.4;
     const animals = r.events.some((e) => e.kind === 'herd') ? 1.2 : this.sim.crowded([r.end[0], r.end[2]]) ? 0.4 : 0;
     return strokesFrom(Math.hypot(r.end[0] - this.pin[0], r.end[2] - this.pin[2], miss), r.endSurface) + animals;
   }
 
-  /** Strokes still to come after a shot at this target, struck well and struck a little short. */
-  async value(plan: ShotPlan, target: XZ, rest: Rest): Promise<number> {
+  /** Strokes still to come after a shot at this target, struck well and struck a little short. Whether the ball is gone then, too. */
+  async value(plan: ShotPlan, target: XZ, rest: Rest): Promise<{ value: number; lost: boolean; close: boolean }> {
     const miss = to(this.ball, target) * 0.05;
-    const well = this.worth(plan, miss);
+    const well = this.sim.preview(plan, this.ball, this.lie);
     await rest();
-    return well * 0.6 + this.worth({ ...plan, power: plan.power * 0.94 }, miss) * 0.4;
+    const short = this.sim.preview({ ...plan, power: plan.power * 0.94 }, this.ball, this.lie);
+    return { value: this.after(well, miss) * 0.6 + this.after(short, miss) * 0.4, lost: this.lost(well), close: this.lost(short) };
   }
 
   /** Somebody else's idea, looked at as the planner looks at its own. */
-  async appraise(id: ClubId, type: ShotType, target: XZ, rest: Rest): Promise<Idea & { value: number }> {
+  async appraise(id: ClubId, type: ShotType, target: XZ, rest: Rest): Promise<Idea & { power: number; value: number; lost: boolean; close: boolean }> {
     const straight = heading([this.ball[0], this.ball[2]], target);
     const plan: ShotPlan = { club: id, type, aimDeg: straight, power: 1, shape: 0, height: 0 };
     let lead = 0;
@@ -272,7 +328,7 @@ export class Planner {
       plan.aimDeg = straight + lead;
       await rest();
     }
-    return { club: id, type, target, lead, value: await this.value(plan, target, rest) };
+    return { club: id, type, target, lead, power: plan.power, ...(await this.value(plan, target, rest)) };
   }
 
   /**
@@ -298,6 +354,59 @@ export class Planner {
     // A bank in front may stop the long clubs and let a lofted one through.
     for (let i = at + 1; i < Math.min(list.length, at + 4); i++) if (await gets(list[i]!)) return most;
     return most;
+  }
+
+  /**
+   * Another way to begin than these: a shorter one with less trouble about it, or (unless `safer`) one that goes farther
+   * on. Every club is tried out. Null: the ground offers none that is worth a thought.
+   */
+  async other(spots: readonly XZ[], safer: boolean, rest: Rest): Promise<{ club: ClubId; at: XZ } | null> {
+    const pin: XZ = [this.pin[0], this.pin[2]];
+    const bag = this.clubs.filter((c) => c.id !== 'pt');
+    const short = Math.min(...spots.map((s) => to(this.ball, s)));
+    const left = Math.min(...spots.map((s) => to(this.pin, s)));
+    const known = spots.map((s) => this.odds(s));
+    const best = Math.min(...known.map((o) => o.strokes));
+    const calm = Math.min(...known.map((o) => o.risk));
+    const kindOf = (p: XZ): 'safe' | 'bold' | null => (to(this.ball, p) < short - APART ? 'safe' : !safer && to(this.pin, p) < left - APART ? 'bold' : null);
+    const good = (p: XZ, o = this.odds(p)): boolean => {
+      const kind = kindOf(p);
+      if (!kind || !this.open(p) || o.strokes > best + (kind === 'safe' ? 1.1 : 0.6)) return false;
+      const s = this.sim.hole.surfaceAt(p[0], p[1]);
+      return kind === 'safe' ? o.risk < calm - 0.04 && s === Surface.fairway : TURF.has(s);
+    };
+    // Downhill the ball flies on, uphill it stops short.
+    const drop = (p: XZ) => (this.ball[1] - this.sim.hole.ground.height(p[0], p[1])) * 0.6;
+    const range = this.sim.carry(bag[0]!.id) * this.lie.speed * 1.04;
+    const list: { at: XZ; v: number }[] = [];
+    for (const at of [pin, ...this.sweep(range)]) {
+      const o = this.odds(at);
+      if (to(this.ball, at) < range * 1.05 + drop(at) && good(at, o)) list.push({ at, v: o.strokes });
+    }
+    await rest();
+    const seen: XZ[] = [];
+    for (const { at } of list.sort((a, b) => a.v - b.v)) {
+      if (seen.some((s) => Math.hypot(s[0] - at[0], s[1] - at[1]) < APART)) continue;
+      if (seen.push(at) > 5) break;
+      const d = to(this.ball, at);
+      const book = [...bag].reverse().find((c) => this.sim.carry(c.id) * this.lie.speed * 1.08 + drop(at) > d) ?? bag[0]!;
+      const f = await this.fit(book.id, at, rest);
+      const k = f.share < 0.98 ? f.share : 1;
+      const spot: XZ = k < 1 ? [this.ball[0] + (at[0] - this.ball[0]) * k, this.ball[2] + (at[1] - this.ball[2]) * k] : at;
+      if (k < 1 && !good(spot)) continue;
+      // Played out, too: well struck, a little short, and a little to either side.
+      const idea = await this.appraise(f.id, 'full', spot, rest);
+      if (idea.lost || idea.close || (kindOf(spot) === 'safe' && idea.value > strokesFrom(to(this.pin, spot), this.sim.hole.surfaceAt(spot[0], spot[1])) + 0.45)) continue;
+      let held = true;
+      for (const turn of [-2, 2]) {
+        await rest();
+        const aimDeg = heading([this.ball[0], this.ball[2]], spot) + idea.lead + turn;
+        held &&= !this.lost(this.sim.preview({ club: f.id, type: 'full', aimDeg, power: idea.power, shape: 0, height: 0 }, this.ball, this.lie));
+      }
+      if (!held) continue;
+      return { club: f.id, at: spot };
+    }
+    return null;
   }
 
   /** Put an idea into the player's hands. */
