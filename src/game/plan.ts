@@ -677,6 +677,7 @@ export class Planner {
 
   /** Powers worked out before, so that a club put back into the hand gets its mark back too. */
   private readonly powers = new Map<string, number>();
+  private readonly solved = new Map<string, { power: number; reach: number }>();
   private get swing(): string {
     const p = this.plan;
     return `${p.club} ${p.type} ${p.shape} ${p.height}`;
@@ -691,17 +692,15 @@ export class Planner {
       this.reach = p.puttRange!;
       return;
     }
-    const s = this.sim.solve(
-      p,
-      this.ball,
-      this.lie,
-      to(this.ball, this.target),
-      rounds,
-      this.powers.get(this.swing),
-    );
+    // The same question again gets the same answer, however long it is thought about this time.
+    const asked = `${this.swing} ${p.aimDeg} ${this.target.join()} ${this.lieAim}`;
+    const s =
+      this.solved.get(asked) ??
+      this.sim.solve(p, this.ball, this.lie, to(this.ball, this.target), rounds, this.powers.get(this.swing));
     p.power = s.power;
     this.reach = s.reach;
     this.powers.set(this.swing, s.power);
+    this.solved.set(asked, s);
   }
 
   /**
@@ -759,6 +758,7 @@ export class Planner {
   /** The wind or the obstacles changed. */
   touch(): void {
     this.stale = true;
+    this.solved.clear();
   }
 
   /** Where the preview first touches down, and how far a usual miss spreads. */
