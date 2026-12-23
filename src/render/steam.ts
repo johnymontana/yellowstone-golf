@@ -785,6 +785,12 @@ export function sources(hole: Hole): { heat: Float32Array; tall: Float32Array } 
     const b = breath(p.at, 20, p.name);
     add(p.at[0], p.at[1], 1.2 + p.height * 0.02, 1.6 * b.rate, b.tall);
   }
+  for (const p of hole.json.pools ?? []) {
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++)
+        if (Math.hypot((i + 0.5 - n / 2) * CELL - p.at[0], (j + 0.5 - n / 2) * CELL - p.at[1]) < p.radius + 3)
+          heat[j * n + i]! *= p.steam ?? 1;
+  }
   return { heat, tall };
 }
 

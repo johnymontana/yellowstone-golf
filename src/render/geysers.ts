@@ -9,8 +9,8 @@ import { Vapor, Volume, coldness } from './steam.ts';
 import type { GeyserActor, World } from './types.ts';
 
 const G = 9.81;
-/** Drag of the air on thrown water, per second: compact slugs, and loose spray. */
-const DRAG = { slug: 0.12, spray: 0.42 };
+/** Drag of the air on thrown water, per second: compact slugs, loose spray, and the big drops that fall back. */
+const DRAG = { slug: 0.12, spray: 0.42, rain: 0.2 };
 
 /** Launch speed that carries water to height `h` against linear drag `k`. */
 export function launchSpeed(h: number, k: number): number {
@@ -26,6 +26,19 @@ export function launchSpeed(h: number, k: number): number {
 /** Seconds to the top. */
 export const riseTime = (v: number, k: number) => Math.log(1 + (k * v) / G) / k;
 
+/** Seconds from the vent up and back down to `below` metres under it. */
+export function flight(v: number, k: number, below = 0): number {
+  const y = (t: number) => ((v + G / k) * (1 - Math.exp(-k * t)) - G * t) / k;
+  let lo = riseTime(v, k);
+  let hi = lo * 4 + 2;
+  for (let i = 0; i < 24; i++) {
+    const m = (lo + hi) / 2;
+    if (y(m) > -below) lo = m;
+    else hi = m;
+  }
+  return hi;
+}
+
 /** How a vent throws. Lengths in metres; they grow with the eruption's height where noted. */
 export interface Jet {
   /** Bursts from a pool, or a steady column. */
@@ -38,8 +51,10 @@ export interface Jet {
   gout: number;
   /** Times it has widened, over the first, by the top. */
   swell: number;
-  /** Gouts of water, broken water and drifting spray, a second. */
-  rate: readonly [number, number, number];
+  /** By how much of the height the weakest gouts fall short: a straight jet, or a cone that comes to a point. */
+  taper: number;
+  /** Gouts of water, broken water, drifting spray and showers of falling drops, a second. */
+  rate: readonly [number, number, number, number];
   /** How thick the drifting spray is, 0-1. */
   spray: number;
   /** How much the height wavers. */
@@ -61,7 +76,7 @@ const JETS: Record<string, Partial<Jet>> = {
     mouth: 0.16,
     gout: 0.34,
     swell: 2,
-    rate: [120, 20, 26],
+    rate: [120, 20, 26, 16],
     spray: 0.4,
     surge: 0.06,
     steam: 0.95,
@@ -69,25 +84,37 @@ const JETS: Record<string, Partial<Jet>> = {
   },
   'beehives-indicator': { fan: 0.03, mouth: 0.08, gout: 0.1, spray: 0.5, steam: 0.4, spread: 0.6 },
   'old-faithful': {
-    fan: 0.032,
-    mouth: 0.5,
-    gout: 0.62,
-    swell: 2.6,
-    rate: [105, 40, 48],
+    fan: 0.042,
+    mouth: 0.6,
+    gout: 0.66,
+    swell: 2.8,
+    taper: 0.66,
+    rate: [130, 46, 48, 84],
     spray: 0.62,
+    surge: 0.3,
     steam: 2.4,
   },
-  castle: { fan: 0.05, mouth: 0.6, gout: 0.42, swell: 2.6, rate: [80, 30, 44], steam: 1.8 },
+  castle: { fan: 0.05, mouth: 0.6, gout: 0.42, swell: 2.6, rate: [80, 30, 44, 20], steam: 1.8 },
   lion: { fan: 0.02, mouth: 0.2, gout: 0.3, swell: 2, steam: 1 },
   steamboat: {
     fan: 0.036,
     mouth: 1.5,
     gout: 1.15,
     swell: 2.4,
-    rate: [130, 50, 60],
+    rate: [130, 50, 60, 34],
     spray: 0.7,
     steam: 4.4,
     spread: 1,
+  },
+  // It leans out over the river and its water comes down in it.
+  riverside: {
+    fan: 0.045,
+    mouth: 0.35,
+    gout: 0.36,
+    swell: 2.6,
+    rate: [95, 34, 44, 44],
+    spray: 0.6,
+    steam: 1.7,
   },
   grand: { fan: 0.055, mouth: 1.4, gout: 1, swell: 2.1, steam: 2.8 },
 };
@@ -101,7 +128,8 @@ export function jet(id: string, height: number, fountain: boolean): Jet {
         mouth: 0.4 + height * 0.022,
         gout: 0.13 + height * 0.02,
         swell: 2,
-        rate: [78 * tall, 26 * tall, 44 * tall],
+        taper: 0.42,
+        rate: [78 * tall, 26 * tall, 44 * tall, 18 * tall],
         spray: 0.6,
         surge: 0.17,
         steam: 0.5 + height * 0.045,
@@ -113,7 +141,8 @@ export function jet(id: string, height: number, fountain: boolean): Jet {
         mouth: 0.12 + height * 0.006,
         gout: 0.12 + height * 0.011,
         swell: 2.2,
-        rate: [78 * tall, 26 * tall, 40 * tall],
+        taper: 0.42,
+        rate: [78 * tall, 26 * tall, 40 * tall, 16 * tall],
         spray: 0.55,
         surge: 0.17,
         steam: 0.4 + height * 0.04,
@@ -140,11 +169,11 @@ export const WATER_LIGHT = /* glsl */ `
 /** Light on white, broken water. \`lit\`: how much of the light from the sun's side gets through to here. */
 vec3 whitewater(vec3 rd, float lit, float dense, float vis) {
   float mu = dot(rd, uSunDir);
-  vec3 sun = mix(uSunColor, dot(uSunColor, vec3(0.3, 0.5, 0.2)) * vec3(0.98, 1.0, 1.04), 0.7) * vis;
+  vec3 sun = mix(uSunColor, dot(uSunColor, vec3(0.3, 0.5, 0.2)) * vec3(0.98, 1.0, 1.04), 0.85) * vis;
   // Seen against the sun, thin edges blaze and the thick core turns grey.
   float glow = pow(max(mu, 0.0), 5.0) * (1.0 - dense) * (1.0 - dense) * 0.6;
   vec3 sky = textureLod(uSkyMap, vec2(0.5, 0.86), 6.0).rgb;
-  return sun * (0.36 * lit + glow) + sky * (0.95 - 0.4 * dense);
+  return sun * ((mu < 0.0 ? 0.36 - 0.12 * mu : 0.36) * lit + glow) + sky * (0.95 - 0.4 * dense);
 }
 /** Primary rainbow: 42 degrees around the point opposite the sun, red outside. */
 vec3 rainbow(vec3 rd) {
@@ -163,6 +192,7 @@ uniform vec3 uVent;
 uniform vec3 uWind;
 uniform float uSpan;  // width of the column, for its own shadow
 uniform float uDrift; // how thick the drifting spray is
+uniform vec2 uLean;    // metres out for each metre up
 varying vec2 vUv;
 varying vec3 vRay;
 varying vec4 vFade;   // alpha, erosion, own shadow, sun from the right (1) or left (0)
@@ -171,9 +201,9 @@ varying float vY;
 void main() {
   float t = uNow - aFrom.w, k = t / aGo.w;
   if (t < 0.0 || k > 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  bool spray = aLook.z > 3.5;
-  float kd = spray ? ${DRAG.spray} : ${DRAG.slug};
-  vec3 g = vec3(0.0, -${G}, 0.0), w = vec3(uWind.x, 0.0, uWind.z) * (spray ? 0.9 : 0.35);
+  bool rain = aLook.z > 7.5, spray = aLook.z > 3.5;
+  float kd = rain ? ${DRAG.rain} : spray ? ${DRAG.spray} : ${DRAG.slug};
+  vec3 g = vec3(0.0, -${G}, 0.0), w = vec3(uWind.x, 0.0, uWind.z) * (rain ? 0.6 : spray ? 0.9 : 0.35);
   float e = (1.0 - exp(-kd * t)) / kd;
   vec3 end = g / kd + w;
   vec3 p = aFrom.xyz + (aGo.xyz - end) * e + end * t;
@@ -189,15 +219,19 @@ void main() {
   float len = width * (spray ? mix(1.1, 1.7, smoothstep(2.0, 18.0, speed)) : mix(1.5, 3.4, smoothstep(3.0, 26.0, speed)));
   float flip = step(0.5, fract(aLook.w * 7.31)) * 2.0 - 1.0;
   vec3 at = c + right * position.x * width * 2.0 + along * position.y * len * 2.0;
-  vec2 tile = vec2(mod(aLook.z, 4.0), aLook.z > 3.5 ? 0.0 : 1.0);
+  vec2 tile = vec2(mod(aLook.z, 4.0), spray ? 0.0 : 1.0);
   vUv = (tile + vec2(position.x * flip + 0.5, position.y + 0.5)) * vec2(0.25, 0.5);
   vRay = at - cameraPosition;
   vY = at.y - uVent.y;
   float fade = spray ? smoothstep(0.0, 0.22, k) * (1.0 - smoothstep(0.45, 1.0, k)) * uDrift : smoothstep(0.0, 0.03, k) * (1.0 - smoothstep(0.62, 1.0, k));
+  // Falling water is seen only once it has come loose from the column, and it reaches the ground.
+  if (rain) fade = smoothstep(1.0, -5.0, v.y) * (1.0 - smoothstep(0.93, 1.0, k)) * 0.75;
+  // Everything about the column is measured from its own axis.
+  p.xz -= uLean * p.y;
   float side = dot(p.xz, normalize(uSunDir.xz + 1e-4)) / (uSpan * (0.35 + 0.05 * p.y / max(uSpan, 0.1)) + 0.2);
   float lat = dot(p.xz, normalize(vec2(-toCam.z, toCam.x))) / (uSpan * (0.18 + 0.32 * smoothstep(0.0, uSpan * 8.0, p.y)));
   vCore = exp(-lat * lat) * (spray ? 0.75 : 1.0);
-  vFade = vec4(fade, spray ? 0.0 : smoothstep(0.35, 1.0, k) * 0.55, 0.5 + 0.5 * clamp(side, -1.0, 1.0), 0.5 + 0.5 * flip * dot(right, uSunDir));
+  vFade = vec4(fade, rain ? 0.18 : spray ? 0.0 : smoothstep(0.35, 1.0, k) * 0.55, 0.5 + 0.5 * clamp(side, -1.0, 1.0), 0.5 + 0.5 * flip * dot(right, uSunDir));
   gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
 }`;
 
@@ -232,7 +266,7 @@ void main() {
 /** The cloud a geyser makes: released along the whole jet, carried off by the wind, rising and thinning. */
 const PLUME = /* glsl */ `
 uniform vec4 uJet;          // vent elevation, full height, wind speed, coldness
-uniform vec2 uPlume;       // radius at the vent, and how fast it spreads
+uniform vec4 uPlume;       // radius at the vent, how fast it spreads; lean of the jet along and across the wind
 uniform highp sampler2D uPast; // how high the water stood, by time
 uniform float uHead;        // seconds since the start, in texels of uPast
 uniform float uClock;
@@ -242,6 +276,8 @@ float vapor(vec3 p, float lod, bool fine, out float h) {
   float y = p.y - uJet.x;
   h = y;
   float H = uJet.y;
+  // The steam leaves the jet where the jet is.
+  q.xz -= uPlume.zw * clamp(y, 0.0, H) * (1.0 - 0.3 * clamp(y / H, 0.0, 1.0));
   float W = uJet.z * (0.6 + 0.4 * smoothstep(0.0, H * 0.5, y));
   float age = max(q.x, 0.0) / W;
   // Air mixes as it travels: the first and the last steam of an eruption end in a ragged slope, not in a wall.
@@ -251,28 +287,35 @@ float vapor(vec3 p, float lod, bool fine, out float h) {
   float r0 = uPlume.x;
   float R = r0 + pow(age, 0.9) * (0.12 + 0.032 * H) * uPlume.y;
   float lift = (0.8 + 0.1 * H) * (1.0 - exp(-age / 4.0)) + (0.45 + 0.018 * H) * age;
-  float top = past * H + lift + R * 0.4, low = lift * 0.75 * smoothstep(1.0, 12.0, age);
+  float top = past * H * mix(0.78, 1.0, smoothstep(0.0, 2.5, age)) + lift + R * 0.4, low = lift * 0.75 * smoothstep(1.0, 12.0, age);
   float g = exp(-(q.z * q.z) / (R * R)) * (q.x < 0.0 ? exp(-(q.x * q.x) / (r0 * r0)) : 1.0);
   g *= smoothstep(low - R * 0.6, low + R * 0.5, y) * smoothstep(top, top - max(past * H * 0.5, R), y);
   // Hot water gives off its steam as it breaks up: the jet stands clear of its own cloud.
-  g *= 0.45 + 0.55 * smoothstep(0.0, r0 * 3.0, q.x);
+  g *= 0.08 + 0.92 * smoothstep(-r0 * 0.2, r0 * 3.6, q.x);
   g *= smoothstep(0.0, 0.3, past) * 1.7 * exp(-age / (min(4.0 + 0.3 * H, 13.0) + min(H * 0.35, 11.0) * uJet.w));
   if (g < 0.015) return 0.0;
   // The pattern rides with the air it was born in.
   vec3 m = vec3(q.x - uJet.z * 0.9 * uClock, y - lift * 0.8 - 2.6 * uClock, q.z);
   float size = 3.0 + H * 0.36;
   float n = puff(m / size, max(lod + log2(64.0 / size), 0.0)).r;
-  float d = clamp((n - 1.0 + g * 1.5) / 0.8, 0.0, 1.0);
+  float d = clamp((n - 1.0 + g * 1.5) / 0.6, 0.0, 1.0);
   if (fine && d > 0.0) {
     float s2 = size * 0.36;
     vec2 f = puff((m + vec3(0.0, -1.2 * uClock, 0.7 * uClock)) / s2 + n * 0.2, max(lod + log2(64.0 / s2), 0.0));
-    d = clamp(d - (1.0 - mix(f.g, f.r, 0.35)) * 0.6 * (1.0 - d * 0.65), 0.0, 1.0);
+    d = clamp(d - (1.0 - mix(f.g, f.r, 0.35)) * 0.85 * (1.0 - d * 0.6), 0.0, 1.0);
   }
-  return d * d * (2.1 / (r0 + 1.5)) * min(1.0, 0.15 + H * 0.034) * pow(r0 / R, 0.7) * (0.3 + 0.7 * smoothstep(0.1 * H, 0.55 * H, y + age * 2.0)) * smoothstep(-0.2, 1.0, y);
+  return d * d * (3.2 / (r0 + 1.5)) * min(1.0, 0.15 + H * 0.034) * pow(r0 / R, 0.7) * (0.3 + 0.7 * smoothstep(0.1 * H, 0.55 * H, y + age * 2.0)) * smoothstep(-0.2, 1.0, y);
 }
 void shade(vec3 p, float h, out float sun, out vec3 bounce) {
   vec2 l = bakedLight(p.xz).rg;
-  sun = mix(l.r, 1.0, smoothstep(2.0, 20.0, h));
+  // With the sun behind the viewer a deep cloud throws back nearly all it gets.
+  float back = smoothstep(0.3, -0.6, dot(normalize(p - cameraPosition), uSunDir));
+  sun = mix(l.r, 1.0, smoothstep(2.0, 20.0, h)) * mix(1.4, 2.1, back);
+#if SUN_TAPS > 1
+  // So large a cloud shades itself: one side blazes, folds and the far side go blue.
+  float hh;
+  sun *= exp(-vapor(p + uSunDir * (5.0 + uJet.y * 0.3), 3.0, false, hh) * (4.0 + uJet.y * 0.22));
+#endif
   bounce = vec3(0.5, 0.47, 0.42) * (uSunColor * max(uSunDir.y, 0.0) * 0.318 * l.r) * exp(-max(h, 0.0) / 14.0);
 }`;
 
@@ -392,6 +435,8 @@ function runoff(hole: Hole, at: V3, size: number, rnd: () => number): THREE.Data
 const WATER: Record<Tier, number> = { low: 0.4, medium: 0.7, high: 1 };
 const SLOT = 0.75;
 
+const KINDS = ['slug', 'burst', 'veil', 'rain'] as const;
+
 class Geyser {
   readonly group = new THREE.Group();
   power = 0;
@@ -411,7 +456,7 @@ class Geyser {
   private readonly jetU: { uNow: { value: number }; uVeil: { value: number } };
   private readonly plumeU = {
     uJet: { value: new THREE.Vector4() },
-    uPlume: { value: new THREE.Vector2() },
+    uPlume: { value: new THREE.Vector4() },
     uHead: { value: 0 },
     uClock: { value: 0 },
   };
@@ -419,10 +464,12 @@ class Geyser {
   private readonly min = new THREE.Vector3();
   private readonly max = new THREE.Vector3();
   private readonly cold: number;
+  /** Metres out for each metre up, along x and z. */
+  private readonly lean: readonly [number, number];
   private now = 0;
   private level = 0;
   /** Sprites owed by each emitter, fractions carried over. */
-  private due = [0, 0, 0];
+  private due = [0, 0, 0, 0];
   private next = 0;
   private last = -1e9;
   private burst = { start: -10, span: 1, power: 0, x: 0, z: 0 };
@@ -435,10 +482,16 @@ class Geyser {
     this.vent = [d.at[0], hole.ground.height(d.at[0], d.at[1]), d.at[1]];
     this.look = jet(d.id, d.height, d.style === 'fountain');
     const { mouth, gout, swell, spray: thick, steam, spread } = this.look;
-    this.plumeU.uPlume.value.set(steam, spread);
+    this.plumeU.uPlume.value.set(steam, spread, 0, 0);
+    const [az, out] = d.lean ? [d.lean.az, d.lean.deg].map((q) => (q * Math.PI) / 180) : [0, 0];
+    this.lean = [Math.sin(az!) * Math.tan(out!), -Math.cos(az!) * Math.tan(out!)];
     this.cold = coldness(hole);
     this.density = WATER[w.quality.tier];
-    this.cap = Math.round(900 * this.density * THREE.MathUtils.clamp(d.height / 50, 1, 1.8));
+    // Room for all that is in the air at once.
+    const air = this.look.rate.reduce((a, r, i) => a + r * (3 + i), 0);
+    this.cap = Math.round(
+      Math.max(1150, air * 1.1) * this.density * THREE.MathUtils.clamp(d.height / 50, 1, 1.8),
+    );
     let seed = 7;
     for (const c of d.id) seed = (seed * 31 + c.charCodeAt(0)) | 0;
     this.rnd = random(seed);
@@ -461,6 +514,7 @@ class Geyser {
       uVent: vent,
       uSpan: { value: 2 * (mouth + gout * (1 + swell)) },
       uDrift: { value: thick },
+      uLean: { value: new THREE.Vector2(...this.lean) },
       uSpray: { value: spray },
       uVeil: { value: 1 },
     };
@@ -542,7 +596,7 @@ class Geyser {
     if (this.level < 0.02) {
       if (!this.preplay) return 0;
       // Splashes that come and go while the plumbing fills.
-      this.pulse(1.4, 5, Math.min(0.5, Math.max(1.4, this.def.height * 0.09) / this.def.height), 0.7);
+      this.pulse(1.4, 5, Math.min(0.5, Math.max(1.4, this.def.height * 0.15) / this.def.height), 0.7);
       const b = this.burst;
       const k = (t - b.start) / b.span;
       return k > 0 && k < 1 ? b.power * (1 - k) : 0;
@@ -573,23 +627,27 @@ class Geyser {
     b.z = Math.sin(a) * lean;
   }
 
-  private emit(kind: 'slug' | 'burst' | 'veil', reach: number, t: number): void {
+  private emit(kind: (typeof KINDS)[number], reach: number, t: number): void {
     const { rnd, look } = this;
     const h = Math.max(0.5, reach * this.def.height);
     const slug = kind === 'slug';
-    const k = slug ? DRAG.slug : DRAG.spray;
-    const wide = look.fan * (slug ? 1 : kind === 'burst' ? 1.3 : 1.6);
+    const rain = kind === 'rain';
+    const k = slug ? DRAG.slug : rain ? DRAG.rain : DRAG.spray;
+    const wide = look.fan * (slug ? 1 : kind === 'burst' ? 1.3 : rain ? 2.1 : 1.6);
     // Most of the water goes nearly all the way; the rest falls back early and thickens the foot.
-    const share = slug ? 1 - 0.42 * rnd() ** 2.2 : 0.5 + 0.5 * rnd() ** 0.7;
+    const share = slug ? 1 - look.taper * rnd() ** (0.92 / look.taper) : 0.5 + 0.5 * rnd() ** 0.7;
     const v0 = launchSpeed(h * share, k);
     const gauss = () => (rnd() + rnd() + rnd() - 1.5) * 1.15;
     const pool = look.mouth * (slug ? 1 : 1.3);
     const lean = look.bursts ? 1 : 0;
-    const vx = v0 * (gauss() * wide + this.burst.x * lean);
-    const vz = v0 * (gauss() * wide + this.burst.z * lean);
+    const vx = v0 * (gauss() * wide + this.burst.x * lean + this.lean[0]);
+    const vz = v0 * (gauss() * wide + this.burst.z * lean + this.lean[1]);
     const up = riseTime(v0, k);
-    const life = up * (slug ? 1.35 : kind === 'burst' ? 1.6 : 2.1);
-    const width = look.gout * (0.45 + 0.55 * Math.min(1, reach)) * (slug ? 0.8 + rnd() * 0.6 : 1 + rnd());
+    const life = rain ? flight(v0, k, 1) : up * (slug ? 1.35 : kind === 'burst' ? 1.6 : 2.1);
+    const width =
+      look.gout *
+      (0.45 + 0.55 * Math.min(1, reach)) *
+      (slug ? 0.8 + rnd() * 0.6 : rain ? 1.1 + 1.3 * rnd() : 1 + rnd());
     const grow = (look.swell * (slug ? 1 : 1.25)) / Math.max(0.6, up);
     const i = this.next;
     this.next = (this.next + 1) % this.cap;
@@ -599,7 +657,11 @@ class Geyser {
       i,
       width,
       grow,
-      slug ? Math.floor(rnd() * 4) : kind === 'burst' ? 4 + Math.floor(rnd() * 2) : 6 + Math.floor(rnd() * 2),
+      slug
+        ? Math.floor(rnd() * 4)
+        : kind === 'burst'
+          ? 4 + Math.floor(rnd() * 2)
+          : 6 + Math.floor(rnd() * 2) + (rain ? 4 : 0),
       rnd(),
     );
     this.last = Math.max(this.last, t + life);
@@ -618,7 +680,7 @@ class Geyser {
       const rate = this.look.rate.map(
         (r) => r * this.density * (this.look.bursts ? 0.5 + reach / Math.max(this.level, 0.2) : 1),
       );
-      (['slug', 'burst', 'veil'] as const).forEach((kind, k) => {
+      KINDS.forEach((kind, k) => {
         this.due[k]! += rate[k]! * dt;
         while (this.due[k]! >= 1) {
           this.due[k]!--;
@@ -663,6 +725,23 @@ class Geyser {
     this.ground.visible = u.uWet.value > 0.02;
   }
 
+  /** Height of the standing column now, for the shade it throws. */
+  get stands(): number {
+    return this.level * this.def.height;
+  }
+
+  /** Tell the ground, the trees and all else of this column's shade. */
+  shade(): void {
+    const wind = shared.uWind.value;
+    shared.uSteamAt.value.set(
+      this.vent[0],
+      this.vent[2],
+      this.stands * 1.25,
+      Math.min(0.72, this.level * 1.2),
+    );
+    shared.uSteamBy.value.set(this.lean[0] + wind.x * 0.2, this.lean[1] + wind.z * 0.2, this.look.steam + 1);
+  }
+
   private cloud(w: World, head: number): void {
     const wind = shared.uWind.value;
     const speed = Math.max(0.9, Math.hypot(wind.x, wind.z));
@@ -690,12 +769,16 @@ class Geyser {
       const start = Math.max(0, young - 1.5) * SLOT * speed * 0.6;
       this.min.set(young < 2 ? -r0 * 2.2 : start, y - 1, -R * 1.9);
       this.max.set(speed * age, y + tall * H + 0.8 + 0.1 * H + (0.45 + 0.018 * H) * age + R * 0.4, R * 1.9);
-      v.frame.value.set(
-        x,
-        z,
-        wind.x / Math.hypot(wind.x, wind.z) || 1,
-        wind.z / Math.hypot(wind.x, wind.z) || 0,
-      );
+      const [wx, wz] = [wind.x / Math.hypot(wind.x, wind.z) || 1, wind.z / Math.hypot(wind.x, wind.z) || 0];
+      v.frame.value.set(x, z, wx, wz);
+      const [along, over] = [this.lean[0] * wx + this.lean[1] * wz, this.lean[1] * wx - this.lean[0] * wz];
+      const plume = this.plumeU.uPlume.value;
+      plume.z = along;
+      plume.w = over;
+      this.min.x += Math.min(0, along * H * 0.75);
+      this.max.x += Math.max(0, along * H * 0.75);
+      this.min.z += Math.min(0, over * H * 0.75);
+      this.max.z += Math.max(0, over * H * 0.75);
       const m = this.vapor.march;
       v.push(
         this.min,
@@ -743,9 +826,16 @@ export async function create(w: World): Promise<GeyserActor> {
       if (g) g.preplay = on;
     },
     update(dt, world) {
-      for (const g of all.values()) g.update(dt, world);
+      let tall: Geyser | null = null;
+      for (const g of all.values()) {
+        g.update(dt, world);
+        if (g.stands > (tall?.stands ?? 4)) tall = g;
+      }
+      shared.uSteamAt.value.setZ(0);
+      tall?.shade();
     },
     dispose() {
+      shared.uSteamAt.value.setZ(0);
       for (const g of all.values()) g.dispose();
       spray.dispose();
     },
