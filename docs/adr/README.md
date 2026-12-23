@@ -80,7 +80,7 @@ The format follows the [Agent Memory ADR vault](https://github.com/neo4j-labs/ag
 | [0070](ADR/0070.md) | Audio        | The wash of the lake, computed |
 | [0071](ADR/0071.md) | Terrain      | What people built, as it stands today |
 | [0072](ADR/0072.md) | Terrain      | Needles of rock where the lidar left a stump |
-| [0073](ADR/0073.md) | Rendering    | Cliffs painted as seen from the front |
+| [0073](ADR/0073.md) | Rendering    | Rock laid on cliffs as seen from the front|
 | [0074](ADR/0074.md) | Terrain      | A survey of its own for one near mountain |
 
 `status` tracks review (`proposed`, `accepted`, `rejected` or `superseded`). `availability` tracks the code (`planned`, `implemented` or `historical`). A record stays a proposal until a maintainer reviews it, also when the game already works that way. The records accepted on 23 December 2026 are those that the owner's own requests decided. In these the owner chose the thing itself; how it is carried out is this project's reading and as open to review as a proposal. Use current source and tests to establish behaviour.
