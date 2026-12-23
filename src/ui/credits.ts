@@ -10,7 +10,7 @@ interface Credit {
 }
 
 const files = import.meta.glob<Credit[]>('../content/credits/*.json', { import: 'default' });
-const TITLES: Record<string, string> = { shell: 'Game and interface', map: 'Maps and type', cartography: 'Maps and type', holes: 'Land', geo: 'Land', terrain: 'Ground', forest: 'Trees and plants', grass: 'Grass', golfer: 'Golfer', course: 'On the course', wildlife: 'Animals', sound: 'Sound', audio: 'Sound', graph: 'Facts in the journal', content: 'Facts in the journal', steam: 'Water and steam', effects: 'Water and steam', physics: 'Ball flight' };
+const TITLES: Record<string, string> = { shell: 'Game and interface', geo: 'Land', maps: 'Maps and type', flora: 'Trees and plants', golfer: 'Golfer', course: 'On the course', wildlife: 'Animals', thermal: 'Sound', graph: 'Facts in the journal', physics: 'Ball flight' };
 
 export const NOTICE = 'A work of fiction. Golf is not allowed in Yellowstone, and leaving the boardwalk in a thermal area is dangerous and illegal. This game is not affiliated with the National Park Service.';
 

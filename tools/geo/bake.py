@@ -192,6 +192,13 @@ def sculpt(dem, d, g, masks):
     w = smooth(-blend, -0.3, m)  # the whole green lies on the plane; the bank starts at the collar
     z = z * (1 - w) + top * w
 
+    if "rim" in d:  # a low bank just outside fairways and green, only where the ground falls away from them
+        edge = np.maximum(post(fw), m + 4)
+        gz, gx = np.gradient(nd.gaussian_filter(edge, 2.0))
+        sz, sx = np.gradient(nd.gaussian_filter(z, 3.0))
+        falls = (gx * sx + gz * sz) / np.maximum(np.hypot(gx, gz), 1e-3)
+        z = z + d["rim"] * smooth(0.05, 0.22, falls) * np.exp(-((edge + 3.5) ** 2) / (2 * 2.2**2))
+
     b = post(sand)
     for s in d.get("bunkers", []):
         one = post(g.polys([s["poly"]]))
@@ -582,7 +589,7 @@ def main():
     length = lambda t: sum(math.dist(p, q_) for p, q_ in zip([t["at"], *path], path))
     for t in tees.values():
         t["yards"] = round(length(t) * 1.09361)
-    skip = {"green", "tees", "fairways", "bunkers", "clear", "path", "raise", "max_trees", "tree_margin", "fairway_smooth", "fill", "thermal", "survey"}
+    skip = {"green", "tees", "fairways", "bunkers", "clear", "path", "raise", "max_trees", "tree_margin", "fairway_smooth", "rim", "fill", "thermal", "survey"}
     save_json(out / "hole.json", {
         **{k: v for k, v in d.items() if k not in skip},
         "lon": site["lon"], "lat": site["lat"], "e0": site["e0"], "n0": site["n0"], "size": size,

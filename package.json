@@ -3,7 +3,6 @@
   "private": true,
   "version": "0.1.0",
   "description": "Golf in Yellowstone on real 1 m lidar terrain, with an embedded Relate graph as the game's memory",
-  "license": "Apache-2.0",
   "type": "module",
   "engines": {
     "node": ">=22"

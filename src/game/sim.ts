@@ -12,6 +12,7 @@ import type { Found } from './rules.ts';
 /** Metres below both the player and the green from which a ball is not fetched. */
 const EDGE = 30;
 const BALL = 0.02135;
+const DEG = Math.PI / 180;
 
 export interface Conditions {
   wind: { from: number; speed: number; gust: number; seed: number };
@@ -158,16 +159,40 @@ export class Sim {
     const [x, y, z] = r.end;
     const floor = Math.min(r.start[1], this.pin[1]);
     if (r.holed || y > floor - EDGE || r.events.some((e) => e.kind === 'out')) return P.relief(this.hole, this.env, r);
-    // Down the canyon wall or off the mountain: nobody climbs after it. Dropped on the last level ground it passed over.
+    // Down the canyon wall or off the mountain: nobody climbs after it. Dropped on the fairway beside its way, or else on
+    // the last level ground it passed over.
     const t = r.track;
+    let asked = false;
     for (let o = t.length - 4; o >= 0; o -= 12) {
       const [px, pz] = [t[o + 1]!, t[o + 3]!];
       const g = this.hole.ground.contains(px, pz, 8) ? this.hole.ground.height(px, pz) : -Infinity;
+      if (g > floor - EDGE / 3 && !asked) {
+        asked = true;
+        const turf = this.turfNear(px, pz);
+        if (turf) return { penalty: 'unplayable', strokes: 1, free: false, next: turf, edge: true };
+      }
       if (g > floor - EDGE / 3 && Math.hypot(px - x, pz - z) > 3 && Math.hypot(px - this.pin[0], pz - this.pin[2]) > 4 && this.hole.surfaceAt(px, pz) !== Surface.green && P.playable(this.hole, this.env, px, pz)) {
         return { penalty: 'unplayable', strokes: 1, free: false, next: [px, g + BALL, pz], edge: true };
       }
     }
     return { penalty: 'unplayable', strokes: 1, free: false, next: r.start, edge: true };
+  }
+
+  /** Fairway nearest to a point: half a metre inside its edge, where the ground is level enough to stand on. */
+  private turfNear(x: number, z: number): V3 | null {
+    for (let r = 0; r <= 90; r += 2) {
+      let best: V3 | null = null;
+      let flattest = 0.14;
+      for (let a = 0; a < 360; a += r < 20 ? 15 : 5) {
+        const p: XZ = [x + r * Math.cos(a * DEG), z + r * Math.sin(a * DEG)];
+        if (this.hole.surfaceAt(...p) !== Surface.fairway || !P.playable(this.hole, this.env, ...p)) continue;
+        const g = this.hole.ground;
+        const slope = Math.hypot(g.height(p[0] + 1, p[1]) - g.height(p[0] - 1, p[1]), g.height(p[0], p[1] + 1) - g.height(p[0], p[1] - 1)) / 2;
+        if (slope < flattest) [flattest, best] = [slope, [p[0], g.height(...p) + BALL, p[1]]];
+      }
+      if (best) return best;
+    }
+    return null;
   }
 
   unplayable(ball: V3, lastFrom: V3): P.Relief {

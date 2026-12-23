@@ -413,7 +413,9 @@ export async function create(w: World): Promise<BallActor> {
   const settle = (dt: number) => {
     at.copy(raw);
     const f = floorAt(raw.x, raw.z, raw.y);
-    const want = Math.max(f + RADIUS - raw.y, 0);
+    // Falling into the cup it goes below the turf, and nothing lifts it out.
+    const sunk = Math.hypot(raw.x - cup.at.x, raw.z - cup.at.z) < CUP_RADIUS && raw.y < f + RADIUS * 0.9;
+    const want = sunk ? 0 : Math.max(f + RADIUS - raw.y, 0);
     const need = want > 0.012 ? want : 0;
     lift = need > lift || dt === 0 ? need : Math.max(need, lift - dt * 1.5);
     at.y += lift;

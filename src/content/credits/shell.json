@@ -1,1 +1,26 @@
-[]
+[
+  {
+    "what": "Relate, the graph database inside the game (@relate/relate-wasm 1.7.0)",
+    "author": "Neo4j Labs",
+    "license": "Apache License 2.0",
+    "url": "https://www.npmjs.com/package/@relate/relate-wasm"
+  },
+  {
+    "what": "three.js",
+    "author": "three.js authors",
+    "license": "MIT",
+    "url": "https://threejs.org"
+  },
+  {
+    "what": "meshoptimizer, for smaller models",
+    "author": "Arseny Kapoulkine",
+    "license": "MIT",
+    "url": "https://github.com/zeux/meshoptimizer"
+  },
+  {
+    "what": "Blender, where the models were made",
+    "author": "Blender Foundation",
+    "license": "GNU GPL (the program, not the models)",
+    "url": "https://www.blender.org"
+  }
+]

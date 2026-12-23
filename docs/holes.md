@@ -32,6 +32,8 @@ The design is one file, `tools/geo/holes/<id>.json` (`midway.json` is the model)
 | `sand` | `pale`, `black` (obsidian, geyser basins) or `ochre` (rhyolite) |
 | `raise` | [[x, z, radius, height]] broad landforms; use rarely and gently |
 | `clear` | `[{line: [[x,z,halfWidth],...]}]` corridors without trees |
+| `rim` | height in metres of a low bank just outside fairways and green, built only where the ground falls away from them. For ridges, where a rolling ball would be lost |
+| `landmarks` | `[{model, name, at, yaw, radius, height}]`: a cone or pillar from `public/models/landmarks.glb` that lidar at 1 m cannot draw. A ball bounces off it |
 | `geysers` | `{id, name, at, height, style}` for vents that erupt; `id` is the slug used in the graph (`old-faithful`) |
 | `falls` | `{name, top:[x,z,y], bottom:[x,z,y], width}` |
 | `steam` | extra steam sources `{at, radius, rate}` |

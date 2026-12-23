@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "what": "Facts about geysers, animals and places. Each journal entry links to its own source",
+    "author": "National Park Service",
+    "license": "Public domain (US government work)",
+    "url": "https://www.nps.gov/yell/learn/nature/index.htm"
+  },
+  {
+    "what": "How Steamboat Geyser and Cistern Spring share their water",
+    "author": "U.S. Geological Survey, Yellowstone Volcano Observatory",
+    "license": "Public domain (US government work)",
+    "url": "https://www.usgs.gov/observatories/yvo/news/complex-plumbing-systems-steamboat-geyser-and-cistern-spring"
+  }
+]

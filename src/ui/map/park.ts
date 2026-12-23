@@ -34,7 +34,7 @@ export interface ParkMap {
   /** Ids of holes and journal entries the player has been to: the sheet is in colour around them. */
   setExplored(ids: string[]): void;
   /** Ink the road from one hole to the next, `progress` 0-1 of the way. Null hides it. */
-  setRoute(fromHole: string | null, toHole?: string | null, progress?: number): void;
+  setRoute(fromHole: string | null, toHole?: string | readonly string[] | null, progress?: number): void;
   setCurrent(hole: string | null): void;
   setJournal(entries: JournalEntry[]): void;
   resize(): void;
@@ -176,7 +176,7 @@ class Park implements ParkMap {
   private finds: Mark[] = [];
   private findsAt = 0;
   private route: { key: string; pts: Pt[]; progress: number } | null = null;
-  private pendingRoute: [string, string, number] | null = null;
+  private pendingRoute: [string, string | readonly string[], number] | null = null;
   private readonly foot: HTMLDivElement;
   private readonly full: HTMLButtonElement;
   private readonly zoomIn: HTMLButtonElement;
@@ -446,7 +446,7 @@ class Park implements ParkMap {
     this.view.invalidate();
   }
 
-  setRoute(from: string | null, to: string | null = null, progress = 0): void {
+  setRoute(from: string | null, to: string | readonly string[] | null = null, progress = 0): void {
     if (!from || !to) {
       this.route = this.pendingRoute = null;
       this.type.touch();
@@ -458,10 +458,9 @@ class Park implements ParkMap {
     }
     const key = `${from}>${to}`;
     if (this.route?.key !== key) {
-      const at = (id: string) => this.holes.find((m) => m.hole!.id === id)?.at;
-      const [a, b] = [at(from), at(to)];
-      if (!a || !b) return;
-      this.route = { key, pts: this.byRoad(a, b), progress };
+      const stops = [from, ...(typeof to === 'string' ? [to] : to)].map((id) => this.holes.find((m) => m.hole!.id === id)?.at);
+      if (stops.some((p) => !p)) return;
+      this.route = { key, pts: stops.slice(1).flatMap((b, i) => this.byRoad(stops[i]!, b!)), progress };
       const [t, r, d, l] = this.pad();
       this.view.flyTo(
         this.view.fit(this.route.pts, [t + 40, r + 40, d + 40, l + 40], 0.5),

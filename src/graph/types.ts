@@ -193,6 +193,8 @@ export interface GraphApi {
 
   // Added by the graph module; optional so that a stand-in without them still satisfies the contract.
 
+  /** The game measured the shot and changed what the caddie says; "Why?" then starts from the new words. `other`: it named another club, so the shots no longer speak for it. */
+  amend?(ref: Ref, line: string, other: boolean): void;
   /** What can be met on a hole, found or not. */
   sights?(hole: string): Promise<Sight[]>;
   /** Forecasts again, after an eruption or a wait. */

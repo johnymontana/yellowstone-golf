@@ -4,7 +4,7 @@
  "name": "Prismatic",
  "place": "Midway Geyser Basin",
  "par": 4,
- "blurb": "From the bluff, 66 metres down and over the Firehole to turf laid on white sinter. Everything long of the green is Grand Prismatic.",
+ "blurb": "From the bluff, 220 feet down and over the Firehole to turf laid on white sinter. Everything long of the green is Grand Prismatic.",
  "sand": "black",
  "light": {
   "date": "09-18",
@@ -694,7 +694,7 @@
    ]
   ]
  ],
- "trees": 23199,
+ "trees": 23188,
  "springs": [
   {
    "name": "Excelsior Geyser",

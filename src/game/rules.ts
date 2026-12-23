@@ -36,7 +36,7 @@ const WORDS: Record<Penalty | 'edge', [title: string, text: string]> = {
   water: ['In the water', 'One penalty stroke. You drop behind the point where the ball went in.'],
   thermal: ['Scalded', 'Thermal ground is out of play: the crust is thin and the water close to boiling. One penalty stroke, and a drop on safe ground.'],
   out: ['Out of bounds', 'One penalty stroke. Play again from the same spot.'],
-  edge: ['Over the edge', 'One penalty stroke. Nobody climbs down for a ball: you drop where it left level ground.'],
+  edge: ['Over the edge', 'One penalty stroke. Nobody climbs down for a ball: you drop on level ground beside the way it went.'],
   unplayable: ['Unplayable', 'One penalty stroke, and a drop where you can stand and swing.'],
   wildlife: ['Among the animals', 'One penalty stroke. Nobody goes in after it: you drop well clear of them.'],
 };

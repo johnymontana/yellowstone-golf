@@ -96,7 +96,7 @@ export function openExpedition(screens: Screens, game: Game, start: Start): void
     let tee = lastTee();
     const map = parkView(game, () => {});
     void map.ready.then((m) => {
-      if (m && e.holes.length > 1) m.setRoute(e.holes[0]!, e.holes[1]!, 1);
+      if (m && e.holes.length > 1) m.setRoute(e.holes[0]!, e.holes.slice(1), 1);
       m?.setCurrent(e.holes[0]!);
     });
     const find = h('p', { class: 'reading' });

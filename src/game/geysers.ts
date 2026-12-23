@@ -45,16 +45,19 @@ const HABITS: Record<string, Habit> = {
   whirligig: { every: 50 * MIN, spread: 20 * MIN, lasts: [2 * MIN, 5 * MIN], preplay: 60, window: null },
   vixen: { every: 14 * MIN, spread: 6 * MIN, lasts: [5, 50], preplay: 5, window: null },
   sawmill: { every: 2 * HOUR, spread: 40 * MIN, lasts: [15 * MIN, 60 * MIN], preplay: 2 * MIN, window: null },
+  // In series, an hour and a half apart, then quiet for half a day.
+  lion: { every: 88 * MIN, spread: 9 * MIN, lasts: [2 * MIN, 6 * MIN], preplay: 60, window: null },
   anemone: { every: 8 * MIN, spread: 90, lasts: [30, 60], preplay: 25, window: null },
   jewel: { every: 8 * MIN, spread: 90, lasts: [60, 90], preplay: 20, window: null },
   clepsydra: { every: 4 * MIN, spread: 60, lasts: [3 * MIN, 3.8 * MIN], preplay: 5, window: null },
   fountain: { every: 6 * HOUR, spread: HOUR, lasts: [25 * MIN, 35 * MIN], preplay: 60, window: null },
 };
-/** Any other vent: small and often. */
+/** Any other vent: small ones often, tall ones hardly ever. */
 const PLAIN: Habit = { every: 22 * MIN, spread: 7 * MIN, lasts: [60, 150], preplay: 40, window: null };
+const RARE: Habit = { every: 30 * HOUR, spread: 9 * HOUR, lasts: [2 * MIN, 5 * MIN], preplay: 2 * MIN, window: null };
 
 const slug = (s: string) => s.toLowerCase().replace(/['\u2019]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').replace(/-geyser$/, '');
-export const habitOf = (g: Pick<GeyserDef, 'id' | 'name'>): Habit => HABITS[slug(g.id)] ?? HABITS[slug(g.name)] ?? PLAIN;
+export const habitOf = (g: Pick<GeyserDef, 'id' | 'name'> & { height?: number }): Habit => HABITS[slug(g.id)] ?? HABITS[slug(g.name)] ?? ((g.height ?? 0) > 12 ? RARE : PLAIN);
 
 export interface Eruption {
   start: number;

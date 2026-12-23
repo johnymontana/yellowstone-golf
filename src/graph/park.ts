@@ -786,6 +786,11 @@ export class Park implements GraphApi {
     });
   }
 
+  amend(ref: Ref, line: string, other: boolean): void {
+    const c = this.adviceCause.get(ref.id);
+    if (c) this.adviceCause.set(ref.id, { line, shots: other ? [] : c.shots });
+  }
+
   /** How far each club goes for this player from this ground: the book, bent toward their own shots as these add up. */
   private reaches(hole: string, surface: SurfaceId, past: Map<string, ClubPast>, old: Map<string, { n: number; ratio: number }>): { id: ClubId; book: number; own: number; land: number }[] {
     const h = this.atlas.holes.get(hole)!;
@@ -978,7 +983,7 @@ export class Park implements GraphApi {
 
     const d = (await one('decider', DECIDER))[0];
     // A hole in one has a sentence of its own.
-    if (d && !((d['p'] as Row)['holed'] && (d['p'] as Row)['k'] === 1)) {
+    if (d && Math.abs(num((d['p'] as Row)['sg'])) >= 0.25 && !((d['p'] as Row)['holed'] && (d['p'] as Row)['k'] === 1)) {
       const p = d['p'] as Row;
       const good = num(p['sg']) > 0;
       const what = p['kind'] === 'putt' ? `the putt from ${puttWords(num(p['toPin']))}` : `the ${clubName(p['club'] as ClubId)}`;

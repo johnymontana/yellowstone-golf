@@ -72,7 +72,7 @@ One gesture on both devices: **pull back, then flick through the ball.** Three-t
 
 ## 6. Look
 
-- **Land:** USGS 1 m lidar, NAIP aerial photographs with the trees and their shadows removed, every tree placed and sized from the lidar point cloud, water from OpenStreetMap, sun and sky light baked for the hole's hour. Around the square: 8 m terrain to 2 km, 64 m terrain with Sentinel-2 imagery to 16 km, so the skyline is the real one.
+- **Land:** USGS 1 m lidar, NAIP aerial photographs with the trees and their shadows removed, every tree placed and sized from the lidar point cloud, water from OpenStreetMap, sun and sky light baked for the hole's hour. Around the square: 8 m terrain to 2 km, 64 m terrain with Sentinel-2 imagery to 16 km, and 256 m terrain to 65 km, so the skyline is the real one.
 - **Models:** built or finished in Blender (`tools/blender`).
 - **Maps:** after Tom Patterson's work for the National Park Service: natural colour, light from the north-west, cool shadows and warm light, flat ground without tone, quiet type. Method in `research/patterson-cartography.md`. The interface takes its manners from the same source: one black band, white type, paper, and one accent.
 - **Type:** the open fonts chosen in `research/patterson-cartography.md` 6.1.

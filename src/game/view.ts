@@ -57,6 +57,7 @@ export type GameEvent =
   | { type: 'holed'; score: HoleScore; card: HoleCard; last: boolean; best: number | null }
   | { type: 'finished'; round: Round; recap: Recap | null }
   | { type: 'graph'; ready: boolean }
+  | { type: 'tab'; /** Another tab holds the save. */ away: boolean }
   | { type: 'slow'; tier: Tier };
 
 /** Gauge of the swing, drawn beside the thumb. */

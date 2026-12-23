@@ -38,6 +38,8 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Keep-away distances by kind of animal, metres (NPS: 25 and 100 yards). */
 const KEEP: Record<string, number> = { bear: 91, grizzly: 91, 'black-bear': 91, wolf: 91 };
+/** They fly or stand in the river: render/birds.ts draws them, and nobody has to play around them. */
+const BIRDS = new Set(['osprey', 'raven', 'eagle', 'crane', 'swan', 'pelican']);
 const HERD_NAME: Record<string, string> = { bison: 'the bison', elk: 'the elk', wolf: 'the wolves', bear: 'the bear', pronghorn: 'the pronghorn' };
 
 const nameOf = (id: ClubId): string => club(id).name;
@@ -163,13 +165,13 @@ export class Game {
   async bootGraph(): Promise<void> {
     const m = await graphModule<typeof import('../graph/index.ts')>();
     if (!m) return;
-    const api = m.createGraph({ units: this.settings.units });
+    const api = m.createGraph({ units: this.settings.units, onChange: () => this.graphChanged(api) });
     this.speak = (u) => api.setUnits(u);
     try {
       const ok = await api.boot();
       if (!ok) return;
       this.graph = api;
-      this.emit({ type: 'graph', ready: true });
+      this.graphChanged(api);
       if (this.round && this.hole && this.stage !== 'title') {
         await this.graph.startRound(this.round.setup);
         this.roundStarted = true;
@@ -179,6 +181,24 @@ export class Game {
     } catch (e) {
       report('the graph', e);
     }
+  }
+
+  /** Two tabs cannot write one save. The other one keeps it until the player says otherwise. */
+  private graphChanged(api: GraphApi): void {
+    const away = api.tab === 'held' || api.tab === 'paused';
+    if (away !== this.elsewhere) {
+      this.elsewhere = away;
+      this.emit({ type: 'tab', away });
+    }
+    this.emit({ type: 'graph', ready: api.ready });
+  }
+  private elsewhere = false;
+
+  async bringHere(): Promise<void> {
+    if (!(await this.graph.takeOver?.())) return;
+    this.roundStarted = false;
+    if (this.stage !== 'title') await this.tellGraph();
+    if (this.stage === 'aim') void this.think();
   }
 
   /** The saved round, if it still makes sense. */
@@ -354,7 +374,7 @@ export class Game {
 
   private usualHerds(): HerdState[] {
     const j = this.hole!.json;
-    return (j.wildlife ?? []).map((w, i) => ({ id: `${j.id}/${w.species}-${i}`, species: w.species, name: HERD_NAME[w.species] ?? `the ${w.species}`, count: w.count, hole: j.id, at: w.at, radius: w.radius, keep: KEEP[w.species] ?? 23, moved: null }));
+    return (j.wildlife ?? []).map((w, i) => ({ id: `${j.id}/${w.species}-${i}`, species: w.species, name: HERD_NAME[w.species] ?? `the ${w.species}`, count: w.count, hole: j.id, at: w.at, radius: w.radius, keep: KEEP[w.species] ?? 23, moved: null })).filter((h) => !BIRDS.has(h.species));
   }
 
   /** Draw the wind and set the simulation for this hole. `turn` changes with every wait. */
@@ -456,11 +476,15 @@ export class Game {
       const best = this.sim!.best(p.ball, a.target, p.lie);
       if (this.sim!.solve({ ...best, power: 1 }, p.ball, p.lie, want, 0).reach < want * 0.95) return null;
       line = line.replace(new RegExp(nameOf(a.club), 'i'), (m) => (m[0] === m[0]!.toUpperCase() ? nameOf(best.club) : nameOf(best.club).toLowerCase()));
+      // What it remembers is about the other club.
+      if (id !== best.club) line = line.replace(/ Your last [^.]*\./, '');
       id = best.club;
       type = best.type;
     }
     if (Math.hypot(a.target[0] - this.pin[0], a.target[1] - this.pin[2]) < 6) line = line.replace(/playing \d+/, `playing ${long(p.plays, this.settings.units).n}`);
-    return { ...a, line: line + this.lead(p, want), club: id, type };
+    line += this.lead(p, want);
+    if (a.ref && line !== a.line) this.graph.amend?.(a.ref, line, id !== a.club);
+    return { ...a, line, club: id, type };
   }
 
   /** "Start it 12 yd left." where slope or wind asks for it, unless the aim is already on that line. */
@@ -566,10 +590,11 @@ export class Game {
     if (!this.graph.ready || !this.round) return;
     const at = this.round.ball;
     const id = this.hole!.json.id;
-    for (const g of this.hole!.json.geysers ?? []) {
-      if (flat(at, g.at) > 130 || this.seen.has(g.id)) continue;
-      this.seen.add(g.id);
-      await this.note(g.id, id, 'near');
+    const sights = (await this.graph.sights?.(id).catch(() => [])) ?? [];
+    for (const s of sights) {
+      if (s.found || s.how !== 'near' || !s.at || flat(at, s.at) > s.r || this.seen.has(s.id)) continue;
+      this.seen.add(s.id);
+      await this.note(s.id, id, 'near');
     }
   }
   private readonly seen = new Set<string>();
@@ -844,10 +869,10 @@ export class Game {
     this.herds = this.herds.map((h) => {
       if (!sure && herdGap(h, at[0], at[2]) > 6) return h;
       const away = Math.atan2(h.at[0] - at[0], h.at[1] - at[2]);
-      const to: XZ = [h.at[0] + Math.sin(away) * 60, h.at[1] + Math.cos(away) * 60];
+      const to: XZ = [clamp(h.at[0] + Math.sin(away) * 60, -480, 480), clamp(h.at[1] + Math.cos(away) * 60, -480, 480)];
       this.cast.ask('wildlife', (w) => w.startle(h.id, [at[0], at[2]], to));
       this.ears.herd(h.species, [h.at[0], this.hole!.ground.height(...h.at), h.at[1]]);
-      return h;
+      return { ...h, at: to };
     });
   }
 
@@ -1075,7 +1100,12 @@ export class Game {
       if (!this.round || this.stage === 'title') continue;
       if (e.kind !== 'preplay') {
         this.setEnv();
-        void this.graph.eruption(e.id, this.hole.json.id, t, e.kind).catch((x: unknown) => report('the graph', x));
+        const hole = this.hole.json.id;
+        this.graph.eruption(e.id, hole, t, e.kind).then(async () => {
+          const f = await this.graph.forecasts?.(hole, t);
+          if (f && this.hole?.json.id === hole) this.forecasts = f;
+          this.dirty = true;
+        }).catch((x: unknown) => report('the graph', x));
         if (e.kind === 'began') {
           void this.note(e.id, this.hole.json.id, 'eruption');
           if (!quiet) this.emit({ type: 'say', text: `${def.name} is going up.`, ref: { label: 'Feature', id: e.id } });
@@ -1250,6 +1280,7 @@ export class Game {
     else if (this.stage === 'rest') this.rest(dt);
     if (this.stage === 'aim' && this.planner?.update(performance.now() - this.lastTouch > 160)) this.draw();
     this.rig.update(dt);
+    this.clearing();
     this.world.update(dt);
     const c = this.world.camera;
     c.getWorldDirection(this.facing);
@@ -1262,6 +1293,14 @@ export class Game {
       this.emit({ type: 'hud' });
     }
   }
+
+  /** Nothing that grows may stand between the player and the lens, or hide the ball. */
+  private clearing(): void {
+    const b = this.round && this.stage !== 'title' && this.stage !== 'intro' ? this.cast.parts.ball?.position : null;
+    this.cast.ask('forest', (f) => (f.keepClear = b ? this.clearAt.set(b[0], b[1] + (this.stage === 'flight' ? 0 : 0.9), b[2]) : null));
+    this.cast.ask('grass', (g) => (g.keepClear = b ? this.clearAt : null));
+  }
+  private readonly clearAt = new Vector3();
 
   start(): void {
     const frame = (now: number) => {

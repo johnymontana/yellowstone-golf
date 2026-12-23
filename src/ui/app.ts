@@ -73,7 +73,8 @@ export class App {
       this.compose();
     };
     addEventListener('resize', () => this.compose());
-    for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => game.ears.wake(), { capture: true });
+    // Safari counts the end of a tap, not its start.
+    for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => game.ears.wake(), { capture: true });
     this.input = new Input(canvas, game, this.swing);
     this.input.onKey = (k) => this.key(k);
     this.large();
@@ -131,9 +132,20 @@ export class App {
         case 'graph':
           if (game.stage === 'title') this.title.render();
           break;
+        case 'tab':
+          this.elsewhere = e.away;
+          if (e.away) this.away();
+          break;
       }
     });
   }
+
+  /** Two tabs are open. Said once there is a strip to say it in. */
+  private away(): void {
+    if (!this.elsewhere || this.game.stage === 'title' || this.game.stage === 'loading') return;
+    this.hud.say('This game is open in another tab. Strokes here are not remembered.', 12_000, { label: 'Play here', run: () => void this.game.bringHere() });
+  }
+  private elsewhere = false;
 
   /** Run something that loads, once at a time. */
   private async go(f: () => Promise<void>): Promise<void> {
@@ -165,6 +177,7 @@ export class App {
       if (c.hole) announce(`Hole ${c.hole.number}, shot ${c.stroke}. ${c.toPin.n} ${c.toPin.unit} to the pin. ${c.lie}.`);
     }
     if (s === 'flight') this.ruling.hidden = true;
+    if (s === 'intro') this.away();
   }
 
   /** Tell the camera which part of the picture the paper leaves free. */
