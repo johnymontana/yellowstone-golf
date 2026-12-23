@@ -825,6 +825,14 @@ describe('a fallen trunk', () => {
     expect(putt([0, 100, 283], 0).events.some((e) => e.kind === 'trunk')).toBe(true);
   });
 
+  it('holds a ball that rolls down a slope against it', () => {
+    const slope = site(Surface.fairway, (_, z) => 100 + z * 0.3, [log]);
+    const r = hit(slope, still(), plan('pt', { power: 0.2 }), [0, 185, 283], { putt: true });
+    expect(r.end[2]).toBeGreaterThan(280.1);
+    expect(r.end[2]).toBeLessThan(280.5);
+    expect(r.duration).toBeLessThan(8);
+  });
+
   it('lets a ball fly over it', () => {
     const over = hit(across, still(), plan('7i'), [0, 100, 300]);
     const free = hit(turf, still(), plan('7i'), [0, 100, 300]);
