@@ -7,6 +7,7 @@ node_modules/
 *.tsbuildinfo
 *.log
 *.log.*
+*.tgz
 *.pid
 *.cpuprofile
 *.heapsnapshot
@@ -37,6 +38,12 @@ blob-report/
 .npmrc
 .netrc
 .direnv/
+id_rsa*
+id_ed25519*
+credentials*.json
+service-account*.json
+.claude/settings.local.json
+CLAUDE.local.md
 
 # Editors and OS metadata
 .DS_Store
