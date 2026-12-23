@@ -11,11 +11,15 @@ export class RoadNet {
   constructor(lines: readonly (readonly Pt[])[], weights: readonly number[] = []) {
     const spans: [number, number, number][] = [];
     const ends: [number, number][] = [];
+    /** How far along its line each point is. */
+    const far: number[] = [];
     lines.forEach((l, i) => {
       const first = this.pts.length;
       l.forEach((p, j) => {
         this.pts.push(p);
         this.next.push([]);
+        const q = l[j - 1] ?? p;
+        far.push((j ? far.at(-1)! : 0) + Math.hypot(p[0] - q[0], p[1] - q[1]));
         if (j) {
           this.join(first + j - 1, first + j, weights[i] ?? 1);
           spans.push([first + j - 1, first + j, i]);
@@ -28,7 +32,8 @@ export class RoadNet {
       let best = MEET;
       let to: [number, number] | null = null;
       for (const [a, b, l] of spans) {
-        if (l === line) continue;
+        // A loop closes on itself: only the stretch next to the end does not count as another road.
+        if (l === line && Math.abs(far[e]! - far[e <= a ? a : b]!) < MEET * 6) continue;
         const d = segment(p, this.pts[a]!, this.pts[b]!);
         if (d < best) {
           best = d;

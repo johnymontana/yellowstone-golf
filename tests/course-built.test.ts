@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { Hole } from '../src/course/hole.ts';
+import { planes8 } from '../src/course/planes.ts';
+import { Surface } from '../src/course/surfaces.ts';
 import type { XZ } from '../src/course/types.ts';
 import { afterglow, dimples, sample, touch } from '../src/render/ball.ts';
 import { flight, travel } from '../src/render/effects.ts';
@@ -106,6 +108,53 @@ describe('walks', () => {
         expect(steep, `${id} step`).toBeLessThan(0.24);
       }
       for (const r of roads) for (const p of r.pts) expect(p.y, `${id} road bridge`).toBeGreaterThan(p.bed);
+    }
+  });
+});
+
+describe('the baked land', () => {
+  it('has water where the aerial photo shows it, and none on flat mats and pans of sinter', async () => {
+    const places: Record<string, [number, number, 'dry' | 'cold' | 'hot'][]> = {
+      // The lobe of Grand Prismatic's mat, the terrace south of Excelsior, and the two pools themselves.
+      midway: [[-196, 60, 'dry'], [-86, -78, 'dry'], [-240, 14, 'hot'], [-125, -130, 'hot']],
+      // A pan in the Porcelain Basin; the turquoise lake west of it and the milky pool north of it.
+      norris: [[-332, -475, 'dry'], [-487, -389, 'cold'], [-4, -293, 'hot']],
+      // The Three Sisters.
+      'upper-basin': [[-409, 245, 'hot']],
+    };
+    for (const [id, list] of Object.entries(places)) {
+      const hole = await Hole.load(id, diskFetcher);
+      for (const [x, z, want] of list) {
+        const s = hole.surfaceAt(x, z);
+        expect(s === Surface.water ? 'cold' : s === Surface.hotwater ? 'hot' : 'dry', `${id} ${x}, ${z}`).toBe(want);
+      }
+    }
+    // The pan at Norris goes on beyond the square, eight metres a cell. Hayden's river does too, and that is water.
+    for (const [id, x, z, wet] of [['norris', -292, -560, false], ['hayden', 684, 836, true]] as const) {
+      const [ring] = await planes8(await diskFetcher(`holes/${id}/ringwater.bin`), 512, 4);
+      expect(ring![Math.floor(z / 8 + 256) * 512 + Math.floor(x / 8 + 256)]! > 128, `${id} ${x}, ${z}`).toBe(wet);
+    }
+  });
+
+  it('grows no forest in the lakes around the holes', async () => {
+    for (const id of await holeIds()) {
+      const [canopy] = await planes8(await diskFetcher(`holes/${id}/canopy4.bin`), 512, 1);
+      const [water] = await planes8(await diskFetcher(`holes/${id}/ringwater.bin`), 512, 4);
+      let wet = 0;
+      for (let i = 0; i < canopy!.length; i++) if (water![i]! > 128 && canopy![i]! > 0) wet++;
+      expect(wet, id).toBe(0);
+    }
+  });
+
+  it('carries no slur and none of the known slips in a name', async () => {
+    const bad = /chinam[ae]n|squaw|negro|papoose|redskin|\bStaem\b|\bScissor Springs|BlueLemon/i;
+    for (const id of await holeIds()) {
+      for (const file of ['hole.json', 'map.json'])
+        expect(new TextDecoder().decode(await diskFetcher(`holes/${id}/${file}`)).match(bad)?.[0], `${id}/${file}`).toBeUndefined();
+      const map = JSON.parse(new TextDecoder().decode(await diskFetcher(`holes/${id}/map.json`))) as { labels: { k: string; t: string; p?: XZ }[] };
+      // The same name twice within a few steps is one place mapped twice.
+      const at = map.labels.filter((l) => l.p);
+      for (const a of at) for (const b of at) if (a !== b && a.t === b.t) expect(Math.hypot(a.p![0] - b.p![0], a.p![1] - b.p![1]), `${id} ${a.t}`).toBeGreaterThan(60);
     }
   });
 });

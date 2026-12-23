@@ -62,12 +62,27 @@ EXTRA = [("lake", 5, "Turbid Lake", 829, 721), ("lake", 5, "Indian/Pond", 747, 7
 VILLAGES = {"Mammoth Hot Springs": (-110.7009, 44.9766), "Old Faithful": (-110.8281, 44.4605), "Canyon Village": (-110.4915, 44.7355), "Tower-Roosevelt": (-110.4160, 44.9163),
             "Norris": (-110.6970, 44.7268), "Madison": (-110.8612, 44.6457), "West Thumb": (-110.5735, 44.4157), "Fishing Bridge": (-110.3730, 44.5645), "Lake Village": (-110.4005, 44.5503),
             "Grant Village": (-110.5570, 44.3930), "Bridge Bay": (-110.4340, 44.5341)}
+#: The official map sets its dots for hot ground where there is room for them, or leaves them out. These stand where the place is.
+SITES = {"Grand Prismatic Spring": (-110.8382, 44.5250), "MIDWAY GEYSER BASIN": (-110.8382, 44.5250), "UPPER GEYSER/BASIN": (-110.8372, 44.4664), "NORRIS GEYSER BASIN": (-110.7040, 44.7262),
+         "Steamboat Geyser": (-110.7030, 44.7235), "Beryl Spring": (-110.7507, 44.6786)}
+#: Abbreviations of the official map, written out.
+WRITTEN = {"Blacktail Deer Cr": "Blacktail Deer Creek", "Firehole R": "Firehole River"}
 #: Names written in parts far apart: they show together or not at all.
 PARTED = [("park", ["YELLOWSTONE", "NATIONAL", "PARK"]), ("range", ["GALLATIN", "RANGE"]), ("range", ["ABSAROKA", "RANGE"]), ("plateau", ["MADISON", "PLATEAU"]), ("plateau", ["CASCADE", "CORNER"])]
 #: The dots that go with a class of name, and how far they may be from it in points.
 DOT = {"peak": ("peak", 34), "town": ("town", 24), "geyser": ("thermal", 30), "basin": ("thermal", 26), "poi": ("place", 26), "pass": ("place", 40)}
 
 bare = lambda s: re.sub(r"[\s|/+]", "", s).replace("\ufb01", "fi")
+
+
+site = lambda name: [round(v, 1) for v in MAIN.lonlat(*SITES[name])]
+
+
+def hot(dots, labels, room=24):
+    """The dots for hot ground: those of the official map, but at SITES the true place instead of the one next to it."""
+    own = [list(p) for p in dict.fromkeys(tuple(site(n)) for n in SITES)]
+    named = [q.get("d") for q in labels]
+    return [p for p in dots["thermal"] if p in named or all(np.hypot(p[0] - q[0], p[1] - q[1]) > room for q in own)] + own
 
 
 def resample(p, n):
@@ -118,6 +133,9 @@ def lettered(text, dots, pt):
                 lab["ft"] = int(m[1])
             if k == "village":
                 lab["d"] = [round(v, 1) for v in MAIN.lonlat(*VILLAGES[name])]
+            if name in SITES:
+                lab["d"] = site(name)
+            lab["t"] = WRITTEN.get(name, lab["t"])
             out.append(lab)
     for k, level, name, x, y in EXTRA:
         out.append(dict(k=k, l=level, t=name, p=[round(v, 1) for v in sheet(x, y)]))

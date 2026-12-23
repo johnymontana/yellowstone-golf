@@ -9,6 +9,7 @@ Writes CACHE/<id>/derived.npz:
   cover   natural cover class per 0.5 m pixel (see COVER)
   water   0/1 water mask at 0.5 m
   trees   (n, 6): x, z, height, crown radius, NDVI, redness of the crown (dead or dying trees)
+  dem     1 m posts, only where the survey's own ground had to be mended
 and sheet.png, a gridded plan for whoever lays out the hole.
 """
 from __future__ import annotations
@@ -18,6 +19,7 @@ import argparse
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage as nd
+from scipy.interpolate import RBFInterpolator
 
 from common import CACHE, load_json, save_json, survey
 
@@ -89,8 +91,9 @@ def detect_trees(chm, res=0.5):
     return x, y, h, np.clip(rad, 0.5, 5)
 
 
-def clear_cars(img, paved, tol=17):
-    """Roads and lots without vehicles: pull anything unlike the asphalt around it to the local asphalt tone."""
+def clear_cars(img, paved, tol=17, edge=None):
+    """Roads and lots without vehicles: pull anything unlike the asphalt around it to the local asphalt tone.
+    On `edge`, the strip around a lot where cars stand with their wheels on the kerb, only what shines like a car goes."""
     if not paved.any():
         return img
     ys, xs = np.nonzero(paved)
@@ -105,7 +108,14 @@ def clear_cars(img, paved, tol=17):
     lab, n = nd.label(nd.binary_dilation(off * m > tol))
     area = np.bincount(lab.ravel()) / 4  # square metres
     bad = nd.binary_dilation(((area > 2) & (area < (90 if tol > 17 else 1e9)) & (np.arange(n + 1) > 0))[lab], iterations=2)
-    a = nd.gaussian_filter((bad & (m > 0)).astype("f4"), 0.8)[..., None]
+    bad &= m > 0
+    if edge is not None:
+        car = nd.binary_opening((v.min(-1) - base.min(-1) > 38) | (np.ptp(v, axis=-1) - np.ptp(base, axis=-1) > 55), iterations=1)
+        lab, n = nd.label(car & edge[box])
+        short = np.bincount(lab.ravel()) / 4 < 40  # a pavement shines too, but it is long
+        short[0] = False
+        bad |= nd.binary_dilation(short[lab], iterations=4) & (edge[box] | (m > 0))
+    a = nd.gaussian_filter(bad.astype("f4"), 0.8)[..., None]
     grain = np.random.default_rng(5).normal(0, 2.5, m.shape)[..., None]
     out = img.copy()
     out[box] = (v * (1 - a) + (base + grain) * a).clip(0, 255)
@@ -151,6 +161,56 @@ def snap_river(mapped, dem, n, res=0.5):
     return w | (np.bincount(hole.ravel()) * res**2 < 60)[hole]
 
 
+def straighten(naip, pairs, res=0.5, room=40):
+    """Pull a photo that was rectified over a wrong height back onto the ground: steam stood in for the ground when
+    the picture was made. `pairs` hold [x, z, x, z]: a point on the ground, and where the photo shows it."""
+    q = np.asarray(pairs, float)
+    n = naip.shape[-1]
+    lo, hi = q[:, :2].min(0) - room, q[:, :2].max(0) + room
+    ring = [(x, z) for x in np.linspace(lo[0], hi[0], 13) for z in (lo[1], hi[1])] + [(x, z) for z in np.linspace(lo[1], hi[1], 13) for x in (lo[0], hi[0])]
+    pull = RBFInterpolator(np.vstack([q[:, :2], np.unique(ring, axis=0)]), np.vstack([q[:, 2:] - q[:, :2], np.zeros((len(np.unique(ring, axis=0)), 2))]), smoothing=20)
+    i0, i1 = np.round((np.array([lo, hi]) + n * res / 2) / res).astype(int)
+    xs, zs = np.arange(i0[0], i1[0]), np.arange(i0[1], i1[1])
+    X, Z = np.meshgrid((xs + 0.5) * res - n * res / 2, (zs + 0.5) * res - n * res / 2)
+    d = pull(np.c_[X[::8, ::8].ravel(), Z[::8, ::8].ravel()]).reshape(*X[::8, ::8].shape, 2)
+    d = np.stack([nd.map_coordinates(d[..., k], np.mgrid[0 : len(zs), 0 : len(xs)] / 8, order=1, mode="nearest") for k in (0, 1)], -1)
+    e = lambda m: np.minimum(np.arange(m), np.arange(m)[::-1]) * res / 12
+    d *= np.clip(np.minimum.outer(e(len(zs)), e(len(xs))), 0, 1)[..., None]
+    rows, cols = np.meshgrid(zs, xs, indexing="ij")
+    out = naip.copy()
+    box = np.s_[zs[0] : zs[-1] + 1, xs[0] : xs[-1] + 1]
+    for b in range(naip.shape[0]):
+        out[b][box] = nd.map_coordinates(naip[b], [rows + d[..., 1] / res, cols + d[..., 0] / res], order=1, mode="nearest")
+    return out
+
+
+def false_ponds(lidar_water, mapped, ndwi, res=0.5):
+    """Flat ground that is no water: a pan of sinter or a sheet of mat lies as level as a pond, and where steam
+    swallowed the laser the survey pressed its water flat over dry land. Water that nobody mapped must show in the photo."""
+    own = nd.binary_opening(lidar_water & ~nd.binary_dilation(mapped, iterations=4), iterations=3)
+    lab, k = nd.label(own)
+    index = np.arange(k + 1)
+    bad = (np.bincount(lab.ravel()) * res**2 > 40) & (np.asarray(nd.median(nd.uniform_filter(ndwi, 5), lab, index)) < 0.08)
+    bad[0] = False
+    return nd.binary_dilation(bad[lab], iterations=7) & lidar_water & ~mapped
+
+
+def mend_ground(dem, pond, water, gnd):
+    """Put the laser's own ground back where the survey pressed dry land flat. `gnd` has two cells a metre, `dem` posts."""
+    n = dem.shape[0]
+    around = lambda v: np.pad(v, 1).reshape(n, 2, n, 2)  # the four cells around every post
+    at = (np.mgrid[0 : gnd.shape[0], 0 : gnd.shape[1]] + 0.5) / 2
+    low = nd.binary_dilation(np.nan_to_num(gnd - nd.map_coordinates(dem, at, order=1, mode="nearest")) > 0.6, iterations=3)
+    # Into every arm of it, and past the rim, where laser and survey agree again.
+    dry = nd.binary_dilation(nd.binary_propagation(pond, mask=(low | pond) & ~water), iterations=14) & ~water
+    here = around(dry).any((1, 3)) & ~around(water).any((1, 3))
+    hit = around(dry & ~np.isnan(gnd))
+    k = nd.gaussian_filter(hit.sum((1, 3)).astype("f4"), 1.0)
+    z = nd.gaussian_filter((around(np.nan_to_num(gnd)) * hit).sum((1, 3)).astype("f4"), 1.0) / np.maximum(k, 1e-6)
+    w = np.clip(nd.gaussian_filter(here.astype("f4"), 0.8) * 2 - 0.6, 0, 1) * here * (k > 0.05)
+    return (dem * (1 - w) + z * w).astype("f4")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--id", required=True)
@@ -165,25 +225,14 @@ def main():
     p = np.load(d / "points.npz")
     how = survey(a.id)
     naip = np.load(d / "naip.npy").astype("f4")
+    if "warp" in how:
+        naip = straighten(naip, how["warp"])
     rgb, nir = np.moveaxis(naip[:3], 0, 2), naip[3]
     if how.get("river") == "photo":
         found = river_from_photo(rgb, nir, dem, p["count"], n)
     rgb = np.minimum(rgb * how.get("gain", 1), 250) if "gain" in how else rgb
     lum = rgb @ np.array([0.299, 0.587, 0.114], "f4")
     ndvi = (nir - rgb[..., 0]) / np.maximum(nir + rgb[..., 0], 1)
-
-    # Ground at 0.5 m from the DEM posts, canopy height from the highest vegetation return.
-    g = nd.map_coordinates(dem, np.mgrid[0:n, 0:n] * res + res / 2, order=1, mode="nearest").astype("f4")
-    chm = np.nan_to_num(p["veg"] - g).clip(0, 60)
-    single = chm - nd.median_filter(chm, 5) > 8  # birds, wires and steam: lone spikes
-    chm[single] = 0
-    chm = np.maximum(chm, nd.median_filter(chm, 3))
-    # Steam, crater rims and overhangs return points above the interpolated ground but are not green.
-    soft_nd, soft_l = nd.uniform_filter(ndvi, 7), nd.uniform_filter(lum, 7)
-    chm[((soft_nd < 0.03) & (soft_l > 125)) | (soft_nd < -0.12)] = 0
-    buildings = rasterize(osm, n, res, size, lambda f: 0 if "building" in f["tags"] else None)
-    bridges = rasterize(osm, n, res, size, lambda f: 6 if "bridge" in f["tags"] else None)
-    chm[nd.binary_dilation(buildings | bridges, iterations=3)] = 0
 
     # Water: mapped polygons, plus lidar-flat ground that returns almost nothing.
     is_water = lambda t: t.get("natural") in ("water", "hot_spring") or t.get("waterway") in ("riverbank",)
@@ -209,11 +258,33 @@ def main():
     ndwi = (rgb[..., 1] - nir) / np.maximum(rgb[..., 1] + nir, 1)
     wet = np.asarray(nd.mean(ndwi, lab, np.arange(k + 1)))
     lidar_water = (keep & (wet > -0.05))[lab]
+    pond = false_ponds(lidar_water, mapped, ndwi)
+    lidar_water &= ~pond
     water = nd.binary_closing(mapped | nd.binary_dilation(lidar_water, iterations=3), iterations=2)
     if how.get("river") == "photo":
         water |= found
     elif how.get("river") == "snap":
         water = snap_river(water, dem, n)
+    mended = pond.any()
+    if mended:
+        dem = mend_ground(dem, pond, water, p["gnd"])
+        slope2 = nd.zoom(np.hypot(*np.gradient(dem)), n / slope.shape[0], order=1)[:n, :n]
+
+    # Ground at 0.5 m from the DEM posts, canopy height from the highest vegetation return.
+    g = nd.map_coordinates(dem, np.mgrid[0:n, 0:n] * res + res / 2, order=1, mode="nearest").astype("f4")
+    chm = np.nan_to_num(p["veg"] - g).clip(0, 60)
+    single = chm - nd.median_filter(chm, 5) > 8  # birds, wires and steam: lone spikes
+    chm[single] = 0
+    chm = np.maximum(chm, nd.median_filter(chm, 3))
+    # Steam, crater rims and overhangs return points above the interpolated ground but are not green.
+    soft_nd, soft_l = nd.uniform_filter(ndvi, 7), nd.uniform_filter(lum, 7)
+    chm[((soft_nd < 0.03) & (soft_l > 125)) | (soft_nd < -0.12)] = 0
+    if mended:  # around the pool whose steam misled the survey, only low growth in the green is a tree
+        green = nd.uniform_filter((soft_nd > 0.09).astype("f4"), 25)
+        chm[nd.binary_dilation(pond | mapped, iterations=30) & nd.binary_dilation(pond, iterations=90) & ((green < 0.2) | (chm > 14))] = 0
+    buildings = rasterize(osm, n, res, size, lambda f: 0 if "building" in f["tags"] else None)
+    bridges = rasterize(osm, n, res, size, lambda f: 6 if "bridge" in f["tags"] else None)
+    chm[nd.binary_dilation(buildings | bridges, iterations=3)] = 0
     chm[water] = 0
 
     tx, ty, th, tr = detect_trees(chm)
@@ -267,11 +338,18 @@ def main():
     cover[water] = COVER["water"]
 
     road = nd.binary_dilation(cover == COVER["paved"], iterations=2)
-    ground = clear_cars(ground, road)
+    lots = rasterize(osm, n, res, size, lambda f: 0 if f["tags"].get("amenity") == "parking" else None)
+    kerb = nd.binary_dilation(lots, iterations=12) & ~road & ~nd.binary_dilation(buildings, iterations=4) & (chm < 1)
+    ground = clear_cars(ground, road, edge=kerb)
+    pumps = np.ones((n, n), bool)
+    for f in osm:
+        if f["tags"].get("amenity") == "fuel" and f["geom"] == "point":
+            pumps &= np.hypot(*(np.mgrid[0:n, 0:n] * res - size / 2 - np.array(f["pts"][0])[::-1, None, None])) > 17
+    ground = clear_cars(ground, ~pumps & ~nd.binary_dilation(road | buildings, iterations=2) & (chm < 1))
     shoulder = nd.binary_dilation(road, iterations=16) & ~road & ~nd.binary_dilation(water, iterations=4) & (chm < 1)
     ground = clear_cars(ground, shoulder, 30)
 
-    np.savez_compressed(d / "derived.npz", chm=chm.astype("f2"), ground=ground.astype("u1"), cover=cover, water=water, trees=trees)
+    np.savez_compressed(d / "derived.npz", chm=chm.astype("f2"), ground=ground.astype("u1"), cover=cover, water=water, trees=trees, **({"dem": dem} if mended else {}))
     sheet(d, size, dem, rgb, osm)
     names = {v: k for k, v in COVER.items()}
     share = {names[i]: round(float(c), 3) for i, c in enumerate(np.bincount(cover.ravel(), minlength=10) / n**2) if c > 0.001}

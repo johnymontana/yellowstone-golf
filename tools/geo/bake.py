@@ -36,7 +36,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 from scipy.interpolate import splev, splprep
 
-from common import CACHE, ROOT, load_json, save_json, survey
+from common import CACHE, ROOT, load_json, proper, save_json, survey
 from derive import COVER, fill_nearest
 
 HOLES = ROOT / "tools" / "geo" / "holes"
@@ -330,6 +330,16 @@ def outside(pts, built, half, gap=1.0):
     return [simplify(r, 0.3) for r in keep if len(r) > 5]
 
 
+def fed(poly, vents, most=3000):
+    """A small body of water with a geyser or a spring mapped inside it is a hot pool, whatever the map calls it."""
+    from shapely.geometry import Point, Polygon
+
+    if len(poly) < 4:
+        return False
+    q = Polygon(poly).buffer(0)
+    return q.area < most and any(q.contains(Point(v)) for v in vents)
+
+
 def ring_water(ring, r4, lake4, lake32, lake128):
     """Share of water in every ring cell, 512^2 each: flat lakes everywhere, and rivers where the photo has infrared."""
     cell = lambda f: (f[:-1, :-1].astype("f4") + f[1:, :-1] + f[:-1, 1:] + f[1:, 1:]) / 4
@@ -342,6 +352,9 @@ def ring_water(ring, r4, lake4, lake32, lake128):
     lab, k = nd.label(river > 0.5)
     size = np.bincount(lab.ravel())
     lake = cell(lake4)
+    # Pans of sinter lie as level as a lake, but the infrared of the photo tells them apart.
+    lab4, k4 = nd.label(lake > 0)
+    lake[(np.asarray(nd.median(pool(ndwi), lab4, np.arange(k4 + 1))) < 0.08)[lab4] & (lab4 > 0)] = 0
     river *= nd.binary_dilation((size >= 40)[lab] & (lab > 0), iterations=1)
     return {"ring4": np.maximum(lake, river), "ring32": cell(lake32), "ring128": cell(lake128)}
 
@@ -367,6 +380,7 @@ def main():
     dem = np.load(c / "dem1.npy")
     dem = fill_nearest(dem) if np.isnan(dem).any() else dem
     q = dict(np.load(c / "derived.npz"))
+    dem = q.get("dem", dem)
     fine = lambda poly: draw(poly, 2 * size, 2, size / 2)
     for k in d.get("fill", []):  # water the survey cut short: [{poly, y}]
         m = fine(k["poly"]) > 0
@@ -445,14 +459,15 @@ def main():
     hot = Image.new("L", (size, size))
     roofs = np.load(c / "points.npz")["top"]
     zat = lambda x, y: float(nd.map_coordinates(z, [[y + half], [x + half]], order=1, mode="nearest")[0])
+    vents = [f["pts"][0] for f in d_osm(c) if f["geom"] == "point" and f["tags"].get("natural") in ("geyser", "hot_spring", "spring")]
     for f in d_osm(c):
         t, p = f["tags"], f["pts"]
         nat = t.get("natural")
-        if nat == "water" and (t.get("spring:type") == "hot" or re.search(r"Prismatic|Geyser|Hot Spring", t.get("name") or "")):
+        if nat == "water" and (t.get("spring:type") == "hot" or re.search(r"Prismatic|Geyser|Hot Spring", t.get("name") or "") or fed(p, vents)):
             nat = "hot_spring"
         if nat in ("hot_spring", "geyser") and any(inside(k) for k in p):
             x, y = np.mean(p, 0)
-            springs.append(dict(name=t.get("name"), kind=nat, at=[round(float(x), 1), round(float(y), 1)], y=round(zat(x, y), 2),
+            springs.append(dict(name=proper(t.get("name")), kind=nat, at=[round(float(x), 1), round(float(y), 1)], y=round(zat(x, y), 2),
                                 poly=simplify(p, 0.4) if f["geom"] == "area" else None))
             if f["geom"] == "area":
                 ImageDraw.Draw(hot).polygon([(k[0] + half, k[1] + half) for k in p], fill=1)
@@ -463,14 +478,18 @@ def main():
             for run in outside(simplify(p, 0.5), np.maximum.reduce([fw, gr, sand, tee]), half):
                 roads.append(dict(kind=t["highway"], pts=run, bridge="bridge" in t))
         elif t.get("waterway") in ("river", "stream") and f["geom"] == "line" and any(inside(k) for k in p):
-            streams.append(dict(kind=t["waterway"], name=t.get("name"), pts=[k for k in simplify(p, 1.0) if max(map(abs, k)) < half + 60]))
+            streams.append(dict(kind=t["waterway"], name=proper(t.get("name")), pts=[k for k in simplify(p, 1.0) if max(map(abs, k)) < half + 60]))
         elif "building" in t and f["geom"] == "area" and inside(np.mean(p, 0)):
             m = fine(p) > 0
             up = (roofs - nd.zoom(dem, 2 * size / dem.shape[0], order=1)[: 2 * size, : 2 * size])[m]
             up = up[np.isfinite(up) & (up > 1.5) & (up < 45)]
             tall = round(float(np.percentile(up, 97)), 1) if len(up) > 20 else 4.5
-            houses.append(dict(name=t.get("name"), poly=simplify(p, 0.3), height=tall))
+            houses.append(dict(name=proper(t.get("name")), poly=simplify(p, 0.3), height=tall))
     surf[(np.asarray(hot) > 0) & (surf == SURFACE["water"])] = SURFACE["hotwater"]
+    # The outline on the map is rarely the shore: a pool that is mostly hot is hot to its edge.
+    lab, k = nd.label((surf == SURFACE["water"]) | (surf == SURFACE["hotwater"]))
+    share = np.asarray(nd.mean(surf == SURFACE["hotwater"], lab, np.arange(k + 1)))
+    surf[(lab > 0) & (share > 0.5)[lab]] = SURFACE["hotwater"]
     gy, gx = np.gradient(z)
     steep = np.hypot(gx, gy)[:-1, :-1]
     surf[(steep > 0.85) & (surf != SURFACE["water"])] = SURFACE["rock"]
@@ -488,9 +507,11 @@ def main():
     kind = np.where(slender < 0.14, KIND["lodgepole"], np.where(rng.random(len(T)) < 0.35, KIND["spruce"], KIND["lodgepole"]))
     kind = np.where(h < 5.5, KIND["young"], kind)
     kind = np.where((nv < 0.02) & (rd > 1.02) & (h > 4) | ((slender < 0.07) & (h > 7)), KIND["snag"], kind)
+    rest = np.zeros((0, 6), "f4")
     if len(T) > d.get("max_trees", 24000):  # farthest from play go first
         far = clear[iy, ix]
         s = np.sort(np.argsort(-far)[: d.get("max_trees", 24000)])
+        rest = np.delete(np.c_[x, y, h, r, kind, np.arange(len(x)) * 97 % 256], s, 0).astype("f4")
         x, y, h, r, kind = x[s], y[s], h[s], r[s], kind[s]
     rec = np.zeros(len(x), dtype=[("x", "<i2"), ("z", "<i2"), ("h", "u1"), ("r", "u1"), ("k", "u1"), ("t", "u1")])
     rec["x"], rec["z"] = np.round(x * 50), np.round(y * 50)
@@ -531,6 +552,7 @@ def main():
     (out / "cover.bin").write_bytes(pack8(q8(wt["forest"]), q8(wt["meadow"]), q8(np.clip(wt["sinter"] + 0.6 * wt["mat"], 0, 1)), q8(rock)))
     (out / "light.bin").write_bytes(pack8(q8(sun), q8(sky), u8(water)))
     (out / "surface.bin").write_bytes(pack8(surf))
+    np.save(c / "far_trees.npy", rest)  # the game leaves these out, the map does not
     (out / "trees.bin").write_bytes(gzip.compress(rec.tobytes(), 9, mtime=0))
     ground = q["ground"].astype("f4")
     litter = nd.zoom(sown, 2, order=1)[..., None]  # the same for the photo: keep its light and dark, change its hue
@@ -569,6 +591,7 @@ def main():
     t4 = np.load(c / "ring4_trees.npy").astype("f4") if (c / "ring4_trees.npy").exists() else r4
     ndvi4, lum4 = (t4[3] - t4[0]) / np.maximum(t4[3] + t4[0], 1), t4[:3].mean(0)
     tree4 = nd.uniform_filter(((lum4 < 92) & (ndvi4 > -0.05)).astype("f4"), 4)[2::4, 2::4]
+    tree4 = tree4 * (wet["ring4"] < 0.5)  # deep water is as dark as a wood
     (out / "canopy4.bin").write_bytes(pack8(q8(tree4)))
 
     # Shadows and sky exposure of the surrounding country, so ranges shade each other at low sun.

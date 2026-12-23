@@ -1,14 +1,14 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { crc32 } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { HoleJson } from '../src/course/types.ts';
+import type { HoleJson, XZ } from '../src/course/types.ts';
 import { toSheet } from '../src/ui/map/geo.ts';
-import type { Plate } from '../src/ui/map/hole.ts';
-import { round125 } from '../src/ui/map/kit.ts';
-import type { ParkSheet } from '../src/ui/map/park.ts';
+import { holeReach, insetBox, insetCorner, leastZoom, wholeHole, type Plate } from '../src/ui/map/hole.ts';
+import { Hover, round125 } from '../src/ui/map/kit.ts';
+import { clearView, spread, type ParkSheet } from '../src/ui/map/park.ts';
 import { lengthOf, RoadNet, upTo } from '../src/ui/map/roads.ts';
 import { Lettering, type Label, type Pt, type TypeStyle } from '../src/ui/map/type.ts';
-import type { MapView } from '../src/ui/map/view.ts';
+import { MapView, type Camera, type ViewHooks } from '../src/ui/map/view.ts';
 
 const read = <T>(p: string) => JSON.parse(readFileSync(p, 'utf8')) as T;
 const sheet = read<ParkSheet>('public/maps/park.json');
@@ -24,12 +24,17 @@ describe('park sheet', () => {
       ['Mount Washburn', -110.4342, 44.7977],
       ['Electric Peak', -110.8374, 45.0052],
       ['Eagle Peak', -110.0259, 44.3208],
+      ['Grand Prismatic Spring', -110.8382, 44.525],
+      ['UPPER GEYSER/BASIN', -110.8372, 44.4664],
+      ['Steamboat Geyser', -110.703, 44.7235],
     ] as const) {
       const [x, y] = toSheet(sheet.frame, lon, lat);
       const [u, v] = at(name);
       // A sheet pixel is about 32 m.
       expect(Math.hypot(x - u, y - v), name).toBeLessThan(14);
     }
+    // Names of hot ground share their dot with the drawing.
+    for (const l of sheet.labels) if (l.d && ['geyser', 'basin'].includes(l.k)) expect(sheet.thermal, l.t).toContainEqual(l.d);
   });
 
   it('has every name inside the country it shows, at a known level', () => {
@@ -60,15 +65,77 @@ describe('park sheet', () => {
     const holes = read<{ id: string; number: number; lon: number; lat: number }[]>(
       'public/holes/index.json',
     ).sort((a, b) => a.number - b.number);
-    for (let i = 1; i < holes.length; i++) {
-      const a = toSheet(sheet.frame, holes[i - 1]!.lon, holes[i - 1]!.lat);
-      const b = toSheet(sheet.frame, holes[i]!.lon, holes[i]!.lat);
+    // The last leg closes the loop: from West Thumb over Craig Pass, not all the way round.
+    for (let i = 1; i <= holes.length; i++) {
+      const last = holes[i - 1]!;
+      const hole = holes[i % holes.length]!;
+      const a = toSheet(sheet.frame, last.lon, last.lat);
+      const b = toSheet(sheet.frame, hole.lon, hole.lat);
       const way = net.route(a, b);
       const direct = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      expect(way.length, `${holes[i - 1]!.id} to ${holes[i]!.id}`).toBeGreaterThan(5);
+      expect(way.length, `${last.id} to ${hole.id}`).toBeGreaterThan(5);
       expect(lengthOf(way)).toBeGreaterThanOrEqual(direct);
-      expect(lengthOf(way)).toBeLessThan(direct * 4);
+      expect(lengthOf(way), `${last.id} to ${hole.id}`).toBeLessThan(direct * 2.5);
     }
+  });
+});
+
+describe('marks', () => {
+  it('parts holes that lie on one another, and leaves the others where they are', () => {
+    const m = [{ x: 100, y: 100 }, { x: 100, y: 109 }, { x: 118, y: 120 }, { x: 200, y: 100 }];
+    spread(m, 28);
+    for (let i = 0; i < m.length; i++)
+      for (let j = 0; j < i; j++) expect(Math.hypot(m[i]!.x - m[j]!.x, m[i]!.y - m[j]!.y)).toBeGreaterThan(27);
+    expect(m[3]).toEqual({ x: 200, y: 100 });
+    // The same place twice is no reason to divide by nothing.
+    const two = [{ x: 5, y: 5 }, { x: 5, y: 5 }];
+    spread(two, 28);
+    expect(Math.abs(two[0]!.y - two[1]!.y)).toBeCloseTo(28, 1);
+  });
+
+  it('opens an expedition with its holes clear of the buttons and the compass, on a phone', () => {
+    const holes = read<{ id: string; number: number; lon: number; lat: number }[]>('public/holes/index.json').sort((a, b) => a.number - b.number);
+    const at = holes.map((h) => toSheet(sheet.frame, h.lon, h.lat));
+    for (const [w, h] of [[390, 337], [360, 260], [340, 340]] as const) {
+      const blocks: [number, number, number, number][] = [[w - 58, 8, w, 146], [w - 147, h - 54, w, h], [0, h - 46, 184, h]];
+      const v = camera(w, h, 0, { bounds: () => [0, 0, 4096, 4096], minZoom: () => Math.min(w / 3900, h / 4000), maxZoom: () => 1.5 });
+      for (let i = 0; i < 9; i++)
+        for (const step of [1, 2]) {
+          const stops = [0, 1, 2].map((n) => at[(i + n * step) % 9]!);
+          const c = clearView(v, v.fit(stops, [52, 48, 100, 48], 0.5), stops, at.filter((p) => !stops.includes(p)), 17, blocks, (q) => v.clampTo(q));
+          Object.assign(v.cam, c);
+          for (const [x, y] of stops.map((p) => v.px(p[0], p[1]))) {
+            const where = `${w}x${h}, from hole ${i + 1}: ${x | 0},${y | 0}`;
+            expect(x > 12 && y > 12 && x < w - 12 && y < h - 12, where).toBe(true);
+            for (const b of blocks) expect(x > b[0] - 12 && x < b[2] + 12 && y > b[1] - 12 && y < b[3] + 12, where).toBe(false);
+          }
+        }
+    }
+  });
+
+  it('lets go of a mark that was taken away under the pointer', () => {
+    let shown = true;
+    const h = new Hover<string>(() => (shown = false));
+    h.enter('clue');
+    h.keep(['clue', 'hole 1']);
+    expect([h.on, shown]).toEqual(['clue', true]);
+    h.keep(['hole 1', 'clue, built afresh']);
+    expect([h.on, shown]).toEqual([null, false]);
+  });
+});
+
+describe('motion', () => {
+  it('glides, and jumps when the root element asks for stillness', () => {
+    const v = camera(400, 300, 0, { bounds: () => [0, 0, 4000, 4000], minZoom: () => 0.1, maxZoom: () => 4 });
+    v.invalidate = () => {};
+    const classes = new Set<string>();
+    Object.assign(globalThis, { document: { ...globalThis.document, documentElement: { classList: { contains: (c: string) => classes.has(c) } } } });
+    Object.assign(v, { glide: { x: 0, y: 0 }, cam: { x: 1000, y: 1000, k: 1 } });
+    v.flyTo({ x: 2000 });
+    expect(v.cam.x).toBe(1000);
+    classes.add('motion-still');
+    v.flyTo({ x: 2000 });
+    expect(v.cam.x).toBe(2000);
   });
 });
 
@@ -160,6 +227,14 @@ describe('lettering', () => {
     expect(s.find((q) => q.id === 'town')!.boxes[0]![2]).toBeLessThan(200);
   });
 
+  it('tries every side of its dot, also when the first is above or below', () => {
+    const blocks = [label('a', 0, { at: [200, 128] }), label('b', 0, { at: [200, 172] })];
+    for (const side of ['t', 'b'] as const) {
+      const s = shown([...blocks, label('Old Faithful', 1, { dot: [200, 150], side })]);
+      expect(s.map((q) => q.id), side).toContain('Old Faithful');
+    }
+  });
+
   it('shows a parted name whole or not at all', () => {
     const parts = [
       label('ONE', 5, { at: [60, 60], group: 'g' }),
@@ -206,6 +281,52 @@ describe('lettering', () => {
   it('keeps names of a smaller scale back', () => {
     expect(shown([label('x', 0, { at: [200, 150], from: 2 })])).toHaveLength(0);
     expect(shown([label('x', 0, { at: [200, 150], from: 2 })], 2)).toHaveLength(1);
+  });
+});
+
+/** The camera of a map without its canvas. */
+function camera(w: number, h: number, turn: number, hooks: Partial<ViewHooks>): MapView {
+  const v = Object.create(MapView.prototype) as MapView;
+  const cam = { x: 0, y: 0, k: 1 };
+  return Object.assign(v, { w, h, turn, cos: Math.cos(turn), sin: Math.sin(turn), cam, hooks }) as MapView;
+}
+
+// The room the plan has in the game: beside its column on a desktop, above its foot on a phone.
+describe.each([
+  ['390x844', 390, 560],
+  ['360x640', 360, 390],
+  ['844x390', 544, 340],
+  ['1280x720', 920, 670],
+  ['1920x1080', 1500, 1030],
+])('first view of a hole at %s', (_, w, h) => {
+  it.each(dirs.map((d) => d.name))('shows ball, tee and flag of %s from every tee', (id) => {
+    const j = read<HoleJson>(`public/holes/${id}/hole.json`);
+    const tees = Object.values(j.tees);
+    const from = (j.tees.blue ?? j.tees.gold ?? tees[0]!).at;
+    const to = j.path.at(-1)!;
+    const turn = -Math.atan2(to[0] - from[0], -(to[1] - from[1]));
+    const half = j.size / 2;
+    for (const ball of tees.map((t) => t.at))
+      for (const p of j.pins) {
+        const pin: XZ = [p[0], p[1]];
+        let first: Camera | null = null;
+        const v: MapView = camera(w, h, turn, {
+          bounds: () => [-half, -half, half, half],
+          minZoom: () => leastZoom(v, j.size),
+          maxZoom: () => 16,
+          reach: (k) => first && holeReach(v, j, first, ball, k),
+        });
+        first = wholeHole(v, j, ball, pin);
+        Object.assign(v.cam, v.clampTo(first));
+        const b = insetBox(w, h, insetCorner(v, j.path, [ball, pin]));
+        for (const [q, up] of [[ball, 7], [pin, 26]] as const) {
+          const [x, y] = v.px(q[0], q[1]);
+          expect(x > 8 && x < w - 8 && y - up > 0 && y < h - 8, `${id} ${q} at ${x | 0},${y | 0}`).toBe(true);
+          expect(x > w - 58 && y < 146, `${id} under the buttons`).toBe(false);
+          const under = x > b.x - 5 && x < b.x + b.s + 5 && y > b.y - 5 && y < b.y + b.s + b.foot + 5;
+          expect(under, `${id} under the green's inset`).toBe(false);
+        }
+      }
   });
 });
 

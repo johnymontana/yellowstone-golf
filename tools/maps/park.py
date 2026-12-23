@@ -332,9 +332,10 @@ def outer_roads(line):
 
 
 def data(line):
-    from names import lettered
+    from names import hot, lettered
 
     L, A = line["lines"], line["areas"]
+    labels = lettered(line["text"], line["dots"], PT)
     d = dict(
         frame=dict(x0=MAIN.x0, y0=MAIN.y0, px=MAIN.px, size=MAIN.w, ground=GROUND),
         far=dict(x=round((FAR.x0 - MAIN.x0) / MAIN.px, 1), y=round((MAIN.y0 - FAR.y0) / MAIN.px, 1), w=FAR.w * FAR.px / MAIN.px, h=FAR.h * FAR.px / MAIN.px),
@@ -346,7 +347,7 @@ def data(line):
         paths=dict(outer=svg(outer_roads(line), digits=0), trail=svg(L["trail"]), river=svg(L["river"]), creek=svg([r for p in A["creek"] for r in p], closed=True),
                    creekline=svg(L["creek0.36"] + L["creek0.58"]), boundary=svg(L["boundary"]), divide=svg(L["divide"]), state=svg(L["state"]), falls=svg(L["falls"]),
                    park=svg(A["ribbon"][0][:1], closed=True, digits=0), water=svg([r for p in A["water"] for r in p], closed=True)),
-        thermal=line["dots"]["thermal"], labels=lettered(line["text"], line["dots"], PT))
+        thermal=hot(line["dots"], labels), labels=labels)
     s = json.dumps(d, ensure_ascii=False, separators=(",", ":"))
     (OUT / "park.json").write_text(s)
     import gzip

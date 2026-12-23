@@ -6,11 +6,11 @@
 import type { JournalEntry } from '../../graph/types.ts';
 import { loadMapFonts } from './fonts.ts';
 import { toSheet, type SheetFrame } from './geo.ts';
-import { chooser, el, frame as mapFrame, json, picture, scaleBar, tool, trace } from './kit.ts';
+import { chooser, el, frame as mapFrame, Hover, json, picture, scaleBar, tool, trace } from './kit.ts';
 import { Reveal, type Been } from './reveal.ts';
 import { lengthOf, RoadNet, upTo } from './roads.ts';
 import { Lettering, WATER, type Label, type Pt, type TypeStyle } from './type.ts';
-import { MapView } from './view.ts';
+import { MapView, type Camera } from './view.ts';
 
 export interface ParkHole {
   id: string;
@@ -144,6 +144,66 @@ interface Mark {
   on: boolean;
 }
 
+type Box = readonly [number, number, number, number];
+
+/** Push marks that would lie on one another apart until `gap` pixels are between their middles. The farthest still covers its place. */
+export function spread(marks: { x: number; y: number }[], gap: number): void {
+  for (let n = 0; n < 12; n++) {
+    let still = true;
+    marks.forEach((a, i) => {
+      for (const b of marks.slice(0, i)) {
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        const d = Math.hypot(dx, dy);
+        if (d >= gap - 0.05) continue;
+        still = false;
+        const push = (gap - d) / 2;
+        const [ux, uy] = d > 0.01 ? [dx / d, dy / d] : [0, 1];
+        a.x += ux * push;
+        a.y += uy * push;
+        b.x -= ux * push;
+        b.y -= uy * push;
+      }
+    });
+    if (still) return;
+  }
+}
+
+/**
+ * A view close to `cam` in which marks of radius `r` stand clear of the buttons, the scale bar and the edge: those
+ * of `must` first of all, of the others as many as may be.
+ */
+export function clearView(
+  { w, h }: { w: number; h: number },
+  cam: Camera,
+  must: readonly Pt[],
+  others: readonly Pt[],
+  r: number,
+  blocks: readonly Box[],
+  hold: (c: Camera) => Camera = (c) => c,
+): Camera {
+  let best = cam;
+  let least = Infinity;
+  for (const s of [1, 0.93, 0.86, 0.8, 0.74, 0.68])
+    for (let i = -6; i <= 6; i++)
+      for (let j = -6; j <= 6; j++) {
+        const k = cam.k * s;
+        const c = hold({ x: cam.x + (i * 15) / k, y: cam.y + (j * 15) / k, k });
+        const bad = ([mx, my]: Pt): number => {
+          const x = w / 2 + (mx - c.x) * c.k;
+          const y = h / 2 + (my - c.y) * c.k;
+          if (x < -r || y < -r || x > w + r || y > h + r) return 0.3;
+          if (blocks.some((b) => x > b[0] - r && x < b[2] + r && y > b[1] - r && y < b[3] + r)) return 1;
+          return x < r || y < r || x > w - r || y > h - r ? 0.4 : 0;
+        };
+        let cost = (1 - s) * 20 + Math.hypot(i, j) * 0.5;
+        for (const p of must) cost += bad(p) * 1000;
+        for (const p of others) cost += bad(p) * 12;
+        if (cost < least) [least, best] = [cost, c];
+      }
+  return best;
+}
+
 class Park implements ParkMap {
   private readonly root: HTMLDivElement;
   private readonly marksEl = el('div', 'gm-marks');
@@ -183,7 +243,7 @@ class Park implements ParkMap {
   private readonly zoomOut: HTMLButtonElement;
   private wantAll = 0;
   private last = 0;
-  private hover: Mark | null = null;
+  private readonly hover = new Hover<Mark>(() => this.tip.classList.remove('gm-on'));
   private closeList: (() => void) | null = null;
   private dead = false;
   private readonly box: [number, number, number, number] = [0, 0, 4096, 4096];
@@ -221,8 +281,11 @@ class Park implements ParkMap {
     this.type.obstacles = () => this.obstacles();
     this.type.over = (x, y) => {
       const m = this.holes.find((q) => q.on && Math.abs(q.x - x) < 24 && Math.abs(q.y - y) < 24);
+      if (!m) return null;
       const r = this.markR();
-      return m ? [m.x - r, m.y - r, m.x + r, m.y + r] : null;
+      // A journal mark hangs at the lower right of its hole: a name set on that side starts beyond both.
+      const f = this.finds.find((q) => q.on && q.el.dataset['by'] === m.hole!.id);
+      return [m.x - r, m.y - r, f ? f.x + 10 : m.x + r, f ? f.y + 10 : m.y + r];
     };
 
     const side = el('div', 'gm-side');
@@ -267,14 +330,10 @@ class Park implements ParkMap {
 
   private hoverable(m: Mark): void {
     const on = () => {
-      this.hover = m;
+      this.hover.enter(m);
       this.showTip();
     };
-    const off = () => {
-      if (this.hover !== m) return;
-      this.hover = null;
-      this.tip.classList.remove('gm-on');
-    };
+    const off = () => this.hover.leave(m);
     m.el.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && on());
     m.el.addEventListener('pointerleave', off);
     m.el.addEventListener('focus', () => {
@@ -300,7 +359,6 @@ class Park implements ParkMap {
     }
     this.reveal = new Reveal(sheet.far);
     for (const m of this.holes) m.at = toSheet(sheet.frame, m.hole!.lon, m.hole!.lat);
-    this.marksEl.hidden = false;
     const [x0, y0, x1, y1] = sheet.extent;
     this.park = [
       [x0, y0],
@@ -388,7 +446,23 @@ class Park implements ParkMap {
   }
 
   private home(dur = 0.8): void {
-    this.view.flyTo(this.view.fit(this.park, this.pad()), dur);
+    this.view.flyTo(this.clear(this.view.fit(this.park, this.pad())), dur);
+  }
+
+  private clear(cam: Camera, stops: readonly Pt[] = []): Camera {
+    if (!this.sheet) return cam;
+    const rest = this.holes.map((m) => m.at).filter((p) => !stops.includes(p));
+    return clearView(this.view, cam, stops, rest, this.markR() + 4, this.furniture(), (c) => this.view.clampTo(c));
+  }
+
+  /** What lies fixed over the map: the buttons, the switch, the scale bar with its arrow. */
+  private furniture(): [number, number, number, number][] {
+    const { w, h } = this.view;
+    return [
+      [w - 58, 8, w, 146],
+      [w - this.foot.offsetWidth - 12, h - 54, w, h],
+      [0, h - 46, this.barRoom() + 100, h],
+    ];
   }
 
   private minZoom(): number {
@@ -403,11 +477,7 @@ class Park implements ParkMap {
 
   private obstacles(): [number, number, number, number][] {
     const { w, h } = this.view;
-    const out: [number, number, number, number][] = [
-      [w - 58, 8, w, 146],
-      [w - this.foot.offsetWidth - 12, h - 54, w, h],
-      [0, h - 46, this.barRoom() + 100, h],
-    ];
+    const out = this.furniture();
     // Names keep off the road being travelled.
     for (const [x, y] of this.route?.pts ?? []) {
       const [u, v] = this.view.px(x, y);
@@ -458,12 +528,12 @@ class Park implements ParkMap {
     }
     const key = `${from}>${to}`;
     if (this.route?.key !== key) {
-      const stops = [from, ...(typeof to === 'string' ? [to] : to)].map((id) => this.holes.find((m) => m.hole!.id === id)?.at);
-      if (stops.some((p) => !p)) return;
-      this.route = { key, pts: stops.slice(1).flatMap((b, i) => this.byRoad(stops[i]!, b!)), progress };
+      const stops = [from, ...(typeof to === 'string' ? [to] : to)].map((id) => this.holes.find((m) => m.hole!.id === id)?.at).filter((p) => p !== undefined);
+      if (stops.length < 2) return;
+      this.route = { key, pts: stops.slice(1).flatMap((b, i) => this.byRoad(stops[i]!, b)), progress };
       const [t, r, d, l] = this.pad();
       this.view.flyTo(
-        this.view.fit(this.route.pts, [t + 40, r + 40, d + 40, l + 40], 0.5),
+        this.clear(this.view.fit(this.route.pts, [t + 40, r + 40, d + 40, l + 40], 0.5), stops),
         this.pendingRoute ? 0 : 0.9,
       );
     }
@@ -757,6 +827,8 @@ class Park implements ParkMap {
     else ctx.drawImage(out, x, y, out.width * q, out.height * q);
     this.drawRoute(ctx);
     this.place();
+    // Not before they have a place: all in one corner they would lie under the pointer there.
+    this.marksEl.hidden = false;
     this.type.draw(ctx, dt);
     this.drawBar(ctx);
     this.zoomIn.disabled = cam.k >= 1.499;
@@ -836,10 +908,13 @@ class Park implements ParkMap {
   private place(): void {
     const { view } = this;
     if (Math.abs(Math.log(view.cam.k / (this.findsAt || 1e-9))) > 0.12) this.gather();
+    for (const m of this.holes) [m.x, m.y] = view.px(m.at[0], m.at[1]);
+    spread(this.holes, this.markR() * 2 + 2);
     for (const m of [...this.holes, ...this.finds]) {
-      const [x, y] = view.px(m.at[0], m.at[1]);
-      m.x = m.hole ? x : x + (m.el.dataset['by'] ? 17 : 0);
-      m.y = m.hole ? y : y + (m.el.dataset['by'] ? 14 : 0);
+      const by = m.hole ? m : this.holes.find((q) => q.hole!.id === m.el.dataset['by']);
+      const [x, y] = by ? [by.x, by.y] : view.px(m.at[0], m.at[1]);
+      m.x = by && by !== m ? x + 17 : x;
+      m.y = by && by !== m ? y + 14 : y;
       m.on = x > -30 && y > -30 && x < view.w + 30 && y < view.h + 30;
       m.el.classList.toggle('gm-off', !m.on);
       // One that is out of sight waits at the edge, so Tab still finds it and nothing scrolls.
@@ -848,7 +923,7 @@ class Park implements ParkMap {
         : [Math.min(view.w - 24, Math.max(24, m.x)), Math.min(view.h - 24, Math.max(24, m.y))];
       m.el.style.transform = `translate(${at[0]!.toFixed(1)}px,${at[1]!.toFixed(1)}px)`;
     }
-    if (this.hover) this.showTip();
+    if (this.hover.on) this.showTip();
   }
 
   private gather(): void {
@@ -899,6 +974,7 @@ class Park implements ParkMap {
       if (focused && entries.some((e) => e.id === focused)) b.focus({ preventScroll: true });
       return m;
     });
+    this.hover.keep([...this.holes, ...this.finds]);
     this.type.touch();
   }
 
@@ -929,7 +1005,7 @@ class Park implements ParkMap {
   }
 
   private showTip(): void {
-    const m = this.hover;
+    const m = this.hover.on;
     if (!m || this.closeList) return;
     const { tip } = this;
     const key = m.el.getAttribute('aria-label')!;
