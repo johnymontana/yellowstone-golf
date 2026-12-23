@@ -72,8 +72,8 @@ const SHOTS = [
     file: 'hero',
     size: 'hero',
     hole: 'lower-falls',
-    swing: 7300,
-    camera: [[472.8, -352.7, 4.2], [260, -249, -46], 42],
+    swing: 6100,
+    camera: [[472.3, -354.7, 5.9], [265.3, -237.6, 27], 48],
     ui: false,
   },
   {
@@ -248,20 +248,6 @@ const SHOTS = [
     ball: [-84, -55],
     run: (page) => page.evaluate(() => window.shots.advised()),
   },
-  {
-    file: 'geyser-closes-line',
-    size: 'sheet',
-    hole: 'upper-basin',
-    past: true,
-    clock: 1850,
-    ball: [-19.5, -240.9],
-    async run(page) {
-      await page.evaluate(() => window.shots.advised());
-      await page.keyboard.press('m');
-      await page.locator('.map-box canvas').first().waitFor();
-      await page.waitForTimeout(3000);
-    },
-  },
 
   /* Maps */
   {
@@ -306,21 +292,6 @@ const SHOTS = [
       await page.mouse.move(530, 380);
       await page.mouse.wheel(0, -400);
       await page.waitForTimeout(6000);
-    },
-  },
-  {
-    file: 'map-canyon',
-    size: 'sheet',
-    hole: 'lower-falls',
-    async run(page) {
-      await page.evaluate(() => window.shots.advised());
-      await page.keyboard.press('m');
-      await page.locator('.map-box canvas').first().waitFor();
-      await page.waitForTimeout(2000);
-      // Out, until the fall is on it.
-      await page.mouse.move(320, 230);
-      for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 200);
-      await page.waitForTimeout(3000);
     },
   },
 
