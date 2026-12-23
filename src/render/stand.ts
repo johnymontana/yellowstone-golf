@@ -54,6 +54,21 @@ const MESH_VERTEX = /* glsl */ `
   vFade = aB.z;
 `;
 
+/**
+ * The sun is half a degree wide: what stands high up throws a shade as soft as it is far from the ground. Under a low sun
+ * the tip of a bare trunk leaves nothing, and a branch no hard bar across the grass. The shadow map holds only yes or no,
+ * so a share of its texels stays open, in a pattern that the filter of the shadow map turns into grey.
+ */
+const SOFT_VERTEX = /* glsl */ `
+  float wide = mix(0.3, 0.34 * (1.0 - 0.85 * ty / aC.z), aFlora.w);
+  vKeep = wide / max(0.0093 * ty / max(uSunDir.y, 0.08), wide);
+`;
+const SOFT_HEAD = /* glsl */ `
+varying float vKeep;
+float half2(vec2 a) { a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
+`;
+const SOFT_CUT = 'if (half2(gl_FragCoord.xy * 0.5) * 0.25 + half2(gl_FragCoord.xy) >= vKeep) discard;';
+
 const MESH_LIGHT = /* glsl */ `
   float t = ty / aC.z;
   float inside = mix(aC.y, 1.0, smoothstep(0.15, 0.9, t));
@@ -258,10 +273,10 @@ export class Stand {
       plantDepth({
         key: 'tree',
         uniforms: { ...shared, ...uniforms },
-        vertexHead: MESH_HEAD + TREE_TINT,
-        vertex: MESH_VERTEX,
-        cutHead: 'varying vec2 vUvT; uniform sampler2D uBranch;',
-        cut: 'if (texture2D(uBranch, vUvT).a < 0.36) discard;',
+        vertexHead: `${MESH_HEAD}${TREE_TINT}uniform vec3 uSunDir; varying float vKeep;`,
+        vertex: MESH_VERTEX + SOFT_VERTEX,
+        cutHead: `varying vec2 vUvT; uniform sampler2D uBranch;${SOFT_HEAD}`,
+        cut: `if (texture2D(uBranch, vUvT).a < 0.36) discard;\n${SOFT_CUT}`,
       }),
     );
     const cap = q.tier === 'high' ? 256 : 96;

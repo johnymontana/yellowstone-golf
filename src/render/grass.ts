@@ -58,8 +58,8 @@ const AFAR: Record<Tier, Grade[]> = {
     { tile: 12, per: 2, rungs: [0.8, 0.9], wide: 5, to: 3, from: 0.9, bloom: true },
   ],
   medium: [
-    { tile: 16, per: 9, rungs: [0], wide: 11, to: 4.4, tuft: [5, 0.13] },
-    { tile: 16, per: 3, rungs: [0.8, 0.9], wide: 4.5, to: 3.2, from: 1, bloom: true },
+    { tile: 16, per: 7, rungs: [0], wide: 12, to: 4, tuft: [5, 0.13] },
+    { tile: 16, per: 2.6, rungs: [0.8, 0.9], wide: 4.5, to: 3.2, from: 1, bloom: true },
   ],
   high: [
     { tile: 16, per: 11, rungs: [0], wide: 10, to: 3.7, tuft: [5, 0.13] },
