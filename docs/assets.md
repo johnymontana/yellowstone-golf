@@ -40,7 +40,7 @@ Every file under `public/`, where it comes from, which tool writes it and on wha
 | `models/stone.glb` | Pinnacles of Tower Fall in three shapes, the pillar at the Golden Gate | `tools/blender/stone.py` | Made here |
 | `models/course-kit.glb`, `models/course-lodge.glb` | Tee markers, flagpoles, benches, rakes, signs, planks, building materials | `tools/blender/course_tex.py`, `course_kit.py` | Models made here; photographs of wood and stone from Poly Haven, CC0 1.0 |
 | `models/course-inn.glb` | Old Faithful Inn | `tools/blender/course_inn.py` | Modelled here on the outline in OpenStreetMap (ODbL 1.0) and heights from USGS lidar (public domain) |
-| `models/flora-*.glb`, `textures/flora-*.webp` | Trees, plants and rocks | `tools/blender/flora.py` | Photographs and scans from Poly Haven, CC0 1.0 |
+| `models/flora-*.glb`, `textures/flora-*.webp` | Trees, plants and rocks | `tools/blender/flora.py` | Photographs and scans from Poly Haven, CC0 1.0. Aspens, willows, burnt trunks (`flora-groves`) and the plants of meadows, springs and beaches (`flora-herbs`) are painted by code, over a photograph of wood grain on dead trunks |
 | `textures/ground-*.webp` | Close-up ground | `tools/textures/ground.py` | Scans from Poly Haven and ambientCG, CC0 1.0 |
 | `textures/rock-*.webp` | Cliffs seen from the front | `tools/textures/rock.py` | Their forms are made here; breaks and grain from scans by Poly Haven, CC0 1.0 |
 | `textures/fx-*.webp` | Steam, spray and falling water | `tools/textures/fx.py` | Made here |

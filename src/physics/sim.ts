@@ -7,6 +7,7 @@ import type { Heightfield } from '../course/heightfield.ts';
 import type { Hole } from '../course/hole.ts';
 import { Ball, fly, G, KF, RADIUS, strike } from './flight.ts';
 import { puttSpeed, STIMP } from './launch.ts';
+import { type Logs, logsOf, meetLog } from './logs.ts';
 import { gauss, seeded, type Rnd } from './rng.ts';
 import { isHard, turfTable, type Turf } from './turf.ts';
 import type { Env, Launch, Obstacle, ShotEvent, ShotEventKind, ShotResult, V3, WindField } from './types.ts';
@@ -133,7 +134,7 @@ function solid(o: Obstacle): Solid {
   return s;
 }
 
-type Hit = 'none' | 'ground' | 'trunk' | 'solid' | 'wall' | 'roof';
+type Hit = 'none' | 'ground' | 'trunk' | 'log' | 'solid' | 'wall' | 'roof';
 
 class Shot extends Ball {
   private readonly site: Site;
@@ -141,6 +142,7 @@ class Shot extends Ball {
   private readonly wind: WindField;
   private readonly turf: Turf[];
   private readonly woods: Woods | null;
+  private readonly logs: Logs | null;
   private readonly solids: Solid[];
   private readonly rnd: Rnd | null;
   private readonly mercy: number;
@@ -204,6 +206,7 @@ class Shot extends Ball {
     this.wind = hole && w.over ? w.over(hole) : w;
     this.turf = turfTable(env.stimp, env.wet);
     this.woods = hole && opts.trees !== false && hole.trees.count ? woodsOf(hole) : null;
+    this.logs = hole && opts.trees !== false ? logsOf(hole) : null;
     this.rnd = opts.seed === undefined ? null : seeded(opts.seed);
     this.mercy = opts.mercy ?? 1;
     this.putt = opts.putt ?? false;
@@ -272,7 +275,8 @@ class Shot extends Ball {
 
   log(kind: ShotEventKind, ref?: string): void {
     const e: ShotEvent = {
-      t: this.t,
+      // The clock is set anew after every tick; rounding must not put an event before the one it follows.
+      t: Math.max(this.t, this.events[this.events.length - 1]?.t ?? 0),
       kind,
       at: [this.x, this.y, this.z],
       speed: this.speed(),
@@ -572,6 +576,11 @@ class Shot extends Ball {
       this.z = this.az + this.dz * this.when;
       this.knock();
       this.settle();
+      if (this.hit === 'log' && this.speed() < 0.06) {
+        // It leans on the wood.
+        this.halt();
+        return;
+      }
     } else {
       if (this.pin && this.cup(this.pin)) return;
       const s = this.site.ground.sample(this.x, this.z);
@@ -872,6 +881,19 @@ class Shot extends Ball {
         if (this.leaves >= this.enough) this.rustle();
       }
     }
+    // A swing lifts the ball over a trunk that it lies against.
+    if (this.logs && (rolling || this.t > 0.06)) {
+      const c = this.bark;
+      for (const r of this.logs.at(this.ax, this.az)) {
+        meetLog(r, this.ax, this.ay, this.az, this.dx, this.dy, this.dz, c);
+        if (c.when >= this.when) continue;
+        this.when = c.when;
+        this.hit = 'log';
+        this.hx = c.x;
+        this.hz = c.z;
+        this.what = null;
+      }
+    }
     const list = this.solids;
     for (let i = 0; i < list.length; i++) {
       const s = list[i]!;
@@ -882,6 +904,7 @@ class Shot extends Ball {
     }
   }
 
+  private readonly bark = { when: 2, x: 0, z: 0 };
   private readonly trunks: number[] = [];
   private nearX = Infinity;
   private nearZ = 0;
@@ -1074,12 +1097,19 @@ class Shot extends Ball {
     }
     const into = this.vx * nx + this.vy * ny + this.vz * nz;
     if (into < 0) {
-      const e = kind === 'herd' ? 0.1 : kind === 'flagstick' ? 0.3 : 0.4;
+      const e = kind === 'herd' ? 0.1 : kind === 'flagstick' ? 0.3 : this.hit === 'log' ? 0.25 : 0.4;
       const back = into > -0.15 ? 0 : -e * into;
       const k = into > -0.15 ? 1 : kind === 'herd' ? 0.3 : 0.7;
       this.vx = (this.vx - nx * into) * k + nx * back;
       this.vy = (this.vy - ny * into) * k + ny * back;
       this.vz = (this.vz - nz * into) * k + nz * back;
+      if (this.hit === 'log' && !back) {
+        // Leaning on rough wood: friction holds it unless the trunk lies well down the slope.
+        const f = Math.max(0, 1 + (0.6 * into) / Math.max(this.speed(), 1e-6));
+        this.vx *= f;
+        this.vy *= f;
+        this.vz *= f;
+      }
       this.wx *= 0.5;
       this.wy *= 0.5;
       this.wz *= 0.5;

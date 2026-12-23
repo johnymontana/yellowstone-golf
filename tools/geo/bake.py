@@ -12,7 +12,8 @@ cache. Writes public/holes/<id>/:
   light.bin    3 planes, 1 m: sun visibility (terrain + canopy), sky visibility, water
   surface.bin  1 plane, 1 m: physics surface ids (SURFACE below), for everything the masks do not cover
   albedo.webp  ground photo without trees or their shadows, 0.5 m
-  trees.bin    gzip; 8 bytes a tree: i16 x*50, i16 z*50, u8 height*5, u8 crown radius*50, u8 kind, u8 tint
+  trees.bin    gzip; 8 bytes a tree: i16 x*50, i16 z*50, u8 height*5, u8 crown radius*50, u8 kind, u8 tint; after the
+               trees come fallen trunks and handfuls of trees that nobody sees singly (woods.py)
   ring4.*, ring32.*, ring128.*  the country around the hole (4, 33, 131 km): height.bin-coded DEM + webp photo
   canopy4.bin  1 plane, 8 m: share of ring4 under trees
   ringlight.bin  4 planes, 512^2: ring4 sun, ring4 sky, ring32 sun, ring32 sky
@@ -36,16 +37,16 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 from scipy.interpolate import splev, splprep
 
+import rocks
 import structures
+import woods
 from common import CACHE, ROOT, load_json, proper, save_json, survey
 from derive import COVER, fill_nearest
-import rocks
 
 HOLES = ROOT / "tools" / "geo" / "holes"
 OUT = ROOT / "public" / "holes"
 # Physics surface ids. Keep in step with src/course/surfaces.ts.
 SURFACE = dict(meadow=0, sage=1, forest=2, sinter=3, mat=4, rock=5, water=6, paved=7, gravel=8, boardwalk=9, hotwater=10, scree=11)
-KIND = dict(lodgepole=0, spruce=1, snag=2, young=3)
 
 
 # ---------------------------------------------------------------- shapes
@@ -512,7 +513,7 @@ def main():
     steep = np.hypot(gx, gy)[:-1, :-1]
     surf[(steep > 0.85) & (surf != SURFACE["water"])] = SURFACE["rock"]
 
-    # Trees: keep lidar positions, drop those on the hole, name a kind.
+    # Trees: keep lidar positions, drop those on the hole, name a kind (woods.py).
     T = q["trees"]
     ix, iy = np.clip((T[:, 0] + half).astype(int), 0, size - 1), np.clip((T[:, 1] + half).astype(int), 0, size - 1)
     clear = open_
@@ -521,27 +522,24 @@ def main():
     T = T[keep]
     ix, iy = ix[keep], iy[keep]
     rng = np.random.default_rng(11)
-    x, y, h, r, nv, rd = T.T
-    slender = r / np.maximum(h, 1)
-    kind = np.where(slender < 0.14, KIND["lodgepole"], np.where(rng.random(len(T)) < 0.35, KIND["spruce"], KIND["lodgepole"]))
-    kind = np.where(h < 5.5, KIND["young"], kind)
-    kind = np.where((nv < 0.02) & (rd > 1.02) & (h > 4) | ((slender < 0.07) & (h > 7)), KIND["snag"], kind)
-    rest = np.zeros((0, 6), "f4")
-    if len(T) > d.get("max_trees", 24000):  # farthest from play go first
-        far = clear[iy, ix]
-        s = np.sort(np.argsort(-far)[: d.get("max_trees", 24000)])
-        rest = np.delete(np.c_[x, y, h, r, kind, np.arange(len(x)) * 97 % 256], s, 0).astype("f4")
-        x, y, h, r, kind = x[s], y[s], h[s], r[s], kind[s]
-    rec = np.zeros(len(x), dtype=[("x", "<i2"), ("z", "<i2"), ("h", "u1"), ("r", "u1"), ("k", "u1"), ("t", "u1")])
-    rec["x"], rec["z"] = np.round(x * 50), np.round(y * 50)
-    rec["h"], rec["r"] = np.clip(np.round(h * 5), 1, 255), np.clip(np.round(r * 50), 5, 255)
-    rec["k"], rec["t"] = kind, rng.integers(0, 256, len(x))
+    wood = woods.Wood(d, c, size, q, z, clear, (water < 0.5) & ~np.isin(surf, [SURFACE["paved"], SURFACE["boardwalk"]]), fine, survey(a.id).get("warp"))
+    kind = wood.kinds(T, rng)
+    x, y, h, r, kind = np.vstack([np.c_[T[:, :4], kind], wood.more]).astype("f4").T
+    q["chm"] = wood.shade(q["chm"])
+    s, hands = wood.choose(x, y, h, r, kind, q["chm"], d.get("max_trees", 24000))
+    rest = np.delete(np.c_[x, y, h, r, kind, np.arange(len(x)) * 97 % 256], s, 0).astype("f4")
+    rec = woods.records(x[s], y[s], h[s], r[s], kind[s], rng.integers(0, 256, len(s)))
     rec = rec[np.lexsort((rec["x"], rec["z"] // 1600))]
+    standing, down = len(rec), woods.lying(wood.fallen())
+    rec = np.concatenate([rec, down, woods.handfuls(hands, rng)])
+    pools = wood.pools()  # standing water in wet meadow: the ball meets what the eye sees
+    water = np.maximum(water, pools)
+    surf[pools >= 0.5] = SURFACE["water"]
 
     if a.preview or a.plan_only:
         plan(c, d, g, z, q["ground"], masks, rec, water)
     if a.plan_only:
-        print(f"{a.id}: plan.png, {len(rec)} trees kept")
+        print(f"{a.id}: plan.png, {standing} trees kept, {len(rest)} left out, {len(down)} trunks on the ground")
         return
 
     # Light: canopy surface casts shadows; the sun direction is real for the hole's date and time.
@@ -637,7 +635,7 @@ def main():
     length = lambda t: sum(math.dist(p, q_) for p, q_ in zip([t["at"], *path], path))
     for t in tees.values():
         t["yards"] = round(length(t) * 1.09361)
-    skip = {"green", "tees", "fairways", "bunkers", "clear", "path", "raise", "max_trees", "tree_margin", "fairway_smooth", "rim", "fill", "thermal", "survey", "walks", "bridges"}
+    skip = {"green", "tees", "fairways", "bunkers", "clear", "path", "raise", "max_trees", "tree_margin", "fairway_smooth", "rim", "fill", "thermal", "survey", "walks", "bridges", "driftwood", "trees_first"}
     save_json(out / "hole.json", {
         **{k: v for k, v in d.items() if k not in skip},
         **({"sector": near} if near else {}),
@@ -647,12 +645,12 @@ def main():
         "tees": tees, "pins": pins, "path": path,
         "green": [[round(float(x), 2), round(float(y), 2)] for x, y in closed_spline(d["green"]["poly"], 2.0)],
         "bunkers": [[[round(float(x), 2), round(float(y), 2)] for x, y in closed_spline(b["poly"], 1.5)] for b in d.get("bunkers", [])],
-        "trees": len(rec), "springs": springs, "boardwalks": walks, **({"platforms": wide} if wide else {}), **({"benches": benches} if benches else {}), "roads": roads, "streams": streams, "buildings": houses,
+        "trees": standing, "springs": springs, "boardwalks": walks, **({"platforms": wide} if wide else {}), **({"benches": benches} if benches else {}), "roads": roads, "streams": streams, "buildings": houses,
         "sources": {k: v for k, v in site.get("sources", {}).items()},
     })
     write_index()
     kb = {p.name: round(p.stat().st_size / 1024) for p in sorted(out.iterdir())}
-    print(f"{a.id}: sun az {az:.0f} alt {alt:.0f}, {len(rec)} trees, {sum(kb.values()) / 1024:.1f} MB {kb}")
+    print(f"{a.id}: sun az {az:.0f} alt {alt:.0f}, {standing} trees, {len(down)} fallen, {sum(kb.values()) / 1024:.1f} MB {kb}")
 
 
 def write_index():

@@ -74,7 +74,13 @@ The design is one file, `tools/geo/holes/<id>.json` (`midway.json` is the model)
 | `fill` | `[{poly, y}]`: a stretch of river or lake that the lidar missed, held at a level |
 | `thermal` | `"none"`: pale or orange ground here is rock, gravel or dry grass, not hot crust. A list of polygons: everything inside is hot crust |
 | `survey` | how to read the data at this place: `photo` (year of the aerial photo), `gain` (its brightness), `river` (`photo` finds an unmapped river, `snap` moves a mapped one onto its bed), `warp` (where steam bent the photo: pairs of a point on the ground and where the photo shows it). Lamar uses the 2019 photo because the river moved in the flood of June 2022, after the lidar flight |
-| `max_trees`, `tree_margin` | limits; default 24000, 5 m |
+| `max_trees`, `tree_margin` | limits; default 24000, 5 m. Over the limit the trees that show from tees, landings, green and from a ball in the air stand one by one; the others stand in handfuls, so that the forest stays closed |
+| `trees_first` | `[[x, z, radius]]`: trees that must stand one by one whatever the limit does |
+| `aspens` | `[{poly, share, per_ha?}]`: the leafiest crowns inside become quaking aspens, up to `share` of all; `per_ha` plants more where fewer stand. Green until late August, gold from about 10 September, bare late in October, by the date in `light` |
+| `willows` | `[{poly, per_ha}]`: shrubs 1 to 4 m tall, for the banks of creeks |
+| `burnt` | `[{poly, standing, down}]`, trunks per hectare. What the lidar and the photo show comes first: standing snags, and fallen trunks where they lie. Young pines stay. A trunk on the ground stops a rolling ball |
+| `driftwood` | `[{line, per_100m}]`: washed wood along a shore |
+| `plants` | `{cured, wet: [{poly, pools}], springs, dunes: [{poly}]}`. `cured` 0-1: grass that has turned to straw (about 0.5 early in September, 0.8 at its end), with rabbitbrush and asters. `wet`: sedge, elephant's head and monkey flowers, `pools` the share under standing water, which costs a ball like any other water. `springs` 0-1: panic grass and monkey flowers where warm ground begins. `dunes`: wild rye |
 
 ### What makes a hole good here
 

@@ -4,6 +4,7 @@ import { heading } from '../course/hole.ts';
 import type { Heightfield } from '../course/heightfield.ts';
 import { interleave } from '../course/planes.ts';
 import type { XZ } from '../course/types.ts';
+import { CURED } from './meadow.ts';
 import type { Quality, Tier } from './quality.ts';
 import { RING_WOOD, ROCK_HEAD, ROCK_HOLE, ROCK_RING, ROCK_TYPE, SNOW_RING, rockUniforms } from './rock.ts';
 import type { RockSheets } from './rock-sheets.ts';
@@ -278,6 +279,7 @@ float vnoise(vec2 p) {
   return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y);
 }
 float fbm(vec2 p) { return vnoise(p) * 0.55 + vnoise(p * 2.13 + 7.1) * 0.28 + vnoise(p * 4.7 + 3.3) * 0.17; }
+${CURED}
 /** The photo gains colour in the grade, but not where it is green already: meadows turn to emerald. */
 float chroma(vec3 c) { return mix(uGrade.y, uGrade.y * 0.64, smoothstep(0.10, 0.36, 1.0 - max(c.r, c.b) / max(c.g, 1e-3))); }
 #ifdef HOLE
@@ -325,6 +327,7 @@ const HOLE_COLOR = /* glsl */ `
   vec4 cov = texture2D(uCover, fuv);
   float waterM = smoothstep(0.35, 0.65, texture2D(uLightMap, fuv).b);
   photo = max(mix(vec3(dot(photo, vec3(0.2126, 0.7152, 0.0722))), photo, mix(chroma(photo), uGrade.y, max(cov.b, waterM))), 0.0);
+  photo = cured(photo, (1.0 - cov.b) * (1.0 - 0.9 * cov.r) * (1.0 - 0.6 * cov.a) * (1.0 - waterM));
 
   // Jitter mask edges by a hand's width so mown lines are crisp but not vector-perfect.
   float hand = fbm(vXZ * 2.7);
@@ -558,6 +561,7 @@ const RING_COLOR = /* glsl */ `
   vec3 photo = texture2D(uPhoto, vec2(fuv.x, 1.0 - fuv.y)).rgb;
   photo = pow(photo, vec3(uGrade.z)) * uGrade.x;
   photo = max(mix(vec3(dot(photo, vec3(0.2126, 0.7152, 0.0722))), photo, chroma(photo)), 0.0);
+  photo = cured(photo, 1.0);
   // Walls that lay in shade when the photo was taken are grey and near black in it: lift them to rock. Forest is dark as well, but green.
   float lift = clamp(photo.g / 0.24, 0.016, 1.0);
   photo = mix(photo, vec3(0.274, 0.24, 0.182) * pow(lift, 0.35),
@@ -730,6 +734,7 @@ export class Terrain {
             uPhoto: { value: photo },
             uWind: shared.uWind,
             ...water.uniforms,
+            uCured: { value: hole.json.plants?.cured ?? 0 },
             ...extra,
           },
           kind === 'hole',

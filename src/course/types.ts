@@ -5,6 +5,8 @@
  * z = south, origin at the centre of the hole's square. Headings are compass degrees:
  * 0 = north (−z), 90 = east (+x).
  */
+import type { PlantsDef } from './plants.ts';
+
 export type XZ = [x: number, z: number];
 
 export type TeeId = 'gold' | 'blue' | 'white' | 'red';
@@ -179,6 +181,9 @@ export interface HoleJson {
   sector?: GridCoding & { size: number; at: XZ };
   /** Steam sources that are not springs on the map. */
   steam?: { at: XZ; radius: number; rate: number }[];
+  plants?: PlantsDef;
+  /** Groves of aspen that tools/geo/woods.py planted. */
+  aspens?: { poly: XZ[]; share: number }[];
   wildlife?: WildlifeDef[];
   boardwalks: XZ[][];
   /** Boardwalks wider than two metres, `half` of it to each side of the line, and long seats without a back. */

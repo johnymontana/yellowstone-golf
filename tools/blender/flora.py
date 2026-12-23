@@ -3,12 +3,15 @@ Trees and ground plants, rebuilt from CC0 sources (src/content/credits/flora.jso
 
   python flora.py trees  <src-dir> <out-dir>     branch atlas (PNG), its web textures, and flora-trees.glb
   python flora.py ground <src-dir> <out-dir>     plant atlas, rock scans, their web textures, and flora-ground.glb
-  (atlas, meshes, textures and gmeshes run single steps)
+  python flora.py groves <src-dir> <out-dir>     aspens, willows and burnt trees: atlas, web textures, flora-groves.glb
+  python flora.py herbs  <src-dir> <out-dir>     web textures of the plants of wet meadows, spring rims and beaches
+  (atlas, meshes, textures, gmeshes and vmeshes run single steps)
 
 <src-dir> holds the Poly Haven downloads, one folder per id: pine_sapling_medium, fir_sapling_medium,
 bark_platanus, bark_brown_01, shrub_04, namaqualand_boulder_03, namaqualand_boulder_05. Afterwards:
   node tools/models/pack.mjs <out>/flora-trees.glb public/models/flora-trees.glb
   node tools/models/pack.mjs <out>/flora-ground.glb public/models/flora-ground.glb
+  node tools/models/pack.mjs <out>/flora-groves.glb public/models/flora-groves.glb
 """
 import os
 import sys
@@ -73,6 +76,35 @@ def trees(out):
     export(f"{out}/flora-trees.glb")
 
 
+def groves(src, out, web_out, paint):
+    import flora_groves
+    from PIL import Image
+
+    if paint:
+        flora_groves.atlas(f"{src}/bark_brown_01", out)
+        rgba = Image.open(f"{out}/groves_color.png")
+        rgba.getchannel("A").save(f"{out}/groves_alpha.png")
+        rgba.convert("RGB").save(f"{out}/groves_rgb.png")
+        web(f"{out}/groves_rgb.png", web_out, "flora-groves-color", 2048, 80)
+        web(f"{out}/groves_alpha.png", web_out, "flora-groves-alpha", 2048, 66, "L")
+        web(f"{out}/groves_surface.png", web_out, "flora-groves-normal", 1024, 84)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for name, t in flora_groves.all_groves().items():
+        for lod, m in enumerate(t.lods):
+            a = m.arrays()
+            to_object(f"{name}_lod{lod}", a, {"height": float(t.H), "radius": float(t.R)})
+            print(f"{name}_lod{lod}: {len(a[4])} triangles, {len(a[0])} vertices")
+    export(f"{out}/flora-groves.glb")
+
+
+def herbs(out, web_out):
+    import flora_herbs
+
+    flora_herbs.atlas(out)
+    web(f"{out}/herbs_rgb.png", web_out, "flora-herbs-color", 1024, 82)
+    web(f"{out}/herbs_alpha.png", web_out, "flora-herbs-alpha", 1024, 76, "L")
+
+
 def ground(src, out, web_out, paint):
     import flora_ground
     from PIL import Image
@@ -113,3 +145,7 @@ if __name__ == "__main__":
         branch_textures(out, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/textures"))
     if what in ("ground", "gmeshes"):
         ground(src, out, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/textures"), what == "ground")
+    if what in ("groves", "vmeshes"):
+        groves(src, out, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/textures"), what == "groves")
+    if what == "herbs":
+        herbs(out, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/textures"))

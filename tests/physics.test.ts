@@ -804,3 +804,44 @@ describe('planning', () => {
 it('green speeds follow the stimpmeter', () => {
   expect(greenRoll(10)).toBeCloseTo(0.056, 6);
 });
+
+describe('a fallen trunk', () => {
+  // Kind 8 is a trunk on the ground: 20 m long, 0.4 m thick, across the way to the hole.
+  const log = { x: 0, z: 280, h: 20, r: 0.2 * 5, kind: 8 };
+  const across = site(Surface.fairway, () => 100, [log]);
+
+  it('is not counted as a standing tree', () => {
+    expect(across.trees.count).toBe(0);
+    expect(across.trees.fallen).toHaveLength(1);
+  });
+
+  it('stops a rolling ball in front of it, from either side', () => {
+    const putt = (from: V3, aimDeg: number) =>
+      hit(across, still(), plan('pt', { power: 0.9, aimDeg }), from, { putt: true });
+    const open = hit(turf, still(), plan('pt', { power: 0.9 }), [0, 100, 283], { putt: true });
+    expect(open.end[2]).toBeLessThan(279);
+    expect(putt([0, 100, 283], 0).end[2]).toBeGreaterThan(280.2);
+    expect(putt([0, 100, 277], 180).end[2]).toBeLessThan(279.8);
+    expect(putt([0, 100, 283], 0).events.some((e) => e.kind === 'trunk')).toBe(true);
+  });
+
+  it('holds a ball that rolls down a slope against it', () => {
+    const slope = site(Surface.fairway, (_, z) => 100 + z * 0.3, [log]);
+    const r = hit(slope, still(), plan('pt', { power: 0.2 }), [0, 185, 283], { putt: true });
+    expect(r.end[2]).toBeGreaterThan(280.1);
+    expect(r.end[2]).toBeLessThan(280.5);
+    expect(r.duration).toBeLessThan(8);
+  });
+
+  it('lets a ball fly over it', () => {
+    const over = hit(across, still(), plan('7i'), [0, 100, 300]);
+    const free = hit(turf, still(), plan('7i'), [0, 100, 300]);
+    expect(over.end[2]).toBeLessThan(200);
+    expect(over.end).toEqual(free.end);
+  });
+
+  it('does not hold a ball that lies against it', () => {
+    const away = hit(across, still(), plan('7i'), [0, 100, 280.25]);
+    expect(280 - away.end[2]).toBeGreaterThan(80);
+  });
+});

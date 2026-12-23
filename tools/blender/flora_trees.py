@@ -29,6 +29,9 @@ class Mesh:
 class Tree:
     """height, crown radius, trunk radius at the foot, and the line of the trunk."""
 
+    # The atlas the pictures come from; flora_groves.py has one of its own.
+    bark, cells, px, pad = BARK, CELLS, PX, PAD
+
     def __init__(self, seed, H, R, foot, lean=0.0, wander=0.12):
         self.rng = np.random.default_rng(seed)
         self.H, self.R, self.foot = H, R, foot
@@ -54,8 +57,8 @@ class Tree:
 
     def trunk(self, strip, top=None, broken=False, dark=1.0):
         top = top or self.H * 0.985
-        x0, x1 = BARK[strip]
-        u0, u1 = (x0 + PAD) / SIZE, (x1 - PAD) / SIZE
+        x0, x1 = self.bark[strip]
+        u0, u1 = (x0 + self.pad) / SIZE, (x1 - self.pad) / SIZE
         for lod, (sides, rings) in enumerate(((10, 10), (5, 4))):
             m = self.lods[lod]
             z = np.r_[-0.35, 0.0, self.foot * 1.1, self.foot * 3.0, np.linspace(0, 1, rings)[1:] ** 1.05 * top] if lod == 0 else np.r_[-0.35, self.foot * 1.5, np.linspace(0, 1, rings)[1:] * top]
@@ -83,9 +86,9 @@ class Tree:
 
     def card(self, lod, cell, root, d, length, roll, wide=1.0, segs=3, droop=0.0, ao=(0.45, 1.0), flex=1.0, crown=0.65, visible=0.86, trunk=0.0):
         """One branch picture on a strip that starts at `root` along d, rolled about its own axis and bent by droop."""
-        x, y, w, h = CELLS[cell]
-        s = length / (visible * h / PX)
-        L, W = h / PX * s, w / PX * s * wide
+        x, y, w, h = self.cells[cell]
+        s = length / (visible * h / self.px)
+        L, W = h / self.px * s, w / self.px * s * wide
         d = unit(d)
         side = unit(np.cross(d, UP) + 1e-6)
         nor = np.cross(side, d)
@@ -166,9 +169,9 @@ class Tree:
             for k in range(3 if lod == 0 else 2):
                 a = np.pi * k / (3 if lod == 0 else 2) + 0.4
                 h = np.array([np.cos(a), np.sin(a), 0])
-                x, y, w, hh = CELLS[kind + "Tip"]
-                s = length / (0.79 * hh / PX)
-                L, W = hh / PX * s, w / PX * s * slim
+                x, y, w, hh = self.cells[kind + "Tip"]
+                s = length / (0.79 * hh / self.px)
+                L, W = hh / self.px * s, w / self.px * s * slim
                 p = np.array([root - h * W / 2, root + h * W / 2, root + unit(d) * L - h * W / 2, root + unit(d) * L + h * W / 2])
                 nn = unit(np.stack([-h, h, -h, h]) * 0.8 + np.array([0, 0, 0.5]) + 0.25 * np.cross(h, UP))
                 uv = np.array([[x + 1, y + hh - 1], [x + w - 1, y + hh - 1], [x + 1, y + 1], [x + w - 1, y + 1]]) / SIZE

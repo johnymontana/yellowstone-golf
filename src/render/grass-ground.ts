@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { deckAt } from '../course/decks.ts';
 import type { Hole } from '../course/hole.ts';
 import { Surface } from '../course/surfaces.ts';
+import { cure, Meadow } from './meadow.ts';
 import { TURF, season } from './terrain.ts';
 
 const fract = (v: number) => v - Math.floor(v);
@@ -115,11 +116,14 @@ export class Ground {
   /** Direction of play. */
   readonly mow: [number, number];
   private readonly season: ReturnType<typeof season>;
+  /** Plants of particular places, where the hole names them. */
+  readonly meadow: Meadow | null;
 
   constructor(hole: Hole, photo: Photo) {
     this.hole = hole;
     this.photo = photo;
     this.season = season(hole.json.light.date);
+    this.meadow = Meadow.of(hole);
     const tee = Object.values(hole.json.tees)[0]!.at;
     const pin = hole.json.pins[0]!;
     const l = Math.hypot(pin[0] - tee[0], pin[1] - tee[1]) || 1;
@@ -146,6 +150,9 @@ export class Ground {
     const rock = plane(3);
     const bare = Math.max(0, 1 - litter - lush - thermal - rock);
     const water = h.plane(h.light[2]!, x, z) / 255;
+    const { meadow } = this;
+    if (meadow?.cured)
+      cure(c, meadow.cured * (1 - thermal) * (1 - 0.9 * litter) * (1 - 0.6 * rock) * (1 - water));
     const hand = fbm(x * 2.7, z * 2.7);
     const place = vnoise(x * 0.55, z * 0.55);
     const jit = (hand - 0.5) * 0.35;
@@ -218,10 +225,25 @@ export class Ground {
       (1 - 0.8 * moist * rough) *
       (1 - cut) *
       (1 - mown);
+    if (meadow && mown < 0.5 && cut < 0.5) this.place(meadow, x, z, g, tall, rough);
     if (fair > 0) {
       const s = Math.sin(((x * -this.mow[1] + z * this.mow[0] + (place - 0.5) * 0.4) * Math.PI) / 5.5);
       g.stripe = step(-0.12, 0.12, s) * 2 - 1;
     }
+  }
+
+  /** Sedge stands thick and tall in wet ground; elsewhere the grass dries as the summer goes. */
+  private place(m: Meadow, x: number, z: number, g: Growth, tall: number, rough: number): void {
+    const wet = m.wet(x, z, fbm(x * 0.12, z * 0.12)) * (1 - rough);
+    if (wet > 0) {
+      g.density = mix(g.density, 1, wet);
+      g.length = mix(g.length, 0.24 + 0.24 * tall, wet);
+      g.dry *= 1 - 0.8 * wet;
+    }
+    const grove = m.grove(x, z) * step(0.3, 0.55, tall) * (1 - rough);
+    g.density = Math.max(g.density, 0.75 * grove);
+    g.length = Math.max(g.length, (0.14 + 0.16 * tall) * grove);
+    g.dry = Math.max(g.dry, m.cured * (1 - 0.3 * wet) * (1 - 0.75 * rough));
   }
 }
 
