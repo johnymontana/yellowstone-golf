@@ -60,7 +60,12 @@ export class Diary {
 
   private add(e: Entry): void {
     this.forget();
-    if (this.entries.length >= MOST) return;
+    if (this.entries.length >= MOST) {
+      // A page left open sees one eruption after the other. They make room for strokes.
+      const i = this.entries.findIndex((x) => x[0] === 'eruption');
+      if (i < 0 || e[0] === 'eruption') return;
+      this.entries.splice(i, 1);
+    }
     // The flight in full is large, and only the game looks at it.
     this.entries.push(e[0] === 'shot' ? ['shot', { ...e[1], result: { ...e[1].result, track: [] as unknown as ShotRecord['result']['track'] } }] : e);
     keep(this.key, this.entries);

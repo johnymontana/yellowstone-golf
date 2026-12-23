@@ -335,6 +335,7 @@ export class Game {
     await this.world.setHole(hole);
     if (t !== this.token) return;
     this.hole = hole;
+    this.geysers = null;
     this.ears.place(hole);
     this.rig ??= new CameraRig(this.world.camera, hole);
     this.pinIndex = 0;
@@ -480,6 +481,7 @@ export class Game {
     this.advice = null;
     this.closedNow.clear();
     this.herds = this.usualHerds();
+    this.known = false;
     this.cast.herds(this.herds);
     this.explored(cur.hole);
 
@@ -596,6 +598,7 @@ export class Game {
     const a = await this.graph.arrive(this.hole!.json.id, this.round!.clock);
     if (me !== this.entered || !this.round) return;
     // An empty list is an answer, too: they have moved to another hole.
+    this.known = a.known;
     if (a.known) this.meet(a.herds.filter((x) => x.hole === this.hole!.json.id));
     this.forecasts = a.forecasts;
     this.traces = a.traces;
@@ -616,6 +619,8 @@ export class Game {
     this.setEnv();
   }
   private due: HerdState[] | null = null;
+  /** The herds come from the graph. It cannot place the usual ones. */
+  private known = false;
 
   /** Ask for advice and lines from here. Answers that come too late are dropped. */
   private async think(): Promise<void> {
@@ -629,7 +634,7 @@ export class Game {
       const hole = this.hole!.json.id;
       const [a, lines] = await Promise.all([
         p.putting ? null : this.graph.advise({ hole, at: p.ball, surface: p.lie.surface, toPin: p.toPin, wind: { speed: this.wind.speed, from: this.wind.from }, lie: p.lie }),
-        this.graph.lines(hole, [p.ball[0], p.ball[2]], { geysers: this.erupting().map((g) => g.id), herds: this.herds }),
+        this.graph.lines(hole, [p.ball[0], p.ball[2]], { geysers: this.erupting().map((g) => g.id), ...(this.known && { herds: this.due ?? this.herds }) }),
       ]);
       if (this.planner !== p) return;
       const said = a && this.checked(p, { line: a.line, ref: a.ref, club: a.club, type: a.type, target: a.target });
@@ -1122,7 +1127,7 @@ export class Game {
   private go(then: () => void): void {
     const cam = this.world.camera.position;
     const b = this.round!.ball;
-    const far = Math.hypot(cam.x - b[0], cam.z - b[2]) > 16 || this.rig.still;
+    const far = Math.hypot(cam.x - b[0], cam.z - b[2]) > 16 || this.rig.still || this.due !== null;
     if (!far) {
       then();
       return;

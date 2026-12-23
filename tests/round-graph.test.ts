@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Content } from '../src/graph/content.ts';
 import type { Park } from '../src/graph/park.ts';
 import type { GraphApi, HerdState, RoundSetup } from '../src/graph/types.ts';
+import { Diary } from '../src/game/diary.ts';
 import { forgetRecords } from '../src/game/records.ts';
 import { parkOf } from '../tools/graph/golfer.ts';
 import { freshDevice, visit, type Visit } from './headless.ts';
@@ -102,6 +103,7 @@ describe('a graph that comes late', () => {
     await park.journal();
     expect(v.hits['west-thumb']).toBe(2);
     expect(await strokes(park)).toEqual([...told(v, 'norris'), ...told(v, 'west-thumb')]);
+    expect(park.trouble).toBeNull();
     expect(await ask(park, 'MATCH (r:Round) RETURN count(r) AS n')).toEqual([{ n: 1 }]);
     // The caddie speaks at once, without a new stroke.
     expect(v.game.hud.advice).toBeTruthy();
@@ -140,6 +142,38 @@ describe('a graph that comes late', () => {
     await b.game.bootGraph();
     expect(told).toEqual([]);
     expect(b.game.savedAll()).toEqual([]);
+  });
+});
+
+describe('the diary', () => {
+  it('gives up eruptions before strokes when it is full', async () => {
+    const d = new Diary();
+    await d.graph.startRound(setup('hole', ['norris']));
+    await d.graph.arrive('norris', 0);
+    for (let i = 0; i < 700; i++) await d.graph.eruption('steamboat', 'norris', i, 'began');
+    await d.graph.finishHole('norris', 4, 2);
+    const s = scribe();
+    expect(await d.into(s.api, () => {}, () => {})).toBe(true);
+    expect(s.told).toHaveLength(600);
+    expect([s.told[0]![0], s.told[1]![0], s.told.at(-1)![0]]).toEqual(['startRound', 'arrive', 'finishHole']);
+  });
+
+  it('starts with the round and the hole again when the graph went away in the middle', async () => {
+    const d = new Diary();
+    await d.graph.startRound(setup('loop', ['norris', 'midway']), false);
+    await d.graph.arrive('norris', 0);
+    await d.graph.finishHole('norris', 4, 2);
+    await d.graph.arrive('midway', 60);
+    await d.graph.finishHole('midway', 5, 2);
+    const bad = scribe();
+    const last = bad.api.arrive.bind(bad.api);
+    bad.api.arrive = (h, c) => ((bad.api as { ready: boolean }).ready = h !== 'midway', last(h, c));
+    expect(await d.into(bad.api, () => {}, () => {})).toBe(false);
+    const good = scribe();
+    // From the store, as after a reload.
+    expect(await new Diary(1).into(good.api, () => {}, () => {})).toBe(true);
+    expect(good.told.map((t) => t.slice(0, 2))).toEqual([['startRound', setup('loop', ['norris', 'midway'])], ['arrive', 'norris'], ['arrive', 'midway'], ['finishHole', 'midway']]);
+    expect(good.told[0]![2]).toBe(true);
   });
 });
 
