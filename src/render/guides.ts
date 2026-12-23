@@ -205,7 +205,8 @@ class Landing {
     for (let j = 0, o = 0; j <= RINGS; j++) {
       for (let i = 0; i <= SPOKES; i++, o++) {
         const a = (i / SPOKES) * Math.PI * 2;
-        const r = (j / RINGS) * 1.12;
+        // Beyond the line is room for its dark rim, which from low down is wide for a flat ellipse.
+        const r = j < RINGS ? (j / (RINGS - 1)) * 1.06 : 1.9;
         at[o * 2] = Math.cos(a) * r;
         at[o * 2 + 1] = Math.sin(a) * r;
         if (j && i) idx.push(o - SPOKES - 2, o - 1, o - SPOKES - 1, o - SPOKES - 1, o - 1, o);
@@ -235,7 +236,7 @@ class Landing {
           float f = max(fwidth(r), 1e-4) * uView.z;
           float d = abs(r - 1.0) / f;
           float ring = 1.0 - smoothstep(0.8, 1.6, d);
-          float rim = (1.0 - smoothstep(2.0, 3.4, d)) * 0.8;
+          float rim = (1.0 - smoothstep(2.2, 3.4, d)) * 0.85 * smoothstep(1.9, 1.7, r);
           float mid = 1.0 - smoothstep(0.7, 1.5, r / f * 0.35);
           float fill = (1.0 - smoothstep(0.985, 1.0, r)) * (0.10 + 0.07 * r * r);
           float white = max(max(ring, mid), fill);
