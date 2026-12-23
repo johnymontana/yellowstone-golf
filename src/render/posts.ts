@@ -8,9 +8,11 @@ const BANDS = 5;
 /** Red and cream, as the markers of the tees have them. */
 const RED = new THREE.Color(0xa62a1e);
 const CREAM = new THREE.Color(0xe9e6dc);
-/** Least width on the screen in CSS pixels, and most times its own width that a post is drawn for it. */
+/** Least width on the screen in CSS pixels, and most times its own size that a post and its ball are drawn for it. */
 const LEAST = 2;
 const MOST = 7;
+/** The ball on top: wider than the line of the caddie, which runs right over a post that stands where one should aim. */
+const BALL = { radius: 0.3, least: 9, most: 5 };
 
 /** One post, its foot at the origin, a little of it in the ground. */
 function shape(): THREE.BufferGeometry {
@@ -53,6 +55,19 @@ function shape(): THREE.BufferGeometry {
   return g;
 }
 
+/** The ball, its foot at the origin: red with a cream belt. */
+function ball(): THREE.BufferGeometry {
+  const g = new THREE.SphereGeometry(BALL.radius, 16, 12).translate(0, BALL.radius * 0.96, 0).toNonIndexed();
+  const at = g.getAttribute('position');
+  const col = new Float32Array(at.count * 3);
+  for (let i = 0; i < at.count; i += 3) {
+    const y = (at.getY(i) + at.getY(i + 1) + at.getY(i + 2)) / 3 / BALL.radius - 0.96;
+    for (let k = i; k < i + 3; k++) (Math.abs(y) < 0.3 ? CREAM : RED).toArray(col, k * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+
 export class Posts {
   readonly group = new THREE.Group();
   private readonly paint = attach(
@@ -65,26 +80,36 @@ export class Posts {
     { key: 'enamel' },
   );
   private readonly geo = shape();
+  private readonly ball = ball();
 
   constructor(hole: Hole) {
     for (const [x, z] of hole.json.posts ?? []) {
-      const m = new THREE.Mesh(this.geo, this.paint);
-      m.position.set(x, hole.ground.height(x, z), z);
-      m.castShadow = m.receiveShadow = true;
-      this.group.add(m);
+      const post = new THREE.Group();
+      post.position.set(x, hole.ground.height(x, z), z);
+      for (const geo of [this.geo, this.ball]) {
+        const m = new THREE.Mesh(geo, this.paint);
+        m.castShadow = m.receiveShadow = true;
+        post.add(m);
+      }
+      post.children[1]!.position.y = POST.height;
+      this.group.add(post);
     }
   }
 
   /** Thinner than a pixel from the tee: drawn wider from afar. `view`: metres to a CSS pixel, one metre away. */
   update(eye: THREE.Vector3, view: number): void {
-    for (const m of this.group.children) {
-      const wide = (LEAST * view * eye.distanceTo(m.position)) / (2 * POST.radius);
-      m.scale.x = m.scale.z = Math.min(Math.max(wide, 1), MOST);
+    for (const post of this.group.children) {
+      const [pole, top] = post.children as [THREE.Object3D, THREE.Object3D];
+      const half = (view * eye.distanceTo(post.position)) / 2;
+      const wide = THREE.MathUtils.clamp((LEAST * half) / POST.radius, 1, MOST);
+      pole.scale.set(wide, 1, wide);
+      top.scale.setScalar(THREE.MathUtils.clamp((BALL.least * half) / BALL.radius, 1, BALL.most));
     }
   }
 
   dispose(): void {
     this.geo.dispose();
+    this.ball.dispose();
     this.paint.dispose();
   }
 }

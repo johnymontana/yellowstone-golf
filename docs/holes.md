@@ -37,7 +37,7 @@ The design is one file, `tools/geo/holes/<id>.json` (`midway.json` is the model)
 | `geysers` | `{id, name, at, height, style}` for vents that erupt; `id` is the slug used in the graph (`old-faithful`) |
 | `falls` | `{name, top:[x,z,y], bottom:[x,z,y], width}` |
 | `sight` | `{name, at:[x,z,y], from:[x,z,y], hold}`: what people travel here to see. It has the first 3 seconds of the hole to itself (`hold`), seen from `from`, or from above the gold tee if that is missing. At the ball the lens turns and tilts until it stands in the picture, and it is behind the green when the ball is in |
-| `posts` | `[[x,z], ...]`: striped posts, 5 m tall, to aim at where a tee does not see its landing area. On the line of play, at the landing or on the brow before it |
+| `posts` | `[[x,z], ...]`: striped posts, 5 m tall with a ball on top, to aim at where a tee does not see its landing area. On the line of play, at the landing or on the brow before it |
 | `steam` | extra steam sources `{at, radius, rate}` |
 | `wildlife` | `{species, at, radius, count}`, the herd's usual place |
 | `light` | `date` MM-DD, `time` local daylight time, `mood`: clear, fair, steamy, dramatic, golden, smoky |

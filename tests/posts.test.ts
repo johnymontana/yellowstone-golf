@@ -79,18 +79,27 @@ describe('an aiming post', () => {
     expect(words(hole, resting(hole, [spot[0] + 3, spot[1]], hole.surfaceAt(...spot)))).toBeNull();
   });
 
-  it('is drawn where it stands, as tall as it is, and wide enough to be found from the tee', async () => {
+  it('is drawn where it stands, as tall as it is, with a ball on top that is found from the tee', async () => {
     const hole = await posted('lamar', [spot]);
     const posts = new Posts(hole);
-    const box = () => new THREE.Box3().setFromObject(posts.group);
+    const [pole, ball] = posts.group.children[0]!.children as [THREE.Object3D, THREE.Object3D];
+    const box = (o: THREE.Object3D) => {
+      posts.group.updateMatrixWorld();
+      return new THREE.Box3().setFromObject(o);
+    };
+    const wide = (o: THREE.Object3D) => box(o).max.x - box(o).min.x;
     // Metres to a pixel one metre away, for a phone 844 pixels tall.
     const view = (2 * Math.tan((28 * Math.PI) / 180)) / 844;
     const foot = new THREE.Vector3(spot[0], hole.ground.height(...spot), spot[1]);
     posts.update(foot.clone().add(new THREE.Vector3(3, 1, 0)), view);
-    expect(box().max.y - foot.y).toBeCloseTo(POST.height, 1);
-    expect(box().max.x - box().min.x).toBeCloseTo(POST.radius * 2, 2);
+    expect(box(pole).max.y - foot.y).toBeCloseTo(POST.height, 1);
+    expect(wide(pole)).toBeCloseTo(POST.radius * 2, 2);
+    expect(wide(ball)).toBeCloseTo(0.6, 1);
     posts.update(foot.clone().add(new THREE.Vector3(250, 5, 0)), view);
-    expect((box().max.x - box().min.x) / (250 * view)).toBeGreaterThan(1.9);
+    expect(wide(pole) / (250 * view)).toBeGreaterThan(1.9);
+    // The dashes of the caddie's line are four pixels wide and lie over it.
+    expect(wide(ball) / (250 * view)).toBeGreaterThan(8);
+    expect(box(ball).min.y).toBeLessThan(box(pole).max.y);
     posts.dispose();
   });
 });
