@@ -29,7 +29,7 @@ import { World } from '../render/world.ts';
 import { CameraRig } from './camera.ts';
 import { Cast, PARTS } from './cast.ts';
 import { loadCards } from './course.ts';
-import { GeyserClock, notice, splashRadius } from './geysers.ts';
+import { GeyserClock, NEAR_GREEN, notice, splashRadius } from './geysers.ts';
 import { countLoss, liftCeiling, lower, told, tooMuch, under, untold } from './ceiling.ts';
 import { Governor, idleFrame } from './governor.ts';
 import { Diary, nearby, type Entry } from './diary.ts';
@@ -495,7 +495,12 @@ export class Game {
     this.clean();
     this.herds = this.usualHerds();
     this.cast.herds(this.herds);
-    this.geysers = new GeyserClock(this.hole!.json.geysers ?? [], hash(S.dayOf(new Date())), 0);
+    this.geysers = new GeyserClock(
+      this.hole!.json.geysers ?? [],
+      hash(S.dayOf(new Date())),
+      this.world.time,
+      true,
+    );
     this.rig.vista();
     // The stage first: whoever waits for a fade that this one replaces must see that the round is over.
     this.setStage('title');
@@ -587,7 +592,12 @@ export class Game {
     this.rig.setHole(this.hole!, this.pinIndex);
     this.lefty();
     this.weather();
-    this.geysers = new GeyserClock(j.geysers ?? [], (r.setup.seed ^ hash(j.id)) >>> 0, r.clock);
+    this.geysers = new GeyserClock(
+      j.geysers ?? [],
+      (r.setup.seed ^ hash(j.id)) >>> 0,
+      r.clock,
+      r.phase === 'arrive',
+    );
     this.forecasts = [];
     this.lines = [];
     this.advice = null;
@@ -602,7 +612,7 @@ export class Game {
       this.round = S.teeUp(r, [tee.at[0], this.hole!.ground.height(...tee.at), tee.at[1]]);
     }
     const at = this.round!.ball;
-    if (this.hole!.surfaceAt(at[0], at[2]) === Surface.green) this.geysers.arrive(r.clock);
+    if (this.nearGreen(at)) this.geysers.arrive(r.clock);
     this.cast.place(this.round!.ball);
     this.world.focus.set(...this.round!.ball);
     this.save();
@@ -1436,8 +1446,19 @@ export class Game {
     if (this.stage !== 'intro') return;
     this.fadeTo(0, 0.22, () => {
       if (this.stage !== 'intro') return;
+      // Old Faithful has been seen from the tee. The hole is played toward its next time.
+      const later = this.geysers?.meanwhile(this.round!.clock);
+      if (later) {
+        this.round = S.pass(this.round!, later.seconds);
+        this.tickGeysers(true);
+      }
       this.rig.cut();
       this.toBall();
+      if (later)
+        this.emit({
+          type: 'say',
+          text: `${duration(later.seconds)} later. ${later.name} goes again while you play.`,
+        });
       this.fadeTo(1, 0.4);
     });
   }
@@ -1584,7 +1605,7 @@ export class Game {
       flat(r.start, r.end),
     );
     this.record(r, stroke, before.clock);
-    if (r.endSurface === Surface.green) this.geysers?.arrive(this.round.clock);
+    if (this.nearGreen(this.round.ball)) this.geysers?.arrive(this.round.clock);
     if (ruling?.herd) this.herdMovesOff(ruling.herd, r.end);
     this.walked = false;
     this.save();
@@ -1788,6 +1809,10 @@ export class Game {
 
   /* Time */
 
+  private nearGreen(at: V3): boolean {
+    return this.hole!.surfaceAt(at[0], at[2]) === Surface.green || flat(at, this.pin) < NEAR_GREEN;
+  }
+
   private erupting(): GeyserDef[] {
     return this.geysers && this.round ? this.geysers.erupting(this.round.clock) : [];
   }
@@ -1846,7 +1871,7 @@ export class Game {
           .catch((x: unknown) => report('the graph', x));
         if (e.kind === 'began') {
           void this.note(e.id, this.hole.json.id, 'eruption');
-          if (!quiet) void this.goingUp(def, told);
+          if (!quiet && this.stage !== 'intro') void this.goingUp(def, told);
         }
         if (this.stage === 'aim') void this.think();
       }
@@ -2029,11 +2054,21 @@ export class Game {
     // Rare geysers with nothing to say stay out of the way.
     if (!on && !splashing && !f && !g.forecast(n.id, t)) return null;
     return {
-      text: notice(g, n.id, n.name, t, f),
+      text: notice(g, n.id, n.name, t, f, this.aside(n.id)),
       state: on ? 'erupting' : splashing ? 'preplay' : 'quiet',
       ref: f?.ref ?? { label: 'Feature', id: n.id },
       wait: this.busy ? null : (this.waiting()?.label ?? null),
     };
+  }
+
+  /** Where to turn to see a geyser that is not in the picture. */
+  private aside(id: string): string {
+    const at = this.hole!.json.geysers!.find((g) => g.id === id)!.at;
+    const { position: eye, fov, aspect } = this.world.camera;
+    const [dx, dz] = [at[0] - eye.x, at[1] - eye.z];
+    const off = Math.atan2(this.facing.x * dz - this.facing.z * dx, this.facing.x * dx + this.facing.z * dz);
+    if (Math.abs(off) < Math.atan(Math.tan((fov * Math.PI) / 360) * aspect)) return '';
+    return Math.abs(off) > 2.4 ? 'behind you' : off > 0 ? 'to your right' : 'to your left';
   }
 
   private resultText(r: ShotResult): HudState['result'] {
