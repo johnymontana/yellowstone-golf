@@ -101,9 +101,24 @@ export class Sim {
    */
   private endOf(plan: ShotPlan, from: V3, lie: Lie): V3 {
     const f = play(this.hole, this.hole, this.calm, from, P.launchFor(plan, lie, P.perfect(plan)), { trees: false });
+    return this.ranAway(plan, f) ? f.events[0]!.at : f.end;
+  }
+
+  private ranAway(plan: ShotPlan, f: Pick<ShotResult, 'end' | 'events' | 'carry'>): boolean {
     const land = f.events[0]!.at;
     const run = RUN[plan.type] * (P.club(plan.club).loft < 20 ? 1.6 : 1);
-    return Math.hypot(f.end[0] - land[0], f.end[2] - land[2]) > 8 + run * f.carry ? land : f.end;
+    return Math.hypot(f.end[0] - land[0], f.end[2] - land[2]) > 8 + run * f.carry;
+  }
+
+  /**
+   * Metres right (+) or left of where the same swing goes when it is struck straight, in the mean wind: the player's own
+   * miss, without what slope and wind do. A ball that runs away counts to where it landed.
+   */
+  miss(plan: ShotPlan, r: ShotResult, straight: ShotResult): number {
+    if (!this.ranAway(plan, r) && !this.ranAway(plan, straight)) return r.side - straight.side;
+    const [a, b] = [r.events[0]!.at, straight.events[0]!.at];
+    const deg = (plan.aimDeg * Math.PI) / 180;
+    return (a[0] - b[0]) * Math.cos(deg) + (a[2] - b[2]) * Math.sin(deg);
   }
 
   /** Metres the shot travels along the ground. */

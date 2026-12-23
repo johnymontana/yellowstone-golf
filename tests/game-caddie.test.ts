@@ -1,9 +1,11 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import type { HerdState, PlayLine } from '../src/graph/types.ts';
+import type { HerdState, PlayLine, ShotRecord } from '../src/graph/types.ts';
+import { leaning } from '../src/graph/words.ts';
 import { club } from '../src/game/sim.ts';
+import { noGraph } from '../src/game/graph-null.ts';
 import type { HudState } from '../src/game/view.ts';
 import type { ClubId } from '../src/physics/types.ts';
-import { newPark, Stand } from './stand.ts';
+import { newPark, PERFECT, Stand } from './stand.ts';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -104,5 +106,44 @@ describe('the caddie', () => {
     const l = s.game.lines[0]!;
     const twin: PlayLine = { ...l, id: 'twin', name: l.name.replace(/^\S+/, 'Lob wedge'), clubs: ['lw'] };
     expect(await g.playable(s.planner, [l, twin])).toHaveLength(1);
+  });
+});
+
+describe('what is remembered of a stroke', () => {
+  /** Notes what the graph is told. */
+  const listener = () => {
+    const told: ShotRecord[] = [];
+    const s = new Stand({ ...noGraph, ready: true, shot: async (r) => (told.push(r), { id: '', found: [], herdsMoved: [] }) });
+    return { s, told };
+  };
+
+  it('is no lean when the swings were straight, whatever slope and wind did', async () => {
+    let bent = 0;
+    for (const hole of ['lamar', 'hayden', 'upper-basin', 'norris', 'lower-falls']) {
+      const { s, told } = listener();
+      const ends: number[] = [];
+      for (const seed of [101, 202, 303, 404, 505, 606]) {
+        await s.tee(hole, { seed });
+        s.game.hit({ ...PERFECT, power: s.planner.plan.power });
+        await s.until(() => told.length > ends.length);
+        const { aimDeg } = s.planner.plan;
+        const [r, a] = [told.at(-1)!.result, (aimDeg * Math.PI) / 180];
+        ends.push((r.end[0] - r.start[0]) * Math.cos(a) + (r.end[2] - r.start[2]) * Math.sin(a));
+      }
+      const mean = (x: number[]) => x.reduce((p, q) => p + q, 0) / x.length;
+      const carry = mean(told.map((t) => t.result.carry));
+      expect(leaning(mean(told.map((t) => t.result.side)), carry), hole).toBeNull();
+      if (leaning(mean(ends), carry)) bent++;
+    }
+    // The ground and the wind of these holes would have been taken for a habit.
+    expect(bent).toBeGreaterThan(2);
+  });
+
+  it("is a lean when it was the player's hands", async () => {
+    const { s, told } = listener();
+    await s.tee('norris', { seed: 5 });
+    s.game.hit({ ...PERFECT, power: s.planner.plan.power, faceDeg: 5 });
+    await s.until(() => told.length > 0);
+    expect(leaning(told[0]!.result.side, told[0]!.result.carry)).toMatch(/right/);
   });
 });

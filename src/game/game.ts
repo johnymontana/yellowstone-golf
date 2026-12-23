@@ -92,8 +92,8 @@ export class Game {
   private restT = 0;
   private replaying = false;
   private lastSwing: Swing | null = null;
-  /** Metres right of the aim at which the last shot would have finished without the player's error. */
-  private drift = 0;
+  /** Metres to the right that the player's own hands sent the last shot. Slope and wind are not in it. */
+  private side = 0;
   private fade = { from: 1, to: 1, t: 1, time: 0.3, then: null as (() => void) | null };
   private isFree = false;
   private dirty = true;
@@ -847,8 +847,7 @@ export class Game {
     this.result = this.sim.shoot(p.plan, s, p.ball, p.lie, seed);
     this.lastSwing = s;
     this.lastShot = { r: this.result, aim: p.plan.aimDeg, putt, plan: { ...p.plan } };
-    // What this swing does when it is struck straight: slope and wind are not the player's miss.
-    this.drift = putt ? 0 : this.sim.preview({ ...p.plan, power: s.power }, p.ball, p.lie).side;
+    this.side = putt ? this.result.side : this.sim.miss(p.plan, this.result, this.sim.preview({ ...p.plan, power: s.power }, p.ball, p.lie));
     this.struck = false;
     this.playT = 0;
     this.event = 0;
@@ -1061,7 +1060,7 @@ export class Game {
     if (!p || !this.graph.ready) return;
     const rec: ShotRecord = {
       hole: this.hole!.json.id, stroke, club: p.plan.club, type: p.plan.type, lie: p.lie, from: p.ball, target: p.target, toPin: p.toPin,
-      swing: this.lastSwing!, wind: { speed: this.wind.speed, from: this.wind.from }, result: { ...r, side: r.side - this.drift }, clock,
+      swing: this.lastSwing!, wind: { speed: this.wind.speed, from: this.wind.from }, result: { ...r, side: this.side }, clock,
     };
     const me = this.entered;
     this.graph.shot(rec).then(
