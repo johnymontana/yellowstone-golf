@@ -16,13 +16,17 @@ What this page says about Vercel was read in its documentation in December 2026;
 
 This is the way to go. Every push to `main` then becomes the public site, and every other branch and pull request gets a preview at an address of its own.
 
-1. Push the repository to GitHub.
-2. Sign in to Vercel with the GitHub account that owns it, open [vercel.com/new](https://vercel.com/new) and import the repository. Vercel's GitHub app asks which repositories it may see; this one is enough.
+1. Bring the game to the branch `main` on GitHub, and look there that `vercel.json` is in the list of files. Vercel builds `main` the moment the repository is imported. If the game is still on another branch, there is nothing to build, and what goes public is an empty site.
+2. Sign in to Vercel with the GitHub account that owns the repository. A new account is asked for a plan; the free one is called Hobby. Open [vercel.com/new](https://vercel.com/new) and import the repository. Vercel's GitHub app asks which repositories it may see; this one is enough.
 3. Leave the root directory as it is and all other fields alone. `vercel.json` names the Vite preset, `npm ci`, `npm run build` and `dist`, and overrules what the form says.
 4. No environment variables are needed. Deploy. Near its end the log has two lines from `check-dist`: number of files, holes and megabytes. If something is missing, the build stops there and says what; the site stays as it was.
 5. Look at **Environment Variables** in the project's settings and see that **Enable access to System Environment Variables** is ticked. The build takes the site's address from there and puts it before the picture that a shared link shows. If it was not ticked, tick it and deploy again. Without it the game is the same, and a shared link has no picture.
 
 `package.json` asks for Node.js 22 or later, for which Vercel takes its newest version, 26 at present.
+
+Vercel builds without waiting for the tests on GitHub. To keep a fault from going public, let pull requests into `main` only when the jobs of [the workflow](../.github/workflows/ci.yml) have passed. A pull request from somebody else's copy of the repository gets its preview only after you allow it, on the pull request itself.
+
+The free plan is for personal or non-commercial use only, say Vercel's terms.
 
 If the repository is still private: on the free plan Vercel builds commits of a private repository only if their author is the owner of the Vercel account. A public repository has no such rule.
 
@@ -73,9 +77,9 @@ A hole is about twenty files that must fit each other, and the program must fit 
 
 A version in the query, `height.bin?v=2`, would look the same and is not safe. Vercel ignores the query of a static file. A page opened before a release would ask for the old version and be given the new bytes, and the browser would keep them under the old name for a year.
 
-What happens to a page that was open while a release came out: it goes on, and finds everything that did not change. For a file that did change the host answers 404. The game asks twice more, then says that a newer version has come out and offers to load the page again. What was played is kept.
+What happens to a page that was open while a release came out: it goes on, and finds everything that did not change. For a file that did change the host answers 404. Where a hole cannot be played without it, the game asks twice more, then says that a newer version has come out and offers to load the page again. What was played is kept. The program itself comes in parts, the maps, the sound and the graph among them, and every release renames most of them. A page that had not fetched one yet plays on without it, and says at the next hole that it is out of date.
 
-Vercel sends the cache header with a 404 too, so a browser may remember for a year that an old name is gone. That would hurt after a rollback, when the old name is right again. The game therefore asks past the browser's memory from the second try on.
+Vercel sends the cache header with a 404 too, so a browser may remember for a year that an old name is gone. That would hurt after a rollback, when the old name is right again: the game would run without a map or without its journal. After a first failure the game therefore asks past the browser's memory, for data and for parts of the program.
 
 Rolling back: **Instant Rollback** on the project's page. The free plan reaches back one deployment. After that, pushes no longer go live by themselves until a deployment is promoted again.
 
@@ -134,6 +138,7 @@ There is a web manifest, so a phone can put the game on its home screen with its
 Vercel's documentation, read in December 2026:
 
 - [Limits](https://vercel.com/docs/limits): 100 MB of source files with the CLI on the free plan, 1 GB on Pro; 15,000 files; no upper limit on the number of output files; 45 minutes and 64 GB of disk for a build; 100 deployments a day
+- [Terms](https://vercel.com/legal/terms): the free plan "for your personal or non-commercial use"
 - [Fair use](https://vercel.com/docs/limits/fair-use-guidelines) and the [free plan](https://vercel.com/docs/plans/hobby): 100 GB of transfer and 1,000,000 requests a month, and what happens beyond
 - [vercel.json](https://vercel.com/docs/project-configuration/vercel-json): `headers`, `cleanUrls`, `trailingSlash`
 - [Cache-Control](https://vercel.com/docs/caching/cache-control-headers), [CDN cache](https://vercel.com/docs/caching/cdn-cache) and [cache keys](https://vercel.com/docs/caching/cdn-cache/purge): defaults, and "query strings are ignored for static files"

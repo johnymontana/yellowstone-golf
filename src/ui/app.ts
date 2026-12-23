@@ -181,6 +181,8 @@ export class App {
     this.busy = true;
     try {
       await f();
+      // A part of the program is missing, such as the maps or the sound.
+      if (outdated()) this.hud.say('A newer version of the game has come out, and this page lacks parts of it.', 12_000, { label: 'Load again', run: () => location.reload() });
     } catch (e) {
       console.error(e);
       if (outdated()) this.fail('A newer version of the game has come out since this page was opened. It has to be loaded again. What you have played is kept.');

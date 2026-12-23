@@ -122,8 +122,8 @@ describe('a marked file', () => {
   const asked: [string, RequestInit | undefined][] = [];
   const answer = (...status: number[]) => {
     asked.length = 0;
-    vi.stubGlobal('fetch', (url: URL, o?: RequestInit) => {
-      asked.push([url.href, o]);
+    vi.stubGlobal('fetch', (url: URL | string, o?: RequestInit) => {
+      asked.push([String(url), o]);
       return Promise.resolve(new Response('bytes', { status: status.length > 1 ? status.shift()! : status[0]! }));
     });
   };
@@ -174,5 +174,25 @@ describe('a marked file', () => {
     await vi.runAllTimersAsync();
     expect(await p).toBe('picture');
     expect(asked).toEqual([['https://host/data/holes/a/height-0a1b2c3d.bin', { cache: 'reload' }]]);
+  });
+
+  it('that is a part of the program is asked for past the store and gets another try, or the page is out of date', async () => {
+    const { outdated, part } = await fresh();
+    const gone = new TypeError('Failed to fetch dynamically imported module: https://host/assets/map-AbCd1234.js');
+    answer(200);
+    expect(await part(vi.fn().mockRejectedValueOnce(gone).mockResolvedValueOnce('maps'))).toBe('maps');
+    expect(asked).toEqual([['https://host/assets/map-AbCd1234.js', { cache: 'reload' }]]);
+    expect(outdated()).toBe(false);
+    answer(404);
+    await expect(part(vi.fn().mockRejectedValue(gone))).rejects.toBe(gone);
+    expect(outdated()).toBe(true);
+  });
+
+  it('that the browser does not name is judged by the program itself, whose kept copy stays', async () => {
+    const { outdated, part } = await fresh();
+    answer(404);
+    await expect(part(vi.fn().mockRejectedValue(new TypeError('Importing a module script failed.')))).rejects.toThrow();
+    expect(asked).toEqual([[expect.stringMatching(/course\/files\.ts/), { cache: 'no-store' }]]);
+    expect(outdated()).toBe(true);
   });
 });

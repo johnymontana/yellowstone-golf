@@ -20,7 +20,7 @@ const BUSY = [408, 429];
 const PAUSES = [500, 2000];
 
 let replaced = false;
-/** The host no longer has a file this build was published with: a newer release has taken its place. */
+/** The host no longer has a file or a part of the program this build was published with: a newer release has taken its place. */
 export const outdated = (): boolean => replaced;
 
 /** Phones lose their connection for a moment all the time: what failed is asked for twice more. `turn` counts from 0. */
@@ -57,3 +57,20 @@ export const loadBy = <T>(path: string, f: (url: string) => Promise<T>): Promise
     if (turn) await (await ask(path, turn)).arrayBuffer();
     return f(fileUrl(path).href);
   });
+
+/**
+ * A part of the program, imported when it is first wanted. The browser keeps a "not found" for it just as long, so
+ * after a failure its address is asked for past the store, and the answer takes the old one's place. Where the browser
+ * does not name the address, this file's own tells whether there is a newer release; that answer is not kept.
+ */
+export async function part<T>(f: () => Promise<T>): Promise<T> {
+  try {
+    return await f();
+  } catch (e) {
+    const at = /https?:\S+\.js/.exec(String(e))?.[0];
+    const r = await fetch(at ?? import.meta.url, { cache: at ? 'reload' : 'no-store' }).catch(() => null);
+    if (r?.status === 404) replaced = true;
+    if (r?.ok) return f();
+    throw e;
+  }
+}
