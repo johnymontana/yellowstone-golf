@@ -1422,6 +1422,7 @@ export class Game {
       // Skipped meanwhile: another fade is on its way to the ball.
       if (this.stage !== 'intro' || this.fade.then) return;
       this.rig.flyover(this.round!.ball);
+      this.dirty = true;
       this.fadeTo(1, 0.45);
     });
   }
@@ -1940,6 +1941,7 @@ export class Game {
     const base: HudState = {
       stage: this.stage,
       hole: card ?? null,
+      sight: (this.rig?.mode === 'sight' && h?.json.sight?.name) || null,
       yards: 0,
       tee: r?.setup.tee ?? 'white',
       stroke: r ? (r.phase === 'holed' || r.phase === 'finished' ? S.current(r).strokes : S.strokeNo(r)) : 1,

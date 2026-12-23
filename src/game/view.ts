@@ -17,6 +17,8 @@ export interface Quantity {
 export interface HudState {
   stage: Stage;
   hole: HoleCard | null;
+  /** Name of what the opening view shows, while it shows it. */
+  sight: string | null;
   yards: number;
   tee: TeeId;
   stroke: number;

@@ -166,6 +166,7 @@ export class Hud {
       h(
         'div',
         { class: 'hud-intro' },
+        id('sight', h('p', { class: 'hud-sight' })),
         id('introNum', h('p', { class: 'intro-num' })),
         h(
           'div',
@@ -293,6 +294,10 @@ export class Hud {
       put(r.introName!, s.hole.name);
       put(r.introPlace!, `${s.hole.place}. Par ${s.hole.par}, ${holeLength(s.yards, u, true)}`);
       put(r.introText!, prose(s.hole.blurb, u));
+      // A caption that only says the name of the hole again would be one too many.
+      const caption = s.sight !== s.hole.name ? (s.sight ?? '') : '';
+      put(r.sight!, caption);
+      show(r.sight!, caption !== '');
     }
     show(r.skip!, s.stage === 'intro' || s.stage === 'flight');
     show(r.free!, s.free && aim);
