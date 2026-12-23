@@ -465,6 +465,14 @@ const HOLE_COLOR = /* glsl */ `
     cliffN = mix(vec3(oz.r * 2.0 - 1.0, oz.g * 2.0 - 1.0, 0.0), vec3(0.0, ox.g * 2.0 - 1.0, ox.r * 2.0 - 1.0), kx) * cliff;
     na = mix(na, vec4(0.5, 0.5, on.b, on.a), cliff);
   }
+  // The bank of a raised tee or green is turf and just as steep: grass from the side, or its blades run down it in streaks.
+  float bank = smoothstep(0.22, 0.40, 1.0 - groundN.y) * rough * (1.0 - max(mown, sandM)) * step(0.5, la);
+  if (bank > 0.0 && near >= CLOSE) {
+    vec4 side, ox, oz;
+    sideways(wp.zy, wp.xy, 2.6, 1.0, kx, side, ox, oz);
+    da = mix(da, side, bank);
+    na = mix(na, vec4(0.5, 0.5, mix(oz.ba, ox.ba, kx)), bank);
+  }
   // Ribs and ledges tens of metres high, from the side as well: a photo from above has none on a wall.
   float steep = smoothstep(0.20, 0.30, 1.0 - groundN.y) * (1.0 - max(max(mown, sandM), max(rough, smoothstep(0.2, 0.6, cov.g)))), crag = 1.0;
   if (steep > 0.0) {
@@ -493,7 +501,7 @@ const HOLE_COLOR = /* glsl */ `
   float wild = la == 1.0 && rough < 0.5 && !wall ? 1.0 : 0.0;
   vec3 wx = dFdx(wp), wy = dFdy(wp);
   vec2 bu = vXZ, bx = dFdx(vXZ), by = dFdy(vXZ);
-  if (wall) { bool e = kx > 0.5; bu = e ? wp.yz : wp.yx; bx = e ? wx.yz : wx.yx; by = e ? wy.yz : wy.yx; }
+  if (wall || bank > 0.5) { bool e = kx > 0.5; bu = e ? wp.yz : wp.yx; bx = e ? wx.yz : wx.yx; by = e ? wy.yz : wy.yx; }
   vec4 dm = textureGrad(uDetail, vec3(bu / broad, wall ? 5.0 : la + wild), bx / broad, by / broad);
   dm.rgb = mix(dm.rgb, vec3(dm.g), wild * 0.6);
   dm.rgb = mix(dm.rgb, mix(vec3(0.5), dm.rgb, mix(0.8, 0.5, green)), mown);

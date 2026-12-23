@@ -460,7 +460,7 @@ const LEAF = /* glsl */ `
   // The first picture of the atlas turns with the grass around it.
   if (vUvT.x < 0.25) {
     vec3 c = diffuseColor.rgb;
-    diffuseColor.rgb = mix(c * vec3(0.72, 0.92, 0.62), dot(c, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.75, 1.2, 0.56), uCured);
+    diffuseColor.rgb = mix(c * vec3(0.72, 0.84, 0.60), dot(c, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.75, 1.2, 0.56), uCured);
   }
 #endif
 `;
