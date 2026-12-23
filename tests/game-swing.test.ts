@@ -90,6 +90,17 @@ describe('pull and flick', () => {
     expect(evaluateSwing(GOOD, L, d, 1, false, rhythm)!.tempo).toBeGreaterThan(0.3);
   });
 
+  it('does not let one odd swing spoil the next', () => {
+    const slow = Math.log(600 / 220);
+    const next = (n: number, start: number, raw: number) => Math.abs(learnRhythm(start, raw, n) - start);
+    // Half a second and more on the way down, or a twitch: no thumb swings like that twice.
+    for (const n of [0, 1, 5]) for (const raw of [slow, 1.4, -2]) expect(next(n, RHYTHM, raw)).toBeLessThan(0.02);
+    // The first swing of all moves the mark by less than what still counts as perfect.
+    expect(next(0, RHYTHM, 0.4)).toBeLessThan(ASSIST.casual.tempoPerfect);
+    const after = learnRhythm(RHYTHM, slow, 0);
+    expect(evaluateSwing(GOOD, L, d, 1, false, after)!.strikeQ).toBeGreaterThan(0.98);
+  });
+
   it('reports back, down and through as it happens', () => {
     const f = new PullFlick();
     f.begin(GOOD[0]!, L);
