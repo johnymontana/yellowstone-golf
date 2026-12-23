@@ -34,8 +34,8 @@ STEM = (0.075, 0.095, 0.035)
 
 
 class Plate(Canvas):
-    def __init__(self, cell):
-        _, _, w, h, px = CELLS[cell]
+    def __init__(self, cell, cells=CELLS):
+        _, _, w, h, px = cells[cell]
         self.w, self.h, self.k = w * SS, h * SS, px * SS
         self.wide, self.tall = w / px / 2 * 0.92, h / px * 0.96
         z = lambda *s: np.zeros((self.h, self.w, *s), "f4")
