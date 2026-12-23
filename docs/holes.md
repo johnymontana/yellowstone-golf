@@ -42,7 +42,7 @@ The design is one file, `tools/geo/holes/<id>.json` (`midway.json` is the model)
 | `wind` | `from` compass, `min`, `max` m/s |
 | `fill` | `[{poly, y}]`: a stretch of river or lake that the lidar missed, held at a level |
 | `thermal` | `"none"`: pale or orange ground here is rock, gravel or dry grass, not hot crust. A list of polygons: everything inside is hot crust |
-| `survey` | how to read the data at this place: `photo` (year of the aerial photo), `gain` (its brightness), `river` (`photo` finds an unmapped river, `snap` moves a mapped one onto its bed). Lamar uses the 2019 photo because the river moved in the flood of June 2022, after the lidar flight |
+| `survey` | how to read the data at this place: `photo` (year of the aerial photo), `gain` (its brightness), `river` (`photo` finds an unmapped river, `snap` moves a mapped one onto its bed), `warp` (where steam bent the photo: pairs of a point on the ground and where the photo shows it). Lamar uses the 2019 photo because the river moved in the flood of June 2022, after the lidar flight |
 | `max_trees`, `tree_margin` | limits; default 24000, 5 m |
 
 ### What makes a hole good here

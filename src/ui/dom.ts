@@ -39,8 +39,6 @@ const PATHS = {
   down: 'M5 9.5l7 7 7-7',
   map: 'M4 6.5l5-2 6 2.5 5-2v12.5l-5 2-6-2.5-5 2zM9 4.5V17M15 7v12.5',
   back: 'M20 12H5M11 5.5L4.5 12l6.5 6.5',
-  eye: 'M3 12c2.6-4 5.6-6 9-6s6.4 2 9 6c-2.6 4-5.6 6-9 6s-6.4-2-9-6zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z',
-  replay: 'M5 12a7 7 0 107-7H7M10 1.8L6.8 5 10 8.2',
 } as const;
 export type IconName = keyof typeof PATHS;
 

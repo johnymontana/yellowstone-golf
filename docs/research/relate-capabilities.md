@@ -579,4 +579,4 @@ Local: `@relate/relate-wasm` README and `.d.ts`; relate repo `docs/limitations.m
 3. https://webkit.org/blog/12257/the-file-system-access-api-with-origin-private-file-system/
 4. https://webkit.org/blog/14403/updates-to-storage-policy/ ; https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria
 
-Scripts in `/tmp/claude-0/s/905186966229/scratchpad/relate-cap/` (temporary): `h.mjs` harness, `gamedata.mjs` content + history + queries, `graphgen.mjs` shot graph + reference Dijkstra, `01-basic` to `11-final`, `build_bundle.py`, `web/` (the Vite app above, `serve.mjs`, and `drive.mjs` to `drive6.mjs`: tabs, OPFS timing, WAL, recovery, `free()`), `verify-doc.mjs` (runs every Cypher block of this file).
+Scripts, not kept in this repository: `h.mjs` harness, `gamedata.mjs` content + history + queries, `graphgen.mjs` shot graph + reference Dijkstra, `01-basic` to `11-final`, `build_bundle.py`, `web/` (the Vite app above, `serve.mjs`, and `drive.mjs` to `drive6.mjs`: tabs, OPFS timing, WAL, recovery, `free()`), `verify-doc.mjs` (runs every Cypher block of this file).

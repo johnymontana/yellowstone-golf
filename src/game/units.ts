@@ -55,4 +55,3 @@ export const dayText = (mmdd: string): string => {
   const [m, d] = mmdd.split('-').map(Number) as [number, number];
   return `${d} ${MONTHS[m - 1] ?? ''}`.trim();
 };
-export const ordinal = (n: number): string => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : Math.min(n % 10, 4) % 4] ?? 'th'}`;

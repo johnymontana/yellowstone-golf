@@ -1386,7 +1386,12 @@ export class Game {
         const moved = new Map(a.herdsMoved.map((h) => [h.id, h]));
         const now = [...(this.due ?? this.herds).filter((h) => !moved.has(h.id)), ...a.herdsMoved.filter((h) => h.hole === this.hole!.json.id)];
         if (this.due) this.due = now;
-        else this.cast.herds((this.herds = now));
+        else {
+          this.cast.herds((this.herds = now));
+          // Already at the ball: the way is open or closed by where they stand now.
+          this.setEnv();
+          if (this.stage === 'aim') void this.think();
+        }
         this.dirty = true;
       },
       (e) => report('the graph', e),
@@ -1524,8 +1529,6 @@ export class Game {
     const t = this.round?.clock ?? this.world.time;
     for (const e of g.step(t)) {
       const def = this.hole.json.geysers!.find((x) => x.id === e.id)!;
-      if (e.kind === 'preplay') this.cast.ask('geysers', (a) => a.setPreplay(e.id, true));
-      else this.cast.ask('geysers', (a) => a.setPreplay(e.id, false));
       if (!this.round || this.stage === 'title') continue;
       if (e.kind !== 'preplay') {
         this.setEnv();
@@ -1546,7 +1549,8 @@ export class Game {
     }
     for (const def of this.hole.json.geysers ?? []) {
       const power = g.power(def.id, t);
-      this.cast.ask('geysers', (a) => a.setPower(def.id, power));
+      const splashes = g.preplay(def.id, t);
+      this.cast.ask('geysers', (a) => (a.setPower(def.id, power), a.setPreplay(def.id, splashes)));
       this.ears.geyser(def.id, [def.at[0], this.hole.ground.height(...def.at), def.at[1]], power);
     }
   }
@@ -1808,9 +1812,5 @@ export class Game {
 
   touched(): void {
     this.lastTouch = performance.now();
-  }
-
-  whyRef(): Ref | null {
-    return this.advice?.ref ?? null;
   }
 }

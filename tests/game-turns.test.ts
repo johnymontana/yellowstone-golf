@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Surface } from '../src/course/surfaces.ts';
+import type { GeyserClock } from '../src/game/geysers.ts';
 import { noGraph } from '../src/game/graph-null.ts';
 import { rule } from '../src/game/rules.ts';
 import type { HudState } from '../src/game/view.ts';
 import type { CausalStep, GraphApi, HerdState } from '../src/graph/types.ts';
 import { CLUBS } from '../src/physics/clubs.ts';
 import type { ShotResult, V3 } from '../src/physics/types.ts';
-import { PERFECT, Stand } from './stand.ts';
+import { newPark, PERFECT, Stand } from './stand.ts';
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -126,6 +127,34 @@ describe('a full swing', () => {
   });
 });
 
+describe('a vent that splashes', () => {
+  it('stops when the clock says so, also after a wait past the whole eruption and in a new round', async () => {
+    const s = new Stand();
+    const splashing = new Map<string, boolean>();
+    const geysers = { setPower: () => {}, setPreplay: (id: string, on: boolean) => splashing.set(id, on) };
+    (s.game as unknown as { cast: { ask: unknown } }).cast.ask = (part: string, f: (a: unknown) => unknown) => part === 'geysers' && f(geysers);
+    await s.tee('upper-basin', { seed: 4 });
+    const { geysers: clock } = s.game as unknown as { geysers: GeyserClock };
+    const id = 'old-faithful';
+    const splash = () => {
+      let t = s.game.round!.clock;
+      while (!clock.erupting(t).some((g) => g.id === id)) t++;
+      s.game.round = { ...s.game.round!, clock: t - 5 };
+      s.game.step(1 / 60);
+    };
+    splash();
+    expect(splashing.get(id)).toBe(true);
+    await Promise.all([s.game.wait('five'), s.until(() => s.words.some((w) => /later/.test(w)))]);
+    const t = s.game.round!.clock;
+    expect([clock.power(id, t), clock.preplay(id, t)]).toEqual([0, false]);
+    expect(splashing.get(id)).toBe(false);
+
+    splashing.set(id, true);
+    await s.tee('upper-basin', { seed: 5 });
+    expect(splashing.get(id)).toBe((s.game as unknown as { geysers: GeyserClock }).geysers.preplay(id, s.game.round!.clock));
+  });
+});
+
 describe('a putt', () => {
   const green = async (s: Stand, difficulty: 'casual' | 'pro' = 'casual') => {
     await s.tee('norris', { seed: 2, difficulty });
@@ -185,6 +214,30 @@ describe('animals and buildings', () => {
     g.happen({ t: 1, kind: 'herd', at: [5, 0, 5], ref: 'near' }, {} as ShotResult);
     expect(g.herds[0]!.at).not.toEqual([0, 0]);
     expect(g.herds[1]!.at).toEqual([300, 0]);
+  });
+
+  it('is in the way of the next stroke where the herd is seen, not where it was thought to go', async () => {
+    // The engine works in a thread of its own: its answer comes when the player is at the ball already.
+    const park = await newPark();
+    const shot: GraphApi['shot'] = async (r) => {
+      const a = await park.shot(r);
+      await new Promise((done) => setTimeout(done, 200));
+      return a;
+    };
+    const s = new Stand(new Proxy(park, { get: (t, k) => (k === 'shot' ? shot : typeof Reflect.get(t, k) === 'function' ? (Reflect.get(t, k) as () => unknown).bind(t) : Reflect.get(t, k)) }));
+    await s.tee('hayden', { seed: 1, difficulty: 'standard' });
+    const g = s.game;
+    const herd = g.herds[0]!;
+    const [x, z] = [g.round!.ball[0] - herd.at[0], g.round!.ball[2] - herd.at[1]];
+    const far = (herd.radius + 90) / Math.hypot(x, z);
+    await s.at([herd.at[0] + x * far, herd.at[1] + z * far]);
+    g.aimAt(herd.at);
+    await s.play();
+    expect(s.said.some((e) => e.type === 'ruling' && e.ruling.herd === herd.id)).toBe(true);
+    const seen = g.herds.map((h) => [h.id, h.at]);
+    expect(seen).not.toContainEqual([herd.id, herd.at]);
+    const { herds } = s.inside.sim as unknown as { herds: typeof g.herds };
+    expect(herds.map((h) => [h.id, h.at])).toEqual(seen);
   });
 
   it('names what the ball stopped by as it was when the ruling was made', () => {

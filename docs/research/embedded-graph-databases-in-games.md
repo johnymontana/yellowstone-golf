@@ -179,7 +179,7 @@ ORDER BY expected
 - *Heaven's Vault* (B): over 10,000 lines, each gated by the knowledge it requires and the knowledge that makes it redundant ([Game Developer](https://gamedeveloper.com/business/ideas-and-dynamic-conversation-in-heaven-s-vault)).
 - *Path of Exile* (B) publishes its passive and Atlas trees as data ([GGG](https://www.pathofexile.com/developer/docs/data)).
 
-**Graph.** `(:Player)-[:FOUND]->(:Feature)`, and 26 kinds of link between features: `PREYS_ON`, `EATS`, `SHARES_WATER_WITH`, `INDICATES`, `MADE_OF`, `FLOWS_INTO`, `COLOURS` ... each with its published source.
+**Graph.** `(:Player)-[:FOUND]->(:Feature)`, and 28 kinds of link between features: `PREYS_ON`, `EATS`, `SHARES_WATER_WITH`, `INDICATES`, `MADE_OF`, `FLOWS_INTO`, `COLOURS` ... each with its published source.
 
 ```cypher name=journal_frontier store=early
 MATCH (p:Player {id: 'me'})-[f:FOUND]->(k:Feature)-[l]-(u:Feature)
@@ -524,19 +524,19 @@ Statement names are those in `src/graph/queries.ts`. Every mechanic must still w
 
 **Graph lens.** Backquote key, or "Look underneath" in the journal: the graph around the current thing, "how are these two connected?", and a read-only Cypher box. Limit variable-length patterns there (6 hops, a deadline), because one unbounded undirected `*` took 17 s in testing.
 
-**M2 Lines of play.** On the tee, two or three lines on the yardage map: the best expected score, the bold one, and one you have never tried, each with its club, places and expected strokes. If a herd grazes on a line or an eruption covers it, the line is struck out *with the reason* and the next best appears. "Wait" moves the clock and may reopen it. Graph: `PLAYS_TO` with `now` set to `null` while `by` contains something active. Statements `weigh`, `shut`, `linesFrom`, `linesIfOpen`, `fewest`. Two lines can carry the same name ("driver to the right side of the fairway"); add the second place to tell them apart.
+**M2 Lines of play.** On the tee, one to four lines on the yardage map: the safe one, the best expected score, the bold one, and one you have never tried, each with its club, places and expected strokes. If a herd grazes on a line or an eruption covers it, the line is struck out *with the reason* and the next best appears. "Wait" moves the clock and may reopen it. Graph: `PLAYS_TO` with `now` set to `null` while `by` contains something active. Statements `weigh`, `shut`, `linesFrom`, `linesIfOpen`, `fewest`. Two lines can carry the same name ("driver to the right side of the fairway"); add the second place to tell them apart.
 
 **M1 Caddie.** At the ball: *"5-iron. 205 yards to the flag, playing 212. Your last six from here flew 205."* "Why?" opens those six shots. Below three shots it gives yardage only. With 23 shots of about zero it also says little, and that is right: the answer must change a choice. Advice goes in the order rules, then line, then habit. Graph: `(:Shot)-[:FROM]->(:Zone)-[:NEXT_TO]-`. Statements `shotsHere`, `shotsLike`, `clubForm`.
 
 **M4 Linked geysers.** On Firehole (Upper Geyser Basin): *"Beehive's Indicator is running. Beehive follows a few minutes later."* A player who knows can wait or hurry. Steamboat and Cistern appear only as a journal pair: Steamboat's intervals are far too long to time a round by ([sites](yellowstone-sites.md), section 4). Spray crosses a line and shuts it; steam and drift follow the wind and never change it. Graph: `INDICATES {lagMin, lagMax, source}`. Statements `erupt`, `signs`. One published pair is enough. Do not invent more.
 
-**M7 Wildlife that remembers.** A ball landing within 23 m of bison or elk, or 91 m of a bear or wolf ([NPS distances](https://www.nps.gov/yell/planyourvisit/safety.htm)), disturbs the group: free drop outside, one stroke if it landed among them, and the group moves to another ground of its species in season. Next round it is still there. Each disturbance adds one to its wariness; a quiet stretch sends it home and clears it. Bison winter near warm ground ([NPS](https://www.nps.gov/yell/learn/nature/bison.htm)), so season moves them too. Statements `disturb`, `walkAway`, `moveOn`, `goHome`. **Animals only ever avoid. No leaders, no ranks, no grudges, no revenge** (section 6).
+**M7 Wildlife that remembers.** A ball landing within 23 m of bison or elk, or 91 m of a bear or wolf ([NPS distances](https://www.nps.gov/yell/planyourvisit/safety.htm)), disturbs the group: free drop outside, one stroke if it landed among them, and the group moves to another ground of its species in season. It is still there at the start of the next round; after that the seed of the round places it again. Bison winter near warm ground ([NPS](https://www.nps.gov/yell/learn/nature/bison.htm)), so season moves them too. Statements `disturb`, `walkAway`, `moveOn`, `holdHerds`. **Animals only ever avoid. No leaders, no ranks, no grudges, no revenge** (section 6).
 
 **M6 Checks.** `node tools/graph/validate.mjs` fails the build if any tee cannot reach its cup with any single geyser or herd closed, any journal entry cannot be reached from what a new player meets, or any science link has no source. The same statements run on the store the player gets.
 
 **Roads.** Between holes the map shows the miles and the way: *"Lower Falls, 13.5 miles by Norris Junction and Canyon Village."* Statement `roads`.
 
-**Ghosts and history.** Faint traces of your last rounds on the hole, their resting places from the graph (`traces`), and strokes gained by part of the game on the card (`best`, `card`). Statistics only; plain code may do both.
+**Ghosts and history.** Faint traces of your last rounds on the hole, their resting places from the graph (`traces`). Strokes gained weigh the clubs and lines (`clubForm`) and are not shown. Statistics only; plain code may do both.
 
 **First "maybe" to build: what if.** After a hole, one line: *"The 8-iron on 2 was the wrong club by 0.2 strokes; the swing saved you 0.16."* Already one statement (3.12). It is held back because it is only as good as the stroke model, and a confident wrong lesson is worse than none.
 
@@ -552,14 +552,14 @@ main thread   copies them into arrays, then animates
 
 | Moment | Read | Write (one transaction) |
 |---|---|---|
-| Arrive at a hole | lines, closures, herds, features, frontier | none |
+| Arrive at a hole | lines, closures, herds, features, frontier | costs and closures of its strokes |
 | Reach the ball | caddie, line | none |
 | Ball at rest | none (the nearby check is plain code) | shot, disturbed herd, finds, causes |
 | Hole out | none | card, then checkpoint |
-| Round over | recap patterns, causes | recap, tallies, herds that go home |
+| Round over | recap patterns, causes | recap, tallies, herds that move on |
 
 - **World and history share one store**, because a statement reads one graph. Nodes from the content have fixed ids and are updated in place, so a save outlives a content release. (Here: 995 of 995 shots.)
-- **Cap history.** Keep the newest 1,000 shots, and fold older ones into `(:Zone)-[:TALLY {n, sg}]->(:Club)`. Reopening costs grow with size, and *Baldur's Gate 3* needed a hotfix for this kind of growth.
+- **Cap history.** Keep the newest 1,000 shots, and fold older ones into `(:Zone)-[:TALLY {n, ratio}]->(:Club)`. Reopening costs grow with size, and *Baldur's Gate 3* needed a hotfix for this kind of growth.
 - **Never delete an event; add one.** Guerrilla found that undoing story steps was the part its quest graph did not support (3.7).
 - Pass the clock in. `rand()` and `datetime()` in a statement make replays differ.
 - If the store will not open (private window, second tab), play from memory and say plainly that the round will not be saved.

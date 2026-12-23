@@ -23,7 +23,7 @@ npx vitest run tests/graph       # the same code on the real engine, in Node
 ## 1. Rules
 
 - The game never waits for the graph. The engine is fetched after the first playable frame. Before it is up, or if it never comes, every method returns its documented empty value.
-- What happens before it is up is not lost. Rounds, strokes, finds and cards are kept in order and written down when the engine comes, also when that takes a second or third try (`boot()` can be called again after a failure). Questions are not kept: they were answered empty. What was played in a tab that closed before the engine came is not in the graph.
+- What happens before it is up is not lost. Rounds, strokes, finds and cards are kept in order and written down when the engine comes, also when that takes a second or third try (`boot()` can be called again after a failure). Questions are not kept: they were answered empty. The game keeps the same list on the device (`src/game/diary.ts`), so what was played in a tab that closed before the engine came is told on the next visit.
 - Nothing is asked per frame. Questions are asked on arriving at a hole, on reaching the ball, after a stroke, at the end of a hole or round, and when a panel is opened.
 - Which zone a ball is in, how far it is, how the wind shifts a club: that is geometry and is done in plain code.
 - History is capped (section 6).
@@ -162,9 +162,10 @@ Median and worst engine time in milliseconds of processor time, measured in Node
 | `decider`, `firsts`, `before`, `longest`, `foundIn`, `bestStroke`, `told` | 0.6 to 3.0 | | No. Plain sorting and counting |
 | The 13 patterns in `sift.ts` | 0.6 to 1.9 | | Some. See below |
 | `disturbedIn`, `moveOn` (2) | 0.7, 4.5 | 1.0, 8.1 | Handy: herd, range, season, free ground |
-| `herdSpots`, `holdHerds`, `unplace`, `place`: the herds at the start of a round | not timed | | Handy |
+| `herdSpots`, `holdHerds`, `unplace`, `place`, `placed`, `placedFor`: the herds at the start of a round | not timed | | Handy |
 | `endRound`, `dropEruptions`, `shotCount` | 0.3 to 1.5 | | No |
-| `oldRounds`, `fold`, `dropWalks`, `dropShots` | not timed | | No. Only once the cap is reached |
+| `startRound`, `openRound`, `leaveRounds` | not timed | | No |
+| `oldRounds`, `fold`, `foldLongest`, `dropWalks`, `dropShots` | not timed | | No. Only once the cap is reached |
 | The save, as 14 statements | 124 in all | 44 for one | Housekeeping |
 
 Of the patterns told at the end of a round, `herd-moved-on` (stroke, event, event, herd, ground, hole), `foretold`, `redemption`, `one-thing-led` and `old-friend` are walks through things of different kinds and are why the recap can say more than a scorecard. `three-good` and `bounce-back` are short chains that an array would hold just as well. `ace`, `rescue`, `hot-club`, `many-grounds`, `long-putt` and `clean-feet` are filters.

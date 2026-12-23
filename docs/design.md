@@ -1,6 +1,6 @@
 # Grand Loop: game design
 
-Nine holes along Yellowstone's Grand Loop Road, on the real ground. Third-person golf for phone and desktop, in the browser, offline after the first load.
+Nine holes along Yellowstone's Grand Loop Road, on the real ground. Third-person golf for phone and desktop, in the browser, with no account and no back end.
 
 **The one idea:** the park is a linked system, and so is a round of golf. Water links geysers, roads link basins, a shot links to the shot before it. The game keeps those links in an embedded graph (Relate, compiled to WebAssembly, running on the player's device) and makes them useful: they decide what the caddie says, which line is open, where the bison stand, and what the map shows next.
 
@@ -21,7 +21,7 @@ From `research/embedded-graph-databases-in-games.md`. A feature stays only if th
 | **M1 Caddie** | "8-iron. Your last six from the first cut flew 141, a little right." | Finds your own shots from this kind of ground at this place or its neighbours, shrinks small samples toward the club's norm, cites the shots it used. Silent when it has fewer than three. |
 | **M2 Lines of play** | One to four lines on the yardage map: safe, sensible, bold, never tried, as many as really differ. A line closes while a geyser erupts across it or a herd stands on it. On about one hole in three a herd is in the way of one when you arrive, and there is always another nearly as good. | Zones and shots are a weighted graph per hole. `apoc.algo.dijkstra` and `shortestPath` over the edges that are open now. |
 | **M3 Field journal** | Finding one thing points at the next. The park map is pencil and paper until you have been there; then it fills with colour. | The frontier: undiscovered neighbours of discovered things, with the relation as the clue ("something nearby shares its water"). |
-| **M4 Linked geysers** | "Beehive's Indicator is running. Beehive usually follows within 30 minutes." You can wait, or play before the wind and spray. | `INDICATES` and `SHARES_WATER_WITH` edges between vents, each with its published source. |
+| **M4 Linked geysers** | "Beehive's Indicator is running. Beehive follows a few minutes later." You can wait, or play before the wind and spray. | `INDICATES` and `SHARES_WATER_WITH` edges between vents, each with its published source. |
 | **M5 Why?** | A small "Why?" beside an odd fact, where there is something true to say: *The Hayden bison left Hayden Valley for Midway because your ball came close, because of your 7-iron on Tuesday.* Or, with the park's own page as the source: *Old Faithful runs about every hour and a half because a long eruption uses up more water and heat.* | A `CAUSED_BY` path, walked back to the shot, or a `BECAUSE` path through what the park says about itself. |
 | **M7 Wildlife that remembers** | The herds stand somewhere else each round, the same for everyone with the same seed. Animals you disturbed are where they fled to for the rest of the round and at the start of the next. | Herds, their grounds and ranges, and what disturbed them, which persists. No herd has a leader or a rank. |
 | **M8 Recap** | Three lines and a map after the round: the moment that decided it, a first, and a link nobody planned. | Pattern queries over the round's chain of shots and events. |
@@ -47,7 +47,7 @@ Score names as in golf. "Pick up" at par + 5 so no hole can trap a player.
 
 ### Time
 
-Every hole has its own fixed light: a real date and hour whose sun direction is computed for that place and baked into the land. A **trail clock** runs for geysers, wind and animals: real seconds count as seconds, and walking to the ball adds the time it would take. "Wait" jumps ahead five minutes or to the next predicted eruption.
+Every hole has its own fixed light: a real date and hour whose sun direction is computed for that place and baked into the land. A **trail clock** runs for geysers, wind and animals: real seconds count as seconds, and walking to the ball adds the time it would take. "Wait" jumps ahead five minutes, or to where an eruption begins or ends.
 
 ## 4. Modes
 
@@ -66,7 +66,7 @@ One gesture on both devices: **pull back, then flick through the ball.** Three-t
 |---|---|---|
 | Aim | drag on the scene, or tap the map | drag, A/D, arrows; click the map |
 | Swing | thumb in the lower part of the screen | drag down and up; Space for the meter |
-| Club | swipe or tap the club | wheel, Q/E |
+| Club | arrows beside its name | wheel, Q/E |
 | Shot type, shape | button by the club | 1 to 5, Z/X |
 | Map, journal, replay | buttons | M, J, R |
 
