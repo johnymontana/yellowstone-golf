@@ -14,3 +14,6 @@ public/holes/**/*.json linguist-generated=true
 public/maps/park.json -diff linguist-generated=true
 public/fonts/fonts.css linguist-generated=true
 src/audio/bank.ts linguist-generated=true
+
+# Written by nifdi
+*.nifdi.svg -diff linguist-generated=true

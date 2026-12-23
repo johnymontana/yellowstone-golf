@@ -11,6 +11,8 @@ What each document is for. The [README](../README.md) shows the game and how to 
 | [graph.md](graph.md) | change what the graph stores or is asked, add to the journal, or find out what a question costs |
 | [maps.md](maps.md) | draw the park map or the map of a hole again, or change its lettering |
 | [assets.md](assets.md) | find where a file under `public/` comes from, on what terms it may be used, and what those terms ask of a publisher |
+| [deploy.md](deploy.md) | put the game on the web with Vercel, or find out what a browser keeps, what the security headers allow and what a visitor costs |
+| [diagrams/](diagrams/README.md) | see how the parts fit together in seven pictures, or change one |
 | [adr/](adr/README.md) | learn why it is built this way. A Relate Markdown vault of decision records that can be read as notes or asked in Cypher |
 
 ## Research behind it

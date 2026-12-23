@@ -48,7 +48,7 @@ Prettier is set to 110 columns and single quotes. Most files have not been forma
 
 | To see | Do this |
 |---|---|
-| The game as it ships | `npm run build`, then `npm run preview` |
+| The game as it ships | `npm run build`, then `npm run preview:vercel`: the headers, the security policy and the 404s of the public site. `npm run preview` serves the same files without them |
 | One hole without the game | `npm run dev` and open `/src/dev/view.html?hole=midway&tier=medium&with=forest,grass`. The head of [view.ts](src/dev/view.ts) lists the parameters |
 | The maps | `npm run dev` and open `/src/dev/map.html?map=park` or `/src/dev/map.html?map=hole&id=midway`. The head of [map.ts](src/dev/map.ts) lists the parameters |
 | Pictures of a hole from fixed places | `node tools/shot.cjs midway <out-dir> "tee:120,-30,2.2:-20,-40,1" --tier=low`. A view is a name, the camera and what it looks at, each as x, z and metres above the ground |

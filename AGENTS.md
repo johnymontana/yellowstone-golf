@@ -36,7 +36,8 @@ Use Node.js 22.12 or later and npm. Run `npm ci`, then `npm run dev`. No API key
 - **A shot is worked out at the strike and played back.** `src/physics/` imports neither three.js nor the page.
 - **Optional parts may be missing.** Forest, animals, sound, maps and graph are loaded through `src/game/modules.ts`. A part that fails is reported once and leaves a gap. It never stops a round.
 - **Materials.** Call `attach(material)` from `src/render/shared.ts` on everything added to the scene, or it stands outside the haze and the light of the hole.
-- **Files are fetched relative to the page** (`document.baseURI`), so that a build runs from any folder. In code, do not write addresses that start with `/`.
+- **Files of `public/` are asked for through `src/course/files.ts`**: `load`, `loadBy` or `fileUrl` with the plain name, such as `holes/midway/hole.json`. In a build they lie under `data/` with a mark of their contents in the name, so a hand-made address works in development and is a 404 on the public site. Addresses are relative to the page, so that a build runs from any folder: write none that starts with `/`. A new folder goes on the list in `tools/stamp.ts`, a new file of a hole on the one in `tools/check-dist.mjs`.
+- **The public site has a strict policy** (`vercel.json`): no `style` attribute in markup, no `<style>`, no inline script, nothing from another host. Setting `element.style` in code is fine. `npm run build && npm run preview:vercel` shows what it blocks, and `e2e/publish.spec.ts` plays under it. See [docs/deploy.md](docs/deploy.md).
 - **Nothing leaves the device.** No analytics, no remote fonts, no request to another host.
 
 ### Never per frame
