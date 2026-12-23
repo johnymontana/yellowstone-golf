@@ -1783,7 +1783,7 @@ p .text-button {
   font-size: 0.75rem;
 }
 .is-two .card tbody .num {
-  width: 19px;
+  width: 22px;
   font-size: 0.875rem;
 }
 .is-two .card .card-name {
@@ -1841,6 +1841,9 @@ p .text-button {
   }
   .is-two .card {
     font-size: 0.78rem;
+  }
+  .is-two .card tbody .num {
+    width: 19px;
   }
   .sheet-holed:has(.is-two) .actions {
     gap: 8px;
@@ -2146,6 +2149,28 @@ p .text-button {
   .recap .actions {
     grid-column: 1;
     align-self: start;
+  }
+  .recap-card {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    padding: 0;
+  }
+}
+/* A phone on its side: what happened, and the card beside it. */
+@media (min-width: 700px) and (max-width: 899px) and (max-height: 560px) {
+  .recap {
+    display: grid;
+    grid-template-columns: 1fr minmax(300px, 50%);
+    grid-template-rows: auto 1fr;
+    gap: 0 26px;
+  }
+  .recap-score {
+    font-size: 4rem;
+  }
+  .recap .actions {
+    grid-column: 1;
+    align-self: start;
+    flex-wrap: wrap;
   }
   .recap-card {
     grid-row: 1 / span 2;

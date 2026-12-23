@@ -50,11 +50,11 @@ The park, loaded from `content.json`:
 |---|---|
 | `(Zone)-[:PLAYS_TO]->(Zone)` | club, carry, `w` (cost for the reference player: `SKILL` in `src/graph/model.ts`), `mine` (cost for this player), `now` (the same, or null while closed), risk, by (what can close it) |
 | `(Zone)-[:NEXT_TO]->(Zone)`, `(Hole)-[:HAS_ZONE]->(Zone)` | |
-| `(Feature)-[:INDICATES, SHARES_WATER_WITH, EATS, ...]->(Feature)` | text, source, url, lagMin and lagMax for `INDICATES`; the 28 kinds and their wording are in `park.json` under `kinds` |
+| `(Feature)-[:INDICATES, SHARES_WATER_WITH, EATS, ...]->(Feature)` | text, source, url, lagMin and lagMax for `INDICATES`; the 34 kinds and their wording are in `park.json` under `kinds` |
 | `(Feature)-[:SEEN_AT]->(Hole)` | x, z, r (how near counts as seen) |
 | `(Herd)-[:RANGES]->(Hole)` | seasons |
 | `(Herd)-[:HOME]->(Ground)`, `(Herd)-[:OF_SPECIES]->(Feature)`, `(Ground)-[:ON_HOLE]->(Hole)` | |
-| `(Hole or Place)-[:ROAD]->(Hole or Place)` | miles |
+| `(Hole or Place)-[:ROAD]->(Hole or Place)` | miles, foot (true where only a path goes) |
 | `(Feature)-[:BECAUSE]->(Reason)-[:BECAUSE]->(Reason)` | why a geyser runs when it does, and what is behind that |
 | `(Feature)-[:HABIT]->(Reason)` | why animals of this kind stand where they do: rank, and where given seasons, holes, lands, rut |
 
@@ -216,15 +216,19 @@ Everything is in `content/park.json`.
 ```
 
 - `source` is a key of `sources`; add the page there first, with its title and address. Read the page. If it does not give a figure, neither do we.
+- `metric` is the same text for players who have chosen metres. It is needed as soon as `text` holds feet, miles, yards, inches, pounds, acres, gallons or degrees Fahrenheit, and takes the source's own metric figure where the page gives one. A test fails without it. The hint, the first clue and the note of a geyser have no twin, so keep measures out of them.
 - `sites` are the places it can be met, by the names under `sites` at the top of the file. A site belongs to the nearest hole within 6 km, so holes can be added, moved or renamed without touching this file.
+- `r` is how near counts as seen, in metres. For a mountain it is how far away it can be met: one outside the square of a hole belongs to it while the middle of the hole lies within `r`.
 - `starter` is for things a new player can meet without a lead: its text is the first clue. Everything else must be linked to something.
 - Give a geyser a `geyser` block. `every: null` means nobody can predict it, and the game will say so.
 
-**A link.** Add to `links`: `[from, kind, to, text, tag, source, lag?]`. The text is what the journal says once both ends are known. The tag is `usgs`, `nps`, `paper` or `game`. `lag` is `[least, most]` minutes, for `INDICATES`.
+**A link.** Add to `links`: `[from, kind, to, text, tag, source, lag?]`. The text is what the journal says once both ends are known; as a pair `["… 9 feet …", "… 3 metres …"]` where it needs both measures. The tag is `usgs`, `nps`, `paper` or `game`. `lag` is `[least, most]` minutes, for `INDICATES`.
 
 **A kind of link.** Add to `kinds`: `rel` and `back` are the words read forwards and backwards; `clue` and `clueBack` are what a player reads who has only one end. `{a}` is the end they know. A clue must be true of every link of its kind, and wherever the player happened to meet the end they know: elk are met in Hayden too, so "not far from the elk" would be false for a building in Mammoth. Read it with each link before keeping it.
 
 **A herd.** Add to `herds`, with a source for its range. Ranges name sites and seasons, as published. Every species needs a line in `habits` that fits wherever its herds can stand.
+
+**A road.** `roads` are `[from, to, miles]` between sites and `places`, measured along the road on OpenStreetMap; `places` are the junctions the road page names. A fourth value `"foot"` marks a path: when all of the way to the next hole is walked, the game says "Walk to" and not "Drive to".
 
 **A reason.** Add to `reasons`: `[id, text, source, reason behind it?]`. The text is one step of a "Why?" and follows the word "because"; leave out the last full stop. Then point to it: with `because` in an entry, in `vents` for a geyser that has no entry, or with a line in `habits` (`species`, `reason`, and where it is not always so `sites`, `seasons`, `lands`, `rut`). The first line that fits is the answer, so put the special ones first. Where no page says why, leave it out: the game then offers no "Why?".
 

@@ -20,9 +20,13 @@ There are two drawings of the same ground.
 
 The player starts with the survey sheet. Colour soaks in around every hole and find they have been to, and along the road between two holes in a row. A button shows the painted map as a whole.
 
-Roads, rivers, boundaries and the places of the names come from the official park map, which is in the public domain. `linework.py` reads them out of its PDF and fits them to the ground (median error 26 m). The names we letter, and the scale at which each appears, are listed in `tools/maps/names.py`. The relief, the colours and all the drawing are ours. The arrowhead, the park service's fonts and its page design are not used.
+Roads, rivers, boundaries and the places of the names come from the official park map, which is in the public domain. `linework.py` reads them out of its PDF and fits them to the ground (median error 26 m). The names we letter, and the scale at which each appears, are listed in `tools/maps/names.py`; `PLACES` there has those of the holes' own places that the official map leaves out, by longitude and latitude. The relief, the colours and all the drawing are ours. The arrowhead, the park service's fonts and its page design are not used.
 
-Build it once; it only changes when the style does:
+### Marks that lie close together
+
+The first tee of hole 17 is under two kilometres from the green of 18, less than the width of a mark on a phone. `src/ui/map/leads.ts` therefore gives the marks their places afresh at every scale. A mark stands on its hole where there is room. Where there is none it moves out by the least that lets all of them be read and touched, with a thin line back to a dot at the true place, as on a printed map. No two lines cross, none runs under another mark, and a mark goes home as soon as the map is large enough. This is done only when the scale has changed by a tenth: for 18 holes it takes 4 to 6 ms of processor time on one core of a server at the scale of the whole park, and under 2 ms further in. Holes that are not part of the round chosen have pale marks in the same places.
+
+Build the map once; it only changes when the style does:
 
 ```sh
 export YGOLF_CACHE=/path/to/cache

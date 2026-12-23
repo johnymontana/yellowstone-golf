@@ -1,6 +1,6 @@
 # Grand Loop: game design
 
-Nine holes along Yellowstone's Grand Loop Road, on the real ground. Third-person golf for phone and desktop, in the browser, with no account and no back end.
+Eighteen holes along Yellowstone's Grand Loop Road, on the real ground. Third-person golf for phone and desktop, in the browser, with no account and no back end.
 
 **The one idea:** the park is a linked system, and so is a round of golf. Water links geysers, roads link basins, a shot links to the shot before it. The game keeps those links in an embedded graph (Relate, compiled to WebAssembly, running on the player's device) and makes them useful: they decide what the caddie says, which line is open, where the bison stand, and what the map shows next.
 
@@ -9,7 +9,7 @@ Nine holes along Yellowstone's Grand Loop Road, on the real ground. Third-person
 ## 1. Who plays, and how a session feels
 
 - **Phone, one thumb, 3 to 5 minutes:** one hole or the daily Expedition.
-- **Desktop, 30 to 40 minutes:** a full loop, with the map between holes.
+- **Desktop, 30 to 40 minutes:** one of the two nines, with the map between holes. All eighteen take twice that, and a round left at any stroke waits for you.
 - Quiet, unhurried, precise. The land is the spectacle. The interface gets out of the way, like a park brochure folded in a back pocket.
 
 ## 2. Use of the graph, and what each use does for the player
@@ -51,7 +51,7 @@ Every hole has its own fixed light: a real date and hour whose sun direction is 
 
 ## 4. Modes
 
-- **Grand Loop:** all nine. Starting point and direction are the player's; the road graph decides which holes come next. Between holes the camera draws back to the park map and the route is inked in.
+- **Grand Loop:** all eighteen, the front nine, the back nine, or any holes the player picks. One row of four words, the holes in two columns below it, Out and In, as on a paper card. Starting point and direction are the player's; the road graph decides which holes come next, and says so when the next one is walked. Between holes the camera draws back to the park map and the route is inked in.
 - **One hole:** any hole, any tee.
 - **Expedition:** a new one each day, the same for everyone (seeded by date): three holes joined by road, the same herds in the same places, and one condition (wind from the south, cold front, elk rut...).
 - **Field journal** and **park map:** open at any time.
@@ -78,6 +78,6 @@ One gesture on both devices: **pull back, then flick through the ball.** Three-t
 - **Type:** the open fonts chosen in `research/patterson-cartography.md` 6.1.
 - **Sound:** wind, water, geysers and animals from the NPS Yellowstone sound library (public domain); ball and club sounds are synthesised.
 
-## 7. The nine holes
+## 7. The eighteen holes
 
 See `docs/holes.md` for the table, sources and design notes for each.

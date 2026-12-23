@@ -104,12 +104,12 @@ Raw data goes to `$YGOLF_CACHE`, or to `.cache/geo` when it is not set, and stay
    ```
 
 5. Run the tests that go over every hole. [AGENTS.md](AGENTS.md#edit-a-hole) lists them.
-6. Give the place its entries in the journal, with sources, and tell its story in [docs/holes.md](docs/holes.md).
+6. Give the place its site, its entries in the journal and its junctions on the road in `content/park.json`, with sources, and tell its story in [docs/holes.md](docs/holes.md).
 7. Commit the design, `public/holes/<id>/`, `public/holes/index.json` and `public/graph/content.json` together, and show the hole from every tee in the pull request.
 
 ### Add a journal entry
 
-Entries, links, herds and reasons are in [content/park.json](content/park.json). [Adding content](docs/graph.md#7-adding-content) shows the form of each. Put the page you read under `sources` first. Write one to three true sentences, and leave out what the page does not say. Then run `npm run graph:build`, `npm run graph:validate` and `npx vitest run tests/graph`, and commit `public/graph/content.json` with your change.
+Entries, links, herds and reasons are in [content/park.json](content/park.json). [Adding content](docs/graph.md#7-adding-content) shows the form of each. Put the page you read under `sources` first. Write one to three true sentences, and leave out what the page does not say. A text with feet, miles, pounds or degrees Fahrenheit needs its twin in metres. Then run `npm run graph:build`, `npm run graph:validate` and `npx vitest run tests/graph`, and commit `public/graph/content.json` with your change.
 
 ### Change or add a model
 
