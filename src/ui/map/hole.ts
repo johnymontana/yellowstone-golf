@@ -3,13 +3,13 @@
  * depends on the ball, the day or the reader's units is drawn here. The map is turned so that play runs up.
  */
 import type { Hole } from '../../course/hole.ts';
-import type { XZ } from '../../course/types.ts';
+import type { HoleJson, XZ } from '../../course/types.ts';
 import type { HerdState, PastTrace, PlayLine } from '../../graph/types.ts';
 import { loadMapFonts } from './fonts.ts';
 import { greenSheet, type GreenSheet } from './green.ts';
 import { el, frame as mapFrame, json, picture, scaleBar, tool, trace } from './kit.ts';
 import { Lettering, WATER, type Label, type TypeStyle } from './type.ts';
-import { MapView } from './view.ts';
+import { MapView, type Camera } from './view.ts';
 
 export type Units = 'yards' | 'metres';
 
@@ -111,6 +111,74 @@ const KINDS: Record<PlayLine['kind'], { colour: string; dash: number[] }> = {
 const dist = (a: XZ, b: XZ) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const same = (a: XZ | null, b: XZ | null) => a === b || (!!a && !!b && a[0] === b[0] && a[1] === b[1]);
 
+/** Where the green's inset stands in a corner: upper left, lower left, lower right, right under the buttons. */
+export function insetBox(w: number, h: number, corner: number): { x: number; y: number; s: number; foot: number } {
+  const s = Math.round(w > 900 ? Math.min(232, h * 0.3) : Math.min(128, w * 0.33, h * 0.3));
+  const foot = 22;
+  return {
+    x: corner < 2 ? 10 : w - s - 10,
+    y: [10, h - s - foot - 10, h - s - foot - 62, 156][corner]!,
+    s,
+    foot,
+  };
+}
+
+/** The first view of a hole: all tees, the way, the green, ball and flag, clear of the buttons. */
+export function wholeHole(
+  view: Pick<MapView, 'w' | 'h' | 'fit'>,
+  j: Pick<HoleJson, 'tees' | 'path' | 'green'>,
+  ball: XZ | null,
+  pin: XZ | null,
+): Camera {
+  const { w, h } = view;
+  const pts: XZ[] = [...Object.values(j.tees).map((t) => t.at), ...j.path, ...j.green];
+  for (const p of [ball, pin]) if (p) pts.push(p);
+  return view.fit(pts, w > 700 ? [44, 90, 44, 90] : [Math.min(54, h * 0.09), 62, Math.min(56, h * 0.092), 62], 7);
+}
+
+/**
+ * A tee may stand at the very edge of the survey. The middle of the window can go to it, over the bare paper; from
+ * the view of the whole hole outwards the plan comes back to the middle.
+ */
+export function holeReach(
+  view: Pick<MapView, 'w' | 'h'>,
+  j: Pick<HoleJson, 'tees' | 'path' | 'size'>,
+  first: Camera,
+  ball: XZ | null,
+  k: number,
+): [number, number, number, number] {
+  const pts: XZ[] = [...Object.values(j.tees).map((t) => t.at), ...j.path, [first.x, first.y]];
+  if (ball) pts.push(ball);
+  const least = leastZoom(view, j.size);
+  const t = first.k > least ? Math.min(1, Math.max(0, (k - least) / (first.k - least))) : 1;
+  const xs = pts.map((p) => p[0] * t);
+  const zs = pts.map((p) => p[1] * t);
+  return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+}
+
+export const leastZoom = (view: Pick<MapView, 'w' | 'h'>, size: number) => Math.min(view.w, view.h) / (size * 1.02);
+
+/** The corner where the inset hides least of the hole. A covered tee, ball or flag is worse than any piece of fairway. */
+export function insetCorner(
+  view: Pick<MapView, 'w' | 'h' | 'px'>,
+  way: readonly XZ[],
+  ends: readonly XZ[],
+): number {
+  let best = Infinity;
+  let at = 0;
+  for (let c = 0; c < 4; c++) {
+    const b = insetBox(view.w, view.h, c);
+    if (b.y + b.s + b.foot > view.h - 8) continue;
+    const under = (p: XZ) => {
+      const [x, y] = view.px(...p);
+      return x > b.x - 12 && x < b.x + b.s + 12 && y > b.y - 12 && y < b.y + b.s + b.foot + 12;
+    };
+    const cost = way.filter(under).length + ends.filter(under).length * 1000;
+    if (cost < best) [best, at] = [cost, c];
+  }
+  return at;
+}
+
 class HolePlate implements HoleMap {
   onTarget: ((at: XZ) => void) | null = null;
   private readonly root: HTMLDivElement;
@@ -136,8 +204,10 @@ class HolePlate implements HoleMap {
   /** Between the finger and the aim point while it is dragged, CSS pixels. */
   private hold: [number, number] | null = null;
   private relabel = true;
-  /** Corner of the inset: upper left, lower left, lower right, right under the buttons. */
+  /** Corner of the inset. */
   private at = 0;
+  /** The view of the whole hole. */
+  private first: Camera | null = null;
   /** Where the line of play meets water and leaves it. */
   private edges: XZ[] = [];
   private touched = false;
@@ -162,7 +232,8 @@ class HolePlate implements HoleMap {
       `Plan of hole ${j.number}, ${j.name}. Arrow keys move it, plus and minus zoom, Shift with an arrow key moves the aim.`,
       {
         bounds: () => this.box,
-        minZoom: () => Math.min(this.view.w, this.view.h) / (j.size * 1.02),
+        reach: (k) => this.first && holeReach(this.view, j, this.first, this.ball, k),
+        minZoom: () => leastZoom(this.view, j.size),
         maxZoom: () => 16,
         draw: (ctx, moving, dt) => this.draw(ctx, moving, dt),
         grab: (x, y) => this.grab(x, y),
@@ -233,22 +304,13 @@ class HolePlate implements HoleMap {
 
   private home(dur = 0.7): void {
     const { json: j } = this.hole;
-    const pts: XZ[] = [...Object.values(j.tees).map((t) => t.at), ...j.path, ...j.green];
-    if (this.ball) pts.push(this.ball);
-    const { w, h } = this.view;
     this.touched = false;
-    const to = this.view.clampTo(
-      this.view.fit(
-        pts,
-        w > 700 ? [44, 90, 44, 90] : [Math.min(54, h * 0.09), 62, Math.min(56, h * 0.08), 62],
-        7,
-      ),
-    );
+    this.first = wholeHole(this.view, j, this.ball, this.pin);
+    const to = this.view.clampTo(this.first);
     const now = { ...this.view.cam };
     Object.assign(this.view.cam, to);
-    // A covered tee or ball is worse than a covered piece of fairway.
-    const ends = pts.filter((p) => !j.green.includes(p));
-    this.corner([...pts, ...this.ways(8), ...ends, ...ends, ...ends, ...ends]);
+    const ends = [...Object.values(j.tees).map((t) => t.at), this.ball, this.pin].filter((p) => p !== null);
+    this.at = insetCorner(this.view, [...j.green, ...j.path, ...this.ways(8)], ends);
     Object.assign(this.view.cam, now);
     this.view.flyTo(to, dur);
   }
@@ -263,6 +325,7 @@ class HolePlate implements HoleMap {
     if (same(at, this.ball)) return;
     this.ball = at && [at[0], at[1]];
     this.insetAt = '';
+    if (!this.touched && this.view.w) this.home(0);
     this.changed();
   }
 
@@ -270,6 +333,7 @@ class HolePlate implements HoleMap {
     if (same(at, this.pin)) return;
     this.pin = at && [at[0], at[1]];
     this.insetAt = '';
+    if (!this.touched && this.view.w) this.home(0);
     this.changed();
   }
 
@@ -964,31 +1028,8 @@ class HolePlate implements HoleMap {
     }
   }
 
-  private insetBox(corner = this.at): { x: number; y: number; s: number; foot: number } {
-    const { w, h } = this.view;
-    const s = Math.round(w > 900 ? Math.min(232, h * 0.3) : Math.min(128, w * 0.33, h * 0.3));
-    const foot = 22;
-    const right = w - s - 10;
-    return {
-      x: corner < 2 ? 10 : right,
-      y: [10, h - s - foot - 10, h - s - foot - 62, 156][corner]!,
-      s,
-      foot,
-    };
-  }
-
-  /** Put the green's inset where it hides least of the hole on the first view. */
-  private corner(pts: readonly XZ[]): void {
-    let best = Infinity;
-    for (let c = 0; c < 4; c++) {
-      const b = this.insetBox(c);
-      if (b.y + b.s + b.foot > this.view.h - 8) continue;
-      const cost = pts.filter((p) => {
-        const [x, y] = this.view.px(...p);
-        return x > b.x - 12 && x < b.x + b.s + 12 && y > b.y - 12 && y < b.y + b.s + b.foot + 12;
-      }).length;
-      if (cost < best) [best, this.at] = [cost, c];
-    }
+  private insetBox(): { x: number; y: number; s: number; foot: number } {
+    return insetBox(this.view.w, this.view.h, this.at);
   }
 
   /** The green sheet in the corner, play up, with its depth. Drawn once and kept. */

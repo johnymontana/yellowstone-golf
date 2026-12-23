@@ -11,6 +11,8 @@ export interface Camera {
 export interface ViewHooks {
   /** World rectangle the view may show: x0, y0, x1, y1. */
   bounds(): readonly [number, number, number, number];
+  /** What the middle of the window may always reach, even if the window then shows ground outside the bounds. */
+  reach?(k: number): readonly [number, number, number, number] | null;
   minZoom(): number;
   maxZoom(): number;
   /** Draw the frame. `moving` is true while a gesture or flight is under way. */
@@ -26,7 +28,8 @@ export interface ViewHooks {
 }
 
 const TAP = 9;
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** The game sets the class from its own setting and from that of the system. */
+const calm = () => document.documentElement.classList.contains('motion-still');
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 export const smooth = (a: number, b: number, v: number) => {
   const t = clamp((v - a) / (b - a), 0, 1);
@@ -233,9 +236,14 @@ export class MapView {
     // Half the window, measured along the world's axes.
     const hw = (Math.abs(this.cos) * this.w + Math.abs(this.sin) * this.h) / 2 / k;
     const hh = (Math.abs(this.sin) * this.w + Math.abs(this.cos) * this.h) / 2 / k;
-    const x = hw * 2 >= x1 - x0 ? (x0 + x1) / 2 : clamp(c.x, x0 + hw, x1 - hw);
-    const y = hh * 2 >= y1 - y0 ? (y0 + y1) / 2 : clamp(c.y, y0 + hh, y1 - hh);
-    return { x, y, k };
+    const r = this.hooks.reach?.(k);
+    const hold = (v: number, a: number, b: number, half: number, i: 0 | 1) => {
+      const wide = half * 2 >= b - a;
+      const lo = wide ? (a + b) / 2 : a + half;
+      const hi = wide ? lo : b - half;
+      return clamp(v, r ? Math.min(lo, r[i]) : lo, r ? Math.max(hi, r[(i + 2) as 2 | 3]) : hi);
+    };
+    return { x: hold(c.x, x0, x1, hw, 0), y: hold(c.y, y0, y1, hh, 1), k };
   }
 
   settle(): void {

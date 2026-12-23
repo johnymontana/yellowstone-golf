@@ -44,7 +44,7 @@ const CSS = `
 .gm-list h3{margin:0;padding:10px 13px 7px;font:700 17px/1.2 'National Park','Noto Sans',sans-serif}
 .gm-list button{display:block;width:100%;min-height:44px;padding:8px 13px 9px;text-align:left;border-top:1px solid #c9c1ae;font-size:14px;line-height:1.3}
 .gm-list small{display:block;font-size:12.5px;color:#5d564c}
-@media (prefers-reduced-motion:reduce){.gm *{transition:none!important}}
+.motion-still .gm *{transition:none!important}
 `;
 
 export function el<K extends keyof HTMLElementTagNameMap>(
@@ -87,6 +87,34 @@ export function tool(icon: keyof typeof ICONS, label: string, act: () => void): 
   b.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="${ICONS[icon]}"/></svg>`;
   b.addEventListener('click', act);
   return b;
+}
+
+/** What the pointer rests on. Marks are built afresh as the map zooms, and one that was taken away never reports that the pointer left. */
+export class Hover<T> {
+  on: T | null = null;
+  private readonly left: () => void;
+
+  constructor(left: () => void) {
+    this.left = left;
+  }
+
+  enter(m: T): void {
+    this.on = m;
+  }
+
+  leave(m: T): void {
+    if (this.on === m) this.gone();
+  }
+
+  /** Only these are still there. */
+  keep(marks: readonly T[]): void {
+    if (this.on !== null && !marks.includes(this.on)) this.gone();
+  }
+
+  private gone(): void {
+    this.on = null;
+    this.left();
+  }
 }
 
 /** Load a picture, decoded and ready. Null when it is not there. */
