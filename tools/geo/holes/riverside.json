@@ -176,9 +176,9 @@
  "sight": {
   "name": "Riverside Geyser",
   "at": [
-   85,
-   -128,
-   2240
+   86.4,
+   -52.5,
+   2250
   ]
  },
  "light": {
@@ -190,5 +190,23 @@
   "from": 230,
   "min": 1,
   "max": 6
- }
+ },
+ "geysers": [
+  {
+   "id": "riverside",
+   "name": "Riverside",
+   "at": [
+    86.4,
+    -52.5
+   ],
+   "height": 23,
+   "style": "cone"
+  }
+ ],
+ "posts": [
+  [
+   4,
+   -59
+  ]
+ ]
 }

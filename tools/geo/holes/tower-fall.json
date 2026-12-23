@@ -138,8 +138,8 @@
  "sight": {
   "name": "Tower Fall",
   "at": [
-   -20,
-   70,
+   -24,
+   84,
    1920
   ]
  },
@@ -153,5 +153,21 @@
   "min": 1,
   "max": 5
  },
- "thermal": "none"
+ "thermal": "none",
+ "falls": [
+  {
+   "name": "Tower Fall",
+   "top": [
+    -27,
+    82,
+    1937.5
+   ],
+   "bottom": [
+    -22,
+    85,
+    1903.5
+   ],
+   "width": 5
+  }
+ ]
 }

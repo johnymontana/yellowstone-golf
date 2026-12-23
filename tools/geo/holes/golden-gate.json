@@ -214,5 +214,11 @@
   "min": 3,
   "max": 9
  },
- "thermal": "none"
+ "thermal": "none",
+ "posts": [
+  [
+   -150,
+   70
+  ]
+ ]
 }
