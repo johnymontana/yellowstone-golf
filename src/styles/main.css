@@ -406,6 +406,9 @@ p .text-button { min-height: 0; padding: 10px 2px; margin: -10px 0; font: inheri
 .holed-name { font: 700 2.5rem/1 var(--sign); padding-bottom: 6px; }
 .sheet-holed .card { margin-top: 14px; }
 .sheet-holed .quiet { padding-top: 10px; }
+/* The way on stays in view under a long card, also on a phone held sideways. */
+.sheet-holed .page { padding-bottom: 0; }
+.sheet-holed .actions { position: sticky; bottom: 0; margin-top: 4px; padding: 14px 0 calc(18px + var(--b)); background: linear-gradient(transparent, var(--paper) 14px); }
 
 /* Why */
 .chain { padding-bottom: 6px; }
@@ -502,6 +505,10 @@ p .text-button { min-height: 0; padding: 10px 2px; margin: -10px 0; font: inheri
   /* Between the club bar and the words about the wind. */
   .lesson { left: max(70%, calc(400px + var(--l) + 96px)); top: 42%; }
   .lefty .lesson { left: min(30%, calc(100% - 400px - var(--r) - 96px)); }
+  /* Both on one line, so that the card has room. */
+  .sheet-holed .actions { gap: 8px; }
+  .sheet-holed .actions .button { padding-inline: 10px; }
+  .large .sheet-holed .actions .button { font-size: 0.875rem; }
 }
 @media (min-width: 640px) {
   /* They stand at one side: only that side's notch is in their way, and it is not to cost them room. */
