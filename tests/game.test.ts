@@ -115,6 +115,19 @@ describe('expedition', () => {
     }
     expect(seen.size).toBeGreaterThan(15);
   });
+  it('never sends anybody back to a hole of the day before', () => {
+    const starts = new Set<string>();
+    let old: string[] = [];
+    for (let d = 0; d < 800; d++) {
+      const e = S.expedition(new Date(Date.UTC(2025, 6, 1 + d)).toISOString().slice(0, 10), holes);
+      expect(e.holes.filter((h) => old.includes(h)), e.day).toEqual([]);
+      old = e.holes;
+      starts.add(e.holes[0]!);
+    }
+    expect(starts.size).toBe(9);
+    // With few holes there is no way round it, and no harm done.
+    expect(S.expedition('2026-05-05', holes.slice(0, 2)).holes).toHaveLength(2);
+  });
   it('orders the loop from any hole in either direction', () => {
     expect(S.loopOrder(holes, 'h8', 1).slice(0, 3)).toEqual(['h8', 'h9', 'h1']);
     expect(S.loopOrder(holes, 'h2', -1).slice(0, 3)).toEqual(['h2', 'h1', 'h9']);
