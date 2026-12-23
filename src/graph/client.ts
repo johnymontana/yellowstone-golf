@@ -1,4 +1,5 @@
 import { type Envelope, GraphError, type Op, type Raw, type Res, type Step } from './protocol.ts';
+import workerUrl from './worker.ts?worker&url';
 
 /** What the game logic needs from a store. The browser client and the in-process test store both provide it. */
 export interface Db {
@@ -288,7 +289,13 @@ export class Client implements Db {
   }
 
   private spawn(): Worker {
-    const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'graph' });
+    let w: Worker;
+    try {
+      w = new Worker(workerUrl, { type: 'module', name: 'graph' });
+    } catch {
+      // A frame without an origin of its own may start a worker only from a text it brings along. As a blob, a module does not start there.
+      w = new Worker(`data:text/javascript,${encodeURIComponent(`import ${JSON.stringify(new URL(workerUrl, location.href).href)};`)}`, { type: 'module', name: 'graph' });
+    }
     // A worker that cannot start, or that died, answers nobody. Dropped at once, the next request gets a new one.
     const dead = (why: string) => {
       if (this.worker !== w) return;
