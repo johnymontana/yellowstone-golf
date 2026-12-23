@@ -3,7 +3,11 @@ import type { Hole } from '../course/hole.ts';
 import { heading } from '../course/hole.ts';
 import type { Heightfield } from '../course/heightfield.ts';
 import { interleave } from '../course/planes.ts';
+import type { XZ } from '../course/types.ts';
 import type { Quality, Tier } from './quality.ts';
+import { RING_WOOD, ROCK_HEAD, ROCK_HOLE, ROCK_RING, ROCK_TYPE, SNOW_RING, rockUniforms } from './rock.ts';
+import type { RockSheets } from './rock-sheets.ts';
+import { covered, type Sector } from './sector.ts';
 import { attach, shared } from './shared.ts';
 
 /** Grid with a skirt: position.xz in 0-1, position.y = 1 on the skirt's lower edge. */
@@ -45,6 +49,10 @@ export interface LayerOptions {
   chunk: number;
   /** Half width of the square in the middle that a finer layer covers. */
   hole: number;
+  /** Chunks something else is drawn for, by their low corner. */
+  skip?: (x: number, z: number) => boolean;
+  /** Middle of the field, if not that of the hole. */
+  at?: XZ;
   /** Cells per chunk side for each LOD, finest first, and the distance (metres) each reaches. */
   lods: { cells: number; reach: number }[];
   skirt: number;
@@ -64,13 +72,15 @@ export class TerrainLayer {
     const f = o.field;
     const half = f.size / 2;
     const c = Math.round(o.chunk / f.cell);
-    for (let z = -half; z < half - 1; z += o.chunk) {
-      for (let x = -half; x < half - 1; x += o.chunk) {
+    const [cx, cz] = o.at ?? [0, 0];
+    for (let z = cz - half; z < cz + half - 1; z += o.chunk) {
+      for (let x = cx - half; x < cx + half - 1; x += o.chunk) {
         if (x >= -o.hole && x < o.hole && z >= -o.hole && z < o.hole) continue;
+        if (o.skip?.(x, z)) continue;
         let lo = Infinity;
         let hi = -Infinity;
-        const i0 = Math.round((x + half) / f.cell);
-        const j0 = Math.round((z + half) / f.cell);
+        const i0 = Math.round((x - cx + half) / f.cell);
+        const j0 = Math.round((z - cz + half) / f.cell);
         for (let j = 0; j <= c; j += 2) {
           for (let i = 0; i <= c; i += 2) {
             const h = f.post(i0 + i, j0 + j);
@@ -212,6 +222,7 @@ const VERTEX_HEAD = /* glsl */ `
 attribute vec4 aChunk;
 uniform highp sampler2D uHeight;
 uniform vec3 uField; // posts per side, side in metres, skirt depth
+uniform vec2 uAt; // its middle
 varying vec2 vXZ;
 float postAt(ivec2 p) { return texelFetch(uHeight, clamp(p, ivec2(0), ivec2(int(uField.x) - 1)), 0).r; }
 vec4 crw(float t) {
@@ -219,7 +230,7 @@ vec4 crw(float t) {
   return vec4(-0.5 * t3 + t2 - 0.5 * t, 1.5 * t3 - 2.5 * t2 + 1.0, -1.5 * t3 + 2.0 * t2 + 0.5 * t, 0.5 * t3 - 0.5 * t2);
 }
 float groundAt(vec2 xz, float spacing) {
-  vec2 u = (xz / uField.y + 0.5) * (uField.x - 1.0);
+  vec2 u = ((xz - uAt) / uField.y + 0.5) * (uField.x - 1.0);
   ivec2 i = ivec2(floor(u + 1e-4));
   vec2 f = max(u - vec2(i), 0.0);
   if (f.x < 1e-3 && f.y < 1e-3) return postAt(i);
@@ -241,6 +252,7 @@ varying vec2 vXZ;
 uniform sampler2D uPhoto;
 uniform sampler2D uNormals;
 uniform vec3 uField;
+uniform vec2 uAt;
 uniform vec4 uGrade; // gain, saturation, gamma, detail strength
 #ifdef HOLE
 uniform sampler2D uMasks;
@@ -254,6 +266,9 @@ uniform vec3 uSand;
 #else
 uniform sampler2D uRingLight, uRingWater;
 uniform vec3 uRing; // which ring this is: one of 4 km, 32 km, 131 km
+#ifdef SNOW
+uniform float uSnow;
+#endif
 #endif
 uniform vec3 uWind;
 float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -298,7 +313,7 @@ void sideways(vec2 u, vec2 v, float tile, float layer, float kx, out vec4 c, out
 `;
 
 const HOLE_COLOR = /* glsl */ `
-  vec2 fuv = vXZ / uField.y + 0.5;
+  vec2 fuv = (vXZ - uAt) / uField.y + 0.5;
   vec3 ray0 = vRay;
   float dist = length(ray0);
   vec2 nt = texture2D(uNormals, (fuv * (uField.x - 1.0) + 0.5) / uField.x).rg;
@@ -528,10 +543,10 @@ const HOLE_COLOR = /* glsl */ `
   // Sand is darker and cooler just under the lip.
   diffuseColor.rgb *= 1.0 - 0.25 * sandM * smoothstep(0.8, 0.0, sd.b);
   if (steep > 0.0) diffuseColor.rgb *= mix(1.0, crag, steep);
-`;
+${ROCK_HOLE}`;
 
 const RING_COLOR = /* glsl */ `
-  vec2 fuv = vXZ / uField.y + 0.5;
+  vec2 fuv = (vXZ - uAt) / uField.y + 0.5;
   vec2 nt = texture2D(uNormals, (fuv * (uField.x - 1.0) + 0.5) / uField.x).rg;
   vec3 groundN = vec3(nt.x, sqrt(max(1.0 - dot(nt, nt), 0.0)), nt.y);
   vec3 photo = texture2D(uPhoto, vec2(fuv.x, 1.0 - fuv.y)).rgb;
@@ -550,7 +565,7 @@ const RING_COLOR = /* glsl */ `
   vec4 rl = texture2D(uRingLight, fuv), rw = texture2D(uRingWater, fuv);
   vec2 ringL = vec2(dot(vec3(rl.rb, rw.a), uRing), dot(vec3(rl.ga, 0.95), uRing));
   float waterM = smoothstep(0.35, 0.65, dot(rw.rgb, uRing)), thermalNear = 0.0;
-`;
+${RING_WOOD}${ROCK_RING}${SNOW_RING}`;
 
 const WATER_OUT = /* glsl */ `
   if (waterM > 0.01) {
@@ -590,6 +605,7 @@ const WATER_OUT = /* glsl */ `
 const SLICES = { low: [2, 1.2], medium: [3, 1.12], high: [5, 1.02] } as const;
 
 function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean, distant: boolean, tier: Tier) {
+  const rock = `${'uRock' in uniforms ? '#define ROCK\n' : ''}${'uSnow' in uniforms ? '#define SNOW\n' : ''}${tier === 'low' ? '#define LEAN\n' : `#define RELIEF ${tier === 'high' ? 6 : 3}\n`}`;
   return (s: THREE.WebGLProgramParametersWithUniforms) => {
     Object.assign(s.uniforms, uniforms);
     const def = hole
@@ -613,9 +629,12 @@ function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean, d
       );
     }
     s.fragmentShader =
+      rock +
       def +
       s.fragmentShader
         .replace('#include <common>', FRAGMENT_HEAD)
+        // After the uniforms all materials share: the rock asks for the sun.
+        .replace('void main() {', `${ROCK_TYPE}${ROCK_HEAD}void main() {`)
         .replace('#include <map_fragment>', hole ? HOLE_COLOR : RING_COLOR)
         .replace(
           '#include <roughnessmap_fragment>',
@@ -631,13 +650,13 @@ function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean, d
               ? `vec2 dn = (na.rg * 2.0 - 1.0) * near * mix(1.0, 0.35, max(green, teeM)) * (1.0 - waterM);
                   // Raked sand.
                   dn += rake * 0.24 * cos(ruts) * vec2(0.84, 0.54);
-                  vec3 wnrm = normalize(groundN + vec3(dn.x, 0.0, dn.y) + cliffN * near * 1.2 + cragN);
+                  vec3 wnrm = normalize(groundN + vec3(dn.x, 0.0, dn.y) + cliffN * near * 1.2 + cragN * (1.0 - stone.share) + stone.normal);
                   wnrm = normalize(mix(wnrm, vec3(inward.x, 0.45, inward.y), lip * sandM * 0.8));
                   float thermalNear = thermal;`
               : `// The photo is sharper than the 10 m survey: read small relief from its brightness.
                   float lum = dot(photo, vec3(0.333));
                   vec2 rel = vec2(dFdx(lum), dFdy(lum));
-                  vec3 wnrm = normalize(groundN + vec3(grain - 0.5, 0.0, fbm(vXZ / (uField.y / 700.0) + 9.0) - 0.5) * 0.35);`
+                  vec3 wnrm = normalize(groundN + vec3(grain - 0.5, 0.0, fbm(vXZ / (uField.y / 700.0) + 9.0) - 0.5) * 0.35 * (1.0 - stone.share) + stone.normal);`
           }
            normal = normalize((viewMatrix * vec4(wnrm, 0.0)).xyz);`,
         )
@@ -645,7 +664,7 @@ function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean, d
     if (!hole) {
       s.fragmentShader = s.fragmentShader.replace(
         'reflectedLight.directDiffuse *= mix(bakedL.r, 1.0, liveL) * cloudL;',
-        'bakedL = vec3(ringL, 0.0); liveL = 0.0; reflectedLight.directDiffuse *= bakedL.r * cloudL;',
+        'bakedL = vec3(ringL, 0.0); liveL = 0.0; reflectedLight.directDiffuse *= bakedL.r * cloudL * stone.lit;',
       );
     }
     // Where the sky is hemmed in, the ground around sends sunlight back in its own colour: the shade of a canyon is not blue-black.
@@ -670,7 +689,7 @@ function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean, d
          float back = pow(max(dot(normalize(vRay), uSunDir), 0.0), 3.0) * turf * (1.0 - waterM);
          reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.42, 1.46, 1.1), back) * mix(1.0, lipSun, sandM);
          // A rib cannot catch the sun on a wall that is turned away from it.
-         reflectedLight.directDiffuse *= mix(1.0, smoothstep(0.02, 0.36, dot(groundN, uSunDir)), steep);
+         reflectedLight.directDiffuse *= mix(1.0, smoothstep(0.02, 0.36, dot(groundN, uSunDir)), max(steep, stone.share)) * stone.lit;
          reflectedLight.indirectDiffuse *= mix(1.0, na.a, near);`,
       );
     }
@@ -689,6 +708,10 @@ export interface GroundAssets {
   /** Water in ring4, ring32 and ring128, then ring128 sun. */
   ringWater: Uint8Array[];
   detail: GroundTextures;
+  /** Painted cliffs, where the hole says what its rock is. */
+  rock: RockSheets | null;
+  /** A mountain close by, in a finer survey. */
+  sector?: Sector | null;
 }
 
 /** The hole at 1 m, then 4 km around it at 8 m, 33 km at 64 m and 131 km at 256 m: near rough to far ranges in one surface. */
@@ -716,12 +739,13 @@ export class Terrain {
       kind: 'hole' | 'ring' | 'far',
     ) =>
       attach(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), {
-        key: `${kind}:${q.tier}`,
+        key: `${kind}:${q.tier}:${'uRock' in extra ? 'rock' : ''}${'uSnow' in extra ? 'snow' : ''}`,
         patch: patchTerrain(
           {
             uHeight: { value: keep(heightTexture(field)) },
             uNormals: { value: keep(normalTexture(field, q.anisotropy)) },
             uField: { value: new THREE.Vector3(field.n, field.size, skirt) },
+            uAt: { value: new THREE.Vector2() },
             uPhoto: { value: photo },
             uWind: shared.uWind,
             ...extra,
@@ -750,6 +774,10 @@ export class Terrain {
       uRingWater: { value: ringWater },
       uRing: { value: new THREE.Vector3(x, y, z) },
     });
+    const rock = (size: number, at?: XZ) =>
+      a.rock && hole.json.rock ? rockUniforms(hole.json.rock, size, a.rock, this.textures, at) : {};
+    const snow: Record<string, THREE.IUniform> = hole.json.snow ? { uSnow: { value: hole.json.snow } } : {};
+    const near = a.sector;
     this.layers = [
       new TerrainLayer({
         field: hole.ground,
@@ -776,6 +804,7 @@ export class Terrain {
             uTurfTone: { value: new THREE.Vector3(...now.tint) },
             uThirst: { value: now.thirst },
             uSand: { value: new THREE.Color(...SAND[hole.json.sand ?? 'pale']) },
+            ...rock(n),
           },
           'hole',
         ),
@@ -784,27 +813,77 @@ export class Terrain {
         field: a.ring4.field,
         chunk: 512,
         hole: n / 2,
+        skip: (x, z) => covered(near, x, z, 512),
         skirt: 40,
         lods: [
           { cells: 64, reach: 700 },
           { cells: 32, reach: 1500 },
           { cells: 16, reach: 9e9 },
         ],
-        material: make(a.ring4.field, a.ring4.photo, 40, { uGrade: grade, ...which(1, 0, 0) }, 'ring'),
+        material: make(
+          a.ring4.field,
+          a.ring4.photo,
+          40,
+          { uGrade: grade, ...which(1, 0, 0), ...rock(a.ring4.field.size), ...snow },
+          'ring',
+        ),
       }),
       new TerrainLayer({
         field: a.ring32.field,
-        chunk: 2048,
+        // Finer pieces, of the same cells, where a sector takes some of them out.
+        chunk: near ? 1024 : 2048,
         hole: a.ring4.field.size / 2,
+        skip: (x, z) => covered(near, x, z, 1024),
         skirt: 200,
         lods: [
-          { cells: 32, reach: 9000 },
-          { cells: 16, reach: 9e9 },
+          { cells: near ? 16 : 32, reach: 9000 },
+          { cells: near ? 8 : 16, reach: 9e9 },
         ],
-        material: make(a.ring32.field, a.ring32.photo, 200, { uGrade: space, ...which(0, 1, 0) }, 'far'),
+        material: make(
+          a.ring32.field,
+          a.ring32.photo,
+          200,
+          { uGrade: space, ...which(0, 1, 0), ...snow },
+          'far',
+        ),
       }),
     ];
     this.textures.push(a.photo, a.ring4.photo, a.ring32.photo);
+    if (near) {
+      const f = near.field;
+      this.textures.push(near.photo);
+      this.layers.splice(
+        1,
+        0,
+        new TerrainLayer({
+          field: f,
+          at: near.at,
+          chunk: 512,
+          hole: n / 2,
+          skirt: 40,
+          lods: [
+            { cells: 128, reach: 700 },
+            { cells: 64, reach: 2600 },
+            { cells: 32, reach: 9e9 },
+          ],
+          material: make(
+            f,
+            near.photo,
+            40,
+            {
+              uAt: { value: new THREE.Vector2(...near.at) },
+              uGrade: grade,
+              uRingLight: { value: keep(planesTexture(near.light.slice(0, 2), f.n - 1)) },
+              uRingWater: { value: keep(planesTexture(near.light.slice(2), f.n - 1)) },
+              uRing: { value: new THREE.Vector3(1, 0, 0) },
+              ...rock(f.size, near.at),
+              ...snow,
+            },
+            'ring',
+          ),
+        }),
+      );
+    }
     if (a.ring128) {
       this.textures.push(a.ring128.photo);
       this.layers.push(

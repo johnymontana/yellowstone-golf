@@ -16,6 +16,7 @@ Every file under `public/`, where it comes from, which tool writes it and on wha
 | `holes/<id>/trees.bin`, `holes/<id>/canopy4.bin` | Place, height and crown of every tree; share of woods round the hole | `tools/geo/bake.py` | USGS lidar point cloud and USDA NAIP photographs, public domain |
 | `holes/<id>/albedo.webp` | Photograph of the ground without trees and shadows | `tools/geo/bake.py` | USDA NAIP, public domain |
 | `holes/<id>/ring*.bin`, `holes/<id>/ring*.webp` | The country round the hole, 4, 33 and 131 km wide | `tools/geo/bake.py` | USGS 3DEP and USDA NAIP, public domain; Sentinel-2: contains modified Copernicus Sentinel data 2022 to 2025 |
+| `holes/<id>/sector.bin`, `holes/<id>/sectorlight.bin`, `holes/<id>/sector.webp` | A mountain close by in a finer survey, where the design asks for one | `tools/geo/rocks.py`, `tools/geo/bake.py` | USGS 3DEP 1 m elevation and USDA NAIP, public domain |
 | `holes/<id>/map.webp`, `holes/<id>/map-wide.webp` | Map of the hole, without lettering | `tools/maps/hole.py` | Drawn here from the files above; © OpenStreetMap contributors |
 | `holes/<id>/map.json` | Names, distances and hazards for that map | `tools/maps/hole.py` | Names: OpenStreetMap, ODbL 1.0 |
 | `maps/park-*.webp`, `maps/first.webp` | Park map in natural colour; `first.webp` is a small copy for the first moment on the title | `tools/maps/park.py`; `first.webp` was scaled down by hand | USGS elevation and land cover, public domain; water and boundaries from the National Park Service map, public domain |
@@ -40,6 +41,7 @@ Every file under `public/`, where it comes from, which tool writes it and on wha
 | `models/course-inn.glb` | Old Faithful Inn | `tools/blender/course_inn.py` | Modelled here on the outline in OpenStreetMap (ODbL 1.0) and heights from USGS lidar (public domain) |
 | `models/flora-*.glb`, `textures/flora-*.webp` | Trees, plants and rocks | `tools/blender/flora.py` | Photographs and scans from Poly Haven, CC0 1.0 |
 | `textures/ground-*.webp` | Close-up ground | `tools/textures/ground.py` | Scans from Poly Haven and ambientCG, CC0 1.0 |
+| `textures/rock-*.webp` | Cliffs seen from the front | `tools/textures/rock.py` | Their forms are made here; breaks and grain from scans by Poly Haven, CC0 1.0 |
 | `textures/fx-*.webp` | Steam, spray and falling water | `tools/textures/fx.py` | Made here |
 | `textures/cloud64.bin` | Noise behind the clouds | `tools/textures/clouds.py` | Made here |
 

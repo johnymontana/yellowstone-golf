@@ -24,6 +24,7 @@ import {
 } from './flora.ts';
 import { loadModel } from './models.ts';
 import type { Tier } from './quality.ts';
+import { ringGround } from './sector.ts';
 import { shared } from './shared.ts';
 import type { Actor, World } from './world.ts';
 
@@ -993,7 +994,7 @@ export async function create(w: World): Promise<ForestActor> {
   const q = w.quality;
   const size = FAR[q.tier].branches;
   const at = `holes/${hole.json.id}/`;
-  const { ring4, ringLight } = w.land!;
+  const { ring4, ringLight, sector } = w.land!;
   const [models, branch, normals, canopy] = await Promise.all([
     loadModels(),
     cutoutTexture(
@@ -1011,7 +1012,7 @@ export async function create(w: World): Promise<ForestActor> {
   small.texture.wrapT = THREE.RepeatWrapping;
   copy(w.renderer, normals, small);
   normals.dispose();
-  return new Forest(w, models, [branch, small], ring4.field, canopy[0]!, ringLight[0]!);
+  return new Forest(w, models, [branch, small], ringGround(ring4.field, sector), canopy[0]!, ringLight[0]!);
 }
 
 function copy(r: THREE.WebGLRenderer, from: THREE.Texture, to: THREE.WebGLRenderTarget): void {

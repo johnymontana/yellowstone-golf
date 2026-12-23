@@ -54,6 +54,21 @@ export interface FallsDef {
   width: number;
 }
 
+export type RockKind = 'basalt' | 'rhyolite' | 'tuff' | 'calcite' | 'andesite';
+
+/** What steep ground is made of, in the square and in the near ring. Later entries lie over earlier ones. */
+export interface RockDef {
+  poly: XZ[];
+  kind: RockKind;
+  /** Only between these elevations. */
+  from?: number;
+  to?: number;
+  /** 0-1: how much of the photograph the rock covers. */
+  strength?: number;
+  /** Multiplies the colours of the kind: red, green, blue. */
+  tint?: [number, number, number];
+}
+
 export interface WildlifeDef {
   species: string;
   at: XZ;
@@ -97,6 +112,11 @@ export interface HoleJson {
   springs: Spring[];
   geysers?: GeyserDef[];
   falls?: FallsDef[];
+  rock?: RockDef[];
+  /** Old snow in the shaded gullies of the mountains around, 0-1. */
+  snow?: number;
+  /** A square of finer survey for a mountain close by: sector.bin, sectorlight.bin, sector.webp. */
+  sector?: GridCoding & { size: number; at: XZ };
   /** Steam sources that are not springs on the map. */
   steam?: { at: XZ; radius: number; rate: number }[];
   wildlife?: WildlifeDef[];
