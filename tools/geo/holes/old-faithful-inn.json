@@ -187,9 +187,9 @@
   "mood": "steamy"
  },
  "wind": {
-  "from": 220,
+  "from": 135,
   "min": 1,
-  "max": 5
+  "max": 4
  },
  "geysers": [
   {
