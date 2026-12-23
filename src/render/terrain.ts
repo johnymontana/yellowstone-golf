@@ -450,6 +450,8 @@ const HOLE_COLOR = /* glsl */ `
   dm.rgb = mix(dm.rgb, vec3(dm.g), wild * 0.6);
   dm.rgb = mix(dm.rgb, mix(vec3(0.5), dm.rgb, mix(0.8, 0.5, green)), mown);
   float mid = uGrade.w * exp(-dist / 320.0) * (la == 1.0 || la == 2.0 ? 0.95 : 0.6);
+  // It shows the stronger material only: faded out where two change places, or they meet in a straight cut.
+  if (la != lb) mid *= smoothstep(0.5, 0.42, wb / max(wa + wb, 1e-3));
   vec3 det = mix(vec3(1.0), da.rgb * 2.0, near) * mix(vec3(1.0), dm.rgb * 2.0, mid);
 
   vec3 base = photo;
