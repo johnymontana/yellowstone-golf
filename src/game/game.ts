@@ -580,15 +580,14 @@ export class Game {
     return this.settings.difficulty === 'casual' || Math.abs(off) < Math.max(3.5, d * 0.03) ? '' : ` Start it ${text(long(Math.abs(off), this.settings.units))} ${off > 0 ? 'right' : 'left'}.`;
   }
 
-  /** One sentence about a line that has been shut since the player last heard of it. */
+  /** One sentence about a line that is shut, and only one for each line and what shuts it. */
   private tellClosed(lines: PlayLine[]): void {
     let news: PlayLine | null = null;
     for (const l of lines) {
-      if (l.open) this.closedNow.delete(l.id);
-      else if (!this.closedNow.has(l.id)) {
-        this.closedNow.add(l.id);
-        if (l.closedBy) news ??= l;
-      }
+      const key = `${l.id} ${l.closedBy?.text}`;
+      if (l.open || !l.closedBy || this.closedNow.has(key)) continue;
+      this.closedNow.add(key);
+      news ??= l;
     }
     if (news) this.emit({ type: 'say', text: closedWords(news.name, news.closedBy!.text), ref: news.closedBy!.ref });
   }
