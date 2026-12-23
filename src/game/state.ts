@@ -263,7 +263,7 @@ export interface Condition {
 export const CONDITIONS: Condition[] = [
   { id: 'south-wind', name: 'Wind from the south', text: 'A warm wind up the valley, stronger than usual. Holes that play north shorten.', windFrom: 190, windScale: 1.7, warmth: 4, stimp: 10, wet: 0.2 },
   { id: 'cold-front', name: 'Cold front', text: 'Gusts from the north-west and cold, thick air. Take one more club.', windFrom: 315, windScale: 2, warmth: -12, stimp: 9.5, wet: 0.35 },
-  { id: 'rut', name: 'Elk rut', text: 'Bulls are gathering cows in the meadows. Expect elk near the line of play, and give them room.', windScale: 0.8, warmth: -4, stimp: 10, wet: 0.25 },
+  { id: 'rut', name: 'Elk rut', text: 'Bulls are bugling in the meadows. Cool mornings, and a lighter wind than usual.', windScale: 0.8, warmth: -4, stimp: 10, wet: 0.25 },
   { id: 'after-rain', name: 'After rain', text: 'Soft ground. The ball stops where it lands, and putts are slow.', windScale: 0.7, warmth: -3, stimp: 8.5, wet: 0.75 },
   { id: 'dry-spell', name: 'Dry spell', text: 'Three weeks without rain. The ball runs a long way, and the greens are quick.', windScale: 1, warmth: 6, stimp: 11.5, wet: 0 },
   { id: 'still', name: 'Cold and still', text: 'No wind to read. Steam stands straight up, and cold air costs you a few yards.', windScale: 0.15, warmth: -9, stimp: 10, wet: 0.3 },
@@ -280,16 +280,30 @@ export interface Expedition {
 /** Calendar day where the player is, as YYYY-MM-DD. */
 export const dayOf = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-/** Three holes in a row along the loop road, in one direction, with one condition: the same for everyone on that day. */
+/**
+ * Three holes in a row along the loop road, in one direction, with one condition: the same for everyone on that day, and
+ * none of them from the day before.
+ */
 export function expedition(day: string, holes: Pick<HoleCard, 'id' | 'number'>[]): Expedition {
   const seed = hash(`grand-loop/${day}`);
   const r = rng(seed);
   const ring = [...holes].sort((a, b) => a.number - b.number || a.id.localeCompare(b.id)).map((h) => h.id);
   const n = Math.min(3, ring.length);
-  const from = Math.floor(r() * ring.length);
+  r();
   const dir = r() < 0.5 ? 1 : -1;
-  const trio = Array.from({ length: n }, (_, i) => ring[(((from + dir * i) % ring.length) + ring.length) % ring.length]!);
-  return { day, seed, holes: trio, condition: pick(r, CONDITIONS) };
+  const first = stage(day, ring.length, n);
+  const trio = Array.from({ length: n }, (_, i) => ring[(first + i) % ring.length]!);
+  return { day, seed, holes: dir > 0 ? trio : trio.reverse(), condition: pick(r, CONDITIONS) };
+}
+
+/** Where on the ring a day's `n` holes begin. Each day goes on from the last one by at least `n`, all the way round at most. */
+function stage(day: string, ring: number, n: number): number {
+  const days = Math.abs(Math.round((Date.parse(`${day}T00:00:00Z`) - Date.UTC(2026, 0, 1)) / 86_400_000)) || 0;
+  const r = rng(hash('grand-loop/stages'));
+  const [least, most] = [n, Math.max(n, ring - n)];
+  let at = Math.floor(r() * ring);
+  for (let i = 0; i < days; i++) at += least + Math.floor(r() * (most - least + 1));
+  return at % ring;
 }
 
 /** Order of the full loop from a starting hole, clockwise by number or the other way round. */

@@ -56,6 +56,9 @@ const HABITS: Record<string, Habit> = {
 const PLAIN: Habit = { every: 22 * MIN, spread: 7 * MIN, lasts: [60, 150], preplay: 40, window: null };
 const RARE: Habit = { every: 30 * HOUR, spread: 9 * HOUR, lasts: [2 * MIN, 5 * MIN], preplay: 2 * MIN, window: null };
 
+/** Vents that keep days between eruptions keep them here too: nobody is told to wait for one. */
+const SELDOM = 72 * HOUR;
+
 const slug = (s: string) => s.toLowerCase().replace(/['\u2019]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').replace(/-geyser$/, '');
 export const habitOf = (g: Pick<GeyserDef, 'id' | 'name'> & { height?: number }): Habit => HABITS[slug(g.id)] ?? HABITS[slug(g.name)] ?? ((g.height ?? 0) > 12 ? RARE : PLAIN);
 
@@ -66,6 +69,14 @@ export interface Eruption {
 export interface GeyserEvent {
   id: string;
   kind: 'preplay' | 'began' | 'ended';
+}
+
+/** The next change of a vent. */
+export interface Turn {
+  id: string;
+  name: string;
+  kind: 'start' | 'end';
+  at: number;
 }
 
 interface Vent {
@@ -84,7 +95,8 @@ export class GeyserClock {
 
   /**
    * Visitors plan a day around the board at the visitor centre, so on arrival the first eruption of a
-   * predicted geyser is due within the half hour. Rare ones keep their real odds.
+   * predicted geyser is due within the half hour. For those that go every day or two the odds are raised: on one visit
+   * in three it is soon. The rest keep their real odds, for Steamboat about once in six hundred visits.
    */
   constructor(defs: readonly GeyserDef[], seed: number, now: number) {
     for (const def of defs) {
@@ -92,7 +104,7 @@ export class GeyserClock {
       const r = rng(seed ^ hash(def.id));
       const often = habit.every <= HOUR;
       const planned = habit.window !== null || often;
-      const lead = planned ? Math.min(habit.every, 28 * MIN) * (0.12 + 0.88 * r()) : r() < 0.35 ? (6 + 30 * r()) * MIN : habit.every * r();
+      const lead = planned ? Math.min(habit.every, 28 * MIN) * (0.12 + 0.88 * r()) : r() < (habit.every < SELDOM ? 0.35 : 0) ? (6 + 30 * r()) * MIN : habit.every * r();
       const v: Vent = { def, habit, r, list: [], state: 'quiet' };
       v.list.push(this.one(v, now + lead));
       this.vents.push(v);
@@ -169,16 +181,41 @@ export class GeyserClock {
     return out;
   }
 
-  /** Soonest start or end after `t`: where "Wait" takes you. */
-  next(t: number): { id: string; name: string; kind: 'start' | 'end'; at: number } | null {
-    let best: { id: string; name: string; kind: 'start' | 'end'; at: number } | null = null;
+  /** Soonest start or end after `t`. The start of a vent that seldom goes is nobody's business. */
+  next(t: number): Turn | null {
+    let best: Turn | null = null;
     for (const v of this.vents) {
       const e = this.at(v, t);
       const kind = e.start > t ? 'start' : 'end';
+      if (kind === 'start' && v.habit.every >= SELDOM) continue;
       const at = kind === 'start' ? e.start : e.end;
       if (!best || at < best.at) best = { id: v.def.id, name: v.def.name, kind, at };
     }
     return best;
+  }
+
+  /** The vent that runs before a big one, while the big one is still to come. */
+  sign(id: string, t: number): string | null {
+    const v = this.vents.find((x) => x.def.id === id);
+    const first = v?.habit.after && this.find(v.habit.after.id);
+    return first && this.at(first, t).start <= t && this.at(v, t).start > t ? first.def.name : null;
+  }
+
+  /**
+   * The vent worth talking about, and the moment that "Wait" goes to: a big one whose sign has begun; or the tallest
+   * that is running or splashing; or else whatever comes next.
+   */
+  watch(t: number): Turn | null {
+    const turn = (v: Vent): Turn => {
+      const e = this.at(v, t);
+      const kind = e.start > t ? 'start' : 'end';
+      return { id: v.def.id, name: v.def.name, kind, at: kind === 'start' ? e.start : e.end };
+    };
+    const big = this.vents.find((v) => this.sign(v.def.id, t));
+    if (big) return turn(big);
+    const busy = this.vents.filter((v) => v.habit.every < SELDOM ? this.at(v, t).start - v.habit.preplay < t : this.at(v, t).start <= t);
+    const tall = busy.sort((a, b) => b.def.height - a.def.height)[0];
+    return tall ? turn(tall) : this.next(t);
   }
 
   /** What the board at the visitor centre would say. Never the true second. */
@@ -202,8 +239,8 @@ const longer = (s: number) => (s < 90 * 60 ? `${minutes(s)} min` : `${Math.round
 /** One line for the geyser strip. The graph's words win when it has some. */
 export function notice(clock: GeyserClock, id: string, name: string, t: number, graph: Forecast | null): string {
   if (clock.power(id, t) > 0 || clock.erupting(t).some((g) => g.id === id)) return `${name} is erupting`;
-  const sign = graph?.signs[0];
-  if (sign && clock.preplay(sign.geyser, t)) return sign.text;
+  const sign = clock.sign(id, t);
+  if (sign) return graph?.signs[0]?.text ?? `${sign} is running. ${name} should follow`;
   const f = clock.forecast(id, t);
   if (clock.preplay(id, t)) return `${name} is splashing, any minute now`;
   if (!f) return `${name} is quiet. Nobody can say for how long`;

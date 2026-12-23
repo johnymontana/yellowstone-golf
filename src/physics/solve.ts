@@ -69,7 +69,7 @@ interface Solution {
 }
 
 /** The most a shot may run after landing, as a share of its length: more than that is a ball falling down a hill. */
-const RUN: Record<ShotType, number> = { full: 0.2, knockdown: 0.35, stinger: 0.45, pitch: 0.5, chip: Infinity, flop: 0.4, splash: 0.6, putt: Infinity };
+export const RUN: Record<ShotType, number> = { full: 0.2, knockdown: 0.35, stinger: 0.45, pitch: 0.5, chip: Infinity, flop: 0.4, splash: 0.6, putt: Infinity };
 
 /**
  * Aim and power of one club that finish at the target, as near as it can. A ball that runs away down a slope is

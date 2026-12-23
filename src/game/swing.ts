@@ -108,7 +108,15 @@ const reference = (backMs: number) => clamp(backMs / 3, 160, 320);
  * than a club. So the game learns each player's usual tempo and scores how well they repeat it.
  */
 export const RHYTHM = -0.25;
-export const learnRhythm = (rhythm: number, raw: number, swings: number): number => clamp(rhythm + (raw - rhythm) * Math.max(0.12, 0.45 / (1 + swings)), -1.1, 0.4);
+/** Quickest and slowest rhythm that is taken for a habit. */
+const TEMPOS = [-1.1, 0.4] as const;
+export function learnRhythm(rhythm: number, raw: number, swings: number): number {
+  const usual = clamp(raw, ...TEMPOS);
+  // The first swings count a little more than the later ones. One far outside what thumbs do was a slip or a try, and
+  // says next to nothing about the next.
+  const weight = (0.12 + 0.12 / (1 + swings)) * Math.max(0.05, 1 - Math.abs(raw - usual) / 0.3);
+  return clamp(rhythm + clamp(usual - rhythm, -0.6, 0.6) * weight, ...TEMPOS);
+}
 
 /** `pts`: pointerdown up to the first sample past the ball. Null when the swing was called off. */
 export function evaluateSwing(pts: readonly Sample[], L: number, d: Assist, target = 1, lefty = false, rhythm = RHYTHM): Stroke | null {

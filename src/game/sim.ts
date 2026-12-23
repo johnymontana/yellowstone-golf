@@ -1,13 +1,14 @@
 /** The ball simulation as the game asks for it: one hole, one set of conditions, plans in, shots out. */
-import type { Hole } from '../course/hole.ts';
+import { heading, type Hole } from '../course/hole.ts';
 import type { GeyserDef, XZ } from '../course/types.ts';
 import type { HerdState } from '../graph/types.ts';
 import { isThermal, isWater, Surface } from '../course/surfaces.ts';
 import * as P from '../physics/index.ts';
 import { play } from '../physics/sim.ts';
+import { RUN } from '../physics/solve.ts';
 import type { ClubId, Difficulty, Env, Lie, Obstacle, ShotPlan, ShotResult, Swing, V3 } from '../physics/types.ts';
 import { clamp } from './random.ts';
-import type { Found } from './rules.ts';
+import { herdGap, type Found } from './rules.ts';
 
 /** Metres below both the player and the green from which a ball is not fetched. */
 const EDGE = 30;
@@ -34,6 +35,7 @@ export class Sim {
   readonly difficulty: Difficulty;
   private env!: Env;
   private calm!: Env;
+  private herds: readonly HerdState[] = [];
   private readonly walls: Obstacle[];
 
   constructor(hole: Hole, pin: V3, difficulty: Difficulty) {
@@ -46,6 +48,7 @@ export class Sim {
   /** Call when the wind, the herds, the flag or the geysers change. */
   set(c: Conditions, l: Living): void {
     const h = this.hole;
+    this.herds = l.herds;
     const y = (p: XZ) => h.ground.height(p[0], p[1]);
     const obstacles: Obstacle[] = [
       ...this.walls,
@@ -92,27 +95,82 @@ export class Sim {
     return { ...f, penalty: null, next: f.end };
   }
 
-  /** Metres the shot travels along the ground, water or not. */
-  private reachOf(plan: ShotPlan, from: V3, lie: Lie): number {
+  /**
+   * Where the shot ends, water or not. A ball that runs away down a slope counts to where it landed, as in
+   * physics/solve.ts: otherwise a tap over the edge of a canyon goes farther than a full swing.
+   */
+  private endOf(plan: ShotPlan, from: V3, lie: Lie): V3 {
     const f = play(this.hole, this.hole, this.calm, from, P.launchFor(plan, lie, P.perfect(plan)), { trees: false });
-    return Math.hypot(f.end[0] - from[0], f.end[2] - from[2]);
+    return this.ranAway(plan, f) ? f.events[0]!.at : f.end;
   }
 
-  /** Power that brings this shot to rest `want` metres away, and what a full swing would reach. */
-  solve(plan: ShotPlan, from: V3, lie: Lie, want: number, rounds: number): { power: number; reach: number } {
+  private ranAway(plan: ShotPlan, f: Pick<ShotResult, 'end' | 'events' | 'carry'>): boolean {
+    const land = f.events[0]!.at;
+    const run = RUN[plan.type] * (P.club(plan.club).loft < 20 ? 1.6 : 1);
+    return Math.hypot(f.end[0] - land[0], f.end[2] - land[2]) > 8 + run * f.carry;
+  }
+
+  /**
+   * Metres right (+) or left of where the same swing goes when it is struck straight, in the mean wind: the player's own
+   * miss, without what slope and wind do. A ball that runs away counts to where it landed.
+   */
+  miss(plan: ShotPlan, r: ShotResult, straight: ShotResult): number {
+    if (!this.ranAway(plan, r) && !this.ranAway(plan, straight)) return r.side - straight.side;
+    const [a, b] = [r.events[0]!.at, straight.events[0]!.at];
+    const deg = (plan.aimDeg * Math.PI) / 180;
+    return (a[0] - b[0]) * Math.cos(deg) + (a[2] - b[2]) * Math.sin(deg);
+  }
+
+  /** Metres the shot travels along the ground. */
+  reachOf(plan: ShotPlan, from: V3, lie: Lie): number {
+    const end = this.endOf(plan, from, lie);
+    return Math.hypot(end[0] - from[0], end[2] - from[2]);
+  }
+
+  /** Degrees right (+) or left of its aim at which the shot ends: what slope and wind do to it. */
+  stray(plan: ShotPlan, from: V3, lie: Lie): number {
+    const end = this.endOf(plan, from, lie);
+    return ((heading([from[0], from[2]], [end[0], end[2]]) - plan.aimDeg + 900) % 360) - 180;
+  }
+
+  /** Inside the room that the animals of today are given. */
+  crowded(at: XZ): boolean {
+    return this.herds.some((h) => herdGap(h, at[0], at[1]) < h.keep);
+  }
+
+  /**
+   * Power that brings this shot to rest `want` metres away, and what a full swing would reach. On broken ground several
+   * powers may do; `near` is one that did before, and is kept if it still does, so that the mark does not jump about.
+   */
+  solve(plan: ShotPlan, from: V3, lie: Lie, want: number, rounds: number, near?: number): { power: number; reach: number } {
+    const s = this.solving(plan, from, lie, want, rounds, near);
+    for (;;) {
+      const n = s.next();
+      if (n.done) return n.value;
+    }
+  }
+
+  /** The same with a stop after every flight, for work that must not hold up a frame. */
+  *solving(plan: ShotPlan, from: V3, lie: Lie, want: number, rounds: number, near?: number): Generator<void, { power: number; reach: number }> {
     const at = (power: number) => this.reachOf({ ...plan, power }, from, lie);
     const reach = at(1);
+    yield;
     if (reach <= want * 1.004) return { power: 1, reach };
+    const close = Math.max(0.3, want * 0.006);
     let lo = 0;
     let hi = 1;
     let dlo = -want;
     let dhi = reach - want;
+    const cost = (p: number, miss: number) => Math.abs(miss) + (near === undefined ? 0 : Math.abs(p - near) * want * 0.15);
     let best = { power: 1, miss: dhi };
-    for (let i = 0; i < rounds; i++) {
-      const p = i % 3 === 2 ? (lo + hi) / 2 : lo + (hi - lo) * clamp(-dlo / (dhi - dlo), 0.06, 0.94);
+    const known = near !== undefined && near < 1 ? 1 : 0;
+    if (near === 1 && dhi < close * 2) return { power: 1, reach };
+    for (let i = 0; i < rounds + known; i++) {
+      const p = i < known ? near! : (i - known) % 3 === 2 ? (lo + hi) / 2 : lo + (hi - lo) * clamp(-dlo / (dhi - dlo), 0.06, 0.94);
       const e = at(p) - want;
-      if (Math.abs(e) < Math.abs(best.miss)) best = { power: p, miss: e };
-      if (Math.abs(e) < Math.max(0.3, want * 0.006)) break;
+      yield;
+      if (cost(p, e) < cost(best.power, best.miss)) best = { power: p, miss: e };
+      if (Math.abs(e) < (i < known ? close * 2 : close)) break;
       if (e < 0) {
         lo = p;
         dlo = e;
@@ -154,11 +212,18 @@ export class Sim {
     return P.usable(id, lie);
   }
 
+  /** The building or the pillar of rock next to a spot. */
+  private beside(x: number, z: number): string | undefined {
+    const near = this.walls.map((o) => ({ o, d: Math.hypot(x - o.at[0], z - o.at[2]) - o.radius })).sort((a, b) => a.d - b.d)[0];
+    if (!near || near.d > 3) return undefined;
+    return this.hole.json.landmarks?.find((k) => k.name === near.o.id)?.name ?? 'a building';
+  }
+
   /** The rules, asked after the fact. */
   relief(r: ShotResult): Found {
     const [x, y, z] = r.end;
     const floor = Math.min(r.start[1], this.pin[1]);
-    if (r.holed || y > floor - EDGE || r.events.some((e) => e.kind === 'out')) return P.relief(this.hole, this.env, r);
+    if (r.holed || y > floor - EDGE || r.events.some((e) => e.kind === 'out')) return { ...P.relief(this.hole, this.env, r), herds: this.herds, beside: this.beside(x, z) };
     // Down the canyon wall or off the mountain: nobody climbs after it. Dropped on the fairway beside its way, or else on
     // the last level ground it passed over.
     const t = r.track;

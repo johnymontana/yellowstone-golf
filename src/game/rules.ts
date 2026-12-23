@@ -30,6 +30,10 @@ export interface Found {
   next: V3;
   /** The ball went over a drop that nobody climbs down. */
   edge?: boolean;
+  /** The animals as they stood when this was decided. By the time it is told they may have walked off. */
+  herds?: readonly HerdState[];
+  /** What stands in the way of the swing: "a building", "Liberty Cap". */
+  beside?: string;
 }
 
 const WORDS: Record<Penalty | 'edge', [title: string, text: string]> = {
@@ -49,7 +53,7 @@ const nearestHerd = (herds: readonly HerdState[], p: V3): HerdState | undefined 
 /** Null: play it as it lies. `end` is where the ball stopped, `surfaceAt` tells what it is dropped on. */
 export function rule(f: Found, end: V3, endSurface: SurfaceId, herds: readonly HerdState[], surfaceAt: (x: number, z: number) => SurfaceId): Ruling | null {
   const drop = { drop: f.next, surface: surfaceAt(f.next[0], f.next[2]) };
-  const herd = nearestHerd(herds, end);
+  const herd = nearestHerd(f.herds ?? herds, end);
   if (f.penalty) {
     const kind = f.edge ? 'edge' : f.penalty;
     const [title, text] = WORDS[kind];
@@ -60,6 +64,6 @@ export function rule(f: Found, end: V3, endSurface: SurfaceId, herds: readonly H
     const yards = Math.round(herd.keep / 0.9144 / 5) * 5;
     return { kind: 'room', strokes: 0, title: 'Give them room', text: `Free drop. In the park you stay ${yards} yards from ${herd.name.replace(/^The /, 'the ')}, and here too.`, ...drop, herd: herd.id };
   }
-  const from = endSurface === Surface.paved ? 'the road' : endSurface === Surface.boardwalk ? 'the boardwalk' : 'the building';
-  return { kind: 'relief', strokes: 0, title: 'Free relief', text: `The ball stopped by ${from}. You drop it clear, no penalty.`, ...drop };
+  const by = endSurface === Surface.paved ? 'by the road' : endSurface === Surface.boardwalk ? 'by the boardwalk' : f.beside ? `by ${f.beside}` : 'where you cannot swing';
+  return { kind: 'relief', strokes: 0, title: 'Free relief', text: `The ball stopped ${by}. You drop it clear, no penalty.`, ...drop };
 }
