@@ -624,10 +624,10 @@ export class Golfer implements GolferActor {
   }
 
   /** Height of what one can stand on. The survey ends at the surface of a river: whoever plays from its edge has his shoes in it. */
-  private floor(x: number, z: number): number {
+  private floor(x: number, z: number, wade = WADE): number {
     const d = deckHeight(x, z);
     const { ground, light } = this.hole;
-    const g = ground.height(x, z) - (WADE * this.hole.plane(light[2]!, x, z)) / 255;
+    const g = ground.height(x, z) - (wade * this.hole.plane(light[2]!, x, z)) / 255;
     return d > g ? d : g;
   }
 
@@ -646,7 +646,7 @@ export class Golfer implements GolferActor {
     this.sin = sin(turn);
     object.rotation.set(0, turn, 0);
     object.scale.set(this._lefty ? -1 : 1, 1, 1);
-    const ground = this.floor(at[0], at[2]);
+    const ground = this.floor(at[0], at[2], 0);
     const lift = this.hole.surfaceAt(at[0], at[2]) === Surface.tee ? PEG : 0;
     this.tilt.identity();
     this.fix0.set(0, 0, 0);
