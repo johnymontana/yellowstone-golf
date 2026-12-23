@@ -715,6 +715,7 @@ export class Game {
       if (!p.onGreen) this.tellClosed(real);
       this.lines = real;
       this.dirty = true;
+      this.emit({ type: 'lines' });
     } catch (e) {
       report('the caddie', e);
     }
@@ -1338,6 +1339,8 @@ export class Game {
   private showCard(): void {
     const r = this.round!;
     const s = S.current(r);
+    // On Casual it stays while the ball rolls.
+    this.cast.ask('guides', (g) => g.grid(null));
     this.setStage('holed');
     this.emit({ type: 'holed', score: s, card: this.cardMap.get(s.hole)!, last: r.index + 1 >= r.setup.holes.length, best: s.before ?? null });
   }
@@ -1353,6 +1356,8 @@ export class Game {
     this.save();
     if (r.phase === 'finished') {
       let recap = null;
+      // Carried on from the last card right after the start: without the graph there is no story to tell.
+      for (let i = 0; i < 16 && this.carried && this.graphState === 'loading'; i++) await sleep(250);
       try {
         recap = await Promise.race([this.graph.finishRound(), sleep(6000).then(() => null)]);
       } catch (e) {

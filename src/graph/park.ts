@@ -16,7 +16,7 @@ import { BEFORE, BEST_STROKE, DECIDER, FIRSTS, FOUND_IN, LONGEST, PATTERNS, TOLD
 import type { SaveStore } from './store.ts';
 import type { Advice, CausalStep, Forecast, GraphApi, GraphSlice, HerdState, JournalEntry, PlayLine, QueryTiming, Recap, Ref, RoundSetup, ShotRecord, Sight, Storage } from './types.ts';
 import { placeHerds } from './herds.ts';
-import { FROM_GROUND, cap, clubName, clubTitle, count, ended, far, farWords, groundKind, leaning, minutes, puttWords, scoreName, standing, strokeWords, toParWords, when } from './words.ts';
+import { FROM_GROUND, cap, clubName, clubTitle, count, ended, far, farWords, goal, groundKind, leaning, minutes, puttWords, scoreName, standing, strokeWords, toParWords, when } from './words.ts';
 
 /** A store with an owner: the browser's worker client, or the engine in this process for the tests. */
 export interface Connection extends Db {
@@ -549,11 +549,11 @@ export class Park implements GraphApi {
     const z = places[0];
     if (!z) return 'Into the hole';
     const club = clubTitle(first);
-    if (places.length > 1) return `${club} to ${z.name}`;
+    if (places.length > 1) return `${club} to ${goal(z.name)}`;
     if (z.kind === 'green' || z.kind === 'fringe') return `${club}, straight at the green`;
     // "just long and left of the green": a line at the green that leaves room on one side.
     const lean = /^just (.+?)( of)? the green$/.exec(z.name)?.[1];
-    return lean ? `${club} at the green, a touch ${lean.replace('behind', 'long')}` : `${club} to ${z.name}`;
+    return lean ? `${club} at the green, a touch ${lean.replace('behind', 'long')}` : `${club} to ${goal(z.name)}`;
   }
   /** Two lines of one name say how far the first stroke goes, or if that is the same, where the second one does. */
   private tellApart(out: PlayLine[], kept: Found[]): void {
@@ -642,7 +642,7 @@ export class Park implements GraphApi {
           const animals = this.atlas.features.get(species)?.as ?? `the ${q.species}`;
           const because = `${id}/d${bump}`;
           met.set(species, 'near');
-          put(step('disturb', { herd: q.id, shot: id, id: because, round, seq: seq + bump, at, text: among ? `Your ball landed among ${animals}` : `Your ball stopped within ${q.keep > 50 ? 'a hundred' : 'twenty-five'} yards of ${animals}` }));
+          put(step('disturb', { herd: q.id, shot: id, id: because, round, seq: seq + bump, at, text: among ? `Your ball landed among ${animals}` : `Your ball stopped within ${farWords(q.keep)} of ${animals}` }));
           put(step('walkAway', { herd: q.id, because, id: `${id}/m${bump}`, round, seq: seq + bump + 1, at }), { herd: q.id });
           bump += 2;
         }
@@ -851,8 +851,8 @@ export class Park implements GraphApi {
       const club = clubTitle(pick.id);
       const delta = plays - flat;
       const calls = Math.abs(delta) > 4.5 ? `, playing ${far(plays)}` : '';
-      const goal = green ? 'to the flag' : `to ${plan.name}`;
-      words.push(full ? `${club}. ${farWords(flat)} ${goal}${calls}.` : `${type === 'splash' ? `${club}, out of the sand` : `${club}, ${plays < 25 ? 'just a touch' : 'part of a swing'}`}. ${farWords(flat)} ${goal}.`);
+      const where = green ? 'to the flag' : `to ${goal(plan.name)}`;
+      words.push(full ? `${club}. ${farWords(flat)} ${where}${calls}.` : `${type === 'splash' ? `${club}, out of the sand` : `${club}, ${plays < 25 ? 'just a touch' : 'part of a swing'}`}. ${farWords(flat)} ${where}.`);
       let shots: PastShot[] = [];
       if (turn) {
         shots = missed;

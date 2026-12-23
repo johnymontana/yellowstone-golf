@@ -88,7 +88,9 @@ export class Hud {
     put(r.name!, s.hole.name);
     put(r.par!, `Par ${s.hole.par}, ${holeLength(s.yards, u)}`);
     put(r.stroke!, s.stage === 'holed' ? `${s.stroke} ${s.stroke === 1 ? 'stroke' : 'strokes'}` : `Shot ${s.stroke}`);
-    put(r.topar!, s.toPar === null ? '' : `${toParText(s.toPar)} so far`);
+    const round = this.game.round;
+    const over = s.stage === 'holed' && round?.index === round!.setup.holes.length - 1;
+    put(r.topar!, s.toPar === null ? '' : `${toParText(s.toPar)}${over ? '' : ' so far'}`);
 
     show(r.geyser!, s.geyser !== null && (aim || s.stage === 'rest') && !s.free);
     if (s.geyser) {

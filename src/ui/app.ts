@@ -267,7 +267,7 @@ export class App {
       const day = setup.day ?? dayOf(new Date());
       next = comingUp(setup.day, this.game.cards);
       const q = await quarry(this.game, { ...expedition(day, this.game.cards), holes: setup.holes, seed: setup.seed });
-      if (q) quest = q.found ? `You were asked to find ${q.name.replace(/^The /, 'the ')}, and you did.` : `${q.name} is still out there.`;
+      if (q) quest = `${q.name}. ${q.found ? 'Found.' : 'Not found yet.'}`;
       const all = readJson<Record<string, string>>('expeditions', {});
       const t = totals(round.scores);
       all[day] ??= `${t.strokes}, ${toParWords(t.toPar)}, ${setup.tee} tees, ${setup.difficulty}`;

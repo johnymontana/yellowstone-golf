@@ -143,7 +143,7 @@
     { "id": "ephydrid", "name": "Ephydrid fly", "as": "the ephydrid fly", "kind": "animal", "sites": ["midway", "norris", "upper-basin"], "source": "heat",
       "hint": "It is tiny, black, and fond of warmth.",
       "text": "A tiny black fly that spends its life at the edge of hot runoff. It lays pink-orange heaps of eggs, sometimes right on the mats." },
-    { "id": "mat-spider", "name": "Spiders of the mats", "as": "the spiders of the mats", "kind": "animal", "sites": ["midway", "norris", "upper-basin"], "source": "heat",
+    { "id": "mat-spider", "name": "Spiders of the mats", "as": "the spider of the mats", "kind": "animal", "sites": ["midway", "norris", "upper-basin"], "source": "heat",
       "hint": "It has eight legs and warm feet.",
       "text": "They hunt on the warm mats, where the flies and their eggs are." },
     { "id": "killdeer", "name": "Killdeer", "as": "the killdeer", "kind": "bird", "sites": ["norris", "upper-basin", "midway"], "source": "facts",
@@ -154,7 +154,7 @@
       "text": "Nearly 80 percent of the park's forest. Some of its cones are sealed with resin and open only when something heats them to 113 degrees Fahrenheit." },
     { "id": "fires-1988", "name": "The fires of 1988", "as": "the summer of 1988", "kind": "event", "sites": ["midway", "norris", "upper-basin", "canyon"], "source": "fires88",
       "hint": "Ask anyone who was here in 1988.",
-      "text": "Fire touched 793,880 acres, 36 percent of the park. People could not stop it. A quarter of an inch of snow on September 11 did." },
+      "text": "Fire touched 793,880 acres, 36 percent of the park. People could not stop it. A quarter of an inch of snow on 11 September did." },
 
     { "id": "steamboat", "name": "Steamboat Geyser", "as": "Steamboat", "kind": "geyser", "sites": ["norris"], "at": [-110.703, 44.7235], "r": 330, "source": "steamboat",
       "hint": "Nobody can say when.",

@@ -83,6 +83,9 @@ const ENDED: Record<SurfaceName, string> = {
 };
 export const ended = (s: SurfaceId): string => ENDED[surfaceName(s)];
 
+/** Where a stroke is headed: "the fairway", or "a spot short of the green", since not every place on the map has a name of its own. */
+export const goal = (place: string): string => (/^(the|a) /.test(place) ? place : `a spot ${place}`);
+
 /** How much something was worth: "0.4 of a stroke", "one stroke", "1.3 strokes". */
 export const strokeWords = (n: number): string => (n.toFixed(1) === '1.0' ? 'one stroke' : n < 1 ? `${n.toFixed(1)} of a stroke` : `${n.toFixed(1)} strokes`);
 
@@ -101,9 +104,9 @@ export function when(iso: string, now: Date): string {
   if (!Number.isFinite(days)) return 'some time ago';
   if (days <= 0) return 'today';
   if (days === 1) return 'yesterday';
-  if (days < 7) return `on ${d.toLocaleDateString('en-US', { weekday: 'long' })}`;
+  if (days < 7) return `on ${d.toLocaleDateString('en-GB', { weekday: 'long' })}`;
   const year = d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' as const };
-  return `on ${d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', ...year })}`;
+  return `on ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...year })}`;
 }
 
 /** Mean miss to one side in words, or null when it is about straight. `m` metres right of the line, `over` metres of flight. */

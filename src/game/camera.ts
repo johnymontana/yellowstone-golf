@@ -509,14 +509,20 @@ export class CameraRig {
     const b = tmp.set(r.track[i * 4 + 1]!, r.track[i * 4 + 2]!, r.track[i * 4 + 3]!);
     const total = Math.hypot(this.pin.x - r.start[0], this.pin.z - r.start[2]);
     const gone = Math.hypot(b.x - r.start[0], b.z - r.start[2]);
-    const k = smooth(0.15, 0.95, gone / Math.max(total, 0.5));
+    const k = smooth(0.15, 0.95, gone / Math.max(total, 0.1));
     // From the player's eye to a low view beside the hole.
     const s = this.lefty ? -1 : 1;
-    const c = _v.set(this.pin.x - this.dir.x * 1.9 - this.dir.z * 1.1 * s, 0, this.pin.z - this.dir.z * 1.9 + this.dir.x * 1.1 * s);
-    c.y = this.ground(c.x, c.z) + 0.95;
-    goal.lerpVectors(this.from, c, total > 1.4 ? k : k * 0.4);
+    // After a short putt the player stands beside the hole, and from close by is a pair of legs: back off to the whole figure.
+    const near = total < 1.8;
+    const back = near ? 4.2 + total : 1.9;
+    const side = (near ? 3 : 1.1) * s;
+    const c = _v.set(this.pin.x - this.dir.x * back - this.dir.z * side, 0, this.pin.z - this.dir.z * back + this.dir.x * side);
+    c.y = this.ground(c.x, c.z) + (near ? 1.2 : 0.95);
+    goal.lerpVectors(this.from, c, k);
     look.copy(b).lerp(this.pin, 0.35 + 0.35 * k);
-    look.y += 0.08;
+    look.y += near ? 0.08 + 0.5 * k : 0.08;
+    // An upright phone is narrow: between the hole and the player.
+    if (near && this.portrait) look.add(_v.set(this.dir.z, 0, -this.dir.x).multiplyScalar(0.8 * s * k));
     this.fov = this.portrait ? 52 : 38;
   }
 

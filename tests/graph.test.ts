@@ -700,6 +700,8 @@ describe('the list of lines', () => {
       for (const z of atlas.zones.get(h.id)!.filter((q) => q.kind === 'tee' || q.kind === 'fairway')) {
         const lines = await park.lines(h.id, [z.x, z.z], { herds: [] });
         expect(new Set(lines.map((l) => l.name)).size, lines.map((l) => l.name).join(' | ')).toBe(lines.length);
+        // "Driver to a spot short of the green", not "Driver to short of the green".
+        for (const l of lines) expect(l.name).not.toMatch(/ to (?!the |a )/);
         if (lines.some((l) => /, \d+ yards$/.test(l.name))) far++;
       }
     }

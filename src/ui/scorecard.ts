@@ -1,6 +1,6 @@
 /** The card, set as a table: circles for under par, squares for over, as on paper. */
 import type { Game } from '../game/game.ts';
-import { scoreName, teeFor, toParText, toParWords, totals, type HoleCard, type HoleScore, type Round } from '../game/state.ts';
+import { scoreName, teeFor, toParText, totals, type HoleCard, type HoleScore, type Round } from '../game/state.ts';
 import { button, h } from './dom.ts';
 import type { Screens } from './screens.ts';
 
@@ -47,7 +47,6 @@ export function openCard(screens: Screens, game: Game): void {
 /** After the last putt of a hole. `best` is from before this score. */
 export function openHoled(screens: Screens, game: Game, score: HoleScore, card: HoleCard, last: boolean, best: number | null, act: { next: () => void; again: () => void; leave: () => void }): void {
   const r = game.round!;
-  const t = totals(r.scores);
   const from = `from the ${teeFor(card, r.setup.tee)} tees`;
   screens.open({ title: `${card.name}`, side: `Hole ${card.number}`, fixed: true, cls: 'sheet-holed' }, () => {
     const facts: string[] = [];
@@ -60,7 +59,6 @@ export function openHoled(screens: Screens, game: Game, score: HoleScore, card: 
         h('p', { class: 'holed-name' }, scoreName(score)),
         h('p', { class: 'lead' }, facts.join('. '), '.'),
         r.scores.length > 1 ? cardTable(r, game.cardMap) : null,
-        t.holes > 1 ? h('p', { class: 'quiet' }, `${toParWords(t.toPar).replace(/^./, (c) => c.toUpperCase())} after ${t.holes} holes`) : null,
         h('div', { class: 'actions' }, button(last ? 'Finish the round' : 'On to the next hole', act.next, 'button', { autofocus: true }), r.setup.mode === 'hole' ? button('Play it again', act.again, 'button button-plain') : last ? null : button('Leave the round', act.leave, 'button button-plain'))),
     };
   });
