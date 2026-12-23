@@ -80,7 +80,7 @@ const SHOTS = [
     file: 'firehole-river',
     size: 'wide',
     hole: 'upper-basin',
-    clock: 1262,
+    clock: 1354,
     camera: [[-60, -90, 7], [49, 78, 12], 34],
     ui: false,
     player: false,
@@ -244,7 +244,7 @@ const SHOTS = [
     size: 'play',
     hole: 'upper-basin',
     past: true,
-    clock: 1262,
+    clock: 1354,
     ball: [-84, -55],
     run: (page) => page.evaluate(() => window.shots.advised()),
   },
@@ -368,7 +368,7 @@ const SHOTS = [
 
   /* On a phone */
   { file: 'phone-title', size: 'phone', run: (page) => page.waitForTimeout(500) },
-  { file: 'phone-lesson', size: 'phone', hole: 'upper-basin' },
+  { file: 'phone-lesson', size: 'phone', hole: 'norris' },
   {
     file: 'phone-swing',
     size: 'phone',
@@ -760,7 +760,8 @@ async function take(page, shot, out, { draft, past }) {
     },
     [shot.camera ?? null, shot.ui ?? true, shot.aids ?? shot.ui ?? true, shot.player ?? true],
   );
-  await page.waitForTimeout(150);
+  // What slides in has to be there.
+  await page.waitForTimeout(900);
   const raw = await page.screenshot({ type: 'png', animations: 'disabled' });
   await page.evaluate(() => {
     window.shots.after?.();
