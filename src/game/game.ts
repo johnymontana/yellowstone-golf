@@ -23,7 +23,7 @@ import { Governor, idleFrame } from './governor.ts';
 import { Diary, nearby, type Entry } from './diary.ts';
 import { graphModule, report } from './modules.ts';
 import { watchPicture } from './picture.ts';
-import { Planner, SHOT_LABEL } from './plan.ts';
+import { APART, Planner, SHOT_LABEL } from './plan.ts';
 import { clamp, hash, smooth } from './random.ts';
 import { herdGap, rule } from './rules.ts';
 import { isStill, loadSettings, saveSettings, type Settings } from './settings.ts';
@@ -626,7 +626,10 @@ export class Game {
     const hour = Number(this.hole!.json.light.time.slice(0, 2));
     // Mild afternoons, cold mornings: near the park's normals at 2,300 m.
     const temp = ({ 5: 9, 6: 14, 7: 19, 8: 18, 9: 12, 10: 5 } as Record<number, number>)[month] ?? 10;
-    return { wind: { ...this.wind, seed: this.round?.setup.seed ?? 1 }, tempC: temp - (hour < 9 ? 8 : 0) + (c?.warmth ?? 0), stimp: c?.stimp ?? 10, wet: c?.wet ?? 0.35 };
+    const r = this.round;
+    // Gusts come by chance: another one for each stroke, and the same again for whoever plays the same round.
+    const gusts = r ? hash(`${r.setup.seed}/${this.hole!.json.id}/gusts/${S.current(r).strokes}`) : 1;
+    return { wind: { ...this.wind, seed: gusts }, tempC: temp - (hour < 9 ? 8 : 0) + (c?.warmth ?? 0), stimp: c?.stimp ?? 10, wet: c?.wet ?? 0.35 };
   }
 
   private setEnv(): void {
@@ -730,6 +733,8 @@ export class Game {
    */
   private async checked(p: Planner, a: Advice, late: () => boolean): Promise<HudState['advice']> {
     const want = Math.hypot(a.target[0] - p.ball[0], a.target[1] - p.ball[2]);
+    // It would go straight at a flag that is better left alone.
+    if (p.aside && flat(a.target, this.pin) < 6) return this.recalled(p, a);
     let { club: id, type, line } = a;
     if (type === 'full') {
       const fit = await p.fit(id, a.target, breathe);
@@ -742,7 +747,7 @@ export class Game {
       id = fit.id;
     }
     // Never into the room of the animals, unless there is no way round.
-    const mine = this.sim!.crowded(p.idea.target) ? Infinity : await p.value(p.own, p.idea.target, breathe);
+    const mine = this.sim!.crowded(p.idea.target) ? Infinity : (await p.value(p.own, p.idea.target, breathe)).value;
     if (late() || (mine < Infinity && this.sim!.crowded(a.target))) return null;
     const idea = await p.appraise(id, type, a.target, breathe);
     if (late()) return null;
@@ -772,29 +777,77 @@ export class Game {
 
   /**
    * The lines of play with clubs that get there today. Where the longest falls short of the spot but still finds the same
-   * ground, the spot moves; a line that no club gets along is left out.
+   * ground, the spot moves; a line that no club gets along is left out, and so is one on which a good swing loses the ball.
    */
   private async playable(p: Planner, lines: PlayLine[]): Promise<PlayLine[]> {
     const out: PlayLine[] = [];
     const ground = (at: XZ) => surfaceName(this.hole!.surfaceAt(...at));
+    const pin: XZ = [this.pin[0], this.pin[2]];
     for (const l of lines) {
       const id = l.clubs[0];
-      const at = l.points[1];
+      let at = l.points[1];
       if (!id || !at) {
         out.push(l);
         continue;
       }
-      const f = await p.fit(id, at, breathe);
-      const points = [...l.points];
+      let { name, expected } = l;
+      let f = { id, share: 1 };
+      // At the green is at today's flag, and with the caddie's club if that is where the caddie sends you.
+      if (ground(at) === 'green') {
+        at = pin;
+        name = `${nameOf(id)}, straight at the green`;
+        if (p.idea.type !== 'putt' && flat(p.idea.target, pin) < 1) f.id = p.idea.club;
+        else f = await p.fit(id, pin, breathe);
+      } else f = await p.fit(id, at, breathe);
       if (f.share < 0.95) {
         const near: XZ = [p.ball[0] + (at[0] - p.ball[0]) * f.share, p.ball[2] + (at[1] - p.ball[2]) * f.share];
-        if (f.share < 0.8 || ground(near) !== ground(at)) continue;
-        points[1] = near;
+        if (f.share < 0.8 || ground(near) !== ground(at) || (l.open && !p.open(near))) continue;
+        expected += p.odds(near).strokes - p.odds(at).strokes;
+        at = near;
       }
-      out.push(f.id === id ? { ...l, points } : { ...l, points, name: named(l.name, id, f.id), clubs: [f.id, ...l.clubs.slice(1)] });
+      const played = l.open ? await p.appraise(f.id, 'full', at, breathe) : null;
+      if (played?.lost) continue;
+      out.push({ ...l, name: named(name, id, f.id), points: [l.points[0]!, at, ...l.points.slice(2)], clubs: [f.id, ...l.clubs.slice(1)], expected, lead: played?.lead });
     }
     // With the longer club two lines can turn out to be one; the open one is the one to talk about.
-    return out.filter((l, i) => !out.some((x, k) => x.name === l.name && (k < i ? x.open || !l.open : x.open && !l.open)));
+    const real = out.filter((l, i) => !out.some((x, k) => x.name === l.name && (k < i ? x.open || !l.open : x.open && !l.open)));
+    return p.aside || (p.lie.surface === Surface.tee && this.hole!.json.par > 3) ? this.another(p, real, lines) : real;
+  }
+
+  /**
+   * Off the tee of a longer hole there is more than one way to begin. What the caddie says is always one of the lines, and
+   * when those that are open all come down in one place, or all close to trouble, the planner looks for another. `known`:
+   * what the graph had to offer, whether a club gets there or not.
+   */
+  private async another(p: Planner, lines: PlayLine[], known: PlayLine[]): Promise<PlayLine[]> {
+    const pin: XZ = [this.pin[0], this.pin[2]];
+    const spot = (l: PlayLine): XZ => l.points[1] ?? pin;
+    const order: PlayLine['kind'][] = ['safe', 'smart', 'bold', 'untried'];
+    for (let i = 0; i < 2 && lines.length < 4; i++) {
+      const open = lines.filter((l) => l.open);
+      const { idea } = p;
+      const own = p.aside ? !i : idea.type === 'full' && open.every((l) => flat(spot(l), idea.target) > APART);
+      const alone = open.every((l) => flat(spot(l), spot(open[0]!)) < APART);
+      const far = open.map((l) => flat(p.ball, spot(l)));
+      const wild = Math.min(...far) > Math.max(...far) * 0.8 && open.every((l) => p.odds(spot(l)).lost > 0.05);
+      const way = own ? { club: idea.club, at: idea.target, lead: idea.lead } : open.length && !p.aside && (alone || wild) ? await p.other(open.map(spot), !alone, breathe) : null;
+      if (!way) break;
+      const { club: id, at, lead } = way;
+      const left = flat(at, pin);
+      const beside = (l: PlayLine) => (flat(p.ball, spot(l)) < flat(p.ball, at) ? ('safe' as const) : ('bold' as const));
+      // The graph knows what the hole really costs: its number for the nearest line sets the level for this one.
+      const near = known.reduce<PlayLine | null>((n, l) => (n && flat(spot(n), at) <= flat(spot(l), at) ? n : l), null);
+      const line: PlayLine = {
+        id: `own${i}`, kind: own ? 'smart' : beside(open[0]!) === 'safe' ? 'bold' : 'safe',
+        name: own && p.aside ? `${nameOf(id)} to the safe side of the flag` : left < 1 ? `${nameOf(id)}, straight at the green` : left < 75 ? `${nameOf(id)} toward the green` : `${nameOf(id)} to the ${SURFACE_LABEL[surfaceName(this.hole!.surfaceAt(...at))].toLowerCase()}`,
+        points: [[p.ball[0], p.ball[2]], at, ...(left < 1 ? [] : [pin])], clubs: [id], strokes: left < 1 ? 1 : 2,
+        expected: p.odds(at).strokes + (near ? clamp(near.expected - p.odds(spot(near)).strokes, p.aside ? -1 : -0.15, 0.15) : 0), open: true, closedBy: null, lead,
+      };
+      // Sensible is what the caddie says, safe the shorter one. What was called so before is the safer or the bolder of the two today.
+      const others = lines.map((l) => (l.open && (own ? l.kind === 'smart' : l.kind === 'safe' && line.kind === 'safe') ? { ...l, kind: p.aside ? 'bold' : beside(l) } : l));
+      lines = [...others, line].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || Number(b.open) - Number(a.open));
+    }
+    return lines;
   }
 
   /** "Start it 12 yd left." where slope or wind asks for it. On Casual the aim is on that line already. */
@@ -839,7 +892,7 @@ export class Game {
     const diff = Math.round((plays - d) / 0.9144);
     const reason = this.reason(p, target);
     const why = Math.abs(diff) < 4 ? '' : ` It plays ${text(long(plays, u))}${reason && `, ${reason}`}.`;
-    return { ...base, line: (pinShot ? `${shot}. ${text(long(d, u))} to the flag.${why}` : `${shot} to the ${SURFACE_LABEL[surfaceName(this.hole!.surfaceAt(...target))].toLowerCase()}, ${text(long(d, u))}. ${text(long(flat(target, this.pin), u))} will be left.`) + this.lead(p.lead, d) };
+    return { ...base, line: (p.aside ? `${shot} to the safe side of the flag, ${text(long(d, u))}.${why}` : pinShot ? `${shot}. ${text(long(d, u))} to the flag.${why}` : `${shot} to the ${SURFACE_LABEL[surfaceName(this.hole!.surfaceAt(...target))].toLowerCase()}, ${text(long(d, u))}. ${text(long(flat(target, this.pin), u))} will be left.`) + this.lead(p.lead, d) };
   }
 
   private reason(p: Planner, target: XZ): string {
@@ -1034,6 +1087,21 @@ export class Game {
     p.touched = true;
     p.take(p.idea);
     this.changed();
+  }
+
+  /** A line of the hole map: its spot, its club and, on Casual, its lead. Returns the words about the lead for everybody else. */
+  takeLine(l: PlayLine): string {
+    const p = this.canPlan;
+    const at = l.points[Math.min(1, l.points.length - 1)];
+    if (!p || !at) return '';
+    p.aimAt(at);
+    // After the aim: a club that can be pitched looks at how far it has to go.
+    if (l.clubs[0]) p.setClub(l.clubs[0]);
+    const { idea } = p;
+    if (l.lead) p.take({ club: p.plan.club, type: p.plan.type, target: at, lead: l.lead });
+    p.idea = idea;
+    this.changed();
+    return this.lead(l.lead ?? 0, flat(p.ball, at));
   }
 
   /** Club back, 0-1. */

@@ -45,6 +45,15 @@ describe('pull and flick', () => {
     expect(right.pathDeg).toBeGreaterThan(mid.pathDeg);
   });
 
+  it('calls the face open or closed as the hand sees it', () => {
+    const right = evaluateSwing(QUICK, L, ASSIST.sim, 1)!;
+    const left = evaluateSwing(QUICK, L, ASSIST.sim, 1, true)!;
+    expect(strikeWords(right, false)).toMatch(/face closed/);
+    expect(strikeWords(left, false, true)).toBe(strikeWords(right, false));
+    expect(strikeWords({ ...right, faceDeg: 1 }, true)).toBe('Pushed a little');
+    expect(strikeWords({ ...right, faceDeg: 1 }, true, true)).toBe('Pulled a little');
+  });
+
   it('punishes hurry, more on Sim than on Casual, and mirrors it for left-handers', () => {
     const sim = evaluateSwing(QUICK, L, ASSIST.sim)!;
     const easy = evaluateSwing(QUICK, L, ASSIST.casual)!;

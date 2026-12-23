@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { HerdState, PlayLine, ShotRecord } from '../src/graph/types.ts';
 import { leaning } from '../src/graph/words.ts';
+import { APART } from '../src/game/plan.ts';
 import { club } from '../src/game/sim.ts';
 import { noGraph } from '../src/game/graph-null.ts';
 import type { HudState } from '../src/game/view.ts';
@@ -54,6 +55,96 @@ describe('the caddie', () => {
       }
     expect(seen).toBeGreaterThan(8);
     expect(short).toEqual([]);
+  });
+
+  it('offers a choice off the tee, and every way works when it is struck well', async () => {
+    const lost: string[] = [];
+    for (const [hole, tees] of [['upper-basin', ['red', 'white', 'blue', 'gold']], ['midway', ['white', 'gold']], ['mammoth', ['gold']], ['lamar', ['white']], ['washburn', ['white', 'blue']], ['hayden', ['gold']]] as const)
+      for (const tee of tees) {
+        await s.tee(hole, { tee, seed: 1 });
+        const p = s.planner;
+        const open = s.game.lines.filter((l) => l.open);
+        const at = `${hole} ${tee}: ${open.map((l) => l.name).join(' / ')}`;
+        // Two that are really different, and what the caddie says is one of them.
+        expect(open.some((l) => apart(l.points[1]!, open[0]!.points[1]!) > APART), at).toBe(true);
+        expect(open.some((l) => apart(l.points[1]!, p.idea.target) <= APART), at).toBe(true);
+        expect(new Set(open.map((l) => l.name)).size, at).toBe(open.length);
+        for (const l of open) {
+          if ((await p.appraise(l.clubs[0]!, 'full', l.points[1]!, async () => {})).lost) lost.push(`${hole} ${tee} ${l.name}`);
+          expect(full(s, l.clubs[0]!, l.points[1]!) / apart([p.ball[0], p.ball[2]], l.points[1]!), `${at}, ${l.name}`).toBeGreaterThan(0.94);
+        }
+      }
+    expect(lost).toEqual([]);
+  });
+
+  it('takes one club for the flag, in the words and on the map', async () => {
+    let seen = 0;
+    for (const hole of ['norris', 'west-thumb', 'lower-falls', 'mammoth'])
+      for (const tee of ['white', 'blue'] as const) {
+        await s.tee(hole, { tee, seed: 1 });
+        const a = advice(s)!;
+        for (const l of s.game.lines.filter((x) => x.open && apart(x.points[1]!, a.target) < 1)) {
+          seen++;
+          expect(l.clubs[0], `${hole} ${tee}: ${a.line} / ${l.name}`).toBe(a.club);
+        }
+      }
+    expect(seen).toBeGreaterThan(5);
+  });
+
+  it('looks at where the ball comes down, not only at where it stops', async () => {
+    // The hot spring of the first hole lies beside the landing, 30 m before the spot that the driver and the woods run on to.
+    for (const [tee, seed] of [['blue', 3], ['blue', 5], ['gold', 2]] as const) {
+      await s.tee('upper-basin', { tee, seed });
+      const p = s.planner;
+      const { sim } = s.inside;
+      let lost = 0;
+      for (const k of [0.95, 0.97, 1]) {
+        for (let turn = -5; turn <= 5; turn++) if (sim.relief(sim.preview({ ...p.own, power: p.own.power * k, aimDeg: p.own.aimDeg + turn }, p.ball, p.lie)).penalty) lost++;
+      }
+      // Of 33.
+      expect(lost, advice(s)!.line).toBeLessThan(6);
+    }
+  });
+
+  it('stays on the safe side of a flag at the edge of the canyon', async () => {
+    for (const seed of [1, 8, 9]) {
+      await s.tee('lower-falls', { tee: 'white', seed });
+      const p = s.planner;
+      const a = advice(s)!;
+      expect(a.line).toMatch(/to the safe side of the flag/);
+      expect(p.plan.club, a.line).toBe(a.club);
+      expect(p.odds(a.target).lost).toBeLessThan(p.odds([p.pin[0], p.pin[2]]).lost - 0.1);
+      // At the flag is still there for whoever wants it.
+      const [own, flag] = s.game.lines;
+      expect([own!.kind, flag!.kind]).toEqual(['smart', 'bold']);
+      expect(own!.expected).toBeLessThan(flag!.expected);
+      expect(apart(own!.points[1]!, a.target)).toBeLessThan(1);
+      expect(apart(flag!.points[1]!, [p.pin[0], p.pin[2]])).toBeLessThan(1);
+    }
+    // Where nothing is near the flag, straight at it.
+    await s.tee('west-thumb', { tee: 'white', seed: 1 });
+    expect(advice(s)!.line).toMatch(/to the flag/);
+  });
+
+  it('says where to start a line taken on the map, and on Casual aims there', async () => {
+    for (const difficulty of ['standard', 'casual'] as const) {
+      await s.tee('hayden', { tee: 'gold', seed: 1, difficulty, condition: 'south-wind' });
+      const p = s.planner;
+      const { idea } = p;
+      const l = s.game.lines.find((x) => x.open && Math.abs(x.lead!) > 3)!;
+      const words = s.game.takeLine(l);
+      expect(p.plan.club).toBe(l.clubs[0]);
+      expect(p.idea).toBe(idea);
+      const end = s.inside.sim.preview(p.plan, p.ball, p.lie).end;
+      const off = apart([end[0], end[2]], l.points[1]!);
+      if (difficulty === 'casual') {
+        expect(words).toBe('');
+        expect(off).toBeLessThan(12);
+      } else {
+        expect(words).toMatch(/^ Start it \d+ yd (left|right)\.$/);
+        expect(off).toBeGreaterThan(12);
+      }
+    }
   });
 
   it('leaves alone what the player has chosen, and gives it back when asked', async () => {
@@ -110,7 +201,8 @@ describe('the caddie', () => {
     const g = s.game as unknown as { playable(p: unknown, l: PlayLine[]): Promise<PlayLine[]> };
     const l = s.game.lines[0]!;
     const twin: PlayLine = { ...l, id: 'twin', name: l.name.replace(/^\S+/, 'Lob wedge'), clubs: ['lw'] };
-    expect(await g.playable(s.planner, [l, twin])).toHaveLength(1);
+    // The planner may have added a line of its own: that one goes somewhere else.
+    expect((await g.playable(s.planner, [l, twin])).filter((x) => x.id === l.id || x.id === 'twin')).toHaveLength(1);
   });
 });
 
