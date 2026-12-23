@@ -42,6 +42,16 @@ export interface GeyserDef {
   at: XZ;
   /** Typical eruption height in metres. */
   height: number;
+  /** A narrow hose from a cone, or a wide pool that throws bursts. */
+  style?: 'cone' | 'fountain';
+}
+
+export interface FallsDef {
+  name: string;
+  /** Middle of the lip and of the foot: x, z, elevation. */
+  top: [x: number, z: number, y: number];
+  bottom: [x: number, z: number, y: number];
+  width: number;
 }
 
 export interface WildlifeDef {
@@ -81,9 +91,12 @@ export interface HoleJson {
   path: XZ[];
   green: XZ[];
   bunkers: XZ[][];
+  /** Colour of the bunker sand: pale quartz, black obsidian or ochre rhyolite. */
+  sand?: 'pale' | 'black' | 'ochre';
   trees: number;
   springs: Spring[];
   geysers?: GeyserDef[];
+  falls?: FallsDef[];
   /** Steam sources that are not springs on the map. */
   steam?: { at: XZ; radius: number; rate: number }[];
   wildlife?: WildlifeDef[];

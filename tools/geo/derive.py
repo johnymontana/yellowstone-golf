@@ -89,6 +89,29 @@ def detect_trees(chm, res=0.5):
     return x, y, h, np.clip(rad, 0.5, 5)
 
 
+def clear_cars(img, paved, tol=17):
+    """Roads and lots without vehicles: pull anything unlike the asphalt around it to the local asphalt tone."""
+    if not paved.any():
+        return img
+    ys, xs = np.nonzero(paved)
+    box = np.s_[max(ys.min() - 40, 0) : ys.max() + 40, max(xs.min() - 40, 0) : xs.max() + 40]
+    v, m = img[box].astype("f4"), paved[box].astype("f4")
+    w = m.copy()
+    for _ in range(5):  # re-weighted local mean: settles on the most common tone nearby
+        k = nd.gaussian_filter(w, 12) + 1e-4
+        base = np.stack([nd.gaussian_filter(v[..., c] * w, 12) / k for c in range(3)], -1)
+        off = np.abs(v - base).max(-1)
+        w = m * np.exp(-((off / 14) ** 2)) + m * 1e-3
+    lab, n = nd.label(nd.binary_dilation(off * m > tol))
+    area = np.bincount(lab.ravel()) / 4  # square metres
+    bad = nd.binary_dilation(((area > 2) & (area < (90 if tol > 17 else 1e9)) & (np.arange(n + 1) > 0))[lab], iterations=2)
+    a = nd.gaussian_filter((bad & (m > 0)).astype("f4"), 0.8)[..., None]
+    grain = np.random.default_rng(5).normal(0, 2.5, m.shape)[..., None]
+    out = img.copy()
+    out[box] = (v * (1 - a) + (base + grain) * a).clip(0, 255)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--id", required=True)
@@ -152,6 +175,8 @@ def main():
 
     # Remove trees from the photo. Shadows are dark pixels that reach out from a crown.
     canopy = nd.binary_dilation(chm > 1.3, iterations=3)
+    # Steam that blew out the photo is not ground either.
+    canopy |= nd.binary_dilation(nd.binary_opening(rgb.min(-1) > 246, iterations=2), iterations=7) & ~water
     bright = nd.gaussian_filter(np.where(canopy, 0, lum), 24) / np.maximum(nd.gaussian_filter((~canopy).astype("f4"), 24), 1e-3)
     dark = lum < 0.72 * bright
     near = nd.binary_dilation(canopy, iterations=int(9 / res))
@@ -192,6 +217,11 @@ def main():
     cover[board] = COVER["boardwalk"]
     cover[way(PAVED, 7.0) | rasterize(osm, n, res, size, lambda f: 0 if f["tags"].get("amenity") == "parking" else None)] = COVER["paved"]
     cover[water] = COVER["water"]
+
+    road = nd.binary_dilation(cover == COVER["paved"], iterations=2)
+    ground = clear_cars(ground, road)
+    shoulder = nd.binary_dilation(road, iterations=16) & ~road & ~nd.binary_dilation(water, iterations=4) & (chm < 1)
+    ground = clear_cars(ground, shoulder, 30)
 
     np.savez_compressed(d / "derived.npz", chm=chm.astype("f2"), ground=ground.astype("u1"), cover=cover, water=water, trees=trees)
     sheet(d, size, dem, rgb, osm)

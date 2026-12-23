@@ -14,6 +14,9 @@ export interface Actor {
   dispose(): void;
 }
 
+/** Sunlight on level ground, 13 degrees up in clear air, for which 0.62 is the right exposure. */
+const DAY_REF = 2.6;
+
 /** Owns the renderer, the light and the land. Everything else joins as an Actor. */
 export class World {
   readonly renderer: THREE.WebGLRenderer;
@@ -62,7 +65,10 @@ export class World {
     this.scene.add(this.terrain.group);
     const pin = hole.json.pins[0]!;
     this.sky.apply(this.renderer, this.scene, hole.json.sun, pin[2], mood, hole.json.number);
-    this.post.exposure = 0.62 * mood.exposure;
+    // The eye adapts, but not fully: noon stays brighter than morning.
+    const c = shared.uSunColor.value;
+    const day = (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) * Math.max(Math.sin((hole.json.sun.altitude * Math.PI) / 180), 0.02);
+    this.post.exposure = 0.62 * mood.exposure * Math.pow(DAY_REF / day, 0.4);
     const w = hole.json.wind ?? { from: 250, min: 1, max: 3 };
     const a0 = (w.from * Math.PI) / 180;
     const v = (w.min + w.max) / 2;

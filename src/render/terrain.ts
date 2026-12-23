@@ -173,6 +173,16 @@ export interface GroundTextures {
   normal: THREE.DataArrayTexture;
 }
 
+/** Linear albedo of each cut. Grass blades take the same tones. */
+export const TURF = {
+  green: [0.082, 0.142, 0.036],
+  fairway: [0.066, 0.115, 0.027],
+  firstCut: [0.052, 0.088, 0.022],
+  rough: [0.056, 0.074, 0.022],
+  roughDry: [0.098, 0.092, 0.038],
+} as const;
+const glsl = (c: readonly number[]) => `vec3(${c.join(', ')})`;
+
 const VERTEX_HEAD = /* glsl */ `
 #include <common>
 attribute vec4 aChunk;
@@ -215,6 +225,7 @@ uniform sampler2DArray uDetail;
 uniform sampler2DArray uDetailN;
 uniform vec3 uMow; // direction of play (x, z), stripe width
 uniform float uTurfTone;
+uniform vec3 uSand;
 #else
 uniform sampler2D uRingLight;
 uniform vec2 uRingSel;
@@ -231,6 +242,8 @@ const HOLE_COLOR = /* glsl */ `
   vec2 fuv = vXZ / uField.y + 0.5;
   vec3 ray0 = vRay;
   float dist = length(ray0);
+  vec2 nt = texture2D(uNormals, (fuv * (uField.x - 1.0) + 0.5) / uField.x).rg;
+  vec3 groundN = vec3(nt.x, sqrt(max(1.0 - dot(nt, nt), 0.0)), nt.y);
   vec3 photo = texture2D(uPhoto, vec2(fuv.x, 1.0 - fuv.y)).rgb;
   photo = pow(photo, vec3(uGrade.z)) * uGrade.x;
   photo = max(mix(vec3(dot(photo, vec3(0.2126, 0.7152, 0.0722))), photo, uGrade.y), 0.0);
@@ -253,10 +266,10 @@ const HOLE_COLOR = /* glsl */ `
   float mown = max(max(fair, green), max(max(teeM, fringe), cut1));
 
   // Turf colour: each cut has its own tone, all of them tied to the light of the photo around them.
-  vec3 roughC = mix(vec3(0.088, 0.112, 0.030), vec3(0.135, 0.125, 0.045), fbm(vXZ * 0.21));
-  vec3 cutC = vec3(0.082, 0.132, 0.026);
-  vec3 fairC = vec3(0.105, 0.172, 0.034);
-  vec3 greenC = vec3(0.128, 0.215, 0.050);
+  vec3 roughC = mix(${glsl(TURF.rough)}, ${glsl(TURF.roughDry)}, fbm(vXZ * 0.21));
+  vec3 cutC = ${glsl(TURF.firstCut)};
+  vec3 fairC = ${glsl(TURF.fairway)};
+  vec3 greenC = ${glsl(TURF.green)};
   // Mowing stripes: blades lean away from or toward the viewer.
   vec2 view2 = normalize(ray0.xz + 1e-4);
   vec2 md = uMow.xy, mx = vec2(-md.y, md.x);
@@ -283,9 +296,9 @@ const HOLE_COLOR = /* glsl */ `
   else if (rough > 0.5) { la = 1.0; lb = 1.0; }
   if (sandM > 0.5) { la = 6.0; lb = 6.0; }
   float near = uGrade.w * exp(-dist / 55.0);
-  float scaleA = la < 0.5 ? 1.1 : 2.6;
+  float scaleA = la < 0.5 ? mix(0.62, 0.42, green) : 2.6;
   // Offset by a large, smooth noise: no two tiles line up.
-  vec2 wob = vec2(vnoise(vXZ * 0.13), vnoise(vXZ * 0.13 + 19.0)) * 1.7;
+  vec2 wob = vec2(vnoise(vXZ * 0.13), vnoise(vXZ * 0.13 + 19.0)) * (la < 0.5 ? 3.1 : 1.7);
   vec2 tu = vXZ / scaleA + wob;
   vec2 dx = dFdx(vXZ) / scaleA, dy = dFdy(vXZ) / scaleA;
   vec4 da = textureGrad(uDetail, vec3(tu, la), dx, dy);
@@ -298,9 +311,25 @@ const HOLE_COLOR = /* glsl */ `
     da = mix(da, db, bl);
     na = mix(na, textureGrad(uDetailN, vec3(tu, lb), dx, dy), bl);
   }
+  // Steep faces: the same rock seen from the side, so that it does not smear down the slope.
+  vec3 cliffN = vec3(0.0);
+  float cliff = smoothstep(0.26, 0.44, 1.0 - groundN.y) * (1.0 - max(mown, sandM));
+  if (cliff > 0.0) {
+    vec3 wp = cameraPosition + vRay;
+    float rockL = a == 3 ? 4.0 : 5.0;
+    float kx = smoothstep(0.35, 0.65, abs(groundN.x) / (abs(groundN.x) + abs(groundN.z) + 1e-4));
+    vec4 cx = textureGrad(uDetail, vec3(wp.zy / 3.4, rockL), dFdx(wp.zy) / 3.4, dFdy(wp.zy) / 3.4);
+    vec4 cz = textureGrad(uDetail, vec3(wp.xy / 3.4, rockL), dFdx(wp.xy) / 3.4, dFdy(wp.xy) / 3.4);
+    vec4 ox = textureGrad(uDetailN, vec3(wp.zy / 3.4, rockL), dFdx(wp.zy) / 3.4, dFdy(wp.zy) / 3.4);
+    vec4 oz = textureGrad(uDetailN, vec3(wp.xy / 3.4, rockL), dFdx(wp.xy) / 3.4, dFdy(wp.xy) / 3.4);
+    da = mix(da, mix(cz, cx, kx), cliff);
+    vec4 on = mix(oz, ox, kx);
+    cliffN = mix(vec3(oz.r * 2.0 - 1.0, oz.g * 2.0 - 1.0, 0.0), vec3(0.0, ox.g * 2.0 - 1.0, ox.r * 2.0 - 1.0), kx) * cliff;
+    na = mix(na, vec4(0.5, 0.5, on.b, on.a), cliff);
+  }
   // Sinter is a fine pale crust; the source photo is far more broken than the real terrace.
   float soft = (a == 3 ? 1.0 - bl : 0.0) + (b == 3 && la != lb ? bl : 0.0);
-  soft *= 1.0 - max(max(mown, rough), sandM);
+  soft *= (1.0 - max(max(mown, rough), sandM)) * (1.0 - cliff);
   da.rgb = mix(da.rgb, vec3(0.5), soft * 0.62);
   na.rg = mix(na.rg, vec2(0.5), soft * 0.55);
   // A second, much larger sample keeps texture alive at mid distance.
@@ -310,14 +339,15 @@ const HOLE_COLOR = /* glsl */ `
 
   vec3 base = photo;
   base = mix(base, roughC * uTurfTone, rough * 0.8);
-  base = mix(base, cutC * uTurfTone, cut1 * (1.0 - fair));
+  base = mix(base, cutC * uTurfTone, cut1);
   base = mix(base, fairC * uTurfTone, fair);
   base = mix(base, fairC * 1.03 * uTurfTone, fringe);
   base = mix(base, fairC * 1.06 * uTurfTone, teeM);
   base = mix(base, greenC * uTurfTone, green);
-  base = mix(base, vec3(0.56, 0.47, 0.33), sandM);
+  base = mix(base, uSand, sandM);
   float turf = max(mown, rough * 0.7) * (1.0 - sandM);
-  det = mix(det, mix(vec3(1.0), det, 0.45), max(green, teeM));
+  det = mix(det, mix(vec3(1.0), det, 0.62), max(fair, cut1));
+  det = mix(det, mix(vec3(1.0), det, 0.55), max(green, teeM));
   diffuseColor.rgb = base * mix(det, vec3(1.0), waterM);
   // Sand is darker and cooler just under the lip.
   diffuseColor.rgb *= 1.0 - 0.25 * sandM * smoothstep(0.8, 0.0, sd.b);
@@ -325,6 +355,8 @@ const HOLE_COLOR = /* glsl */ `
 
 const RING_COLOR = /* glsl */ `
   vec2 fuv = vXZ / uField.y + 0.5;
+  vec2 nt = texture2D(uNormals, (fuv * (uField.x - 1.0) + 0.5) / uField.x).rg;
+  vec3 groundN = vec3(nt.x, sqrt(max(1.0 - dot(nt, nt), 0.0)), nt.y);
   vec3 photo = texture2D(uPhoto, vec2(fuv.x, 1.0 - fuv.y)).rgb;
   photo = pow(photo, vec3(uGrade.z)) * uGrade.x;
   photo = max(mix(vec3(dot(photo, vec3(0.2126, 0.7152, 0.0722))), photo, uGrade.y), 0.0);
@@ -396,14 +428,12 @@ function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean) {
         )
         .replace(
           '#include <normal_fragment_maps>',
-          `vec2 nt = texture2D(uNormals, (fuv * (uField.x - 1.0) + 0.5) / uField.x).rg;
-           vec3 groundN = vec3(nt.x, sqrt(max(1.0 - dot(nt, nt), 0.0)), nt.y);
-           ${
+          `${
              hole
                ? `vec2 dn = (na.rg * 2.0 - 1.0) * near * mix(1.0, 0.35, max(green, teeM)) * (1.0 - waterM);
                   // Raked sand.
                   dn += sandM * smoothstep(0.03, 0.008, max(length(dFdx(vXZ)), length(dFdy(vXZ)))) * 0.3 * vec2(cos(length(vXZ - floor(vXZ / 40.0) * 40.0) * 42.0), 0.0);
-                  vec3 wnrm = normalize(groundN + vec3(dn.x, 0.0, dn.y));
+                  vec3 wnrm = normalize(groundN + vec3(dn.x, 0.0, dn.y) + cliffN * near * 1.2);
                   float thermalNear = max(thermal, texture2D(uCover, fuv, 4.0).b);`
                : `// The photo is sharper than the 10 m survey: read small relief from its brightness.
                   float lum = dot(photo, vec3(0.333));
@@ -431,6 +461,8 @@ function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean) {
     }
   };
 }
+
+const SAND = { pale: [0.56, 0.47, 0.33], black: [0.052, 0.05, 0.052], ochre: [0.44, 0.29, 0.15] } as const;
 
 export interface GroundAssets {
   photo: THREE.Texture;
@@ -497,6 +529,7 @@ export class Terrain {
           uDetailN: { value: a.detail.normal },
           uMow: { value: new THREE.Vector3(Math.sin(play), -Math.cos(play), 5.5) },
           uTurfTone: { value: 1 },
+          uSand: { value: new THREE.Color(...SAND[hole.json.sand ?? 'pale']) },
         }, true),
       }),
       new TerrainLayer({
