@@ -107,6 +107,8 @@ export interface SightDef {
   from?: [x: number, z: number, y: number];
   /** Seconds the opening view stays, 3 if missing. */
   hold?: number;
+  /** Degrees the lens may turn from the line of play toward it at the ball, 8 if missing. */
+  turn?: number;
 }
 
 export type RockKind = 'basalt' | 'rhyolite' | 'tuff' | 'calcite' | 'andesite';
