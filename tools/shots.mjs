@@ -130,7 +130,7 @@ const SHOTS = [
     file: 'braids-tee',
     size: 'wide',
     hole: 'lamar',
-    camera: [[55, -302, 2.4], [203, -150, 2], 40],
+    camera: [[55, -302, 2.4], [193, -141, -5], 36],
     ui: false,
   },
   {
@@ -168,7 +168,7 @@ const SHOTS = [
     file: 'bison-calf',
     size: 'wide',
     hole: 'lamar',
-    camera: [[-60, -108, 2.5], [-92, -108, 1.4], 40],
+    camera: [[-60, -108, 2.5], [-92, -106.7, 0.5], 30],
     ui: false,
     player: false,
   },
@@ -296,6 +296,19 @@ const SHOTS = [
     },
   },
   {
+    file: 'map-painted',
+    size: 'full',
+    async run(page) {
+      await page.evaluate(() => window.__game.app.parkMap());
+      await page.locator('.map-box canvas').first().waitFor();
+      await page.getByRole('button', { name: 'Show all in colour' }).click();
+      // Closer, with Norris above and the lake below.
+      await page.mouse.move(530, 380);
+      await page.mouse.wheel(0, -400);
+      await page.waitForTimeout(6000);
+    },
+  },
+  {
     file: 'map-canyon',
     size: 'sheet',
     hole: 'lower-falls',
@@ -374,7 +387,7 @@ const SHOTS = [
     size: 'phone',
     hole: 'lower-falls',
     past: true,
-    run: (page) => pull(page, 200, 560, 0.86),
+    run: (page) => pull(page, 300, 560, 0.86),
   },
   {
     file: 'phone-map',
