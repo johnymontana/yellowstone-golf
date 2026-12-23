@@ -1,0 +1,11 @@
+# Written by tools
+package-lock.json
+public/
+src/audio/bank.ts
+
+# Set by hand, one entry to a line
+content/park.json
+tools/geo/holes/
+
+# Prose and tables
+*.md

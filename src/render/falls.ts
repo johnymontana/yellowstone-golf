@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadBy } from '../course/files.ts';
 import type { Hole } from '../course/hole.ts';
 import type { FallsDef, XZ } from '../course/types.ts';
 import { WATER_LIGHT } from './geysers.ts';
@@ -347,7 +348,7 @@ export async function create(w: World): Promise<Actor> {
   const hole = w.hole!;
   const defs = hole.json.falls ?? [];
   const object = new THREE.Group();
-  const tex = await new THREE.TextureLoader().loadAsync(new URL('textures/fx-fall.webp', document.baseURI).href);
+  const tex = await loadBy('textures/fx-fall.webp', (url) => new THREE.TextureLoader().loadAsync(url));
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = w.quality.anisotropy;
   const uFall = { value: tex };

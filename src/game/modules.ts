@@ -2,6 +2,8 @@
  * Optional parts of the game, loaded one by one. A part that is missing or fails leaves a gap in the
  * scenery, never a stopped game: it is reported once and skipped.
  */
+import { part } from '../course/files.ts';
+
 type Load = () => Promise<unknown>;
 
 const scene = import.meta.glob(['../render/{forest,grass,golfer,course,ball,guides,effects,steam,geysers,falls,wildlife,birds}.ts']) as Record<string, Load>;
@@ -24,7 +26,7 @@ async function load<T>(what: string, f: Load | undefined): Promise<T | null> {
     return null;
   }
   try {
-    return (await f()) as T;
+    return (await part(f)) as T;
   } catch (e) {
     report(what, e);
     return null;

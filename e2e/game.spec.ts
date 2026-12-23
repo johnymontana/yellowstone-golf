@@ -143,8 +143,9 @@ test('tees and difficulty are in view when a hole is chosen', async ({ page }, i
 test('a line on the hole map takes the club it names', async ({ page }) => {
   await open(page);
   await page.waitForFunction(() => window.__game.game.graph.ready, null, { timeout: 60_000 });
-  await teeOff(page);
-  await expect.poll(() => page.evaluate(() => window.__game.game.lines.length)).toBeGreaterThan(1);
+  // Not the first hole: in most winds its driver does not get to the green, and one line is all there is.
+  await teeOff(page, 'Prismatic');
+  await expect.poll(() => page.evaluate(() => window.__game.game.lines.filter((l) => l.open && l.points.length).length)).toBeGreaterThan(1);
   await page.getByRole('button', { name: 'Hole map' }).click();
   const rows = page.locator('.line-list button[aria-pressed]:enabled');
   for (let i = 0; i < (await rows.count()); i++) {

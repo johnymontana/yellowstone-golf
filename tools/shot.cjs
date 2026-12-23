@@ -19,7 +19,7 @@ const [w, h] = opt('size', '1280x720').split('x').map(Number);
   const pg = await b.newPage({ viewport: { width: w, height: h } });
   pg.on('console', (m) => /GL Driver|ReadPixels/.test(m.text()) || console.log('[page]', m.text().slice(0, 1500)));
   const failed = new Promise((_, no) => pg.on('pageerror', no));
-  await pg.goto(`${base}/view.html?hole=${hole}&tier=${opt('tier', 'high')}&${opt('q', '')}`);
+  await pg.goto(`${base}/src/dev/view.html?hole=${hole}&tier=${opt('tier', 'high')}&${opt('q', '')}`);
   await Promise.race([pg.waitForFunction('window.view', null, { timeout: 60000 }), failed]);
   for (const [name, cam, look, fov] of views) {
     // Read the canvas in the same task as the draw: the buffer is not preserved afterwards.

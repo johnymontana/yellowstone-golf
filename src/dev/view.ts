@@ -1,5 +1,5 @@
 /**
- * Development viewer: view.html?hole=<id>&tier=high&cam=x,z,up&look=x,z,up[&fov=46]
+ * Development viewer: /src/dev/view.html?hole=<id>&tier=high&cam=x,z,up&look=x,z,up[&fov=46]
  *   &with=forest,golfer  actors to load     &steps=120  world steps before drawing
  * `up` is metres above the ground at that point. window.view renders on demand for screenshots.
  */

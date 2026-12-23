@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { load, type Hole } from '../course/hole.ts';
+import { load } from '../course/files.ts';
+import type { Hole } from '../course/hole.ts';
 import { Surface } from '../course/surfaces.ts';
 import type { XZ } from '../course/types.ts';
 import type { Tier } from './quality.ts';

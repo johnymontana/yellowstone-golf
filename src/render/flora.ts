@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { again } from '../course/hole.ts';
+import { loadBy } from '../course/files.ts';
 import { attach } from './shared.ts';
 
 /** Vertex side: call plantSky() once, fill vPlant, and set vPN to the world normal. */
@@ -321,7 +321,7 @@ export const bytes = (t: THREE.WebGLRenderTarget) => Math.round(((t.width * t.he
 
 const loader = new THREE.TextureLoader();
 export async function rawTexture(name: string, srgb: boolean): Promise<THREE.Texture> {
-  const t = await again(() => loader.loadAsync(new URL(`textures/${name}.webp`, document.baseURI).href));
+  const t = await loadBy(`textures/${name}.webp`, (url) => loader.loadAsync(url));
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;
