@@ -214,5 +214,23 @@
   "min": 3,
   "max": 9
  },
- "thermal": "none"
+ "thermal": "none",
+ "falls": [
+  {
+   "name": "Rustic Falls",
+   "top": [
+    -50,
+    -22.5,
+    2208.6
+   ],
+   "bottom": [
+    -43.5,
+    -31.5,
+    2196.3
+   ],
+   "width": 4.5,
+   "style": "stepped",
+   "foot": 13
+  }
+ ]
 }
