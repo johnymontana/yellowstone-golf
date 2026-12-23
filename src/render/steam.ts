@@ -112,6 +112,13 @@ void main() {
 }`;
 
 /**
+ * How far into its first step each ray of a 4 x 4 block starts, in sixteenths; SMOOTH averages the block. Every row and
+ * column holds near and far starts alike: in the usual order for dithering two columns take all the extremes, and
+ * thin vapour shows upright stripes.
+ */
+export const ORDER = [7, 13, 0, 8, 14, 4, 11, 3, 2, 9, 6, 15, 10, 1, 12, 5];
+
+/**
  * `body` defines: float vapor(vec3 p, float lod, bool fine, out float h) → extinction per metre and height above
  * ground; and void shade(vec3 p, float h, out float sun, out vec3 bounce) → sun visibility and light from below.
  * With BOW defined, also vec3 bow(vec3 rd) → the rainbow of drops large enough to make one.
@@ -132,10 +139,12 @@ uniform sampler2D uReach;
 uniform highp sampler2D uGround;
 uniform float uBase;
 uniform vec4 uFrame; // origin (x, z) and heading of the boxes' own x axis
+uniform vec4 uSight; // what the player aims at, and how much the view of it is cleared
 ${COMMON_GLSL}
 float hg(float c, float g) { return (1.0 - g * g) / (12.566 * pow(max(1.0 + g * g - 2.0 * g * c, 1e-4), 1.5)); }
 vec3 toFrame(vec3 v) { return vec3(dot(v.xz, uFrame.zw), v.y, dot(v.xz, vec2(-uFrame.w, uFrame.z))); }
 vec2 puff(vec3 q, float lod) { return textureLod(uPuff, q, lod).rg; }
+const float ORDER[16] = float[16](${ORDER.map((v) => v.toFixed(1)).join(', ')});
 ${body}
 void main() {
   vec3 ray = vWorld - cameraPosition;
@@ -147,23 +156,22 @@ void main() {
   float t0 = max(max(lo.x, lo.y), max(lo.z, 0.5)), t1 = min(min(hi.x, hi.y), hi.z);
   t1 = min(t1, texelFetch(uReach, ivec2(gl_FragCoord.xy), 0).r);
   if (t1 <= t0) discard;
-  // A 4 x 4 pattern of offsets; SMOOTH averages exactly one such block.
   ivec2 c = ivec2(gl_FragCoord.xy) & 3;
-  int e = (c.x ^ c.y), k = ((e & 1) << 3) | ((c.y & 1) << 2) | (e & 2) | ((c.y & 2) >> 1);
-  float jit = (float(k) + 0.5) / 16.0;
+  float jit = (ORDER[c.y * 4 + c.x] + 0.5) / 16.0;
   // Steps grow with distance past the first 15 m.
   float r = log((t1 + 15.0) / (t0 + 15.0)) / vSteps;
   float mu = dot(rd, uSunDir);
   // Droplets throw light forward; many bounces inside the cloud even it out.
   float phase = 0.55 * hg(mu, 0.72) + 0.25 * hg(mu, 0.3) + 0.2 * hg(mu, -0.25);
   vec3 sky = textureLod(uSkyMap, vec2(0.5, 0.86), 6.0).rgb;
-  // Light that has bounced many times between droplets has lost most of its colour.
-#ifdef BOW
+  // Light that has bounced many times between droplets has lost most of its colour. Beside the blue of a clear
+  // sky the eye takes it for white, so it is a little cooler than grey.
   const float WHITE = 0.85, SOFT = 0.13;
-#else
-  const float WHITE = 0.5, SOFT = 0.075;
-#endif
-  vec3 sunlight = mix(uSunColor, vec3(dot(uSunColor, vec3(0.3, 0.5, 0.2))), WHITE);
+  vec3 sunlight = mix(uSunColor, dot(uSunColor, vec3(0.3, 0.5, 0.2)) * vec3(0.97, 1.0, 1.06), WHITE);
+  // Along a line of sight the steam between lens and target thins, in a soft cone round the target.
+  vec3 sight = uSight.xyz - cameraPosition;
+  float goal = length(sight), ahead = dot(rd, sight / goal), narrow = clamp(goal * 0.1, 3.0, 9.0);
+  float open = uSight.w <= 0.0 || ahead <= 0.1 ? 0.0 : uSight.w * (1.0 - smoothstep(narrow, narrow * 2.8, goal * sqrt(max(1.0 - ahead * ahead, 0.0)) / ahead));
   vec3 sum = vec3(0.0);
   float trans = 1.0, depth = 0.0, first = -1.0;
   for (float i = 0.0; i < vSteps; i++) {
@@ -174,6 +182,7 @@ void main() {
     float s = vapor(p, log2(max(dt * 0.07, t * 0.0025)), true, h);
     // Never blind the player: vapour right at the lens thins out.
     s *= smoothstep(1.0, 16.0, t) * 0.85 + 0.15 * smoothstep(0.5, 3.0, t);
+    s *= 1.0 - open * smoothstep(goal + 6.0, goal - 14.0, t);
     if (s <= 0.0) continue;
     float od = 0.0, hh;
 #if SUN_TAPS > 1
@@ -262,7 +271,7 @@ export class Volume {
       vertexShader: BOX_VERT,
       fragmentShader: march(body),
       defines: { SUN_TAPS: v.march.sun },
-      uniforms: { ...shared, uPuff: { value: v.puff }, uForward: v.forward, uReach: { value: v.reach.texture }, uGround: { value: v.ground }, uBase: { value: v.base }, uFrame: this.frame, ...uniforms },
+      uniforms: { ...shared, uPuff: { value: v.puff }, uForward: v.forward, uReach: { value: v.reach.texture }, uGround: { value: v.ground }, uBase: { value: v.base }, uFrame: this.frame, uSight: v.sight, ...uniforms },
       side: THREE.BackSide,
       depthTest: false,
       depthWrite: false,
@@ -300,6 +309,13 @@ export class Volume {
   }
 }
 
+/** Share of the steam that is taken out of the line of sight; opens in about two seconds, closes in four. */
+export const clear = (now: number, aiming: boolean, dt: number): number => {
+  const to = aiming ? 0.9 : 0;
+  const next = now + (to - now) * (1 - Math.exp(-dt / (aiming ? 0.9 : 1.6)));
+  return Math.abs(next - to) < 0.004 ? to : next;
+};
+
 const live = new WeakMap<World, Promise<Vapor>>();
 
 /** The shared low-resolution pass. One per hole; made by whichever of steam, geysers and falls comes first. */
@@ -312,6 +328,9 @@ export class Vapor implements Actor {
   readonly base: number;
   readonly reach = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RedFormat, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   readonly forward = { value: new THREE.Vector3() };
+  readonly sight = { value: new THREE.Vector4() };
+  /** Where the player aims, or null while the ball is on its way. */
+  aim: () => XZ | null = () => null;
   private readonly targets: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget];
   private readonly smooth: FullScreenQuad;
   private readonly horizon: FullScreenQuad;
@@ -393,8 +412,19 @@ export class Vapor implements Actor {
     v.dispose();
   }
 
-  update(): void {
+  update(dt: number): void {
     this.object.visible = this.scene.children.some((c) => c.visible);
+    const at = this.aim();
+    const s = this.sight.value;
+    if (at) {
+      // A new target draws the opening along; the first one opens where it is.
+      const k = s.w < 0.01 ? 1 : 1 - Math.exp(-dt / 0.35);
+      s.x += (at[0] - s.x) * k;
+      s.z += (at[1] - s.z) * k;
+      s.y += (this.world.hole!.ground.height(at[0], at[1]) + 1.5 - s.y) * k;
+    }
+    // Slow enough to pass for a shift in the wind.
+    s.w = clear(s.w, !!at, dt);
   }
 
   private draw(r: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera): void {
@@ -454,9 +484,11 @@ export class Vapor implements Actor {
 /** Side of a cell of the source map and of a box of steam, metres. */
 const CELL = 2;
 const TILE = 64;
+/** Seconds the full wind has had to carry the vapour, for each metre it has risen. */
+const LEAN = 1.15;
 
 const STEAM_BODY = /* glsl */ `
-uniform highp sampler2D uHeat; // how hard the ground steams; a coarser level is the plume further up
+uniform highp sampler2D uHeat; // r: how hard the ground steams, g: that times how high it reaches; a coarser level is the plume further up
 uniform sampler2D uTint;
 uniform float uCold;
 uniform vec2 uDrift; // metres the air has moved downwind and the vapour has risen
@@ -465,8 +497,9 @@ float vapor(vec3 p, float lod, bool fine, out float h) {
   h = p.y - uBase - textureLod(uGround, uv, 0.0).r;
   float a = max(h, 0.0);
   // Trace the parcel back to the water it left: slow air near the ground, then the full wind.
-  vec2 lean = uWind.xz * a * a / (a + 3.0) * 0.85;
-  float s = textureLod(uHeat, uv - lean / uHoleSize, min(log2(1.0 + a * 0.5), 5.5)).r * exp(-a / (6.0 + 5.0 * uCold));
+  vec2 lean = uWind.xz * a * a / (a + 3.0) * ${LEAN};
+  vec2 heat = textureLod(uHeat, uv - lean / uHoleSize, min(log2(1.0 + a * 0.5), 5.5)).rg;
+  float s = heat.r * exp(-a / ((6.0 + 5.0 * uCold) * clamp(heat.g / max(heat.r, 1e-4), 0.25, 2.0)));
   // What stays low slides downwind over the ground before it lifts.
   float wide = smoothstep(0.03, 0.4, textureLod(uHeat, uv - lean / uHoleSize, 5.0).r);
   // A lone vent is hotter than its area says: its plume holds together while it spreads.
@@ -492,8 +525,8 @@ float vapor(vec3 p, float lod, bool fine, out float h) {
     vec2 f = puff((q - vec3(run * 0.42, uDrift.y * 1.5, 0.0)) / mix(4.0, 11.0, step(0.5, wide)) + n * 0.22, max(lod + mix(4.0, 2.5, step(0.5, wide)), 0.0));
     d = clamp(d - (1.0 - mix(f.g, f.r, 0.3)) * 0.62 * (1.0 - d * 0.7), 0.0, 1.0);
   }
-  // Small vents make dense jets, a wide pool a thin veil.
-  return d * d * mix(1.1, 0.24, pool) * (0.4 + 0.6 * exp(-a / 12.0)) * smoothstep(0.0, 0.7, h);
+  // Small vents make denser jets, a wide pool a thin veil.
+  return d * d * mix(0.62, 0.24, pool) * (0.4 + 0.6 * exp(-a / 12.0)) * smoothstep(0.0, 0.7, h);
 }
 void shade(vec3 p, float h, out float sun, out vec3 bounce) {
   vec2 uv = p.xz / uHoleSize + 0.5;
@@ -513,8 +546,8 @@ function inside(poly: XZ[], x: number, z: number): boolean {
   return hit;
 }
 
-/** Visit the water cells connected to `at`, no further than `reach` metres from it. */
-function flood(hole: Hole, at: XZ, reach: number, visit: (i: number, j: number) => void): void {
+/** The water connected to `at`, as cells of the surface map; null if it goes on for more than `reach` metres. */
+function pool(hole: Hole, at: XZ, reach: number): Set<number> | null {
   const n = hole.n;
   const seen = new Set<number>();
   const i0 = Math.floor(at[0] + n / 2);
@@ -524,21 +557,28 @@ function flood(hole: Hole, at: XZ, reach: number, visit: (i: number, j: number) 
     const o = queue.pop()!;
     const i = o % n;
     const j = (o - i) / n;
-    if (seen.has(o) || hole.surface[o] !== Surface.water || Math.hypot(i - i0, j - j0) > reach) continue;
+    if (seen.has(o) || hole.surface[o] !== Surface.water) continue;
+    if (Math.hypot(i - i0, j - j0) > reach) return null;
     seen.add(o);
-    visit(i, j);
     if (i > 0) queue.push(o - 1);
     if (i < n - 1) queue.push(o + 1);
     if (j > 0) queue.push(o - n);
     if (j < n - 1) queue.push(o + n);
   }
+  return seen;
 }
 
-/** A square half-float map with mipmaps. */
-function halfMap(n: number, at: (i: number, j: number) => number): THREE.DataTexture {
-  const d = new Uint16Array(n * n);
-  for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++) d[o++] = THREE.DataUtils.toHalfFloat(at(i, j));
-  const t = new THREE.DataTexture(d, n, n, THREE.RedFormat, THREE.HalfFloatType);
+/** A square half-float map with mipmaps, of one channel or two. */
+function halfMap(n: number, at: (i: number, j: number) => number, second?: (i: number, j: number) => number): THREE.DataTexture {
+  const c = second ? 2 : 1;
+  const d = new Uint16Array(n * n * c);
+  for (let j = 0, o = 0; j < n; j++) {
+    for (let i = 0; i < n; i++, o += c) {
+      d[o] = THREE.DataUtils.toHalfFloat(at(i, j));
+      if (second) d[o + 1] = THREE.DataUtils.toHalfFloat(second(i, j));
+    }
+  }
+  const t = new THREE.DataTexture(d, n, n, second ? THREE.RGFormat : THREE.RedFormat, THREE.HalfFloatType);
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = true;
@@ -546,19 +586,57 @@ function halfMap(n: number, at: (i: number, j: number) => number): THREE.DataTex
   return t;
 }
 
-/** How hard each 2 m cell steams, from the map of hot water, the springs and the vents. */
-function sources(hole: Hole): Float32Array {
+export interface Breath {
+  /** Times the ordinary output of its size. */
+  rate: number;
+  /** Times the ordinary height. */
+  tall: number;
+}
+/** Vents that visitors know by their steam, or by the lack of it. */
+const KNOWN: [RegExp, Breath][] = [
+  [/fishing cone/i, { rate: 0.3, tall: 0.45 }],
+  [/old faithful|castle/i, { rate: 1.3, tall: 1.2 }],
+  [/growler|hurricane|vents?$|steamer/i, { rate: 1.5, tall: 1.5 }],
+];
+
+/**
+ * No two vents breathe alike: most give off a wisp, a few a column, and nearly half of the small ones nothing
+ * that can be seen. The answer follows from the place, so it is the same on every visit. `area` in square metres.
+ */
+export function breath(at: XZ, area: number, name = ''): Breath {
+  const known = KNOWN.find(([k]) => k.test(name));
+  if (known) return known[1];
+  const u = chance(at[0], at[1]);
+  const v = chance(at[1] + 31.7, at[0] - 8.3);
+  if (area > 300) return { rate: 0.85 + 0.3 * u, tall: 1 };
+  if (area > 12) return { rate: 0.3 + 1.1 * u * u, tall: 0.55 + 0.8 * v };
+  return u < 0.4 ? { rate: 0, tall: 1 } : { rate: 0.35 + 1.8 * ((u - 0.4) / 0.6) ** 2, tall: 0.4 + 1.4 * v * v };
+}
+/** A small vent is hotter than its area says; mist over wide water is not. `r`: its radius in metres. */
+export const lone = (r: number): number => 1.5 - 0.5 * THREE.MathUtils.smoothstep(r, 2, 12);
+/** 0-1, even and without a pattern. */
+function chance(x: number, z: number): number {
+  let h = Math.imul(Math.round(x * 10) | 0, 0x9e3779b1) ^ Math.imul(Math.round(z * 10) | 0, 0x85ebca77);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+
+/** How hard each 2 m cell steams and how high, from the map of hot water, the springs and the vents. */
+export function sources(hole: Hole): { heat: Float32Array; tall: Float32Array } {
   const n = hole.n / CELL;
   const heat = new Float32Array(n * n);
+  const tall = new Float32Array(n * n).fill(1);
   const s = hole.surface;
   for (let j = 0; j < hole.n; j++) {
     for (let i = 0; i < hole.n; i++) if (s[j * hole.n + i] === Surface.hotwater) heat[(j >> 1) * n + (i >> 1)]! += 1 / (CELL * CELL);
   }
-  const add = (x: number, z: number, r: number, v: number) => {
+  const add = (x: number, z: number, r: number, v: number, high: number) => {
+    if (v <= 0) return;
     const u = x / CELL + n / 2 - 0.5;
     const w = z / CELL + n / 2 - 0.5;
     const k = Math.ceil(r / CELL) + 1;
-    const total = Math.PI * r * r;
+    const total = Math.PI * r * r * lone(r);
     let sum = 0;
     const cells: [number, number][] = [];
     for (let j = Math.floor(w) - k; j <= w + k; j++) {
@@ -569,32 +647,87 @@ function sources(hole: Hole): Float32Array {
         sum += f;
       }
     }
-    for (const [o, f] of cells) heat[o] = Math.max(heat[o]!, (f * total * v) / (sum * CELL * CELL));
+    for (const [o, f] of cells) {
+      const q = (f * total * v) / (sum * CELL * CELL);
+      if (q <= heat[o]!) continue;
+      heat[o] = q;
+      tall[o] = high;
+    }
   };
-  const hot = (x: number, z: number) => heat[Math.floor(z / CELL + n / 2) * n + Math.floor(x / CELL + n / 2)] ?? 0;
+  const near = (x: number, z: number) => Math.floor(z / CELL + n / 2) * n + Math.floor(x / CELL + n / 2);
+  const hot = (x: number, z: number) => heat[near(x, z)] ?? 0;
   for (const p of hole.json.springs) {
     if (p.poly && /features|basin|group/i.test(p.name ?? '')) {
       // The outline of a whole basin: most of it is dry ground.
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (heat[j * n + i]! && inside(p.poly, (i + 0.5 - n / 2) * CELL, (j + 0.5 - n / 2) * CELL)) heat[j * n + i]! *= 0.12;
     }
   }
+  // Every pool of hot water, joined cells of the map, has its own way of steaming.
+  pools(heat, n, (cells) => {
+    let [x, z, area] = [0, 0, 0];
+    for (const o of cells) {
+      x += (o % n) + 0.5 - n / 2;
+      z += Math.floor(o / n) + 0.5 - n / 2;
+      area += heat[o]! * CELL * CELL;
+    }
+    const at: XZ = [(x / cells.length) * CELL, (z / cells.length) * CELL];
+    const hotter = lone(Math.sqrt(area / Math.PI));
+    const b = breath(at, area, hole.json.springs.find((p) => p.name && Math.hypot(p.at[0] - at[0], p.at[1] - at[1]) < 3)?.name ?? '');
+    for (const o of cells) {
+      heat[o]! *= b.rate * hotter;
+      tall[o] = b.tall;
+    }
+  });
+  const water = hole.surface;
+  const isHot = (x: number, z: number) => water[Math.floor(z + hole.n / 2) * hole.n + Math.floor(x + hole.n / 2)] === Surface.hotwater;
   for (const p of hole.json.springs) {
-    if (hot(p.at[0], p.at[1]) > 0.1) continue;
-    if (hole.natural(p.at[0], p.at[1]) === Surface.water) {
-      flood(hole, p.at, 90, (i, j) => (heat[(j >> 1) * n + (i >> 1)]! += 1 / (CELL * CELL)));
+    if (hot(p.at[0], p.at[1]) > 0.1 || isHot(p.at[0], p.at[1])) continue;
+    // A pool that the map takes for plain water. A vent on the shore of a lake does not make the lake steam.
+    const wet = hole.natural(p.at[0], p.at[1]) === Surface.water ? pool(hole, p.at, 45) : null;
+    if (wet) {
+      for (const o of wet) heat[(Math.floor(o / hole.n) >> 1) * n + ((o % hole.n) >> 1)]! += 1 / (CELL * CELL);
       continue;
     }
-    if (p.poly) {
-      const a = Math.abs(p.poly.reduce((q, [x, z], i) => q + x * p.poly![(i + 1) % p.poly!.length]![1] - p.poly![(i + 1) % p.poly!.length]![0] * z, 0)) / 2;
-      // Large outlines without water in them are whole basins, not pools.
-      if (a < 2500) add(p.at[0], p.at[1], Math.max(1.2, Math.sqrt(a / Math.PI)), a < 60 ? 2 : 1);
-    } else add(p.at[0], p.at[1], 1.6, 2);
+    const a = p.poly ? Math.abs(p.poly.reduce((q, [x, z], i) => q + x * p.poly![(i + 1) % p.poly!.length]![1] - p.poly![(i + 1) % p.poly!.length]![0] * z, 0)) / 2 : 0;
+    // Large outlines without water in them are whole basins, not pools.
+    if (a >= 2500) continue;
+    const b = breath(p.at, a, p.name ?? '');
+    if (p.poly) add(p.at[0], p.at[1], Math.max(1.2, Math.sqrt(a / Math.PI)), (a < 60 ? 2 : 1) * b.rate, b.tall);
+    else add(p.at[0], p.at[1], 1.6, 2 * b.rate, b.tall);
   }
   // Near a waterfall it is spray, which falls.ts draws.
   const spray = (at: XZ) => hole.json.falls?.some((f) => Math.hypot(f.bottom[0] - at[0], f.bottom[1] - at[1]) < 80);
-  for (const p of hole.json.steam ?? []) if (!spray(p.at)) add(p.at[0], p.at[1], p.radius, p.rate);
-  for (const p of hole.json.geysers ?? []) add(p.at[0], p.at[1], 1.2 + p.height * 0.02, 2);
-  return heat;
+  for (const p of hole.json.steam ?? []) {
+    if (spray(p.at)) continue;
+    const name = hole.json.springs.find((q) => q.name && Math.hypot(q.at[0] - p.at[0], q.at[1] - p.at[1]) < 3)?.name ?? '';
+    const known = KNOWN.find(([k]) => k.test(name))?.[1];
+    add(p.at[0], p.at[1], p.radius, p.rate * Math.min(known?.rate ?? 1, 1), known?.tall ?? 1);
+  }
+  for (const p of hole.json.geysers ?? []) {
+    const b = breath(p.at, 20, p.name);
+    add(p.at[0], p.at[1], 1.2 + p.height * 0.02, 1.6 * b.rate, b.tall);
+  }
+  return { heat, tall };
+}
+
+/** Visit each group of cells that touch and give off heat. */
+function pools(heat: Float32Array, n: number, visit: (cells: number[]) => void): void {
+  const seen = new Uint8Array(heat.length);
+  for (let start = 0; start < heat.length; start++) {
+    if (seen[start] || !heat[start]) continue;
+    const cells = [start];
+    seen[start] = 1;
+    for (let k = 0; k < cells.length; k++) {
+      const o = cells[k]!;
+      const i = o % n;
+      for (const [q, ok] of [[o - 1, i > 0], [o + 1, i < n - 1], [o - n, o >= n], [o + n, o < heat.length - n]] as const) {
+        if (!ok || seen[q] || !heat[q]) continue;
+        seen[q] = 1;
+        cells.push(q);
+      }
+    }
+    visit(cells);
+  }
 }
 
 /** Cold air shows more steam: early hours, low sun, late and early in the year. */
@@ -607,7 +740,12 @@ export function coldness(hole: Hole): number {
   return Math.min(1.5, 0.62 + 0.42 * early + 0.3 * season + mood);
 }
 
-class Steam implements Actor {
+export interface SteamActor extends Actor {
+  /** Asked each frame: where the player aims. Steam in the way of it thins out; null brings it back. */
+  sight(aim: () => XZ | null): void;
+}
+
+class Steam implements SteamActor {
   readonly object = new THREE.Group();
   private readonly tiles: { box: THREE.Box3; near: number }[] = [];
   private readonly heat: Float32Array;
@@ -629,8 +767,9 @@ class Steam implements Actor {
     this.tint = tint;
     this.cold = coldness(hole);
     const n = hole.n / CELL;
-    this.heat = sources(hole);
-    this.map = halfMap(n, (i, j) => this.heat[j * n + i]!);
+    const from = sources(hole);
+    this.heat = from.heat;
+    this.map = halfMap(n, (i, j) => from.heat[j * n + i]!, (i, j) => from.heat[j * n + i]! * from.tall[j * n + i]!);
     this.volume = new Volume(v, STEAM_BODY, {
       uHeat: { value: this.map },
       uTint: { value: tint },
@@ -638,6 +777,10 @@ class Steam implements Actor {
       uDrift: { value: this.drift },
     }, (hole.n / TILE) ** 2);
     v.add(this.volume);
+  }
+
+  sight(aim: () => XZ | null): void {
+    this.vapor.aim = aim;
   }
 
   /** Boxes that steam can reach with this wind. */
@@ -655,7 +798,7 @@ class Steam implements Actor {
         // Mark the tiles under the plume, from the water to where it has thinned out.
         for (let s = 0; s <= 1; s += 0.25) {
           const a = 26 * s;
-          const lean = (a * a) / (a + 3) * 0.85 + 4 * (1 - s);
+          const lean = (a * a) / (a + 3) * LEAN + 4 * (1 - s);
           const o = 5 + a * 0.4;
           for (const [ex, ez] of [[-o, -o], [o, -o], [-o, o], [o, o]] as const) {
             const x = Math.floor((i + 0.5 + (w.x * lean + ex) / CELL) / k);
@@ -739,7 +882,7 @@ async function tintTexture(photo: ImageData): Promise<THREE.Texture> {
 }
 
 /** Steam over every hot spring and vent of the hole. */
-export async function create(w: World): Promise<Actor> {
+export async function create(w: World): Promise<SteamActor> {
   const [v, tint] = await Promise.all([Vapor.for(w), tintTexture(w.land!.small)]);
   return new Steam(w, v, tint);
 }

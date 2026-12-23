@@ -214,22 +214,26 @@ varying vec3 vRay;
 ${COMMON_GLSL}
 void main() {
   float s = vFoam.x, x = vFoam.y * vFoam.w;
-  // Standing waves stay behind their stones while foam streams through them.
-  float still = texture2D(uFall, vec2(x / 37.0, s / 61.0)).g * 0.6 + texture2D(uFall, vec2(x / 14.0 + 0.4, s / 27.0)).g * 0.4;
+  float foot = length(fwidth(vec2(s, x))), blur = log2(max(foot, 1.0));
+  // Standing waves stay behind their stones while foam streams through them. Only their broad shape decides where
+  // the water turns white; the fine threads just break it up, or every fleck would end in a hard edge.
+  float still = textureLod(uFall, vec2(x / 37.0, s / 61.0), 4.0 + blur).g * 0.55 + textureLod(uFall, vec2(x / 17.0 + 0.4, s / 23.0), 5.0 + blur).g * 0.45;
   float run = s - uTime * uSpeed;
-  vec3 a = texture2D(uFall, vec2(x / 9.0, -run / 17.0)).rgb;
-  vec3 b = texture2D(uFall, vec2(x / 4.1 + 0.6, -(run - uTime * uSpeed * 0.25) / 7.0)).rgb;
-  float lace = a.b * 0.55 + b.b * 0.45;
-  float broken = vFoam.z * smoothstep(1.0, 0.8, abs(vFoam.y));
-  float crest = smoothstep(1.02 - broken * 0.75, 1.25 - broken * 0.62, still + (a.r - 0.5) * 0.2 + (lace - 0.4) * 0.35);
-  float foam = clamp(crest * (0.35 + 0.9 * lace) + broken * 0.55 * smoothstep(0.62, 0.95, lace) , 0.0, 1.0);
+  vec2 a = texture2D(uFall, vec2(x / 9.0, -run / 17.0)).rb;
+  float b = texture2D(uFall, vec2(x / 4.1 + 0.6, -(run - uTime * uSpeed * 0.25) / 7.0)).b;
+  float lace = (a.y + b) * 0.5;
+  float broken = vFoam.z * smoothstep(1.0, 0.7, abs(vFoam.y));
+  float crest = broken * smoothstep(0.2, 0.85, still + broken * 0.12);
+  float foam = crest * smoothstep(0.0, 0.95, crest * 0.62 + lace * 0.38 + a.x * 0.36) + broken * 0.08;
   vec2 l = bakedLight((cameraPosition + vRay).xz).rg;
   // Far off, the pattern settles to its mean.
-  foam = mix(foam, broken * 0.4, smoothstep(12.0, 50.0, length(fwidth(vec2(s, x)))));
+  foam = mix(foam, broken * 0.4, smoothstep(12.0, 50.0, foot));
   // Only on water: the banks are finer than the cross-sections.
   foam *= smoothstep(0.45, 0.8, textureLod(uLightMap, (cameraPosition + vRay).xz / uHoleSize + 0.5, 0.0).b);
   if (foam < 0.01) discard;
   vec3 c = uSunColor * max(uSunDir.y, 0.05) * 0.3 * l.r * (0.75 + 0.35 * lace) + textureLod(uSkyMap, vec2(0.5, 0.86), 6.0).rgb * 0.85 * l.g;
+  // Water full of air is milky green before it is white.
+  c *= mix(vec3(0.56, 0.74, 0.72), vec3(1.0), smoothstep(0.1, 0.65, crest));
   foam *= 0.92;
   gl_FragColor = vec4(aerial(c, vRay) * foam, foam);
 }`;
