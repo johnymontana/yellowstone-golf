@@ -118,6 +118,8 @@ ${COMMON_GLSL}
 uniform mat3 uToLocal;
 uniform vec3 uBall;
 uniform float uPole;
+/** How much of the drawing is the sign for a hole instead of the hole itself, and the width of its rim in pixels. */
+uniform vec2 uSign;
 varying vec3 vLocal; varying vec3 vRay;
 const float R = ${CUP_RADIUS}, D = 0.15;
 float sphere(vec3 o, vec3 d, vec3 c, float r) {
@@ -184,13 +186,33 @@ void main() {
   float bounce = 0.10 * max(l.y, 0.0) * base.r;
   vec3 sky = textureLod(uSkyMap, vec2(0.5, 0.86), 6.0).rgb * 0.6 + textureLod(uSkyMap, vec2(0.5, 0.62), 8.0).rgb * 0.75;
   vec3 c = alb * (0.318 * uSunColor * (sunE + bounce * amb) + sky * amb * base.g);
+  // From a few steps away only a hand's breadth of soil shows between two blades of grass. Drawn larger than life the hole is black, with its white liner for a rim.
+  float lip = smoothstep(uSign.y + 0.5, uSign.y - 0.5, (R - r) / aa);
+  vec3 paint = 0.8 * (0.318 * uSunColor * (0.25 + 0.55 * base.r) + sky * 0.8);
+  c = mix(c, mix(vec3(0.003), paint, lip), uSign.x);
   gl_FragColor = vec4(aerial(c, vRay), alpha);
 }`;
+
+/** Least half width and half height of the hole on the screen, CSS pixels. */
+const HOLE_PX = [8.8, 3.8] as const;
 
 const COLS = 16;
 const ROWS = 10;
 const FLY = 0.52;
 const HOIST = 0.36;
+/** Metres from the lens within which the cloth moves at full pace, and beyond which it stands still. */
+const NEAR = 50;
+const FAR = 160;
+
+/**
+ * How fast the cloth has to move after `time` seconds of life: it is the dearest script of a frame. Far away one step in
+ * every four will do for a thing of a few pixels, and beyond FAR, or outside the picture, it can rest once it hangs right.
+ */
+export function flagPace(time: number, dist: number, seen: boolean): number {
+  if (time < 0.5) return 1;
+  if (!seen || dist > FAR) return 0;
+  return dist > NEAR ? 0.25 : 1;
+}
 
 /** A small cloth hung on the stick: position based, stepped at 120 Hz in world space. */
 class Flag {
@@ -200,7 +222,7 @@ class Flag {
   private readonly links: { a: number; b: number; l: number; k: number }[] = [];
   private readonly geo = new THREE.PlaneGeometry(1, 1, COLS, ROWS);
   private debt = 0;
-  private time = 0;
+  time = 0;
   private started = false;
 
   constructor(map: THREE.Texture) {
@@ -259,6 +281,7 @@ class Flag {
     }
     this.debt = Math.min(this.debt + dt, 0.06);
     const h = 1 / 120;
+    if (this.debt < h && this.time) return;
     const n = p.length;
     while (this.debt >= h) {
       this.debt -= h;
@@ -470,6 +493,8 @@ function signTextures(wood: THREE.Texture, lines: { n: number; name: string; par
 
 const m4 = new THREE.Matrix4();
 const v3 = new THREE.Vector3();
+const frustum = new THREE.Frustum();
+const sphere = new THREE.Sphere();
 const n3 = new THREE.Vector3();
 const e1 = new THREE.Vector3();
 const e2 = new THREE.Vector3();
@@ -531,10 +556,20 @@ export async function create(w: World): Promise<CourseActor> {
   const cupGeo = own(new THREE.CircleGeometry(CUP_RADIUS + 0.004, 40).rotateX(-Math.PI / 2));
   const cupMat = own(
     new THREE.ShaderMaterial({
-      vertexShader: /* glsl */ `varying vec3 vLocal; varying vec3 vRay;
-        void main() { vLocal = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vRay = mv.xyz * mat3(viewMatrix); gl_Position = projectionMatrix * mv; gl_Position.z -= 0.00006 * gl_Position.w; }`,
+      vertexShader: /* glsl */ `uniform vec4 uWide; uniform vec2 uSign; varying vec3 vLocal; varying vec3 vRay;
+        void main() {
+          vLocal = position;
+          vec3 p = position;
+          p.xz = uWide.xy * dot(p.xz, uWide.xy) * uWide.z + vec2(-uWide.y, uWide.x) * dot(p.xz, vec2(-uWide.y, uWide.x)) * uWide.w;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          vRay = mv.xyz * mat3(viewMatrix);
+          gl_Position = projectionMatrix * mv;
+          float far = length(mv.xyz);
+          vec4 n = projectionMatrix * vec4(mv.xyz * (1.0 - uSign.x * min((0.02 + 0.006 * far) / far, 0.2)), 1.0);
+          gl_Position.z = (n.z / n.w - 0.00006) * gl_Position.w;
+        }`,
       fragmentShader: CUP_FRAG,
-      uniforms: { ...shared, uToLocal: { value: new THREE.Matrix3() }, uBall: cup.uBall, uPole: { value: 1 } },
+      uniforms: { ...shared, uToLocal: { value: new THREE.Matrix3() }, uBall: cup.uBall, uPole: { value: 1 }, uSign: { value: new THREE.Vector2(0, 1) }, uWide: { value: new THREE.Vector4(1, 0, 1, 1) } },
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
@@ -543,7 +578,10 @@ export async function create(w: World): Promise<CourseActor> {
     }),
   );
   const hollow = new THREE.Mesh(cupGeo, cupMat);
-  hollow.renderOrder = 2;
+  // Over the lines and beads of the putting grid: nothing on a green is drawn on top of the hole.
+  hollow.renderOrder = 5.5;
+  cupGeo.computeBoundingSphere();
+  cupGeo.boundingSphere!.radius = 1;
   pin.add(pole, flag.mesh, hollow);
   group.add(pin);
   const poleUp = new THREE.Vector3(0, 0, 0);
@@ -588,6 +626,18 @@ export async function create(w: World): Promise<CourseActor> {
     pole.position.y += 0.45 * Math.sin(Math.min(a, 1) * Math.PI * 0.5) * (1 - s) + 0.5 * Math.sin(Math.PI * s);
     pole.quaternion.copy(upQ).slerp(lieQ, s);
     cupMat.uniforms.uPole!.value = lift < 0.3 ? 1 : 0;
+  };
+  /** The hole keeps a least size on the screen, `px` metres to a CSS pixel, as long as somebody may be putting at it. */
+  const showHole = (eye: THREE.Vector3, dist: number, px: number, dpr: number) => {
+    const u = cupMat.uniforms;
+    v3.subVectors(pin.position, eye).applyMatrix3(u.uToLocal!.value as THREE.Matrix3);
+    const flat = Math.hypot(v3.x, v3.z) || 1;
+    const near = Math.min(Math.max((45 - dist) / 20, 0), 1);
+    const across = Math.max((near * HOLE_PX[0] * px) / CUP_RADIUS, 1);
+    // Seen from low down a circle is a line: it is drawn longer, away from the eye.
+    const deep = Math.min(Math.max((near * HOLE_PX[1] * px * dist) / Math.max(-v3.y, 0.05) / CUP_RADIUS, 1), 14);
+    (u.uWide!.value as THREE.Vector4).set(v3.x / flat, v3.z / flat, deep, across);
+    (u.uSign!.value as THREE.Vector2).set(Math.min(Math.max((Math.max(deep, across) - 1.1) / 0.6, 0), 1), 1.2 * dpr);
   };
   setPin(0);
 
@@ -760,6 +810,7 @@ export async function create(w: World): Promise<CourseActor> {
       }
       // A 2 cm stick is thinner than a pixel beyond about 40 m: keep both it and the flag readable.
       const dist = c.position.distanceTo(pin.position);
+      const css = Math.max(world.renderer.domElement.clientHeight, 1);
       const px = (2 * dist * Math.tan((c.fov * Math.PI) / 360)) / Math.max(world.post.target.height, 1);
       const thick = Math.min(Math.max((1.5 * px) / 0.016, 1), 6);
       pole.scale.set(thick, 1, thick);
@@ -767,10 +818,13 @@ export async function create(w: World): Promise<CourseActor> {
       pole.updateMatrix();
       topAt.set(0, 2.1, 0).applyQuaternion(pole.quaternion).add(pole.position);
       down.set(0, -1, 0).applyQuaternion(pole.quaternion);
+      showHole(c.position, dist, (px * world.post.target.height) / css, world.post.target.height / css);
       // The cloth is simulated life-size around its upper hoist corner and drawn larger from afar.
-      flag.step(dt, topAt, down, floor);
       flag.mesh.scale.setScalar(big);
       flag.mesh.position.copy(topAt).multiplyScalar(1 - big);
+      flag.mesh.visible = frustum.setFromProjectionMatrix(m4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)).intersectsSphere(sphere.set(v3.copy(pin.position).add(topAt), 1.6));
+      const pace = flagPace(flag.time, dist, flag.mesh.visible || (lift > 0 && lift < 1));
+      if (pace) flag.step(dt * pace, topAt, down, floor);
     },
     dispose() {
       if (walks === deck) walks = null;

@@ -877,7 +877,8 @@ export class Game {
     this.replaying = false;
     this.isFree = false;
     const near = flat(r.ball, this.pin);
-    this.flagIsOut = r.putting && near < 14;
+    // Farther off the flag is what shows where the hole is; the ball may roll against the stick.
+    this.flagIsOut = r.putting && near < 3;
     this.cast.ask('course', (c) => c.flagOut(this.flagIsOut));
     this.weather();
     const seed = hash(`${r.setup.seed}/${this.hole!.json.id}/lie/${S.current(r).strokes}`);
@@ -939,11 +940,12 @@ export class Game {
         g.preview(null);
         const d = this.settings.difficulty;
         const gridOn = d !== 'sim' || this.isFree || this.walked;
-        g.grid(show && gridOn ? { from: p.ball, to: this.pin, line: d === 'casual' && p.preview ? this.lineOf(p.preview) : null } : null);
-        if (d === 'standard' && p.read && show) {
-          const a = (p.read.aimDeg * Math.PI) / 180;
-          g.target([p.ball[0] + Math.sin(a) * p.toPin, p.ball[2] - Math.cos(a) * p.toPin]);
-        } else g.target(null);
+        const line = d === 'casual' && p.preview ? this.lineOf(p.preview) : d === 'standard' ? this.offLine(p) : null;
+        g.grid(show && gridOn ? { from: p.ball, to: this.pin, line, open: d === 'standard' } : null);
+        const a = ((p.read?.aimDeg ?? 0) * Math.PI) / 180;
+        const at: XZ = [p.ball[0] + Math.sin(a) * p.toPin, p.ball[2] - Math.cos(a) * p.toPin];
+        // Straight in, the hole is the mark.
+        g.target(d === 'standard' && p.read && show && flat(at, this.pin) > 0.054 ? at : null, p.ball);
       } else {
         g.grid(null);
         g.preview(show && l && p.preview ? { track: p.preview.track, land: l.at, spreadAlong: l.along, spreadAcross: l.across, aimDeg: p.plan.aimDeg } : null);
@@ -961,6 +963,13 @@ export class Game {
     for (let i = 0; i < n; i += step) out.push([r.track[i * 4 + 1]!, r.track[i * 4 + 2]!, r.track[i * 4 + 3]!]);
     out.push(r.end);
     return out;
+  }
+
+  /** The way a putt sets off: a chalk line a few feet long. */
+  private offLine(p: Planner): V3[] {
+    const a = (p.plan.aimDeg * Math.PI) / 180;
+    const l = clamp(p.toPin * 0.45, 0.8, 3.5);
+    return [p.ball, [p.ball[0] + Math.sin(a) * l, p.ball[1], p.ball[2] - Math.cos(a) * l]];
   }
 
   private changed(): void {
@@ -1538,7 +1547,7 @@ export class Game {
     const base: HudState = {
       stage: this.stage, hole: card ?? null, yards: 0, tee: r?.setup.tee ?? 'white', stroke: r ? (r.phase === 'holed' || r.phase === 'finished' ? S.current(r).strokes : S.strokeNo(r)) : 1, toPar: null, putting: false, toPin: { n: '', unit: '' }, playsLike: null, rise: '',
       lie: '', blocked: false, wind: { n: '', unit: '', turn: 0, words: '', calm: true }, club: { id: '7i', name: '', short: '', reach: '' }, type: { id: 'full', label: 'Full' }, types: [], shape: 0, height: 0,
-      advice: null, geyser: null, result: null, free: this.isFree, canReplay: this.lastShot !== null, teach: read('played') === null && this.settings.swing === 'flick',
+      advice: null, geyser: null, result: null, free: this.isFree, canReplay: this.lastShot !== null, teach: read('swung') === null && this.settings.swing === 'flick',
     };
     if (!r || !h || !card) return base;
     base.yards = card.yards[S.teeFor(card, r.setup.tee)] ?? 0;

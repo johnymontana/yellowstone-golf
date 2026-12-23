@@ -238,13 +238,15 @@ p .text-button { min-height: 0; padding: 10px 2px; margin: -10px 0; font: inheri
 .g-perfect { stroke: #fff; stroke-width: 5; }
 .g-thumb { fill: #fff; }
 .is-over .g-level { stroke: #e39ad4; }
-.swing-word { position: absolute; transform: translate(-50%, -100%); font: 700 1.5rem/1.1 var(--sign); color: #fff; text-shadow: var(--cast); white-space: nowrap; opacity: 0; }
+.swing-word { position: absolute; transform: translate(-50%, -100%); font: 700 1.5rem/1.1 var(--sign); color: #fff; text-shadow: var(--cast); text-align: center; text-wrap: balance; width: max-content; max-width: min(24rem, calc(100% - var(--l) - var(--r) - 16px)); left: clamp(calc(var(--l) + 8px + var(--half, 0px)), var(--x, 50%), calc(100% - var(--r) - 8px - var(--half, 0px))); opacity: 0; }
 .swing-word.is-on { animation: word 1.6s ease-out forwards; }
 @keyframes word { 8%, 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -130%); } }
 .lesson { position: absolute; left: 50%; top: 57%; width: 0; height: 150px; }
 .lesson-ring { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 3px rgb(0 0 0 / 0.6), inset 0 0 3px rgb(0 0 0 / 0.6); }
 .lesson-line { position: absolute; left: -1px; top: 26px; width: 2px; height: 124px; background: #fff; box-shadow: 0 0 3px rgb(0 0 0 / 0.6); }
 .lesson-dot { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 0 4px rgb(0 0 0 / 0.6); animation: lesson 2.6s infinite; }
+.lesson-text { position: absolute; top: 166px; left: 0; width: max-content; max-width: 17rem; transform: translateX(-50%); font-weight: 600; line-height: 1.3; color: #fff; text-shadow: var(--cast); text-align: center; text-wrap: balance; }
+@media (orientation: portrait) and (max-height: 700px) { .lesson { top: 49%; } }
 @keyframes lesson {
   0%, 12% { transform: none; opacity: 1; }
   52% { transform: translateY(150px); opacity: 1; animation-timing-function: cubic-bezier(0.6, 0, 1, 1); }

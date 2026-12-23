@@ -1,11 +1,14 @@
 /**
  * Hands to game. One pointer path for touch, pen and mouse. A press low on the screen that goes down
- * is a swing; a press that goes sideways, or starts higher up, aims; a tap sets the target.
+ * is a swing, and so is one that goes straight down from the player; a press that goes sideways, or starts
+ * higher up, aims; a tap sets the target.
  */
+import type { Swing } from '../physics/types.ts';
 import type { SwingView } from '../ui/swingview.ts';
 import type { Game } from './game.ts';
 import { rng } from './random.ts';
-import { MAX_POWER, METER, Meter, PullFlick, evaluatePutt, evaluateSwing, meterPutt, meterSwing, oneTap, pullLength, samples, type Sample } from './swing.ts';
+import { write } from './store.ts';
+import { CANCEL, MAX_POWER, METER, Meter, PullFlick, evaluatePutt, evaluateSwing, meterPutt, meterSwing, oneTap, pullLength, samples, type Sample } from './swing.ts';
 
 /** Share of the screen, from the bottom, where a press can start a swing. A phone on its side has less room to pull. */
 const zone = (): number => (innerHeight > innerWidth ? 0.52 : 0.66);
@@ -13,6 +16,53 @@ const zone = (): number => (innerHeight > innerWidth ? 0.52 : 0.66);
 const EDGE = 20;
 const TAP_MS = 320;
 const TAP_PX = 9;
+/** A thumb that takes longer than this on the way up is putting the club back. */
+const IDLE = 2600;
+export const FASTER = 'Flick up faster';
+export const FURTHER = 'Flick up past the ring';
+export const HOW = 'Pull down, then flick up';
+
+/**
+ * What to tell somebody whose gesture was not a swing, judged by what the thumb did. Null where the swing was called off
+ * on purpose. A `learner` who pulls and lets go is taken for one who expects the ball to fly.
+ */
+export function missed(pts: readonly Sample[], L: number, learner: boolean): string | null {
+  const a = pts[0]!;
+  const end = pts[pts.length - 1]!;
+  let top = a;
+  for (const p of pts) if (p.y > top.y) top = p;
+  const pull = top.y - a.y;
+  if (pull < CANCEL * L) return HOW;
+  if (top.y - end.y < 0.15 * pull) return learner ? HOW : null;
+  // Waiting at the top is no part of the flick.
+  for (const p of pts) if (p.y > a.y + 0.95 * pull) top = p;
+  const late = pts.find((p) => p.t >= end.t - 90) ?? a;
+  const rising = (late.y - end.y) / Math.max(1, end.t - late.t);
+  if (end.t - top.t > IDLE || (end.y > a.y && rising < 0.03)) return null;
+  return end.y > a.y && rising >= 0.4 ? FURTHER : FASTER;
+}
+
+/** Whether a press at (x, y) is on the player or close to him, on a screen held upright. */
+export const onPlayer = (x: number, y: number, w: number, h: number, putt: boolean, lefty: boolean): boolean =>
+  h > w && y > h * (putt ? 0.16 : 0.36) && Math.abs(x / w - (lefty ? 0.62 : 0.38)) < 0.34;
+
+/** Clubs from a wheel: one for each notch of a mouse, one or two for a whole swipe on a trackpad, which sends events for a second or more. */
+export class ClubWheel {
+  private sum = 0;
+  private taken = 0;
+  private last = -Infinity;
+
+  turn(dy: number, t: number): number {
+    const gap = t - this.last;
+    this.last = t;
+    const notch = Math.abs(dy) >= 60 && gap > 45;
+    if (gap > 180 || notch || dy * this.sum < 0) this.sum = this.taken = 0;
+    this.sum += dy;
+    if (this.taken > 1 || Math.abs(this.sum) < (this.taken ? 300 : 40)) return 0;
+    this.taken++;
+    return Math.sign(dy);
+  }
+}
 
 type Grip = 'undecided' | 'swing' | 'aim' | 'look';
 
@@ -50,6 +100,11 @@ export class Input {
     addEventListener('keydown', (e) => this.key(e));
     addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
     addEventListener('blur', () => this.keys.clear());
+    // A button that was clicked gives the keys back to the game; one that was reached with the keys keeps them.
+    addEventListener('click', (e) => {
+      const b = e.detail > 0 && e.target instanceof Element ? e.target.closest('.layers button') : null;
+      if (b && b === document.activeElement) (b as HTMLElement).blur();
+    }, { capture: true });
   }
 
   private get canSwing(): boolean {
@@ -113,7 +168,8 @@ export class Input {
     const dy = s.y - this.start.y;
     if (Math.hypot(dx, dy) < TAP_PX) return;
     const low = this.start.y > innerHeight * (1 - zone());
-    if (low && dy > 0 && dy > Math.abs(dx) * 0.8 && this.game.settings.swing === 'flick' && this.canSwing) {
+    const down = low ? dy > Math.abs(dx) * 0.8 : dy > Math.abs(dx) * 1.7 && onPlayer(this.start.x, this.start.y, innerWidth, innerHeight, this.game.hud.putting, this.game.settings.lefty);
+    if (dy > 0 && down && this.game.settings.swing === 'flick' && this.canSwing) {
       this.grip = 'swing';
       // Started low, the pull is shortened so that full power still fits on the screen.
       const room = (innerHeight - 16 - this.start.y) / MAX_POWER;
@@ -151,12 +207,20 @@ export class Input {
     this.grip = null;
     this.pull.end();
     if (!r) {
-      this.view.end(null);
+      const word = missed(this.pull.pts, this.pull.L, g.hud.teach);
       g.cancelSwing();
+      this.view.end(word);
       return;
     }
     if (!putt) g.learn(r.rawTempo);
-    if (!g.hit(r)) this.view.end(null);
+    if (!this.hit(r)) this.view.end(null);
+  }
+
+  /** The lesson has done its work after the first good swing. */
+  private hit(s: Swing): boolean {
+    if (!this.game.hit(s)) return false;
+    if (s.strikeQ > 0.85) write('swung', '1');
+    return true;
   }
 
   private up(e: PointerEvent): void {
@@ -210,12 +274,10 @@ export class Input {
       this.game.orbit(0, 0, Math.exp(e.deltaY * 0.0012));
       return;
     }
-    this.turned += e.deltaY;
-    if (Math.abs(this.turned) < 40) return;
-    this.game.stepClub(this.turned > 0 ? 1 : -1);
-    this.turned = 0;
+    const step = this.wheels.turn(e.deltaY * (e.deltaMode ? 33 : 1), e.timeStamp);
+    if (step) this.game.stepClub(step > 0 ? 1 : -1);
   }
-  private turned = 0;
+  private readonly wheels = new ClubWheel();
 
   /* Meter and one tap */
 
@@ -247,7 +309,7 @@ export class Input {
     this.meter = null;
     const target = g.planner!.plan.power;
     const s = g.hud.putting ? meterPutt(m.power, late, g.assist, target) : meterSwing(m.power, late, g.assist, target, g.settings.lefty);
-    if (m.power < 0.02 || !g.hit(s)) {
+    if (m.power < 0.02 || !this.hit(s)) {
       this.view.end(null);
       g.cancelSwing();
     }
@@ -301,7 +363,7 @@ export class Input {
       return;
     }
     if (/^(a|d|w|s|shift|arrow(left|right|up|down))$/.test(k)) {
-      if (k.startsWith('arrow') && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
+      if (k !== 'shift' && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
       this.keys.add(k);
       if (g.stage === 'aim' && k !== 'shift') e.preventDefault();
       return;

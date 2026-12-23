@@ -9,6 +9,7 @@ import type { GuidesActor } from './types.ts';
 import type { Hole } from '../course/hole.ts';
 import type { XZ } from '../course/types.ts';
 import type { V3 } from '../physics/types.ts';
+import { cup } from './course.ts';
 import { COMMON_GLSL, shared } from './shared.ts';
 
 /** The ring holds two shots in three: 1.5 standard deviations of a spread in two dimensions. */
@@ -88,20 +89,25 @@ class Line {
         uniform vec4 uLine; uniform float uShow, uEdge;
         varying vec3 vAt;
         void main() {
-          // Half the ribbon is chalk, the rest a soft dark edge that holds it against pale ground.
+          // Half the ribbon is chalk, the rest a dark edge that holds it against pale ground.
           float e = abs(vAt.y);
-          float core = 1.0 - smoothstep(0.38, 0.62, e);
-          float rim = 1.0 - smoothstep(0.6, 1.0, e);
-          float on = 1.0;
+          float core = 1.0 - smoothstep(0.34, 0.56, e);
+          float rim = 1.0 - smoothstep(0.7, 1.0, e);
+          float on = 1.0, by = 1.0;
           if (uLine.y > 0.0) {
             float p = vAt.x / uLine.y;
             float f = fwidth(p);
             float q = abs(fract(p) - 0.5) * 2.0;
-            on = mix(1.0 - smoothstep(uLine.z - f - 0.04, uLine.z + f + 0.04, q), uLine.z, smoothstep(0.35, 0.8, f));
+            float far = smoothstep(0.35, 0.8, f);
+            on = mix(1.0 - smoothstep(uLine.z - f - 0.04, uLine.z + f + 0.04, q), uLine.z, far);
+            // The dark edge goes round the ends of a dash too.
+            by = mix(1.0 - smoothstep(uLine.z + 3.0 * f - 0.04, uLine.z + 5.0 * f + 0.04, q), uLine.z, far);
           }
-          float a = uShow * uLine.w * on * vAt.z;
-          vec3 c = mix(vec3(0.012), chalk(vec3(0.93, 0.92, 0.87)), core);
-          float k = mix(rim * uEdge, 1.0, core) * a;
+          float a = uShow * uLine.w * vAt.z;
+          float white = core * on;
+          float dark = rim * by * uEdge * (1.0 - white);
+          vec3 c = mix(vec3(0.012), chalk(vec3(0.93, 0.92, 0.87)), white / max(white + dark, 1e-3));
+          float k = (white + dark) * a;
           if (k < 0.004) discard;
           gl_FragColor = vec4(c, k);
         }`,
@@ -199,7 +205,8 @@ class Landing {
     for (let j = 0, o = 0; j <= RINGS; j++) {
       for (let i = 0; i <= SPOKES; i++, o++) {
         const a = (i / SPOKES) * Math.PI * 2;
-        const r = (j / RINGS) * 1.12;
+        // Beyond the line is room for its dark rim, which from low down is wide for a flat ellipse.
+        const r = j < RINGS ? (j / (RINGS - 1)) * 1.06 : 1.9;
         at[o * 2] = Math.cos(a) * r;
         at[o * 2 + 1] = Math.sin(a) * r;
         if (j && i) idx.push(o - SPOKES - 2, o - 1, o - SPOKES - 1, o - SPOKES - 1, o - 1, o);
@@ -229,7 +236,7 @@ class Landing {
           float f = max(fwidth(r), 1e-4) * uView.z;
           float d = abs(r - 1.0) / f;
           float ring = 1.0 - smoothstep(0.8, 1.6, d);
-          float rim = (1.0 - smoothstep(1.4, 3.2, d)) * 0.4;
+          float rim = (1.0 - smoothstep(2.2, 3.4, d)) * 0.85 * smoothstep(1.9, 1.7, r);
           float mid = 1.0 - smoothstep(0.7, 1.5, r / f * 0.35);
           float fill = (1.0 - smoothstep(0.985, 1.0, r)) * (0.10 + 0.07 * r * r);
           float white = max(max(ring, mid), fill);
@@ -281,77 +288,102 @@ class Landing {
   }
 }
 
-/** The target: a chalk ring on the ground and, from afar, a slim staff of fixed size on screen above it. */
+/** Metres from the flag within which the target is the flag. */
+const AT_PIN = 2;
+/** Top of the flag above the green. */
+const FLAG = 2.13;
+
+/**
+ * The target: a chalk ring on the ground and, from afar, a slim staff with a lozenge of fixed size on screen above it. At
+ * the flag the lozenge floats over the cloth and nothing is drawn on the hole. For a putt it is a flat white lozenge on the
+ * turf, pointing away from the ball: solid where the hole is dark, so nobody takes the one for the other.
+ */
 class Mark {
   readonly object = new THREE.Group();
   private readonly ground: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private readonly flat: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly staff: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly ghost: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly n = new THREE.Vector3();
   private readonly up = new THREE.Vector3(0, 1, 0);
+  private readonly turn = new THREE.Quaternion();
+  private readonly dir = new THREE.Vector3();
+  private readonly staffAt = { uMid: { value: 39 }, uStem: { value: 1 } };
+  private putt = false;
+  private pin = false;
 
   constructor() {
-    const flat = (uniforms: Record<string, THREE.IUniform>, frag: string, vert: string, depthTest = true) =>
+    const material = (uniforms: Record<string, THREE.IUniform>, frag: string, vert: string, depthTest = true) =>
       new THREE.ShaderMaterial({ uniforms: { ...shared, ...own, uShow: { value: 0 }, ...uniforms }, vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, depthTest, side: THREE.DoubleSide });
-    this.ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
-      flat(
-        {},
-        /* glsl */ `
-        ${CHALK}
-        uniform float uShow; varying vec2 vAt;
-        void main() {
-          float r = length(vAt);
-          float f = max(fwidth(r), 0.012);
-          float ring = 1.0 - smoothstep(0.07, 0.07 + f, abs(r - 0.68));
-          float dot0 = 1.0 - smoothstep(0.13, 0.13 + f, r);
-          float white = max(ring, dot0);
-          float rim = 0.42 * (1.0 - smoothstep(0.02, 0.16 + f, min(abs(r - 0.68) - 0.07, r - 0.13)));
-          float a = max(white, rim * (1.0 - white));
-          if (a * uShow < 0.004) discard;
-          gl_FragColor = vec4(mix(vec3(0.012), chalk(vec3(0.93, 0.92, 0.87)), white / a), a * uShow);
-        }`,
-        /* glsl */ `
-        varying vec2 vAt;
-        ${HEAD}
-        void main() {
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          vRay = mv.xyz * mat3(viewMatrix);
-          vAt = position.xz;
-          gl_Position = projectionMatrix * mv;
-          gl_Position.z = nearer(mv, gl_Position.w);
-        }`,
-      ),
-    );
+    const lying = (shape: string) =>
+      new THREE.Mesh(
+        new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
+        material(
+          { uHole: { value: 0 } },
+          /* glsl */ `
+          ${CHALK}
+          uniform float uShow, uHole; uniform vec3 uView; varying vec2 vAt;
+          void main() {
+            float white, rim;
+            ${shape}
+            float a = max(white, rim * (1.0 - white));
+            if (a * uShow < 0.004) discard;
+            gl_FragColor = vec4(mix(vec3(0.012), chalk(vec3(0.95, 0.94, 0.88)), white / a), a * uShow);
+          }`,
+          /* glsl */ `
+          varying vec2 vAt;
+          ${HEAD}
+          void main() {
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vRay = mv.xyz * mat3(viewMatrix);
+            vAt = position.xz;
+            gl_Position = projectionMatrix * mv;
+            gl_Position.z = nearer(mv, gl_Position.w);
+          }`,
+        ),
+      );
+    this.ground = lying(/* glsl */ `
+      float r = length(vAt);
+      float f = max(fwidth(r), 0.012);
+      float ring = 1.0 - smoothstep(0.07, 0.07 + f, abs(r - 0.68));
+      float dot0 = (1.0 - uHole) * (1.0 - smoothstep(0.13, 0.13 + f, r));
+      white = max(ring, dot0);
+      rim = 0.82 * (1.0 - smoothstep(0.06, 0.2 + f, min(abs(r - 0.68) - 0.07, r - 0.13 + uHole)));`);
+    this.flat = lying(/* glsl */ `
+      float d = abs(vAt.x) + abs(vAt.y);
+      float f = max(fwidth(d), 1e-3);
+      white = smoothstep(0.7 + f * 0.5, 0.7 - f * 0.5, d);
+      rim = 0.85 * smoothstep(1.0, 1.0 - f, d);`);
     const g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
     const stem = (depthTest: boolean, k: number) =>
       new THREE.Mesh(
         g,
-        flat(
-          { uK: { value: k } },
+        material(
+          { uK: { value: k }, ...this.staffAt },
           /* glsl */ `
           ${CHALK}
-          uniform float uShow, uK; varying vec2 vPx;
+          uniform float uShow, uK, uMid, uStem; varying vec2 vPx;
           float box(vec2 p, vec2 b) { vec2 d = abs(p) - b; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }
           void main() {
             // Pixels from the foot: a thin line up to a small open lozenge.
-            vec2 q = vPx - vec2(0.0, 39.0);
+            vec2 q = vPx - vec2(0.0, uMid);
             float loz = abs((abs(q.x) + abs(q.y)) * 0.7071 - 4.6) - 1.0;
-            float line = box(vPx - vec2(0.0, 18.0), vec2(0.55, 14.5));
+            float line = box(vPx - vec2(0.0, 18.0), vec2(0.55, 14.5)) + (1.0 - uStem) * 99.0;
             float d = min(loz, line);
             float white = 1.0 - smoothstep(-0.4, 0.6, d);
-            float rim = 0.5 * (1.0 - smoothstep(0.3, 2.2, d));
+            float rim = 0.85 * (1.0 - smoothstep(1.2, 2.8, d));
             float a = max(white, rim * (1.0 - white));
             if (a < 0.01) discard;
             gl_FragColor = vec4(mix(vec3(0.012), chalk(vec3(0.95, 0.94, 0.88)), white / a), a * uShow * uK);
           }`,
           /* glsl */ `
+          uniform float uMid;
           varying vec2 vPx;
           ${HEAD}
           void main() {
             vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
             vRay = mv.xyz * mat3(viewMatrix);
-            vPx = position.xy * vec2(20.0, 50.0);
+            vPx = position.xy * vec2(24.0, uMid + 13.0);
             gl_Position = projectionMatrix * mv;
             gl_Position.z = nearer(mv, gl_Position.w);
             gl_Position.xy += vPx * 2.0 * uView.z / uView.xy * gl_Position.w;
@@ -361,7 +393,7 @@ class Mark {
       );
     this.staff = stem(true, 0.95);
     this.ghost = stem(false, 0.3);
-    for (const m of [this.ground, this.staff, this.ghost]) {
+    for (const m of [this.ground, this.flat, this.staff, this.ghost]) {
       m.frustumCulled = false;
       m.renderOrder = 5;
       this.object.add(m);
@@ -369,24 +401,47 @@ class Mark {
     this.object.visible = false;
   }
 
-  put(hole: Hole, at: XZ): void {
+  /** `from`: where the ball lies, if this is the line of a putt. */
+  put(hole: Hole, at: XZ, from?: V3): void {
     this.object.position.set(at[0], hole.ground.height(...at), at[1]);
     hole.ground.normal(at[0], at[1], this.n);
     this.ground.quaternion.setFromUnitVectors(this.up, this.n);
+    this.putt = from !== undefined;
+    this.pin = !this.putt && Math.hypot(at[0] - cup.at.x, at[1] - cup.at.z) < AT_PIN;
+    if (!from) return;
+    this.dir.set(at[0] - from[0], 0, at[1] - from[2]);
+    this.flat.quaternion.copy(this.ground.quaternion).multiply(this.turn.setFromAxisAngle(this.up, Math.atan2(-this.dir.x, -this.dir.z)));
+    this.dir.addScaledVector(this.n, -this.dir.dot(this.n)).normalize();
   }
 
   /** Metres per CSS pixel at the target decide its size. */
-  view(show: number, dist: number, px: number): void {
+  view(show: number, eye: THREE.Vector3, px: number): void {
     this.object.visible = show > 0.01;
-    this.ground.scale.setScalar(Math.max(0.085, 8 * px));
-    const far = Math.min(Math.max((dist - 9) / 8, 0), 1);
-    this.ground.material.uniforms.uShow!.value = show * 0.92;
+    if (!this.object.visible) return;
+    const at = this.object.position;
+    const dist = eye.distanceTo(at);
+    this.ground.visible = !this.putt;
+    this.flat.visible = this.putt;
+    if (this.putt) {
+      const wide = Math.max(0.05, 9 * px);
+      // From the player's height a thing lying at that distance is a line, so it is drawn longer. Its far tip is as far as the hole.
+      const low = Math.max(((eye.x - at.x) * this.n.x + (eye.y - at.y) * this.n.y + (eye.z - at.z) * this.n.z) / Math.max(dist, 0.1), 0.04);
+      const deep = Math.max(0.09, (4.4 * px) / low);
+      this.flat.scale.set(wide, 1, deep);
+      this.flat.position.copy(this.dir).multiplyScalar(-deep * 0.7);
+    }
+    this.ground.scale.setScalar(this.pin ? Math.max(0.3, 19 * px) : Math.max(0.085, 8 * px));
+    this.ground.material.uniforms.uHole!.value = this.pin ? 1 : 0;
+    this.staffAt.uMid.value = this.pin ? Math.max(39, FLAG / px + 13) : 39;
+    this.staffAt.uStem.value = this.pin ? 0 : 1;
+    const far = this.putt ? 0 : Math.min(Math.max((dist - 9) / 8, 0), 1);
+    this.ground.material.uniforms.uShow!.value = this.flat.material.uniforms.uShow!.value = show * 0.95;
     this.staff.visible = this.ghost.visible = far > 0;
     this.staff.material.uniforms.uShow!.value = this.ghost.material.uniforms.uShow!.value = show * far;
   }
 
   dispose(): void {
-    for (const m of [this.ground, this.staff, this.ghost]) {
+    for (const m of [this.ground, this.flat, this.staff, this.ghost]) {
       m.geometry.dispose();
       m.material.dispose();
     }
@@ -628,9 +683,9 @@ export async function create(w: World): Promise<GuidesActor> {
   const hole = w.hole!;
   const ground = hole.ground;
   const group = new THREE.Group();
-  const aim = new Line(260, { width: 4.6, dash: 1.5, fill: 0.62, alpha: 0.95, edge: 0.5 });
-  const arc = new Line(200, { width: 3.6, dash: 2.2, fill: 0.5, alpha: 0.6, edge: 0.32 });
-  const read = new Line(200, { width: 5.4, dash: 0, fill: 1, alpha: 0.95, edge: 0.5 });
+  const aim = new Line(260, { width: 5.2, dash: 1.5, fill: 0.62, alpha: 0.95, edge: 0.85 });
+  const arc = new Line(200, { width: 4, dash: 2.2, fill: 0.5, alpha: 0.66, edge: 0.6 });
+  const read = new Line(200, { width: 5, dash: 0, fill: 1, alpha: 0.95, edge: 0.7 });
   const land = new Landing();
   const mark = new Mark();
   const grid = new Grid(hole, w.quality.tier === 'low' ? 200 : 360);
@@ -727,15 +782,16 @@ export async function create(w: World): Promise<GuidesActor> {
           read,
           q.length,
           (i) => [q[i]![0], q[i]![2]],
-          (s, total) => Math.min(Math.max((s - 0.06) / 0.2, 0), 1) * Math.min(Math.max((total - s) / 0.05, 0), 1),
+          // The path of a putt ends at the hole, a mere direction fades out on the way.
+          (s, total) => Math.min(Math.max((s - 0.06) / 0.2, 0), 1) * Math.min(Math.max((total - s) / (p.open ? total * 0.6 : 0.05), 0), 1),
           180,
         );
         read.end();
       }
     },
-    target(at) {
+    target(at, from) {
       goal.want = at ? 1 : 0;
-      if (at) mark.put(hole, at);
+      if (at) mark.put(hole, at, from);
     },
     update(dt, world) {
       const size = world.post.target;
@@ -748,7 +804,7 @@ export async function create(w: World): Promise<GuidesActor> {
       if (g > 0.01) grid.step(Math.min(dt, 0.1));
       read.show = ease(lines, dt);
       const d = world.camera.position.distanceTo(mark.object.position);
-      mark.view(ease(goal, dt), d, (2 * d * Math.tan((world.camera.fov * Math.PI) / 360)) / css);
+      mark.view(ease(goal, dt), world.camera.position, (2 * d * Math.tan((world.camera.fov * Math.PI) / 360)) / css);
     },
     dispose() {
       for (const o of [aim, arc, read, land, mark, grid]) o.dispose();
