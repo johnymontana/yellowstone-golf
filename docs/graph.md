@@ -172,7 +172,7 @@ Of the patterns told at the end of a round, `herd-moved-on` (stroke, event, even
 (1) First arrival, a cold statement on a busy machine. On a quieter one 100 to 140 and 20 to 40 were also seen for the largest holes.
 (2) From a shorter run of three rounds in which many statements ran for the first time; the worst value is that first run.
 
-The caddie and the line on the map can name neighbouring clubs for the same shot. A line is planned from the middle of a zone in still air; the caddie uses the exact distance, the wind and your own strokes.
+The caddie and the line on the map can name neighbouring clubs for the same shot. A line is planned from the middle of a zone in still air; the caddie uses the exact distance, the wind and your own strokes. The game then measures the shot and may take another club: `memory` in the advice holds what the graph knows of your full swings with each of the others, so that the caddie speaks of the club in the hand.
 
 **What would be lost without a graph.** Lines that re-route around an eruption or a herd, "Why?", the clues, and five of the recap's sentences. Those are the reasons it is here. Scores, bests, club averages and distances would be as well served by a few arrays, and nobody should copy this design for those alone.
 
@@ -180,7 +180,7 @@ The caddie and the line on the map can name neighbouring clubs for the same shot
 
 1. **OPFS**, in the worker. Every committed stroke is on disk when the call returns.
 2. **IndexedDB**, when OPFS is missing (Safari's private windows, old browsers): the engine runs in memory and the save is written as JSON after every hole. A stroke played since the last hole is lost with the tab. With OPFS the same JSON is written after each round as a spare copy.
-3. **Memory**, when neither works, and from the moment the device has no room left: the store is reopened once, and if the disk refuses again everything goes on in memory, with all strokes so far. `full` is then true, and the game says so once. "Erase everything" also clears the store that is still on the disk.
+3. **Memory**, when neither works (in a frame with `sandbox="allow-scripts"` alone, for instance, where the worker has to be started from a `data:` address), and from the moment the device has no room left: the store is reopened once, and if the disk refuses again everything goes on in memory, with all strokes so far. `full` is then true, and the game says so once. "Erase everything" also clears the store that is still on the disk.
 
 `storage` says which one it is. The save can be downloaded and read back (`exportSave`, `importSave`); a file that is not one of ours, or is damaged, is refused and nothing changes.
 
