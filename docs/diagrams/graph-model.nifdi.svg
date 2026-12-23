@@ -162,11 +162,11 @@ Links between entries say how they hang together:
                 `strokes, putts`
               </text>
             </container>
-            <container id="round" pos="273 44" size="65 610" class="player">
-              <text id="round-head" pos="6 270" size="55 24" class="head font-14-19-400-inter" wrap-width="53">
+            <container id="round" pos="273 44" size="73 610" class="player">
+              <text id="round-head" pos="10 270" size="55 24" class="head font-14-19-400-inter" wrap-width="53">
                 **Round**
               </text>
-              <text id="round-small" pos="6 297" size="36 44" class="small" xml:space="preserve" wrap-width="53">`mode`
+              <text id="round-small" pos="10 297" size="36 44" class="small" xml:space="preserve" wrap-width="53">`mode`
 `seed`</text>
             </container>
             <container id="shot" pos="10 204" size="150 286" class="player">
@@ -192,12 +192,12 @@ or found</text>
                 `text`
               </text>
             </container>
-            <container id="me" pos="10 720" size="328 66" class="player">
+            <container id="me" pos="10 720" size="336 66" class="player">
               <text id="me-head" pos="14 21" size="54 24" class="head font-14-19-400-inter" wrap-width="308">
                 **Player**
               </text>
             </container>
-            <container id="eruption" pos="10 812" size="328 66" class="player">
+            <container id="eruption" pos="10 812" size="336 66" class="player">
               <text id="eruption-head" pos="14 9" size="74 24" class="head font-14-19-400-inter" wrap-width="308">
                 **Eruption**
               </text>
@@ -230,7 +230,7 @@ up. They are in the save too.</text>
                 CAUSED_BY
               </text>
             </path>
-            <path id="l16" segments="306" class="t-0-hollyhock">
+            <path id="l16" segments="310" class="t-0-hollyhock">
               <from block="#me" attach="top"/>
               <to block="#round" attach="bottom"/>
               <text id="l16t" size="56 22" class="text-hollyhock font-15-400-inter m-0 align-middle" place="midpoint" wrap-width="200">
@@ -415,19 +415,19 @@ up. They are in the save too.</text>
   <rect x="0" y="0" rx="0" ry="0" width="1000" height="62" fill="#0b0a0a" stroke="none"/>
   <rect x="14" y="76" rx="2" ry="2" width="520" height="1040" fill="#ece6d5" stroke="none"/>
   <rect x="30" y="120" rx="2" ry="2" width="488" height="92" fill="#e3ead3" stroke="none"/>
+  <rect x="108" y="280" rx="2" ry="2" width="148" height="138" fill="#e3ead3" stroke="none"/>
   <rect x="354" y="280" rx="2" ry="2" width="164" height="156" fill="#e3ead3" stroke="none"/>
   <rect x="354" y="500" rx="2" ry="2" width="164" height="66" fill="#e3ead3" stroke="none"/>
-  <rect x="108" y="280" rx="2" ry="2" width="148" height="138" fill="#e3ead3" stroke="none"/>
   <rect x="108" y="622" rx="2" ry="2" width="410" height="108" fill="#e3ead3" stroke="none"/>
   <rect x="30" y="796" rx="2" ry="2" width="488" height="158" fill="#e3ead3" stroke="none"/>
   <rect x="30" y="1016" rx="2" ry="2" width="488" height="88" fill="#e3ead3" stroke="none"/>
   <rect x="632" y="76" rx="2" ry="2" width="354" height="1040" fill="#ece6d5" stroke="none"/>
   <rect x="642" y="120" rx="2" ry="2" width="150" height="92" fill="#f1deed" stroke="none"/>
+  <rect x="905" y="120" rx="2" ry="2" width="73" height="610" fill="#f1deed" stroke="none"/>
   <rect x="642" y="280" rx="2" ry="2" width="150" height="286" fill="#f1deed" stroke="none"/>
   <rect x="642" y="622" rx="2" ry="2" width="150" height="108" fill="#f1deed" stroke="none"/>
-  <rect x="905" y="120" rx="2" ry="2" width="65" height="610" fill="#f1deed" stroke="none"/>
-  <rect x="642" y="796" rx="2" ry="2" width="328" height="66" fill="#f1deed" stroke="none"/>
-  <rect x="642" y="888" rx="2" ry="2" width="328" height="66" fill="#f1deed" stroke="none"/>
+  <rect x="642" y="796" rx="2" ry="2" width="336" height="66" fill="#f1deed" stroke="none"/>
+  <rect x="642" y="888" rx="2" ry="2" width="336" height="66" fill="#f1deed" stroke="none"/>
   <path d="M -0.5 -0.5 H 1000.5 V 1130.5 H -0.5 V -0.5 Z" fill="none" stroke="#0b0a0a" stroke-width="1" stroke-linejoin="miter"/>
   <path d="M -0.5 -0.5 H 1000.5 V 62.5 H -0.5 V -0.5 Z" fill="none" stroke="#0b0a0a" stroke-width="1" stroke-linejoin="miter"/>
   <g fill="#ffffff" class="select-none">
@@ -464,25 +464,25 @@ up. They are in the save too.</text>
     <text x="398" y="252" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>HAS_ZONE</tspan></text>
   </g>
   <g fill="#2f6b46" class="select-none">
-    <text x="61.5" y="510" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>SEEN_AT</tspan></text>
-  </g>
-  <g fill="#2f6b46" class="select-none">
     <text x="147.5" y="252" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>ON_HOLE</tspan></text>
   </g>
+  <g fill="#8f3a7e" class="select-none">
+    <text x="414.5" y="474" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>TALLY</tspan></text>
+  </g>
   <g fill="#2f6b46" class="select-none">
-    <text x="284" y="423" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>RANGES</tspan></text>
+    <text x="271.5" y="769" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>OF_SPECIES</tspan></text>
   </g>
   <g fill="#8f3a7e" class="select-none">
     <text x="173" y="526" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>AT</tspan></text>
   </g>
   <g fill="#2f6b46" class="select-none">
-    <text x="271.5" y="769" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>OF_SPECIES</tspan></text>
+    <text x="284" y="423" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>RANGES</tspan></text>
   </g>
   <g fill="#2f6b46" class="select-none">
     <text x="215.5" y="991" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>BECAUSE, HABIT</tspan></text>
   </g>
-  <g fill="#8f3a7e" class="select-none">
-    <text x="414.5" y="474" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>TALLY</tspan></text>
+  <g fill="#2f6b46" class="select-none">
+    <text x="61.5" y="510" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>SEEN_AT</tspan></text>
   </g>
   <g fill="#1d1a18" class="select-none">
     <text x="30" y="104" font-family="Noto Sans" font-size="16px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">The park</tspan><tspan>, loaded with the game</tspan></text>
@@ -496,6 +496,18 @@ up. They are in the save too.</text>
   </g>
   <g fill="#544b41" class="select-none">
     <text x="44" y="198" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-family="Fira Mono">name, place, par</tspan></text>
+  </g>
+  <path d="M 108.23223304703363 280.2322330470336 C 108.70107399315371 279.7633921009135 109.33695877540114 279.5 110 279.5 H 254 C 255.38071187457697 279.5 256.5 280.619288125423 256.5 282 V 416 C 256.5 417.380711874577 255.38071187457697 418.5 253.99999999999997 418.5 H 110 C 108.61928812542301 418.5 107.49999999999999 417.380711874577 107.5 416 V 281.99999999999994 C 107.5 281.3369587754012 107.76339210091353 280.7010739931538 108.23223304703362 280.2322330470337 Z" fill="none" stroke="#2f6b46" stroke-width="1" stroke-linejoin="miter"/>
+  <g fill="#1d1a18" class="select-none">
+    <text x="122" y="309" font-family="Noto Sans" font-size="17px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">Ground</tspan></text>
+  </g>
+  <g fill="#1d1a18" class="select-none">
+    <text x="122" y="334" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>Where a herd can</tspan></text>
+    <text x="122" y="356" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>stand. One is the</tspan></text>
+    <text x="122" y="378" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>herd's </tspan><tspan font-family="Fira Mono">HOME</tspan></text>
+  </g>
+  <g fill="#544b41" class="select-none">
+    <text x="122" y="403" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-family="Fira Mono">land, radius</tspan></text>
   </g>
   <path d="M 354.2322330470336 280.2322330470336 C 354.7010739931537 279.7633921009135 355.3369587754011 279.5 356 279.5 H 516 C 517.380711874577 279.5 518.5 280.619288125423 518.5 282 V 434 C 518.5 435.380711874577 517.380711874577 436.5 516 436.5 H 356 C 354.619288125423 436.5 353.5 435.380711874577 353.5 434 V 281.99999999999994 C 353.5 281.3369587754012 353.76339210091356 280.7010739931538 354.2322330470336 280.2322330470337 Z" fill="none" stroke="#2f6b46" stroke-width="1" stroke-linejoin="miter"/>
   <g fill="#1d1a18" class="select-none">
@@ -516,18 +528,6 @@ up. They are in the save too.</text>
   </g>
   <g fill="#544b41" class="select-none">
     <text x="368" y="553" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-family="Fira Mono">name</tspan></text>
-  </g>
-  <path d="M 108.23223304703363 280.2322330470336 C 108.70107399315371 279.7633921009135 109.33695877540114 279.5 110 279.5 H 254 C 255.38071187457697 279.5 256.5 280.619288125423 256.5 282 V 416 C 256.5 417.380711874577 255.38071187457697 418.5 253.99999999999997 418.5 H 110 C 108.61928812542301 418.5 107.49999999999999 417.380711874577 107.5 416 V 281.99999999999994 C 107.5 281.3369587754012 107.76339210091353 280.7010739931538 108.23223304703362 280.2322330470337 Z" fill="none" stroke="#2f6b46" stroke-width="1" stroke-linejoin="miter"/>
-  <g fill="#1d1a18" class="select-none">
-    <text x="122" y="309" font-family="Noto Sans" font-size="17px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">Ground</tspan></text>
-  </g>
-  <g fill="#1d1a18" class="select-none">
-    <text x="122" y="334" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>Where a herd can</tspan></text>
-    <text x="122" y="356" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>stand. One is the</tspan></text>
-    <text x="122" y="378" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>herd's </tspan><tspan font-family="Fira Mono">HOME</tspan></text>
-  </g>
-  <g fill="#544b41" class="select-none">
-    <text x="122" y="403" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-family="Fira Mono">land, radius</tspan></text>
   </g>
   <path d="M 108.23223304703363 622.2322330470337 C 108.70107399315371 621.7633921009136 109.33695877540114 621.5 110 621.5 H 516 C 517.380711874577 621.5 518.5 622.619288125423 518.5 624 V 728 C 518.5 729.380711874577 517.380711874577 730.5 516 730.5 H 110 C 108.61928812542303 730.5 107.50000000000003 729.380711874577 107.5 728 V 624 C 107.5 623.3369587754012 107.76339210091353 622.7010739931537 108.23223304703362 622.2322330470337 Z" fill="none" stroke="#2f6b46" stroke-width="1" stroke-linejoin="miter"/>
   <g fill="#1d1a18" class="select-none">
@@ -568,16 +568,16 @@ up. They are in the save too.</text>
   <path d="M 631.5 357 V 167" fill="none" stroke="#c9c1ae" stroke-width="1" stroke-linejoin="miter"/>
   <path d="M 631.5 165 V 78 C 631.5 77.33695877540114 631.7633921009135 76.70107399315373 632.2322330470336 76.23223304703365 C 632.7010739931537 75.76339210091355 633.3369587754012 75.5 634 75.5 H 984 C 985.380711874577 75.5 986.5 76.619288125423 986.5 77.99999999999996 V 1113.9999999999995 C 986.5 1115.380711874577 985.380711874577 1116.5 984 1116.5 H 634 C 632.619288125423 1116.5 631.5 1115.380711874577 631.5 1114 V 922" fill="none" stroke="#c9c1ae" stroke-width="1" stroke-linejoin="miter"/>
   <g fill="#8f3a7e" class="select-none">
-    <text x="675.5" y="600" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>CAUSED_BY</tspan></text>
+    <text x="811.5" y="429" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>HAS_SHOT</tspan></text>
   </g>
   <g fill="#8f3a7e" class="select-none">
     <text x="811.5" y="172" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>HAS_CARD</tspan></text>
   </g>
   <g fill="#8f3a7e" class="select-none">
-    <text x="811.5" y="429" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>HAS_SHOT</tspan></text>
+    <text x="675.5" y="600" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>CAUSED_BY</tspan></text>
   </g>
   <g fill="#8f3a7e" class="select-none">
-    <text x="910.5" y="769" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>PLAYED</tspan></text>
+    <text x="914.5" y="769" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>PLAYED</tspan></text>
   </g>
   <g fill="#1d1a18" class="select-none">
     <text x="642" y="104" font-family="Noto Sans" font-size="16px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">The player</tspan><tspan>, kept in the save</tspan></text>
@@ -588,6 +588,14 @@ up. They are in the save too.</text>
   </g>
   <g fill="#544b41" class="select-none">
     <text x="656" y="186" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-family="Fira Mono">strokes, putts</tspan></text>
+  </g>
+  <path d="M 905.2322330470337 120.23223304703363 C 905.7010739931537 119.76339210091355 906.3369587754012 119.5 907 119.5 H 976 C 977.380711874577 119.5 978.5 120.61928812542301 978.5 122 V 728 C 978.5 729.380711874577 977.380711874577 730.5 976 730.5 H 907 C 905.619288125423 730.5 904.5 729.380711874577 904.5 728 V 122 C 904.5 121.33695877540114 904.7633921009135 120.70107399315373 905.2322330470336 120.23223304703365 Z" fill="none" stroke="#8f3a7e" stroke-width="1" stroke-linejoin="miter"/>
+  <g fill="#1d1a18" class="select-none">
+    <text x="915" y="409" font-family="Noto Sans" font-size="17px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">Round</tspan></text>
+  </g>
+  <g fill="#544b41" class="select-none">
+    <text x="915" y="434" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-family="Fira Mono">mode</tspan></text>
+    <text x="915" y="456" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-family="Fira Mono">seed</tspan></text>
   </g>
   <path d="M 642.2322330470337 280.2322330470336 C 642.7010739931537 279.7633921009135 643.3369587754012 279.5 644 279.5 H 790 C 791.380711874577 279.5 792.5 280.619288125423 792.5 282 V 564 C 792.5 565.380711874577 791.380711874577 566.5 790 566.5 H 644 C 642.619288125423 566.5 641.5 565.380711874577 641.5 564 V 282 C 641.5 281.3369587754012 641.7633921009135 280.7010739931538 642.2322330470336 280.2322330470337 Z" fill="none" stroke="#8f3a7e" stroke-width="1" stroke-linejoin="miter"/>
   <g fill="#1d1a18" class="select-none">
@@ -614,19 +622,11 @@ up. They are in the save too.</text>
   <g fill="#544b41" class="select-none">
     <text x="656" y="719" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-family="Fira Mono">text</tspan></text>
   </g>
-  <path d="M 905.2322330470337 120.23223304703363 C 905.7010739931537 119.76339210091355 906.3369587754012 119.5 907 119.5 H 968 C 969.380711874577 119.5 970.5 120.61928812542301 970.5 121.99999999999999 V 728 C 970.5 729.380711874577 969.380711874577 730.5 968 730.5 H 907 C 905.619288125423 730.5 904.5 729.380711874577 904.5 728 V 122 C 904.5 121.33695877540114 904.7633921009135 120.70107399315373 905.2322330470336 120.23223304703365 Z" fill="none" stroke="#8f3a7e" stroke-width="1" stroke-linejoin="miter"/>
-  <g fill="#1d1a18" class="select-none">
-    <text x="911" y="409" font-family="Noto Sans" font-size="17px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">Round</tspan></text>
-  </g>
-  <g fill="#544b41" class="select-none">
-    <text x="911" y="434" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-family="Fira Mono">mode</tspan></text>
-    <text x="911" y="456" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-family="Fira Mono">seed</tspan></text>
-  </g>
-  <path d="M 642.2322330470337 796.2322330470337 C 642.7010739931537 795.7633921009136 643.3369587754012 795.5 644 795.5 H 968 C 969.380711874577 795.5 970.5 796.619288125423 970.5 798 V 860 C 970.5 861.380711874577 969.380711874577 862.5 968 862.5 H 644 C 642.619288125423 862.5 641.5 861.380711874577 641.5 860 V 798 C 641.5 797.3369587754012 641.7633921009135 796.7010739931537 642.2322330470336 796.2322330470337 Z" fill="none" stroke="#8f3a7e" stroke-width="1" stroke-linejoin="miter"/>
+  <path d="M 642.2322330470337 796.2322330470337 C 642.7010739931537 795.7633921009136 643.3369587754012 795.5 644 795.5 H 976 C 977.380711874577 795.5 978.5 796.619288125423 978.5 798 V 860 C 978.5 861.380711874577 977.380711874577 862.5 976 862.5 H 644 C 642.619288125423 862.5 641.5 861.380711874577 641.5 860 V 798 C 641.5 797.3369587754012 641.7633921009135 796.7010739931537 642.2322330470336 796.2322330470337 Z" fill="none" stroke="#8f3a7e" stroke-width="1" stroke-linejoin="miter"/>
   <g fill="#1d1a18" class="select-none">
     <text x="656" y="836" font-family="Noto Sans" font-size="17px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">Player</tspan></text>
   </g>
-  <path d="M 642.2322330470337 888.2322330470337 C 642.7010739931537 887.7633921009136 643.3369587754012 887.5 644 887.5 H 968 C 969.380711874577 887.5 970.5 888.619288125423 970.5 890 V 952 C 970.5 953.380711874577 969.380711874577 954.5 968 954.5 H 644 C 642.619288125423 954.5 641.5 953.380711874577 641.5 952 V 890 C 641.5 889.3369587754012 641.7633921009135 888.7010739931537 642.2322330470336 888.2322330470337 Z" fill="none" stroke="#8f3a7e" stroke-width="1" stroke-linejoin="miter"/>
+  <path d="M 642.2322330470337 888.2322330470337 C 642.7010739931537 887.7633921009136 643.3369587754012 887.5 644 887.5 H 976 C 977.380711874577 887.5 978.5 888.619288125423 978.5 890 V 952 C 978.5 953.380711874577 977.380711874577 954.5 976 954.5 H 644 C 642.619288125423 954.5 641.5 953.380711874577 641.5 952 V 890 C 641.5 889.3369587754012 641.7633921009135 888.7010739931537 642.2322330470336 888.2322330470337 Z" fill="none" stroke="#8f3a7e" stroke-width="1" stroke-linejoin="miter"/>
   <g fill="#1d1a18" class="select-none">
     <text x="656" y="916" font-family="Noto Sans" font-size="17px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">Eruption</tspan></text>
   </g>
@@ -661,8 +661,8 @@ up. They are in the save too.</text>
   <path d="M 0 0 L -11 4.5 L -11 -4.5 Z" transform="translate(519 921) rotate(180 0 0)" fill="#8f3a7e" stroke="#8f3a7e" stroke-width="0" stroke-linejoin="miter" stroke-miterlimit="1000"/>
   <path d="M 641 358 H 620 M 540 358 H 530" stroke="#8f3a7e" stroke-width="2" stroke-linecap="butt" fill="none" style=""/>
   <path d="M 0 0 L -11 4.5 L -11 -4.5 Z" transform="translate(519 358) rotate(180 0 0)" fill="#8f3a7e" stroke="#8f3a7e" stroke-width="0" stroke-linejoin="miter" stroke-miterlimit="1000"/>
-  <path d="M 938 795 V 778 M 938 748 V 742" stroke="#8f3a7e" stroke-width="2" stroke-linecap="butt" fill="none" style=""/>
-  <path d="M 0 0 L -11 4.5 L -11 -4.5 Z" transform="translate(938 731) rotate(270 0 0)" fill="#8f3a7e" stroke="#8f3a7e" stroke-width="0" stroke-linejoin="miter" stroke-miterlimit="1000"/>
+  <path d="M 942 795 V 778 M 942 748 V 742" stroke="#8f3a7e" stroke-width="2" stroke-linecap="butt" fill="none" style=""/>
+  <path d="M 0 0 L -11 4.5 L -11 -4.5 Z" transform="translate(942 731) rotate(270 0 0)" fill="#8f3a7e" stroke="#8f3a7e" stroke-width="0" stroke-linejoin="miter" stroke-miterlimit="1000"/>
   <path d="M 436 213 V 231 M 436 261 V 268" stroke="#2f6b46" stroke-width="2" stroke-linecap="butt" fill="none" style=""/>
   <path d="M 0 0 L -11 4.5 L -11 -4.5 Z" transform="translate(436 279) rotate(90 0 0)" fill="#2f6b46" stroke="#2f6b46" stroke-width="0" stroke-linejoin="miter" stroke-miterlimit="1000"/>
   <path d="M 641 533 H 604 M 556 533 H 530" stroke="#8f3a7e" stroke-width="2" stroke-linecap="butt" fill="none" style=""/>
