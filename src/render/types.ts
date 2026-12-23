@@ -38,6 +38,8 @@ export interface CourseActor extends Actor {
   setPin(index: number): void;
   /** Lift the flag out when a putt is near. */
   flagOut(out: boolean): void;
+  /** What the sign at the tee counts in. */
+  units(u: 'yards' | 'metres'): void;
 }
 
 export interface GuidesActor extends Actor {

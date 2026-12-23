@@ -24,6 +24,9 @@ import { SwingView } from './swingview.ts';
 import { Title } from './title.ts';
 import { openWhy } from './why.ts';
 
+/** No room for the caddie and the movement at once. */
+const SMALL = matchMedia('(orientation: portrait) and (max-height: 700px)');
+
 export class App {
   readonly screens: Screens;
   readonly input: Input;
@@ -95,7 +98,8 @@ export class App {
       switch (e.type) {
         case 'hud':
           this.hud.render();
-          this.swing.teach(game.hud.teach && game.stage === 'aim' && !game.free);
+          // The movement alone for the first stroke. After that the caddie speaks too, and on a small phone in its place.
+          this.swing.teach(game.hud.teach && game.stage === 'aim' && !game.free && (game.hud.stroke === 1 || !SMALL.matches));
           break;
         case 'stage':
           this.stage(e.stage);

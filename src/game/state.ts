@@ -263,7 +263,7 @@ export interface Condition {
 export const CONDITIONS: Condition[] = [
   { id: 'south-wind', name: 'Wind from the south', text: 'A warm wind up the valley, stronger than usual. Holes that play north shorten.', windFrom: 190, windScale: 1.7, warmth: 4, stimp: 10, wet: 0.2 },
   { id: 'cold-front', name: 'Cold front', text: 'Gusts from the north-west and cold, thick air. Take one more club.', windFrom: 315, windScale: 2, warmth: -12, stimp: 9.5, wet: 0.35 },
-  { id: 'rut', name: 'Elk rut', text: 'Bulls are bugling in the meadows. Cool mornings, and a lighter wind than usual.', windScale: 0.8, warmth: -4, stimp: 10, wet: 0.25 },
+  { id: 'rut', name: 'Elk rut', text: 'Bulls are bugling, and on some holes the elk stand close to the line. Cool mornings, and a lighter wind than usual.', windScale: 0.8, warmth: -4, stimp: 10, wet: 0.25 },
   { id: 'after-rain', name: 'After rain', text: 'Soft ground. The ball stops where it lands, and putts are slow.', windScale: 0.7, warmth: -3, stimp: 8.5, wet: 0.75 },
   { id: 'dry-spell', name: 'Dry spell', text: 'Three weeks without rain. The ball runs a long way, and the greens are quick.', windScale: 1, warmth: 6, stimp: 11.5, wet: 0 },
   { id: 'still', name: 'Cold and still', text: 'No wind to read. Steam stands straight up, and cold air costs you a few yards.', windScale: 0.15, warmth: -9, stimp: 10, wet: 0.3 },

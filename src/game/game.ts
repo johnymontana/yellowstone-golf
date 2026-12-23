@@ -427,7 +427,10 @@ export class Game {
       });
       this.stand();
     }
-    if (part === 'course') c.ask('course', (a) => a.setPin(this.pinIndex));
+    if (part === 'course') c.ask('course', (a) => {
+      a.setPin(this.pinIndex);
+      a.units(this.settings.units);
+    });
     if (part === 'wildlife') c.herds(this.herds);
     if (part === 'ball' && this.round && this.hole) c.place(this.round.ball);
     if (part === 'guides') this.planner?.touch();
@@ -1523,6 +1526,7 @@ export class Game {
     if (patch.units) this.speak(patch.units);
     if (this.world && this.cast && this.rig) {
       this.lefty();
+      if (patch.units) this.cast.ask('course', (a) => a.units(patch.units!));
       if ('difficulty' in patch && this.hole) {
         this.sim = new Sim(this.hole, this.pin, this.settings.difficulty);
         this.setEnv();

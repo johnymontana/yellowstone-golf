@@ -113,7 +113,7 @@ export class Hud {
     put(r.windU!, s.wind.calm ? '' : ` ${s.wind.unit}`);
     put(r.windW!, s.wind.calm ? '' : s.wind.words);
 
-    show(r.caddie!, aim && (s.advice !== null || s.blocked) && !s.free && !s.teach);
+    show(r.caddie!, aim && (s.advice !== null || s.blocked) && !s.free && !(s.teach && s.stroke === 1));
     show(r.caddieDrop!, s.blocked);
     if (s.blocked) {
       put(r.caddieText!, 'There is no swing on this line. Turn the aim until it clears, or drop for one stroke.');

@@ -4,6 +4,7 @@ import type { Hole } from '../course/hole.ts';
 import { along } from '../course/hole.ts';
 import { Surface } from '../course/surfaces.ts';
 import type { TeeId, XZ } from '../course/types.ts';
+import { holeLength, type Units } from '../game/units.ts';
 import { lodge, type LodgeKit } from './course-lodges.ts';
 import { tower } from './course-tower.ts';
 import { Builder, PATCH, material, part, rand, untile, type P3 } from './course-parts.ts';
@@ -411,7 +412,7 @@ function flagTexture(n: number): THREE.Texture {
 }
 
 /** Dark stained board with letters cut by a router and painted yellow. */
-function signTextures(wood: THREE.Texture, lines: { n: number; name: string; par: number; yards: number }, big: boolean): { map: THREE.Texture; normalMap: THREE.Texture } {
+function signTextures(wood: THREE.Texture, lines: { n: number; name: string; par: number; length: string }, big: boolean): { map: THREE.Texture; normalMap: THREE.Texture } {
   const W = big ? 1024 : 512;
   const H = Math.round(W * 0.46);
   const c = new OffscreenCanvas(W, H);
@@ -439,7 +440,7 @@ function signTextures(wood: THREE.Texture, lines: { n: number; name: string; par
     stroke(ink, String(lines.n), 128 * k, 130 * k, 190 * k, 27 * k + grow, true);
     const nh = fit(lines.name, 700 * k, 104 * k);
     stroke(ink, lines.name, 262 * k, (130 + 52) * k - nh / 2, nh, nh * 0.155 + grow);
-    const facts = `Par ${lines.par}   ${lines.yards} yards`;
+    const facts = `Par ${lines.par}   ${lines.length}`;
     const fh = fit(facts, 660 * k, 56 * k);
     stroke(ink, facts, 262 * k, 314 * k - fh / 2, fh, fh * 0.165 + grow);
     ink.lineWidth = 7 * k + grow;
@@ -650,6 +651,8 @@ export async function create(w: World): Promise<CourseActor> {
   const inlay = part(kit, 'marker', 'inlay');
   const tint = new THREE.Color();
   const signs: XZ[] = [];
+  let lengths: Units = 'yards';
+  const boards: ((u: Units) => void)[] = [];
   const tees = Object.entries(j.tees) as [TeeId, NonNullable<(typeof j.tees)[TeeId]>][];
   for (const [id, t] of tees) {
     const [fx, fz] = along(t.yaw);
@@ -671,9 +674,14 @@ export async function create(w: World): Promise<CourseActor> {
       const face = (Math.atan2(t.at[0] - fx * 2.2 - spot.at[0], -(t.at[1] - fz * 2.2 - spot.at[1])) * 180) / Math.PI;
       const m = stand(hole, spot.at[0], spot.at[1], face, 0, 0.02);
       props.add(part(kit, 'sign', 'wood'), m);
-      const tex = signTextures(wood.map!, { n: j.number, name: j.name, par: j.par, yards: t.yards }, w.quality.tier === 'high');
-      const fm = own(attach(new THREE.MeshStandardMaterial({ ...tex, roughness: 0.72 }), { key: 'sign' }));
-      owned.push(tex.map, tex.normalMap);
+      const paint = (u: Units) => signTextures(wood.map!, { n: j.number, name: j.name, par: j.par, length: holeLength(t.yards, u, true) }, w.quality.tier === 'high');
+      const fm = own(attach(new THREE.MeshStandardMaterial({ ...paint(lengths), roughness: 0.72 }), { key: 'sign' }));
+      boards.push((u) => {
+        fm.map!.dispose();
+        fm.normalMap!.dispose();
+        Object.assign(fm, paint(u));
+      });
+      own({ dispose: () => (fm.map!.dispose(), fm.normalMap!.dispose()) });
       const g = own(part(kit, 'sign', 'face'));
       g.deleteAttribute('color');
       const board = new THREE.Mesh(g, fm);
@@ -797,6 +805,11 @@ export async function create(w: World): Promise<CourseActor> {
   return {
     object: group,
     setPin,
+    units(u) {
+      if (u === lengths) return;
+      lengths = u;
+      for (const b of boards) b(u);
+    },
     flagOut: (o) => {
       out = o;
     },

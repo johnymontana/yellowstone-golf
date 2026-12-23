@@ -82,6 +82,7 @@ h2:focus-visible, h3:focus-visible, canvas:focus-visible { outline: none; }
   background: var(--band);
   color: #fff;
 }
+.sheet-slip .band h2 { font-size: 1.1875rem; overflow: visible; white-space: normal; text-wrap: balance; }
 .band h2 { flex: 1; font: 700 1.375rem/1.1 var(--sign); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .band-side { font-size: 0.8125rem; line-height: 1.35; color: #fff; opacity: 0.92; text-align: right; }
 @media (max-width: 379px) {
