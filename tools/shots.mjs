@@ -22,8 +22,10 @@
  *   camera  [eye, target, field of view], eye and target as [x, z, metres above the ground]. Without it, the player's own view
  *   set     settings that this picture needs
  *   ui      false hides everything that is written over the scene, and the aids for aiming
+ *   aids    false hides the aids for aiming alone
  *   player  false leaves out the golfer and the ball
  *   run     anything else, with the Playwright page at hand
+ *   fit     the window may grow or shrink a little, so that no line of text is cut at its edge
  *   past    the rounds in PAST are remembered: played once by this script, in the game, and kept in node_modules/.cache/shots/
  *
  * Without a graphics card a picture takes up to a minute, and each change of hole about two. Chromium comes from
@@ -45,6 +47,7 @@ const SIZES = {
   /** Smaller windows, so that what is written in them can be read in a column of text. */
   play: { width: 960, height: 600, keep: 1280 },
   sheet: { width: 960, height: 600, keep: 1600 },
+  full: { width: 1100, height: 688, keep: 1600 },
   phone: { width: 390, height: 844, touch: true, keep: 780 },
   landscape: { width: 844, height: 390, touch: true, keep: 1600 },
 };
@@ -104,7 +107,7 @@ const SHOTS = [
     file: 'porcelain-basin',
     size: 'wide',
     hole: 'norris',
-    camera: [[100, -60, 30], [-60, 20, 0], 46],
+    camera: [[100, -60, 30], [-66, 12, 0], 43],
     ui: false,
     player: false,
   },
@@ -206,15 +209,16 @@ const SHOTS = [
     hole: 'lamar',
     past: true,
     ball: [-20, -118],
+    aids: false,
     async run(page) {
       await page.evaluate(() => {
         const { game } = window.__game;
-        const herd = () => game.herds.reduce((a, b) => (b.at[0] < a.at[0] ? b : a)).at;
-        window.shots.at(herd());
-        // He looks at them once more, and so does the picture, through a longer lens than the game's.
-        game.aimAt(herd());
+        // The western herd, where it stood when the ball came. It has begun to walk away from there.
+        const there = game.herds.reduce((a, b) => (b.at[0] < a.at[0] ? b : a)).at;
+        window.shots.at(there);
+        game.aimAt(there);
         window.__game.advance(1200);
-        window.shots.behind(herd(), 9, 2.4, 2.2, 30);
+        window.shots.behind(there, 8, 0.6, 2.3, 36, 14);
       });
     },
   },
@@ -224,13 +228,14 @@ const SHOTS = [
     hole: 'midway',
     past: true,
     ball: [-20, 80],
+    aids: false,
     async run(page) {
       await page.evaluate(() => {
         const spring = [-228, 5];
         window.shots.at([-190, 20]);
         window.__game.game.aimAt(spring);
         window.__game.advance(1200);
-        window.shots.behind(spring, 8, 2, 4, 40);
+        window.shots.behind(spring, 8, -0.4, 3, 40, 12);
       });
     },
   },
@@ -322,6 +327,7 @@ const SHOTS = [
   {
     file: 'journal',
     size: 'sheet',
+    fit: true,
     past: true,
     async run(page) {
       await page.evaluate(() => window.__game.app.journal('grand-prismatic'));
@@ -331,28 +337,27 @@ const SHOTS = [
   },
   {
     file: 'look-underneath',
-    size: 'sheet',
+    size: 'full',
     past: true,
     async run(page) {
       await page.evaluate(() => window.__game.app.lens({ label: 'Feature', id: 'beehive' }));
-      await page.waitForTimeout(6000);
+      await ask(page);
     },
   },
   {
     file: 'cypher',
-    size: 'sheet',
+    size: 'full',
+    fit: true,
     past: true,
     async run(page) {
       await page.evaluate(() => window.__game.app.lens({ label: 'Hole', id: 'norris' }));
-      await page.locator('.ask textarea').fill(ASK);
-      await page.getByRole('button', { name: 'Ask', exact: true }).click();
-      await page.locator('.rows table').waitFor();
-      await page.waitForTimeout(6000);
+      await page.locator('.ask textarea').fill(QUESTION);
+      await ask(page);
     },
   },
   {
     file: 'recap',
-    size: 'sheet',
+    size: 'full',
     past: true,
     async run(page, past) {
       await page.evaluate(({ round, recap }) => window.__game.app.finished(round, recap), past.rounds[0]);
@@ -386,6 +391,7 @@ const SHOTS = [
   {
     file: 'phone-journal',
     size: 'phone',
+    fit: true,
     past: true,
     async run(page) {
       await page.evaluate(() => window.__game.app.journal('beehive'));
@@ -396,6 +402,7 @@ const SHOTS = [
   {
     file: 'phone-card',
     size: 'phone',
+    fit: true,
     past: true,
     async run(page, past) {
       await page.evaluate((round) => {
@@ -410,11 +417,44 @@ const SHOTS = [
   { file: 'phone-landscape', size: 'landscape', hole: 'washburn', past: true },
 ];
 
-/** A question for the picture of the box that takes Cypher: where did every ball at Porcelain end? */
-const ASK = `MATCH (c:Club)<-[:WITH]-(s:Shot),
-  (s)-[:TO]->(z:Zone)
-WHERE z.hole = 'norris'
-RETURN c.id AS club, z.name AS to`;
+/** A question for the picture of the box that takes Cypher: which club ended where, at Porcelain? */
+const QUESTION = `MATCH (s:Shot)-[:WITH]->(c:Club),
+      (s)-[:TO]->(z:Zone)
+WHERE z.hole = 'norris' AND c.id <> 'pt'
+RETURN c.name AS club, z.name AS to,
+       count(*) AS balls
+ORDER BY balls DESC`;
+
+/** Ask what stands in the box, with the box drawn out by its corner so that all of it can be read, and let the web settle. */
+async function ask(page) {
+  await page.locator('.ask textarea').evaluate((t) => (t.style.height = `${t.scrollHeight + 4}px`));
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await page.locator('.rows table').waitFor();
+  await page.waitForTimeout(6000);
+}
+
+/** The window a little higher or lower, so that its edge does not run through a line of text. */
+async function fit(page, { width, height }) {
+  const h = await page.evaluate((base) => {
+    const lines = [];
+    const walk = document.createTreeWalker(
+      [...document.querySelectorAll('.sheet')].at(-1),
+      NodeFilter.SHOW_TEXT,
+    );
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      // Words for a screen reader only take no room.
+      if (n.parentElement.closest('.hidden-text')) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      lines.push(...range.getClientRects());
+    }
+    const cut = (h) => lines.some((l) => l.height && l.top < h && l.bottom > h - 14);
+    for (let d = 0; d < 60; d++) for (const h of [base + d, base - d]) if (!cut(h)) return h;
+    return base;
+  }, height);
+  await page.setViewportSize({ width, height: h });
+  await page.waitForTimeout(500);
+}
 
 /** A thumb goes down at (x, y) and draws back to this power, and is still there when the picture is taken. */
 async function pull(page, x, y, power) {
@@ -456,10 +496,10 @@ function helpers() {
         c.updateProjectionMatrix();
       };
     },
-    ui(on) {
+    ui(on, aids = on) {
       document.querySelector('#ui').style.visibility = on ? '' : 'hidden';
-      const aids = window.__game.actors.guides?.object;
-      if (aids) aids.visible = on;
+      const lines = window.__game.actors.guides?.object;
+      if (lines) lines.visible = aids;
     },
     /** The golfer and the ball. From far away the ball is drawn larger than it is, which helps a player and not a view. */
     player(on) {
@@ -493,12 +533,20 @@ function helpers() {
       window.__game.swing();
       this.settle();
     },
-    /** The camera behind the player: metres back, to his right and up. It looks at a place. */
-    behind([x, z], back, right, up, fov) {
+    /** The camera behind the player: metres back, to his right and up. It looks at a place, or some degrees left of it. */
+    behind([x, z], back, right, up, fov, left = 0) {
       const [bx, , bz] = game.round.ball;
       const d = Math.hypot(x - bx, z - bz);
       const [ux, uz] = [(x - bx) / d, (z - bz) / d];
-      this.camera([[bx - ux * back - uz * right, bz - uz * back + ux * right, up], [x, z, 1], fov]);
+      const eye = [bx - ux * back - uz * right, bz - uz * back + ux * right, up];
+      const a = (-left * Math.PI) / 180;
+      const [dx, dz] = [x - eye[0], z - eye[1]];
+      const to = [
+        eye[0] + dx * Math.cos(a) - dz * Math.sin(a),
+        eye[1] + dx * Math.sin(a) + dz * Math.cos(a),
+        1,
+      ];
+      this.camera([eye, to, fov]);
     },
     /** Let the world run until the next stance or the card. */
     settle(skip = false) {
@@ -702,14 +750,15 @@ async function take(page, shot, out, { draft, past }) {
       else window.__game.advance(ms);
     }, [].concat(shot.swing));
   if (shot.run) await shot.run(page, past);
+  if (shot.fit) await fit(page, s);
   await page.evaluate(
-    ([view, ui, player]) => {
+    ([view, ui, aids, player]) => {
       if (view) window.shots.camera(view);
-      window.shots.ui(ui);
+      window.shots.ui(ui, aids);
       window.shots.player(player);
       window.__game.advance(50, true);
     },
-    [shot.camera ?? null, shot.ui ?? true, shot.player ?? true],
+    [shot.camera ?? null, shot.ui ?? true, shot.aids ?? shot.ui ?? true, shot.player ?? true],
   );
   await page.waitForTimeout(150);
   const raw = await page.screenshot({ type: 'png', animations: 'disabled' });
