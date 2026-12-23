@@ -43,8 +43,8 @@ geysers, herds, wind, date and hour</text>
               </text>
               <text id="fetch-w-body" pos="8 40" size="179 44" class="body" xml:space="preserve" wrap-width="192">Photograph, laser points,
 elevation, streams, roads</text>
-              <text id="fetch-w-small" pos="8 87" size="108 22" class="small" wrap-width="192">
-                `geo/fetch.py`
+              <text id="fetch-w-small" pos="8 87" size="162 22" class="small" wrap-width="192">
+                `tools/geo/fetch.py`
               </text>
             </container>
           </container>
@@ -58,8 +58,8 @@ elevation, streams, roads</text>
               </text>
               <text id="derive-w-body" pos="8 40" size="180 44" class="body" xml:space="preserve" wrap-width="192">Every tree with its height,
 the kind of ground, water</text>
-              <text id="derive-w-small" pos="8 87" size="117 22" class="small" wrap-width="192">
-                `geo/derive.py`
+              <text id="derive-w-small" pos="8 87" size="171 22" class="small" wrap-width="192">
+                `tools/geo/derive.py`
               </text>
             </container>
           </container>
@@ -73,8 +73,8 @@ the kind of ground, water</text>
               </text>
               <text id="bake-w-body" pos="8 40" size="181 44" class="body" xml:space="preserve" wrap-width="192">The hole shaped into the
 land, sunlight worked out</text>
-              <text id="bake-w-small" pos="8 87" size="99 22" class="small" wrap-width="192">
-                `geo/bake.py`
+              <text id="bake-w-small" pos="8 87" size="153 22" class="small" wrap-width="192">
+                `tools/geo/bake.py`
               </text>
             </container>
           </container>
@@ -88,8 +88,8 @@ land, sunlight worked out</text>
               </text>
               <text id="mapw-w-body" pos="8 40" size="191 44" class="body" xml:space="preserve" wrap-width="192">The plate for the hole map,
 from the finished land</text>
-              <text id="mapw-w-small" pos="8 87" size="108 22" class="small" wrap-width="192">
-                `maps/hole.py`
+              <text id="mapw-w-small" pos="8 87" size="162 22" class="small" wrap-width="192">
+                `tools/maps/hole.py`
               </text>
             </container>
           </container>
@@ -130,8 +130,8 @@ the game's own ball flight</text>
             <text id="check-body" pos="14 38" size="235 66" class="body" xml:space="preserve" wrap-width="250">Can each hole be played with any
 one way closed? Can each entry
 be found? Has it a source?</text>
-            <text id="check-small" pos="14 107" size="162 22" class="small" wrap-width="250">
-              `graph/validate.mjs`
+            <text id="check-small" pos="14 107" size="216 22" class="small" wrap-width="250">
+              `tools/graph/validate.mjs`
             </text>
           </container>
           <text id="foot" pos="28 950" size="670 44" class="small" xml:space="preserve" wrap-width="944">Pictures: Prismatic, the hole at Midway Geyser Basin, from the data of each step. USGS and
@@ -425,7 +425,7 @@ NAIP data are in the public domain. Streams, roads and names © OpenStreetMap co
     <text x="42" y="543" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>elevation, streams, roads</tspan></text>
   </g>
   <g fill="#544b41" class="select-none">
-    <text x="42" y="568" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-family="Fira Mono">geo/fetch.py</tspan></text>
+    <text x="42" y="568" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-family="Fira Mono">tools/geo/fetch.py</tspan></text>
   </g>
   <path d="M 270.2322330470336 274.2322330470336 C 270.7010739931537 273.7633921009135 271.3369587754011 273.5 272 273.5 H 486 C 487.380711874577 273.5 488.5 274.619288125423 488.5 276 V 588 C 488.5 589.380711874577 487.380711874577 590.5 486.00000000000006 590.5 H 272 C 270.61928812542305 590.5 269.5 589.380711874577 269.5 588 V 276 C 269.5 275.3369587754012 269.76339210091356 274.7010739931538 270.2322330470336 274.2322330470337 Z" fill="none" stroke="#8d8574" stroke-width="1" stroke-linejoin="miter"/>
   <path d="M 275.93933982822017 279.93933982822017 C 276.22064439589224 279.6580352605481 276.6021752652407 279.5 277 279.5 H 481 C 481.8284271247462 279.5 482.5 280.1715728752538 482.5 281 V 459 C 482.5 459.8284271247462 481.8284271247462 460.5 481 460.5 H 277 C 276.1715728752538 460.5 275.5 459.8284271247462 275.5 459 V 281 C 275.5 280.6021752652407 275.6580352605481 280.22064439589224 275.93933982822017 279.93933982822017 Z" fill="none" stroke="#8d8574" stroke-width="1" stroke-linejoin="miter"/>
@@ -438,7 +438,7 @@ NAIP data are in the public domain. Streams, roads and names © OpenStreetMap co
     <text x="284" y="543" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>the kind of ground, water</tspan></text>
   </g>
   <g fill="#544b41" class="select-none">
-    <text x="284" y="568" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-family="Fira Mono">geo/derive.py</tspan></text>
+    <text x="284" y="568" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-family="Fira Mono">tools/geo/derive.py</tspan></text>
   </g>
   <path d="M 512.2322330470337 274.2322330470336 C 512.7010739931537 273.7633921009135 513.3369587754012 273.5 514 273.5 H 728 C 729.380711874577 273.5 730.5 274.619288125423 730.5 276 V 588 C 730.5 589.380711874577 729.380711874577 590.5 728 590.5 H 514 C 512.619288125423 590.5 511.5 589.380711874577 511.5 588 V 276 C 511.5 275.3369587754012 511.7633921009135 274.7010739931538 512.2322330470336 274.2322330470337 Z" fill="none" stroke="#8d8574" stroke-width="1" stroke-linejoin="miter"/>
   <path d="M 517.9393398282202 279.93933982822017 C 518.2206443958922 279.6580352605481 518.6021752652407 279.5 519 279.5 H 723 C 723.8284271247462 279.5 724.5 280.1715728752538 724.5 281 V 459 C 724.5 459.8284271247462 723.8284271247462 460.5 723 460.5 H 519 C 518.1715728752538 460.5 517.5 459.8284271247462 517.5 459 V 281 C 517.5 280.6021752652407 517.6580352605482 280.22064439589224 517.9393398282202 279.93933982822017 Z" fill="none" stroke="#8d8574" stroke-width="1" stroke-linejoin="miter"/>
@@ -451,7 +451,7 @@ NAIP data are in the public domain. Streams, roads and names © OpenStreetMap co
     <text x="526" y="543" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>land, sunlight worked out</tspan></text>
   </g>
   <g fill="#544b41" class="select-none">
-    <text x="526" y="568" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-family="Fira Mono">geo/bake.py</tspan></text>
+    <text x="526" y="568" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-family="Fira Mono">tools/geo/bake.py</tspan></text>
   </g>
   <path d="M 754.2322330470337 274.2322330470336 C 754.7010739931537 273.7633921009135 755.3369587754012 273.5 756 273.5 H 970 C 971.380711874577 273.5 972.5 274.619288125423 972.5 276 V 588 C 972.5 589.380711874577 971.380711874577 590.5 970 590.5 H 756 C 754.619288125423 590.5 753.5 589.380711874577 753.5 588 V 276 C 753.5 275.3369587754012 753.7633921009135 274.7010739931538 754.2322330470336 274.2322330470337 Z" fill="none" stroke="#8d8574" stroke-width="1" stroke-linejoin="miter"/>
   <path d="M 759.9393398282202 279.93933982822017 C 760.2206443958922 279.6580352605481 760.6021752652407 279.5 761 279.5 H 965 C 965.8284271247462 279.5 966.5 280.1715728752538 966.5 281 V 459 C 966.5 459.8284271247462 965.8284271247462 460.5 965 460.5 H 761 C 760.1715728752538 460.5 759.5 459.8284271247462 759.5 459 V 281 C 759.5 280.6021752652407 759.6580352605482 280.22064439589224 759.9393398282202 279.93933982822017 Z" fill="none" stroke="#8d8574" stroke-width="1" stroke-linejoin="miter"/>
@@ -464,7 +464,7 @@ NAIP data are in the public domain. Streams, roads and names © OpenStreetMap co
     <text x="768" y="543" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>from the finished land</tspan></text>
   </g>
   <g fill="#544b41" class="select-none">
-    <text x="768" y="568" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-family="Fira Mono">maps/hole.py</tspan></text>
+    <text x="768" y="568" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-family="Fira Mono">tools/maps/hole.py</tspan></text>
   </g>
   <path d="M 28.23223304703363 646.2322330470337 C 28.701073993153717 645.7633921009136 29.33695877540114 645.5 30 645.5 H 970 C 971.380711874577 645.5 972.5 646.619288125423 972.5 648 V 726 C 972.5 727.380711874577 971.380711874577 728.5 970 728.5 H 30 C 28.619288125423033 728.5 27.500000000000025 727.380711874577 27.5 726 V 648 C 27.5 647.3369587754012 27.76339210091354 646.7010739931537 28.232233047033617 646.2322330470337 Z" fill="none" stroke="#2f6b46" stroke-width="1" stroke-linejoin="miter"/>
   <g fill="#1d1a18" class="select-none">
@@ -507,7 +507,7 @@ NAIP data are in the public domain. Streams, roads and names © OpenStreetMap co
     <text x="716" y="885" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>be found? Has it a source?</tspan></text>
   </g>
   <g fill="#544b41" class="select-none">
-    <text x="716" y="910" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-family="Fira Mono">graph/validate.mjs</tspan></text>
+    <text x="716" y="910" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-family="Fira Mono">tools/graph/validate.mjs</tspan></text>
   </g>
   <g fill="#544b41" class="select-none">
     <text x="28" y="967" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>Pictures: Prismatic, the hole at Midway Geyser Basin, from the data of each step. USGS and</tspan></text>

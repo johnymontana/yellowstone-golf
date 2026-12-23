@@ -54,9 +54,9 @@ Each name carries a mark of what is in the file.</text>
               <text id="asked-head" pos="14 14" size="225 24" class="head font-14-19-400-inter" wrap-width="312">
                 **Asked about on every visit**
               </text>
-              <text id="asked-body" pos="14 41" size="241 66" class="body font-14-17-400-inter" xml:space="preserve" wrap-width="312">The page, icons, licences.
-Each page leads to the files of one
-release, so they always fit.</text>
+              <text id="asked-body" pos="14 41" size="247 66" class="body font-14-17-400-inter" xml:space="preserve" wrap-width="312">The page, icons, licences. The page
+leads to the files of one release,
+so they always fit.</text>
             </container>
           </container>
           <container id="browser" pos="28 608" size="944 276" class="zone">
@@ -354,9 +354,9 @@ game goes on</text>
     <text x="638" y="449" font-family="Noto Sans" font-size="17px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">Asked about on every visit</tspan></text>
   </g>
   <g fill="#1d1a18" class="select-none">
-    <text x="638" y="474" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>The page, icons, licences.</tspan></text>
-    <text x="638" y="496" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>Each page leads to the files of one</tspan></text>
-    <text x="638" y="518" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>release, so they always fit.</tspan></text>
+    <text x="638" y="474" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>The page, icons, licences. The page</tspan></text>
+    <text x="638" y="496" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>leads to the files of one release,</tspan></text>
+    <text x="638" y="518" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>so they always fit.</tspan></text>
   </g>
   <path d="M 28.23223304703363 608.2322330470337 C 28.701073993153717 607.7633921009136 29.33695877540114 607.5 30 607.5 H 970 C 971.380711874577 607.5 972.5 608.619288125423 972.5 610 V 882 C 972.5 883.380711874577 971.380711874577 884.5 970 884.5 H 30 C 28.619288125423033 884.5 27.500000000000025 883.380711874577 27.5 882 V 610 C 27.5 609.3369587754012 27.76339210091354 608.7010739931537 28.232233047033617 608.2322330470337 Z" fill="none" stroke="#c9c1ae" stroke-width="1" stroke-linejoin="miter"/>
   <g fill="#1d1a18" class="select-none">
