@@ -130,7 +130,7 @@ const SHOTS = [
     file: 'braids-tee',
     size: 'wide',
     hole: 'lamar',
-    camera: [[55, -302, 2.4], [193, -141, -5], 36],
+    camera: [[55, -302, 2.4], [193, -141, -5], 35],
     ui: false,
   },
   {
