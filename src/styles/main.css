@@ -1858,6 +1858,8 @@ p .text-button {
     Consolas,
     monospace;
   resize: vertical;
+  field-sizing: content;
+  min-height: 7.5em;
 }
 .ask .actions {
   padding: 12px 0;

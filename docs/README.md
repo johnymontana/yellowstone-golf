@@ -8,7 +8,7 @@ What each document is for. The [README](../README.md) shows the game and how to 
 |---|---|
 | [design.md](design.md) | know what the game wants to be: rules of play, modes, controls, look, and what the graph does for the player |
 | [holes.md](holes.md) | see the holes at a glance, or design one: every field of a hole's design file, and what makes a hole good here |
-| [graph.md](graph.md) | change what the graph stores or is asked, add to the journal, or find out what a question costs |
+| [graph.md](graph.md) | change what the graph stores or is asked, add to the journal, find out what a question costs, or [ask it something yourself](graph.md#9-ask-it-yourself) |
 | [maps.md](maps.md) | draw the park map or the map of a hole again, or change its lettering |
 | [assets.md](assets.md) | find where a file under `public/` comes from, on what terms it may be used, and what those terms ask of a publisher |
 | [deploy.md](deploy.md) | put the game on the web with Vercel, or find out what a browser keeps, what the security headers allow and what a visitor costs |
@@ -28,4 +28,4 @@ Written in December 2026, before and while the game was built. They hold measure
 | [research/rendering-and-assets.md](research/rendering-and-assets.md) | How is this landscape drawn on a phone, and which free models, textures and sounds are there? |
 | [research/yellowstone-sites.md](research/yellowstone-sites.md) | Which places suit a hole, what is true about them, and what is left alone? [yellowstone-sites.json](research/yellowstone-sites.json) holds the same as data |
 
-Pictures for the README are in [images/](images/).
+Pictures for the README are in [screenshots/](screenshots/). `tools/shots.mjs` takes them from the built game, and its first lines say how.

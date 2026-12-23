@@ -28,7 +28,7 @@ while building.</text>
             <text id="ci-head" pos="14 18" size="155 24" class="head font-14-19-400-inter" wrap-width="614">
               **Checks, on GitHub**
             </text>
-            <text id="ci-body" pos="14 45" size="534 44" class="body font-14-17-400-inter" xml:space="preserve" wrap-width="614">For `main` and every pull request: types, unit tests, the content of the graph
+            <text id="ci-body" pos="14 45" size="546 44" class="body font-14-17-400-inter" xml:space="preserve" wrap-width="614">For `main` and every pull request: format, types, unit tests, the graph's content
 and a build. The built game is played in Chromium, phone and desktop size.</text>
           </container>
           <container id="build" pos="338 212" size="634 106" class="paper">
@@ -325,7 +325,7 @@ game goes on</text>
     <text x="352" y="123" font-family="Noto Sans" font-size="17px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan font-weight="700">Checks, on GitHub</tspan></text>
   </g>
   <g fill="#1d1a18" class="select-none">
-    <text x="352" y="148" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>For </tspan><tspan font-family="Fira Mono">main</tspan><tspan> and every pull request: types, unit tests, the content of the graph</tspan></text>
+    <text x="352" y="148" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>For </tspan><tspan font-family="Fira Mono">main</tspan><tspan> and every pull request: format, types, unit tests, the graph's content</tspan></text>
     <text x="352" y="170" font-family="Noto Sans" font-size="15px" font-weight="400" xml:space="preserve" style="white-space:pre"><tspan>and a build. The built game is played in Chromium, phone and desktop size.</tspan></text>
   </g>
   <path d="M 338.2322330470336 212.23223304703365 C 338.7010739931537 211.76339210091356 339.3369587754011 211.5 340 211.5 H 970 C 971.380711874577 211.5 972.5 212.61928812542297 972.5 213.99999999999994 V 316 C 972.5 317.38071187457695 971.380711874577 318.5 970 318.5 H 340 C 338.61928812542305 318.5 337.5 317.380711874577 337.5 316.00000000000006 V 214 C 337.5 213.33695877540114 337.76339210091356 212.70107399315373 338.2322330470336 212.23223304703365 Z" fill="none" stroke="#8d8574" stroke-width="1" stroke-linejoin="miter"/>

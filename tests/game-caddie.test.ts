@@ -241,6 +241,21 @@ describe('the caddie', () => {
     }
   });
 
+  it('has a line to offer from far off the course too', async () => {
+    await s.tee('upper-basin', { seed: 1 });
+    for (const p of [
+      [-19.5, -240.9],
+      [-60, -200],
+      [20, -260],
+    ] as const) {
+      await s.at([...p]);
+      expect(
+        s.game.lines.filter((l) => l.open),
+        p.join(),
+      ).not.toHaveLength(0);
+    }
+  });
+
   it('keeps one of two lines that turn out to be the same', async () => {
     await s.tee('lamar', { seed: 1 });
     const g = s.game as unknown as { playable(p: unknown, l: PlayLine[]): Promise<PlayLine[]> };
