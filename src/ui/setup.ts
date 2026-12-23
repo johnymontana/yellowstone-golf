@@ -355,17 +355,17 @@ export function openSetup(
     show();
     list.tell();
     // Hole 1 from the red tees is what a new player finds chosen, and why.
-    const first = !forNew()
-      ? ''
-      : mode === 'loop'
-        ? 'The red tees are a good start: there is less to carry.'
-        : 'New here? Hole 1 from the red tees is a good start: there is less to carry.';
     const text =
       mode === 'hole'
-        ? first || 'Pick a hole on the map or in the list.'
-        : long
-          ? ''
-          : `${cap(count(game.cards.length))} holes, joined by the park road. ${notes.all} ${first}`;
+        ? forNew()
+          ? 'New here? Hole 1 from the red tees is a good start: there is less to carry.'
+          : 'Pick a hole on the map or in the list.'
+        : [
+            long ? '' : `${cap(count(game.cards.length))} holes, joined by the park road. ${notes.all}`,
+            forNew() ? 'New here? The red tees are a good start: there is less to carry.' : '',
+          ]
+            .join(' ')
+            .trim();
     return {
       el: h(
         'div',
