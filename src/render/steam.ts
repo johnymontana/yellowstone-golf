@@ -516,17 +516,18 @@ float vapor(vec3 p, float lod, bool fine, out float h) {
   // Billows as large as the pool allows: a small vent sends up small ones.
   float n = 0.0;
   if (wide > 0.0) n += wide * puff((q - vec3(run * 0.25, uDrift.y, 0.0)) / 30.0, max(lod + 1.1, 0.0)).r;
-  if (wide < 1.0) n += (1.0 - wide) * puff((q - vec3(run * 0.1, uDrift.y * 1.6, 0.0)) / 8.0, max(lod + 3.0, 0.0)).r;
+  if (wide < 1.0) n += (1.0 - wide) * puff((q - vec3(run * 0.1, uDrift.y * 1.6, 0.0)) / 8.0, max(lod + 2.0, 0.0)).r;
   // Gusts open gaps and close them again.
-  s *= mix(0.8, 0.3, wide) + mix(0.5, 1.25, wide) * puff(vec3(q.x - run * 0.35, 3.0 + uDrift.y * 0.3, q.z) / 150.0, 1.0).r;
+  float gust = puff(vec3(q.x - run * 0.35, 3.0 + uDrift.y * 0.3, q.z) / 150.0, 1.0).r;
+  s *= mix(0.8, 0.3, wide) + mix(0.5, 1.25, wide) * gust;
   float cover = min(s, 1.0);
   float d = clamp((n - 1.0 + cover * 1.12) / 0.85, 0.0, 1.0);
   if (fine && d > 0.0) {
     vec2 f = puff((q - vec3(run * 0.42, uDrift.y * 1.5, 0.0)) / mix(4.0, 11.0, step(0.5, wide)) + n * 0.22, max(lod + mix(4.0, 2.5, step(0.5, wide)), 0.0));
     d = clamp(d - (1.0 - mix(f.g, f.r, 0.3)) * 0.62 * (1.0 - d * 0.7), 0.0, 1.0);
   }
-  // Small vents make denser jets, a wide pool a thin veil.
-  return d * d * mix(0.62, 0.24, pool) * (0.4 + 0.6 * exp(-a / 12.0)) * smoothstep(0.0, 0.7, h);
+  // A wide pool makes a thin veil. Small vents take turns, or a row of them stands there like equal puffs of cotton wool.
+  return d * d * mix(mix(0.04, 0.5, gust), 0.24, pool) * (0.4 + 0.6 * exp(-a / 12.0)) * smoothstep(0.0, 0.7, h);
 }
 void shade(vec3 p, float h, out float sun, out vec3 bounce) {
   vec2 uv = p.xz / uHoleSize + 0.5;
