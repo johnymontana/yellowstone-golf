@@ -21,6 +21,12 @@ export function write(key: string, value: string | null): void {
   }
 }
 
+/** Everything written in this visit, for a host that swaps in a new version of the page. */
+export const kept = (): Record<string, string> => Object.fromEntries(memory);
+export function restore(data: unknown): void {
+  if (data && typeof data === 'object') for (const [k, v] of Object.entries(data)) if (typeof v === 'string') memory.set(k, v);
+}
+
 export function readJson<T>(key: string, fallback: T): T {
   const s = read(key);
   if (!s) return fallback;

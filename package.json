@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:packed": "tsc --noEmit && PACKED=1 vite build --outDir dist-packed && node tools/pack.mjs dist-packed",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

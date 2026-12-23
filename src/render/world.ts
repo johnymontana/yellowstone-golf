@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Hole } from '../course/hole.ts';
+import { httpFetcher, type Hole } from '../course/hole.ts';
 import { groundAssets, groundTextures } from './assets.ts';
 import { Atmosphere, MOODS } from './atmosphere.ts';
 import { Post } from './post.ts';
@@ -70,7 +70,7 @@ export class World {
     const q = QUALITY[tier];
     const [detail, noise] = await Promise.all([
       groundTextures(q),
-      fetch(new URL('textures/cloud64.bin', document.baseURI)).then(async (r) => new Uint8Array(await r.arrayBuffer())),
+      httpFetcher('textures/cloud64.bin').then((b) => new Uint8Array(b)),
     ]);
     return new World(canvas, q, detail, noise);
   }

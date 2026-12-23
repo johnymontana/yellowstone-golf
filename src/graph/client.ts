@@ -38,6 +38,8 @@ interface Pending {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Loading content is one large transaction; a phone may need this long. */
 const LOAD_MS = 90_000;
+/** Opening includes the download of the engine. The game is played without it meanwhile, so patience costs nothing. */
+const OPEN_MS = 300_000;
 
 /**
  * Page side of the engine: request/response over the worker, OPFS with a fallback to memory, one tab at a time
@@ -135,7 +137,7 @@ export class Client implements Db {
   }
 
   private async openStore(steal: boolean, tries: number): Promise<'opfs' | 'memory'> {
-    const once = (mode: 'opfs' | 'memory') => this.send({ op: 'open', name: this.o.name, mode, timeoutMs: this.o.statementTimeoutMs }, LOAD_MS);
+    const once = (mode: 'opfs' | 'memory') => this.send({ op: 'open', name: this.o.name, mode, timeoutMs: this.o.statementTimeoutMs }, OPEN_MS);
     this.paused = false;
     this.locked = false;
     for (let i = 0; i < tries; i++) {

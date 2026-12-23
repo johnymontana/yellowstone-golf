@@ -1,15 +1,19 @@
 import { Game } from './game/game.ts';
 import { App } from './ui/app.ts';
+import { kept, restore } from './game/store.ts';
 
-const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
-const game = new Game(canvas);
-const app = new App(document.querySelector<HTMLElement>('#ui')!, canvas, game);
+declare global {
+  interface Window {
+    __game: ReturnType<typeof hooksOf>;
+    /** Where the page is hosted as an artifact: carries what is in memory over to a new version of the page. */
+    claude?: { hot?: { data?: unknown; ready?(f: (data: unknown) => void): void; snapshot?(f: () => unknown): void } };
+  }
+}
 
-let ready = false;
 /** For tests and for the curious: drive the game from the console. */
-const hooks = {
+const hooksOf = (game: Game, app: App, ready: () => boolean) => ({
   get ready() {
-    return ready;
+    return ready();
   },
   state: () => ({ stage: game.stage, round: game.round, hud: game.hud, graph: game.graph.ready, wind: game.debug.wind, pin: game.debug.pin }),
   advance: (ms: number, render = false) => game.advance(ms, render),
@@ -23,32 +27,40 @@ const hooks = {
   },
   game,
   app,
-};
-declare global {
-  interface Window {
-    __game: typeof hooks;
+});
+
+async function start(data: unknown): Promise<void> {
+  restore(data);
+  const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
+  const game = new Game(canvas);
+  const app = new App(document.querySelector<HTMLElement>('#ui')!, canvas, game);
+  let ready = false;
+  window.__game = hooksOf(game, app, () => ready);
+
+  addEventListener('resize', () => game.world?.resize());
+
+  const last = { t: performance.now() };
+  const tick = (t: number) => {
+    app.input.frame(t, Math.min(0.1, (t - last.t) / 1000));
+    last.t = t;
+    requestAnimationFrame(tick);
+  };
+
+  try {
+    await game.boot();
+    game.start();
+    requestAnimationFrame(tick);
+    ready = true;
+    // Let the first picture reach the screen before the engine's download competes with it.
+    setTimeout(() => void game.bootGraph(), 400);
+  } catch (e) {
+    console.error(e);
+    const gl = !document.createElement('canvas').getContext('webgl2');
+    app.fail(gl ? 'Grand Loop needs WebGL 2, which this browser does not offer. A current version of Safari, Chrome, Edge or Firefox does.' : 'The game could not start. Check the connection and try again.');
   }
 }
-window.__game = hooks;
 
-addEventListener('resize', () => game.world?.resize());
-
-const last = { t: performance.now() };
-const tick = (t: number) => {
-  app.input.frame(t, Math.min(0.1, (t - last.t) / 1000));
-  last.t = t;
-  requestAnimationFrame(tick);
-};
-
-try {
-  await game.boot();
-  game.start();
-  requestAnimationFrame(tick);
-  ready = true;
-  // Let the first picture reach the screen before the engine's download competes with it.
-  setTimeout(() => void game.bootGraph(), 400);
-} catch (e) {
-  console.error(e);
-  const gl = !document.createElement('canvas').getContext('webgl2');
-  app.fail(gl ? 'Grand Loop needs WebGL 2, which this browser does not offer. A current version of Safari, Chrome, Edge or Firefox does.' : 'The game could not start. Check the connection and try again.');
-}
+const hot = window.claude?.hot;
+hot?.snapshot?.(kept);
+if (hot?.ready) hot.ready((d) => void start(d));
+else void start(hot?.data);

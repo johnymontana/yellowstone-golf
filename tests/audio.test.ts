@@ -42,11 +42,11 @@ describe('sounds made in code', () => {
 });
 
 describe('the files', () => {
-  test('exist in both codecs and stay under 4 MB together', () => {
+  test('exist and stay under 4 MB together', () => {
     const dir = new URL('../public/audio/', import.meta.url);
     const names = [...Object.keys(BANK.loops), ...Object.keys(BANK.calls)];
     const have = readdirSync(dir).sort();
-    expect(have).toEqual(names.flatMap((n) => [`${n}.m4a`, `${n}.webm`]).sort());
+    expect(have).toEqual(names.map((n) => `${n}.mp3`).sort());
     expect(have.reduce((s, f) => s + statSync(new URL(f, dir)).size, 0)).toBeLessThan(4e6);
   });
 });
@@ -178,22 +178,23 @@ describe('the player', () => {
       s.update(0.2);
       await new Promise((r) => setTimeout(r, 1));
     }
-    expect(asked).toContain('/audio/pines.webm');
-    expect(asked).toContain('/audio/birds.webm');
+    expect(asked).toContain('/audio/pines.mp3');
+    expect(asked).toContain('/audio/birds.mp3');
     expect(asked.filter((a) => /spring|vent|falls|cone|fountain/.test(a))).toEqual([]);
     expect(new Set(asked).size).toBe(asked.length);
     s.dispose();
     vi.unstubAllGlobals();
   });
 
-  test('turns to AAC where Opus cannot be decoded, and says so once per missing file', async () => {
+  test('plays on without a recording that will not load, and asks for it once', async () => {
     const { ctx, started } = stage();
     const asked: string[] = [];
     let last = '';
     vi.stubGlobal('document', { baseURI: 'http://x/' });
     vi.stubGlobal('fetch', async (u: URL) => (asked.push((last = u.pathname)), { ok: true, arrayBuffer: async () => new ArrayBuffer(1) }));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     ctx.decodeAudioData = (async () => {
-      if (last.endsWith('.webm')) throw new Error('unknown format');
+      if (last.endsWith('birds.mp3')) throw new Error('damaged');
       return {};
     }) as unknown as AudioContext['decodeAudioData'];
     const s = createSound(() => ctx, () => 0.5);
@@ -204,10 +205,10 @@ describe('the player', () => {
       s.update(0.2);
       await new Promise((r) => setTimeout(r, 1));
     }
-    expect(asked.filter((a) => a.endsWith('.webm'))).toHaveLength(1);
-    expect(asked.filter((a) => a.endsWith('.m4a')).length).toBeGreaterThan(0);
+    expect(new Set(asked).size).toBe(asked.length);
     expect(started.some((q) => q.loop)).toBe(true);
     s.dispose();
+    warn.mockRestore();
     vi.unstubAllGlobals();
   });
 });

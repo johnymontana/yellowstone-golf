@@ -7,10 +7,19 @@ import type { HoleJson, TeeId, XZ } from './types.ts';
 /** Returns the bytes of a file under public/, e.g. "holes/x/hole.json". Injected so Node tests can read from disk. */
 export type Fetcher = (path: string) => Promise<ArrayBuffer>;
 
+declare const __PACKED__: boolean | undefined;
+/** Set by `npm run build:packed`, for hosts that serve only web formats: .bin and .glb come as base64 in JSON. */
+const packed = typeof __PACKED__ !== 'undefined' && __PACKED__;
+
 export const httpFetcher: Fetcher = async (path) => {
-  const r = await fetch(new URL(path, document.baseURI));
+  const wrapped = packed && /\.(bin|glb)$/.test(path);
+  const r = await fetch(new URL(wrapped ? `${path}.json` : path, document.baseURI));
   if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
-  return r.arrayBuffer();
+  if (!wrapped) return r.arrayBuffer();
+  const s = atob(((await r.json()) as { base64: string }).base64);
+  const b = new Uint8Array(s.length);
+  for (let k = 0; k < b.length; k++) b[k] = s.charCodeAt(k);
+  return b.buffer;
 };
 
 export type MaskName = 'fairway' | 'green' | 'sand' | 'tee';

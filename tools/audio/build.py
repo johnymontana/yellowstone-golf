@@ -2,8 +2,8 @@
 
     python tools/audio/build.py CACHE [name ...]
 
-CACHE is a directory for the downloads (public domain, National Park Service). Writes public/audio/*.webm
-(Opus), the same as *.m4a (AAC, for browsers that cannot decode Opus), and src/audio/bank.ts.
+CACHE is a directory for the downloads (public domain, National Park Service). Writes public/audio/*.mp3
+(every browser decodes it) and src/audio/bank.ts.
 Needs numpy, scipy and ffmpeg.
 
 A loop file holds PAD seconds of the loop's end, the loop, and PAD seconds of its start, so that it closes
@@ -144,9 +144,8 @@ def calls(name):
 def encode(name, x, rate):
     raw = np.clip(x, -1, 1).astype("<f4").tobytes()
     src = ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact"]
-    subprocess.run([*src, "-c:a", "libopus", "-b:a", f"{rate}k", "-application", "audio", OUT / f"{name}.webm"], input=raw, check=True)
-    subprocess.run([*src, "-c:a", "aac", "-b:a", f"{rate + 12}k", "-movflags", "+faststart", OUT / f"{name}.m4a"], input=raw, check=True)
-    print(name, [(OUT / f"{name}.{e}").stat().st_size for e in ("webm", "m4a")], f"peak {np.abs(x).max():.2f}", flush=True)
+    subprocess.run([*src, "-c:a", "libmp3lame", "-b:a", "64k" if rate <= 40 else "80k", OUT / f"{name}.mp3"], input=raw, check=True)
+    print(name, (OUT / f"{name}.mp3").stat().st_size, f"peak {np.abs(x).max():.2f}", flush=True)
 
 
 if __name__ == "__main__":

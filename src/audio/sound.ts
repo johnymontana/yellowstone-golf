@@ -177,8 +177,6 @@ export function createSound(make: () => AudioContext = () => new AudioContext({ 
   let ambience!: GainNode;
   let effects!: GainNode;
   let echo!: GainNode;
-  let ext = 'webm';
-  let probed: Promise<void> | null = null;
   const buffers = new Map<string, AudioBuffer>();
   const loading = new Map<string, Promise<AudioBuffer | null>>();
   const made = new Map<string, AudioBuffer>();
@@ -252,24 +250,9 @@ export function createSound(make: () => AudioContext = () => new AudioContext({ 
   }
 
   async function fetchClip(name: string): Promise<AudioBuffer | null> {
-    const get = async (e: string) => {
-      const r = await fetch(new URL(`audio/${name}.${e}`, document.baseURI));
-      if (!r.ok) throw new Error(`audio/${name}.${e}: HTTP ${r.status}`);
-      return ctx!.decodeAudioData(await r.arrayBuffer());
-    };
-    // The first file tells whether this browser decodes Opus; the others wait for the answer.
-    if (!probed) {
-      let done!: () => void;
-      probed = new Promise((ok) => (done = ok));
-      try {
-        return await get('webm');
-      } catch {
-        ext = 'm4a';
-      } finally {
-        done();
-      }
-    } else await probed;
-    return get(ext);
+    const r = await fetch(new URL(`audio/${name}.mp3`, document.baseURI));
+    if (!r.ok) throw new Error(`audio/${name}.mp3: HTTP ${r.status}`);
+    return ctx!.decodeAudioData(await r.arrayBuffer());
   }
 
   function want(name: string): AudioBuffer | null {
