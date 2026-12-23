@@ -18,7 +18,7 @@ import { Cast } from './cast.ts';
 import { loadCards } from './course.ts';
 import { GeyserClock, notice, splashRadius } from './geysers.ts';
 import { Governor } from './governor.ts';
-import { noGraph } from './graph-null.ts';
+import { Diary, nearby, type Entry } from './diary.ts';
 import { graphModule, report } from './modules.ts';
 import { Planner, SHOT_LABEL } from './plan.ts';
 import { clamp, hash, rng, smooth } from './random.ts';
@@ -27,6 +27,8 @@ import { isStill, loadSettings, saveSettings, type Settings } from './settings.t
 import { club, Sim, type Conditions } from './sim.ts';
 import { Ears } from './ears.ts';
 import * as S from './state.ts';
+import { bestScore, setBest } from './records.ts';
+import { putAside, savedRounds } from './saves.ts';
 import { read, readJson, write } from './store.ts';
 import { ASSIST, RHYTHM, learnRhythm, strikeWords } from './swing.ts';
 import { duration, long, short, text, windSpeed, windWords } from './units.ts';
@@ -42,6 +44,9 @@ const KEEP: Record<string, number> = { bear: 91, grizzly: 91, 'black-bear': 91, 
 const BIRDS = new Set(['osprey', 'raven', 'eagle', 'crane', 'swan', 'pelican']);
 const HERD_NAME: Record<string, string> = { bison: 'the bison', elk: 'the elk', wolf: 'the wolves', bear: 'the bear', pronghorn: 'the pronghorn' };
 
+/** Pauses before the graph is asked for again by itself, ms. After that the player asks, or the connection comes back. */
+const RETRY = [10_000, 60_000, 300_000];
+
 const nameOf = (id: ClubId): string => club(id).name;
 
 export class Game {
@@ -50,7 +55,9 @@ export class Game {
   cardMap = new Map<string, S.HoleCard>();
   round: S.Round | null = null;
   stage: Stage = 'loading';
-  graph: GraphApi = noGraph;
+  /** Writes down what the graph must hear of while there is none. */
+  private readonly diary = new Diary();
+  graph: GraphApi = this.diary.graph;
   world!: World;
   rig!: CameraRig;
   cast!: Cast;
@@ -161,74 +168,150 @@ export class Game {
     return this.world.quality;
   }
 
-  /** The graph comes after the first picture and is never waited for. */
+  /** The graph comes after the first picture and is never waited for: until it is there, and if it fails, the diary listens. */
   async bootGraph(): Promise<void> {
-    const m = await graphModule<typeof import('../graph/index.ts')>();
-    if (!m) return;
-    const api = m.createGraph({ units: this.settings.units, onChange: () => this.graphChanged(api) });
-    this.speak = (u) => api.setUnits(u);
+    if (this.booting || this.graph !== this.diary.graph) return;
+    this.booting = true;
+    clearTimeout(this.askAgain);
+    this.graphIs('loading');
+    let api: (GraphApi & { close?(): Promise<void> }) | null = null;
+    let ok = false;
     try {
-      const ok = await api.boot();
-      if (!ok) return;
-      this.graph = api;
-      this.graphChanged(api);
-      if (this.round && this.hole && this.stage !== 'title') {
-        await this.graph.startRound(this.round.setup);
-        this.roundStarted = true;
-        await this.arrived();
-        if (this.stage === 'aim') void this.think();
+      const m = await graphModule<typeof import('../graph/index.ts')>();
+      if (m) {
+        const g = m.createGraph({ units: this.settings.units, onChange: () => this.graphChanged(g) });
+        api = g;
+        ok = await g.boot();
+        if (ok) {
+          this.speak = (u) => g.setUnits(u);
+          this.speak(this.settings.units);
+          // Another tab has the save: what waits here waits until the save is brought here.
+          if (g.tab === 'held') this.graph = g;
+          else ok = await this.catchUp(g, () => (this.graph = g));
+        } else report('the graph', g.trouble);
       }
     } catch (e) {
       report('the graph', e);
+      ok = false;
     }
+    this.booting = false;
+    if (!ok || !api) {
+      this.graphFailed(api);
+      return;
+    }
+    this.graphState = 'ready';
+    this.graphChanged(api);
+    await this.meetGraph(api.tab === 'held');
+  }
+  private booting = false;
+  private attempts = 0;
+  private askAgain: ReturnType<typeof setTimeout> | undefined;
+
+  private graphIs(s: Game['graphState']): void {
+    this.graphState = s;
+    this.emit({ type: 'graph', ready: this.graph.ready });
+  }
+
+  private graphFailed(api: { close?(): Promise<void> } | null): void {
+    void api?.close?.().catch(() => {});
+    this.graph = this.diary.graph;
+    this.graphIs('failed');
+    if (!this.attempts) addEventListener('online', () => this.retryGraph());
+    const pause = RETRY[this.attempts++];
+    if (pause) this.askAgain = setTimeout(() => this.retryGraph(), pause);
+  }
+
+  /** The graph is there, or its past is another one: tell it about the round in play, unless it knows, and ask what it knows here. */
+  private async meetGraph(tell: boolean): Promise<void> {
+    if (tell) {
+      this.roundStarted = false;
+      this.carried = true;
+    }
+    if (!this.round || this.round.phase === 'finished' || this.stage === 'title' || this.stage === 'loading') return;
+    await this.tellGraph();
+    if (this.stage === 'aim') void this.think();
+  }
+
+  /** Tell the graph what the diary holds. */
+  private async catchUp(g: GraphApi, done: () => void): Promise<boolean> {
+    const found: JournalEntry[] = [];
+    const hear = (e: Entry, answer: unknown) => {
+      if (e[0] === 'see' || e[0] === 'stood') found.push(...(answer as JournalEntry[]));
+      if (e[0] !== 'shot') return;
+      const a = answer as Awaited<ReturnType<GraphApi['shot']>>;
+      found.push(...a.found);
+      if (a.id) this.lastShotRef = { label: 'Shot', id: a.id };
+    };
+    const all = await this.diary.into(g, hear, done);
+    if (found.length) this.tellFound(found.slice(-3));
+    return all;
   }
 
   /** Two tabs cannot write one save. The other one keeps it until the player says otherwise. */
   private graphChanged(api: GraphApi): void {
+    if (api !== this.graph) return;
     const away = api.tab === 'held' || api.tab === 'paused';
     if (away !== this.elsewhere) {
       this.elsewhere = away;
       this.emit({ type: 'tab', away });
     }
+    if (api.full && !this.full) this.emit({ type: 'say', text: 'This device has no room left. What you do from now on is remembered for this visit only.' });
+    this.full = api.full === true;
+    if (!api.ready && !away) {
+      // The engine is gone for good. The diary goes on where it stopped, and a new one is sent for.
+      this.graphFailed(api as GraphApi & { close?(): Promise<void> });
+      void this.meetGraph(true);
+      return;
+    }
     this.emit({ type: 'graph', ready: api.ready });
   }
   private elsewhere = false;
+  private full = false;
 
-  /** For the journal and the settings: whether the player's record can be read, is still coming, or could not be fetched. */
+  /**
+   * For the journal and the settings: whether the player's record can be read, is still coming, or could not be fetched.
+   * While another tab has it, `graph.tab` says so.
+   */
   graphState: 'loading' | 'ready' | 'failed' = 'loading';
 
-  /** The player asks for the graph again after it failed. */
+  /** Ask for the graph again after it failed. */
   retryGraph(): void {
-    void this.bootGraph();
+    if (this.graphState === 'failed') void this.bootGraph();
   }
 
-  /** The graph's past was erased or replaced under a round in progress: tell it about this round again. */
+  /** The graph's past was erased or replaced, perhaps under a round in progress: tell it about this round again. */
   async recordReplaced(): Promise<void> {
-    this.roundStarted = false;
-    if (this.stage !== 'title') await this.tellGraph();
-    if (this.stage === 'aim') void this.think();
+    this.lastShotRef = null;
+    this.traces = [];
+    this.seen.clear();
+    this.rhythm = readJson('rhythm', { r: RHYTHM, n: 0 });
+    if (this.round && this.hole && this.stage !== 'title') {
+      this.save();
+      this.explored(this.hole.json.id);
+    }
+    this.graphIs(this.graphState);
+    await this.meetGraph(true);
   }
 
   async bringHere(): Promise<void> {
-    if (!(await this.graph.takeOver?.())) return;
-    this.roundStarted = false;
-    if (this.stage !== 'title') await this.tellGraph();
-    if (this.stage === 'aim') void this.think();
+    const g = this.graph;
+    if (!(await g.takeOver?.())) return;
+    await this.catchUp(g, () => {});
+    await this.meetGraph(true);
   }
 
-  /** The saved round, if it still makes sense. */
+  /** The round that was saved last, if there is one that still makes sense. */
   saved(): S.Round | null {
-    return S.parseRound(read('round'), new Set(this.cards.map((c) => c.id)));
+    return this.savedAll()[0] ?? null;
   }
 
   /** Every saved round, one of a kind (loop, hole, Expedition), the latest first. */
   savedAll(): S.Round[] {
-    const r = this.saved();
-    return r ? [r] : [];
+    return savedRounds(new Set(this.cards.map((c) => c.id)));
   }
 
   private save(): void {
-    write('round', this.round && this.round.phase !== 'finished' ? JSON.stringify(this.round) : null);
+    if (this.round) putAside(this.round);
   }
 
   /* Holes */
@@ -295,35 +378,45 @@ export class Game {
   /* Rounds */
 
   showTitle(): void {
-    this.planner = null;
-    this.isFree = false;
     this.result = null;
     this.cast.ask('golfer', (g) => g.setVisible(false));
+    this.clean();
+    this.herds = this.usualHerds();
+    this.cast.herds(this.herds);
+    this.geysers = new GeyserClock(this.hole!.json.geysers ?? [], hash(S.dayOf(new Date())), 0);
+    this.rig.vista();
+    // The stage first: whoever waits for a fade that this one replaces must see that the round is over.
+    this.setStage('title');
+    this.fadeTo(1, 0.8);
+  }
+
+  /** Nothing is left of the last stroke or the last hole. */
+  private clean(): void {
+    this.planner = null;
+    this.lastShot = null;
+    this.isFree = false;
+    this.flagIsOut = false;
+    this.due = null;
+    this.cast.ask('course', (c) => c.flagOut(false));
     this.cast.ask('guides', (g) => {
       g.preview(null);
       g.grid(null);
       g.target(null);
     });
-    this.herds = this.usualHerds();
-    this.cast.herds(this.herds);
-    this.geysers = new GeyserClock(this.hole!.json.geysers ?? [], hash(S.dayOf(new Date())), 0);
-    this.rig.vista();
-    this.fadeTo(1, 0.8);
-    this.setStage('title');
   }
 
   async begin(setup: RoundSetup, condition: S.ConditionId | null = null): Promise<void> {
     const pars = Object.fromEntries(this.cards.map((c) => [c.id, c.par]));
     this.round = S.startRound(setup, pars, condition);
     this.roundStarted = false;
-    this.lastShot = null;
+    this.carried = false;
     await this.enter();
   }
 
   async resume(r: S.Round): Promise<void> {
-    this.round = r;
+    this.round = S.eased(r, r.setup.difficulty, this.settings.difficulty);
     this.roundStarted = false;
-    this.lastShot = null;
+    this.carried = true;
     await this.enter();
   }
 
@@ -335,20 +428,48 @@ export class Game {
 
   leave(): void {
     this.save();
+    // What is still on its way, a hole or the graph's answer, comes too late.
+    this.entered++;
     this.round = null;
     this.showTitle();
   }
 
-  /** Arrive at the current hole of the round, fresh or half played. */
+  /** A hole could not be loaded: back to the title with the one that was there before. */
+  async home(): Promise<void> {
+    const h = this.hole!;
+    // The old scene may have been taken down already when the new one failed.
+    if (this.world.hole !== h || !Object.keys(this.cast.parts).length) {
+      this.hole = null;
+      try {
+        await this.loadHole(h.json.id);
+      } finally {
+        this.hole ??= h;
+      }
+    }
+    // A round that never began must not take the place of a saved one.
+    if (this.round?.phase === 'arrive' && this.round.index === 0) this.round = null;
+    this.leave();
+  }
+
+  /** Arrive at the current hole of the round: fresh, half played, or with its card still open. */
   private async enter(): Promise<void> {
-    const r = this.round!;
     const me = ++this.entered;
-    const cur = S.current(r);
-    if (this.hole && this.hole.json.id !== cur.hole && this.stage !== 'title') await this.fadeOut();
+    const gone = () => me !== this.entered || !this.round;
+    const cur = S.current(this.round!);
+    if (this.hole && this.hole.json.id !== cur.hole && this.stage !== 'title' && this.stage !== 'loading') await this.fadeOut();
+    if (gone()) return;
     await this.loadHole(cur.hole);
-    if (me !== this.entered || this.round !== r) return;
+    if (gone()) return;
+    if (this.cast.who !== this.settings.golfer) {
+      this.setStage('loading');
+      this.emit({ type: 'load', note: 'Finding your clubs', fraction: 0.6 });
+      await this.cast.recast(this.settings.golfer);
+      if (gone()) return;
+    }
+    const r = this.round!;
     const j = this.hole!.json;
     const card = this.cardMap.get(cur.hole)!;
+    this.clean();
     this.setPin(hash(`${r.setup.seed}/${j.id}`) % j.pins.length);
     this.rig.setHole(this.hole!, this.pinIndex);
     this.lefty();
@@ -360,7 +481,6 @@ export class Game {
     this.closedNow.clear();
     this.herds = this.usualHerds();
     this.cast.herds(this.herds);
-    this.cast.ask('course', (c) => c.flagOut(false));
     this.explored(cur.hole);
 
     if (r.phase === 'arrive') {
@@ -370,16 +490,38 @@ export class Game {
     this.cast.place(this.round!.ball);
     this.world.focus.set(...this.round!.ball);
     this.save();
-    void this.tellGraph();
+    const heard = this.tellGraph();
     if (r.phase === 'arrive') {
       this.stand();
       this.setStage('intro');
       this.rig.flyover(this.round!.ball);
       this.fadeTo(1, 0.6);
-    } else {
-      this.toBall();
-      this.fadeTo(1, 0.5);
+      return;
     }
+    // No fly-over to hide it when the animals are elsewhere today: a moment in the dark, if the graph can say.
+    this.fadeTo(0, 0.01);
+    this.world.post.fade = 0;
+    if (this.graph.ready) await Promise.race([heard, sleep(700)]);
+    if (gone()) return;
+    if (r.phase === 'holed') {
+      this.byTheHole();
+      this.showCard();
+    } else this.toBall();
+    this.fadeTo(1, 0.5);
+  }
+
+  /** The view after the last putt, for a card that is opened again. */
+  private byTheHole(): void {
+    const path = this.hole!.json.path;
+    const from = path[path.length - 2] ?? Object.values(this.hole!.json.tees)[0]!.at;
+    const aim = heading(from, [this.pin[0], this.pin[2]]);
+    const a = (aim * Math.PI) / 180;
+    const start: V3 = [this.pin[0] - Math.sin(a) * 3, this.pin[1], this.pin[2] + Math.cos(a) * 3];
+    this.cast.ask('golfer', (g) => g.setVisible(false));
+    this.rig.address(start, aim, true);
+    this.rig.follow({ track: new Float32Array([0, ...start, 1, ...this.pin]), duration: 1, events: [], start, end: this.pin, endSurface: Surface.green, carry: NaN, total: 3, side: 0, apex: 0, landDeg: 0, holed: true, penalty: null, next: this.pin }, aim, true);
+    this.rig.setShotTime(1);
+    this.rig.cut();
   }
 
   private lefty(): void {
@@ -433,31 +575,47 @@ export class Game {
   /* The graph, always in the background */
 
   private async tellGraph(): Promise<void> {
-    if (!this.graph.ready || !this.round) return;
+    if (!this.round) return;
     const me = this.entered;
     try {
       if (!this.roundStarted) {
         this.roundStarted = true;
-        await this.graph.startRound(this.round.setup);
+        // Not waited for: a stroke must never come between the round and the hole.
+        void this.graph.startRound(this.round.setup, this.carried).catch((e: unknown) => report('the graph', e));
       }
       if (me === this.entered) await this.arrived();
     } catch (e) {
       report('the graph', e);
     }
   }
+  /** The round was saved and carried on, or the graph has heard of it before: it may join an open round. */
+  private carried = false;
 
   private async arrived(): Promise<void> {
     const me = this.entered;
     const a = await this.graph.arrive(this.hole!.json.id, this.round!.clock);
     if (me !== this.entered || !this.round) return;
-    if (a.herds.length) {
-      this.herds = a.herds.filter((x) => x.hole === this.hole!.json.id);
-      this.cast.herds(this.herds);
-    }
+    // An empty list is an answer, too: they have moved to another hole.
+    if (a.known) this.meet(a.herds.filter((x) => x.hole === this.hole!.json.id));
     this.forecasts = a.forecasts;
     this.traces = a.traces;
     this.dirty = true;
   }
+
+  /** The animals of today. While somebody watches they do not jump there: they wait until the picture is dark. */
+  private meet(herds: HerdState[]): void {
+    const same = herds.length === this.herds.length && herds.every((h) => this.herds.some((o) => o.id === h.id));
+    const watched = this.stage !== 'intro' && this.stage !== 'title' && !this.covered && this.world.post.fade > 0.05;
+    if (watched && !same) {
+      this.due = herds;
+      return;
+    }
+    this.due = null;
+    this.herds = herds;
+    this.cast.herds(herds);
+    this.setEnv();
+  }
+  private due: HerdState[] | null = null;
 
   /** Ask for advice and lines from here. Answers that come too late are dropped. */
   private async think(): Promise<void> {
@@ -583,6 +741,7 @@ export class Game {
 
   /** Ready for the next stroke. */
   private toBall(): void {
+    if (!this.round) return;
     const r = (this.round = S.address(this.round!));
     this.result = null;
     this.replaying = false;
@@ -608,12 +767,16 @@ export class Game {
 
   /** Things of note close by go into the journal. */
   private async look(): Promise<void> {
-    if (!this.graph.ready || !this.round) return;
+    if (!this.round) return;
     const at = this.round.ball;
     const id = this.hole!.json.id;
+    if (!this.graph.ready) {
+      if (this.graph === this.diary.graph) this.diary.stood(id, at);
+      return;
+    }
     const sights = (await this.graph.sights?.(id).catch(() => [])) ?? [];
-    for (const s of sights) {
-      if (s.found || s.how !== 'near' || !s.at || flat(at, s.at) > s.r || this.seen.has(s.id)) continue;
+    for (const s of nearby(sights, [at[0], at[2]])) {
+      if (this.seen.has(s.id)) continue;
       this.seen.add(s.id);
       await this.note(s.id, id, 'near');
     }
@@ -849,6 +1012,13 @@ export class Game {
     this.impactIn = 0.7;
   }
 
+  /** Escape or Back during a replay: straight back to the ball. */
+  endReplay(): boolean {
+    if (!this.replaying || (this.stage !== 'flight' && this.stage !== 'rest')) return false;
+    if (!this.fade.then) this.go(() => this.toBall());
+    return true;
+  }
+
   /* Ball in the air */
 
   private fly(dt: number): void {
@@ -958,6 +1128,7 @@ export class Game {
       return;
     }
     this.fadeTo(0, 0.28, () => {
+      if (this.due) this.meet(this.due);
       this.rig.cut();
       then();
       this.fadeTo(1, 0.4);
@@ -983,7 +1154,7 @@ export class Game {
 
   private record(r: ShotResult, stroke: number, clock: number): void {
     const p = this.planner;
-    if (!p || !this.graph.ready) return;
+    if (!p) return;
     const rec: ShotRecord = {
       hole: this.hole!.json.id, stroke, club: p.plan.club, type: p.plan.type, lie: p.lie, from: p.ball, target: p.target, toPin: p.toPin,
       swing: this.lastSwing!, wind: { speed: this.wind.speed, from: this.wind.from }, result: r, clock,
@@ -995,8 +1166,9 @@ export class Game {
         if (a.found.length) this.tellFound(a.found);
         if (me !== this.entered || !a.herdsMoved.length) return;
         const moved = new Map(a.herdsMoved.map((h) => [h.id, h]));
-        this.herds = [...this.herds.filter((h) => !moved.has(h.id)), ...a.herdsMoved.filter((h) => h.hole === this.hole!.json.id)];
-        this.cast.herds(this.herds);
+        const now = [...(this.due ?? this.herds).filter((h) => !moved.has(h.id)), ...a.herdsMoved.filter((h) => h.hole === this.hole!.json.id)];
+        if (this.due) this.due = now;
+        else this.cast.herds((this.herds = now));
         this.dirty = true;
       },
       (e) => report('the graph', e),
@@ -1004,38 +1176,40 @@ export class Game {
   }
 
   private async holedOut(s: S.HoleScore): Promise<void> {
-    const card = this.cardMap.get(s.hole)!;
-    let best = readJson<number | null>(`best/${s.hole}`, null);
-    if (!s.pickedUp && (best === null || s.strokes < best)) write(`best/${s.hole}`, String(s.strokes));
-    if (this.graph.ready) {
-      try {
-        const b = await Promise.race([this.graph.best(s.hole), sleep(400).then(() => null)]);
-        if (b) best = best === null ? b.strokes : Math.min(best, b.strokes);
-        void this.graph.finishHole(s.hole, s.strokes, s.putts).catch((e: unknown) => report('the graph', e));
-      } catch (e) {
-        report('the graph', e);
-      }
-    }
-    this.setStage('holed');
     const r = this.round!;
-    this.emit({ type: 'holed', score: s, card, last: r.index + 1 >= r.setup.holes.length, best });
+    const tee = S.teeFor(this.cardMap.get(s.hole)!, r.setup.tee);
+    const difficulty = s.eased ?? this.settings.difficulty;
+    const before = bestScore(s.hole, tee, difficulty);
+    if (!s.pickedUp) setBest(s.hole, tee, difficulty, s.strokes);
+    this.round = S.remember(r, before);
+    this.save();
+    void this.graph.finishHole(s.hole, s.strokes, s.putts).catch((e: unknown) => report('the graph', e));
+    this.showCard();
+  }
+
+  /** The card of the hole just finished, now or after a break. */
+  private showCard(): void {
+    const r = this.round!;
+    const s = S.current(r);
+    this.setStage('holed');
+    this.emit({ type: 'holed', score: s, card: this.cardMap.get(s.hole)!, last: r.index + 1 >= r.setup.holes.length, best: s.before ?? null });
   }
 
   /** From the card to the next tee, or to the recap. */
   async next(choice?: string): Promise<void> {
     let r = this.round!;
+    // Asked once more, because the next hole could not be loaded.
+    if (r.phase === 'arrive') return this.enter();
     if (r.phase !== 'holed') return;
     if (choice) r = S.choose(r, choice, this.cardMap.get(choice)?.par ?? 4);
     r = this.round = S.nextHole(r);
     this.save();
     if (r.phase === 'finished') {
       let recap = null;
-      if (this.graph.ready) {
-        try {
-          recap = await Promise.race([this.graph.finishRound(), sleep(6000).then(() => null)]);
-        } catch (e) {
-          report('the recap', e);
-        }
+      try {
+        recap = await Promise.race([this.graph.finishRound(), sleep(6000).then(() => null)]);
+      } catch (e) {
+        report('the recap', e);
       }
       this.emit({ type: 'finished', round: r, recap });
       return;
@@ -1048,6 +1222,8 @@ export class Game {
     const r = this.round!;
     const left = r.setup.holes.slice(r.index + 1);
     if (!left.length) return [];
+    // Carried on from here right after the start, the graph is only moments behind.
+    for (let i = 0; i < 10 && this.carried && r.setup.mode === 'loop' && this.graphState === 'loading'; i++) await sleep(250);
     if (this.graph.ready && r.setup.mode === 'loop') {
       try {
         const roads = await Promise.race([this.graph.roads(r.setup.holes[r.index]!), sleep(1500).then(() => [])]);
@@ -1176,13 +1352,18 @@ export class Game {
   /* Settings */
 
   change(patch: Partial<Settings>): void {
+    const was = this.settings.difficulty;
     this.settings = { ...this.settings, ...patch };
     saveSettings(this.settings);
     this.ears.volume(this.settings.volume);
     if (patch.units) this.speak(patch.units);
     if (this.world && this.cast && this.rig) {
       this.lefty();
-      if ('difficulty' in patch && this.hole) this.sim = new Sim(this.hole, this.pin, this.settings.difficulty);
+      if ('difficulty' in patch && this.hole) {
+        this.sim = new Sim(this.hole, this.pin, this.settings.difficulty);
+        this.setEnv();
+        if (this.round) this.round = S.eased(this.round, was, this.settings.difficulty);
+      }
       if (this.stage === 'aim' && patch.units) void this.think();
       if (this.stage === 'aim' && ('lefty' in patch || 'difficulty' in patch)) {
         if ('lefty' in patch) this.stand();
