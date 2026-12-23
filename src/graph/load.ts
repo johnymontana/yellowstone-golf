@@ -30,13 +30,11 @@ export function parkSteps(atlas: Atlas): Step[] {
   const byType = new Map<string, { a: string; b: string; p: object }[]>();
   for (const l of c.links) {
     if (!byType.has(l.type)) byType.set(l.type, []);
-    byType
-      .get(l.type)!
-      .push({
-        a: l.from,
-        b: l.to,
-        p: { text: l.text, source: l.source, url: l.url, lagMin: l.lag?.[0], lagMax: l.lag?.[1] },
-      });
+    byType.get(l.type)!.push({
+      a: l.from,
+      b: l.to,
+      p: { text: l.text, source: l.source, url: l.url, lagMin: l.lag?.[0], lagMax: l.lag?.[1] },
+    });
   }
   return [
     nodes('Meta', [{ id: 'content', version: c.version }]),
