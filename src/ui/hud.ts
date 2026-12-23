@@ -294,8 +294,9 @@ export class Hud {
       put(r.introName!, s.hole.name);
       put(r.introPlace!, `${s.hole.place}. Par ${s.hole.par}, ${holeLength(s.yards, u, true)}`);
       put(r.introText!, prose(s.hole.blurb, u));
-      // A caption that only says the name of the hole again would be one too many.
-      const caption = s.sight !== s.hole.name ? (s.sight ?? '') : '';
+      // A caption that only says again what stands below it would be one too many.
+      const said = [s.hole.name, s.hole.place].some((t) => t.includes(s.sight ?? ''));
+      const caption = said ? '' : s.sight!;
       put(r.sight!, caption);
       show(r.sight!, caption !== '');
     }
