@@ -30,11 +30,30 @@ test('a round closed on the card is carried on with its card and its choice of r
   expect(await page.locator('.sheet-holed').innerText()).toBe(text);
   await page.getByRole('button', { name: 'On to the next hole' }).click();
   await expect.poll(() => page.locator('.ways button').count()).toBeGreaterThan(1);
-  await page.getByRole('button', { name: /^Drive to/ }).click();
+  await page.getByRole('button', { name: /^(Drive|Walk) to/ }).click();
   // The page's own loop is asleep here, and the way there is a fade.
   await expect.poll(async () => (await step(page, 100), stage(page)), { timeout: 40_000 }).toBe('intro');
   expect(await page.evaluate(() => window.__game.game.hole!.json.name)).not.toBe(name);
   await expect(page.locator('.sheet')).toHaveCount(0);
+});
+
+test('a round goes over the back nine when that is chosen, and the next one starts from there', async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole('button', { name: /^Grand Loop/ }).click();
+  await page.getByRole('radio', { name: 'Back nine' }).check({ force: true });
+  await expect(page.locator('.is-tight .is-away')).toHaveCount(9);
+  await page.getByRole('button', { name: /^Start at / }).click();
+  await expect.poll(() => stage(page), { timeout: 40_000 }).toBe('intro');
+  const [holes, all] = await page.evaluate(() => {
+    const g = window.__game.game;
+    return [g.round!.setup.holes, g.cards.map((c) => c.id)];
+  });
+  expect(holes).toEqual(all.slice(9));
+  await page.evaluate(() => window.__game.game.leave());
+  await page.getByRole('button', { name: /^Grand Loop/ }).click();
+  await expect(page.getByRole('radio', { name: 'Back nine' })).toBeChecked();
 });
 
 test('plays a hole again from its card', async ({ page }) => {

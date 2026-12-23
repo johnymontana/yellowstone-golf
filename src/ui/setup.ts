@@ -1,6 +1,7 @@
 /** Before a round: which hole, which way round, which tees. The park map does the choosing where there is room. */
 import type { TeeId } from '../course/types.ts';
 import type { RoundSetup } from '../graph/types.ts';
+import { cap, count } from '../graph/words.ts';
 import type { Game } from '../game/game.ts';
 import {
   TEES,
@@ -16,6 +17,7 @@ import {
 } from '../game/offer.ts';
 import { hash } from '../game/random.ts';
 import { bestScore } from '../game/records.ts';
+import { SIDE, holesOf, keepStretch, lastStretch, roundName, sides, type Stretch } from '../game/stretch.ts';
 import {
   dayOf,
   expedition,
@@ -108,21 +110,13 @@ const textOf = (c: HoleCard) => [
 ];
 
 /** The holes as a list, like the index of a map. Length and best score follow the tees and the difficulty. */
-function index(
-  game: Game,
-  cards: HoleCard[],
-  tee: () => TeeId,
-  pick?: (id: string) => void,
-): { el: HTMLElement; mark(id: string): void; tell(): void } {
+function index(game: Game, cards: HoleCard[], tee: () => TeeId): { el: HTMLElement; tell(): void } {
   const rows = new Map<string, HTMLElement>();
   const el = h(
     'ol',
-    { class: `hole-index ${pick ? '' : 'is-plain'}` },
+    { class: 'hole-index is-plain' },
     cards.map((c) => {
-      const kids = textOf(c);
-      const row = pick
-        ? h('button', { type: 'button', onclick: () => pick(c.id), 'aria-pressed': 'false' }, kids)
-        : h('div', { class: 'hole-row' }, kids);
+      const row = h('div', { class: 'hole-row' }, textOf(c));
       rows.set(c.id, row);
       return h('li', null, row);
     }),
@@ -136,7 +130,7 @@ function index(
       put(row.querySelector<HTMLElement>('.hole-best')!, best === null ? '' : `, best ${best}`);
     }
   };
-  return { el, tell, mark: (id) => rows.forEach((b, k) => b.setAttribute('aria-pressed', String(k === id))) };
+  return { el, tell };
 }
 
 /** A round of this kind that was put aside comes before a new one, which would end it. */
@@ -147,10 +141,13 @@ function putAside(game: Game, mode: RoundSetup['mode'], resume: Resume): HTMLEle
   const over = r.phase === 'holed' && r.index + 1 >= r.setup.holes.length;
   if (over && mode === 'hole') return null;
   const today = dayOf(new Date());
+  const name = roundName(r.setup, game.cards);
   const of =
     r.setup.day && r.setup.day !== today
       ? `This is the Expedition of ${dayText(r.setup.day.slice(5))}. `
-      : '';
+      : mode === 'loop' && name !== 'Grand Loop'
+        ? `This is a round over ${/nine$/.test(name) ? `the ${name.toLowerCase()}` : name}. `
+        : '';
   return h(
     'div',
     { class: 'setup-saved' },
@@ -166,6 +163,79 @@ const direct =
     void game.resume(r);
   };
 
+const RANGE = (cards: readonly HoleCard[]) => `${cards[0]!.name} to ${cards[cards.length - 1]!.name}`;
+
+/**
+ * All holes in one look: the two sides of the card beside each other, as on paper. What is chosen is one hole, or for a
+ * round of one's own any number of them.
+ */
+function board(
+  game: Game,
+  tee: () => TeeId,
+  pick: (id: string) => void,
+): { el: HTMLElement; mark(first: string | null, played: readonly string[]): void; tell(): void } {
+  const rows = new Map<string, HTMLElement>();
+  const heads: [HTMLElement, HoleCard[]][] = [];
+  const both = sides(game.cards);
+  const el = h(
+    'div',
+    { class: `board ${both.length > 1 ? 'is-two' : ''}` },
+    both.map(({ out, holes }) => {
+      const sum = h('span');
+      heads.push([sum, holes]);
+      return h(
+        'section',
+        null,
+        both.length > 1 ? h('h3', null, h('strong', null, out ? 'Out' : 'In'), sum) : null,
+        h(
+          'ol',
+          { class: 'hole-index is-tight' },
+          holes.map((c) => {
+            const row = h(
+              'button',
+              { type: 'button', onclick: () => pick(c.id), 'aria-pressed': 'false' },
+              h('span', { class: 'num' }, String(c.number)),
+              h('span', { class: 'hole-text' }, h('strong', null, c.name), h('span', { class: 'hole-len' })),
+            );
+            rows.set(c.id, row);
+            return h('li', null, row);
+          }),
+        ),
+      );
+    }),
+  );
+  const tell = () => {
+    const u = game.settings.units;
+    const yards = (c: HoleCard) => c.yards[teeFor(c, tee())] ?? 0;
+    for (const c of game.cards) {
+      const best = bestScore(c.id, teeFor(c, tee()), game.settings.difficulty);
+      put(
+        rows.get(c.id)!.querySelector<HTMLElement>('.hole-len')!,
+        `Par ${c.par}, ${holeLength(yards(c), u)}${best === null ? '' : `, best ${best}`}`,
+      );
+    }
+    for (const [e, holes] of heads)
+      put(
+        e,
+        `Par ${holes.reduce((n, c) => n + c.par, 0)}, ${holeLength(
+          holes.reduce((n, c) => n + yards(c), 0),
+          u,
+        ).replace(/\d+/, (n) => Number(n).toLocaleString('en-US'))}`,
+      );
+  };
+  return {
+    el,
+    tell,
+    mark: (first, played) => {
+      for (const [id, b] of rows) {
+        const on = played.length > 1 ? played.includes(id) : id === first;
+        b.setAttribute('aria-pressed', String(first === null ? played.includes(id) : id === first));
+        b.classList.toggle('is-away', played.length > 0 && !on);
+      }
+    },
+  };
+}
+
 export function openSetup(
   screens: Screens,
   game: Game,
@@ -175,52 +245,127 @@ export function openSetup(
 ): void {
   screens.open({ title: mode === 'loop' ? 'Grand Loop' : 'One hole', full: true, cls: 'sheet-setup' }, () => {
     const u = game.settings.units;
+    const long = mode === 'loop' && game.cards.length > SIDE;
+    const last = lastStretch(game.cards);
+    let of: Stretch = long ? last.of : 'all';
+    let own = last.own;
     let dir: 1 | -1 = 1;
     // The hole behind the title is the one offered, but nobody's first hole should be a hard one.
     let hole =
       game.hole && game.cardMap.has(game.hole.json.id) && mode === 'hole' && !isNew()
         ? game.hole.json.id
-        : game.cards[0]!.id;
+        : holesOf(game.cards, of, own)[0]!.id;
     const card = () => game.cardMap.get(hole)!;
+    const played = () => (mode === 'hole' ? [hole] : holesOf(game.cards, of, own).map((c) => c.id));
     const terms = new Terms(
       game,
       () => (mode === 'hole' ? card() : null),
       () => list.tell(),
     );
-    const list = index(
+    const list = board(
       game,
-      game.cards,
       () => terms.tee,
       (id) => pick(id),
     );
     const blurb = h('div', { class: 'setup-blurb' });
     const go = button('', () => {
-      const holes = mode === 'loop' ? loopOrder(game.cards, hole, dir) : [hole];
+      const ids = played();
+      if (!ids.length) return;
+      const holes =
+        mode === 'loop'
+          ? loopOrder(
+              game.cards.filter((c) => ids.includes(c.id)),
+              hole,
+              dir,
+            )
+          : ids;
       terms.keep();
+      if (long) keepStretch(of, own);
       start({ mode, holes, tee: terms.tee, difficulty: game.settings.difficulty, seed: seedNow() }, null);
     });
     const map = parkView(screens, game, (id) => pick(id));
-    const pick = (id: string) => {
-      if (!game.cardMap.has(id)) return;
-      hole = id;
-      list.mark(id);
+    const show = () => {
+      const ids = played();
       const c = card();
+      list.mark(of === 'own' ? null : hole, mode === 'hole' ? [] : ids);
       blurb.replaceChildren(
         h('h3', null, h('span', { class: 'num' }, String(c.number)), ' ', c.name),
+        h('p', { class: 'setup-place' }, c.place),
         h('p', { class: 'reading' }, prose(c.blurb, u)),
       );
       terms.show();
-      go.textContent = mode === 'loop' ? `Start at ${c.name}` : `Play ${c.name}`;
-      void map.ready.then((m) => m?.setCurrent(id));
+      go.disabled = !ids.length;
+      go.textContent = !ids.length
+        ? 'Pick a hole or more'
+        : mode === 'hole'
+          ? `Play ${c.name}`
+          : of === 'own'
+            ? `Play ${count(ids.length)} ${ids.length === 1 ? 'hole' : 'holes'}, from ${c.name}`
+            : `Start at ${c.name}`;
+      void map.ready.then((m) => {
+        m?.setCurrent(ids.length ? hole : null);
+        m?.setPlayed(mode === 'hole' ? null : ids);
+      });
     };
-    pick(hole);
+    const pick = (id: string) => {
+      if (!game.cardMap.has(id)) return;
+      if (of === 'own') {
+        own = own.includes(id) ? own.filter((x) => x !== id) : [...own, id];
+        // The first one picked is the first one played.
+        hole = own.includes(hole) ? hole : (own[0] ?? id);
+      } else {
+        // A hole on the other side of the card: the round goes over that side, then.
+        if (!played().includes(id) && mode === 'loop') stretch(of === 'out' ? 'in' : 'out');
+        hole = id;
+      }
+      show();
+    };
+    const stretch = (s: Stretch) => {
+      of = s;
+      const ids = played();
+      if (!ids.includes(hole)) hole = s === 'own' ? (own[0] ?? hole) : ids[0]!;
+      const r = way?.querySelector<HTMLInputElement>(`input[value="${s}"]`);
+      if (r && !r.checked) {
+        r.checked = true;
+        put(way!.querySelector<HTMLElement>('.choice-note')!, notes[s]);
+      }
+      show();
+    };
+    const [out, home] = [holesOf(game.cards, 'out'), holesOf(game.cards, 'in')];
+    const notes: Record<Stretch, string> = {
+      all: 'Start anywhere. You choose the road as you go.',
+      out: `${RANGE(out)}. Start at any of them.`,
+      in: long ? `${RANGE(home)}. Start at any of them.` : '',
+      own: 'Tap the holes you want. You start at the first.',
+    };
+    const way = long
+      ? choice(
+          'Round',
+          [
+            { value: 'all' as Stretch, label: `All ${game.cards.length}`, note: notes.all },
+            { value: 'out' as Stretch, label: 'Front nine', note: notes.out },
+            { value: 'in' as Stretch, label: 'Back nine', note: notes.in },
+            { value: 'own' as Stretch, label: 'Your own', note: notes.own },
+          ],
+          of,
+          (v) => stretch(v),
+          'choice-stretch',
+        )
+      : null;
+    show();
     list.tell();
     // Hole 1 from the red tees is what a new player finds chosen, and why.
-    const first = !forNew()
-      ? ''
-      : mode === 'loop'
-        ? ' The red tees are a good start: there is less to carry.'
-        : 'New here? Hole 1 from the red tees is a good start: there is less to carry.';
+    const text =
+      mode === 'hole'
+        ? forNew()
+          ? 'New here? Hole 1 from the red tees is a good start: there is less to carry.'
+          : 'Pick a hole on the map or in the list.'
+        : [
+            long ? '' : `${cap(count(game.cards.length))} holes, joined by the park road. ${notes.all}`,
+            forNew() ? 'New here? The red tees are a good start: there is less to carry.' : '',
+          ]
+            .join(' ')
+            .trim();
     return {
       el: h(
         'div',
@@ -228,18 +373,13 @@ export function openSetup(
         h('div', { class: 'setup-map' }, map.el),
         h(
           'div',
-          { class: 'setup-side setup-two' },
+          { class: 'setup-side setup-two setup-board' },
           h(
             'div',
             { class: 'setup-top' },
             putAside(game, mode, resume),
-            h(
-              'p',
-              { class: 'reading' },
-              mode === 'loop'
-                ? `Nine holes, joined by the park road. Start anywhere; after each hole you choose which way the road goes.${first}`
-                : first || 'Pick a hole on the map or in the list.',
-            ),
+            text ? h('p', { class: 'reading' }, text) : null,
+            way,
           ),
           h('div', { class: 'setup-pick' }, list.el),
           h(
@@ -250,9 +390,9 @@ export function openSetup(
             terms.level,
             mode === 'loop'
               ? choice(
-                  'Direction',
+                  'Order',
                   [
-                    { value: 1, label: 'Clockwise' },
+                    { value: 1, label: 'As numbered' },
                     { value: -1, label: 'The other way' },
                   ],
                   1,

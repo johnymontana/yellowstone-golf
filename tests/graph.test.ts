@@ -7,7 +7,7 @@ import { placeHerds } from '../src/graph/herds.ts';
 import type { Park } from '../src/graph/park.ts';
 import type { Advice, HerdState, RoundSetup } from '../src/graph/types.ts';
 import type { ClubId } from '../src/physics/types.ts';
-import { standing } from '../src/graph/words.ts';
+import { speak, standing } from '../src/graph/words.ts';
 import { journalState, NOTHING, type JournalState } from '../src/ui/journal.ts';
 import { lie, parkOf, play, record } from '../tools/graph/golfer.ts';
 
@@ -916,26 +916,32 @@ describe('lines of play', () => {
     for (const herd of content.herds) {
       const hole = herd.home.split('/')[0]!;
       const { herds } = await park.arrive(hole, 0);
+      const here = herds.find((h) => h.id === herd.id);
+      // Out on another hole of its range in this round.
+      if (!here) continue;
       const at: [number, number] = [tee(hole).x, tee(hole).z];
       const lines = await park.lines(hole, at, {});
       const smart = lines.find((l) => l.kind === 'smart' && l.open)!;
-      const there: HerdState = { ...herds.find((h) => h.id === herd.id)!, at: smart.points[1]! };
+      const there: HerdState = { ...here, at: smart.points[1]! };
+      // From the first place of a line that is too near to them.
+      const far = (l: { points: [number, number][] }, [hx, hz]: readonly [number, number]): number =>
+        l.points
+          .slice(1)
+          .map((q) => Math.hypot(q[0] - hx, q[1] - hz))
+          .find((q) => q < there.radius + there.keep)!;
       const now = await park.lines(hole, at, { herds: [there] });
       const shut = now.find((l) => !l.open)!;
-      expect(shut.closedBy).toMatchObject({
-        text: expect.stringMatching(/ are standing there$/) as string,
-        ref: { label: 'Herd', id: herd.id },
-      });
+      expect(shut.closedBy!.ref).toEqual({ label: 'Herd', id: herd.id });
+      expect(shut.closedBy!.text).toMatch(
+        far(shut, there.at) < there.radius ? / are standing there$/ : / are too close to it$/,
+      );
       // Beside the place the ball goes to, but nearer than one may come: then it is not said to be there.
       const [x, z] = smart.points[1]!;
       const beside: [number, number] = [x + there.radius + 5, z];
       for (const l of (await park.lines(hole, at, { herds: [{ ...there, at: beside }] })).filter(
         (q) => !q.open,
       )) {
-        const d = l.points
-          .slice(1)
-          .map((q) => Math.hypot(q[0] - beside[0], q[1] - beside[1]))
-          .find((q) => q < there.radius + there.keep)!;
+        const d = far(l, beside);
         expect(l.closedBy!.text).toMatch(d < there.radius ? / are standing there$/ : / are too close to it$/);
         if (d >= there.radius) near++;
       }
@@ -1062,6 +1068,30 @@ describe('the journal', () => {
     expect(why.length).toBe(2);
     expect(why[1]!.text).toContain(start.as ?? start.name);
     expect(why[1]!.ref).toEqual({ label: 'Entry', id: start.id });
+    fine(park);
+  });
+
+  it('speaks metres to those who have chosen them, in what is known already as well', async () => {
+    const park = parkOf(content, wasm);
+    await park.boot();
+    await park.startRound(setup(1));
+    for (const f of content.features)
+      if (f.metric || atlas.links.get(f.id)!.some((l) => l.metric)) await park.see(f.id, holes[0]!, 'near');
+    const said = async () =>
+      (await park.journal()).flatMap((e) => [e.text ?? '', ...e.links.map((l) => l.text)]).filter(Boolean);
+    const long = [...content.features, ...content.links].filter((t) => t.metric);
+    const before = await said();
+    for (const t of long) expect(before).toContain(t.text);
+    speak('metres');
+    const after = await said();
+    const why = await park.why({ label: 'Feature', id: 'steamboat' });
+    speak('yards');
+    for (const t of long) {
+      expect(after).toContain(t.metric);
+      expect(after).not.toContain(t.text);
+    }
+    expect(why.map((w) => w.text).join('. ')).toMatch(/140 metres/);
+    expect(await said()).toEqual(before);
     fine(park);
   });
 

@@ -7,10 +7,11 @@ import type { JournalEntry } from '../../graph/types.ts';
 import { loadMapFonts } from './fonts.ts';
 import { toSheet, type SheetFrame } from './geo.ts';
 import { chooser, el, frame as mapFrame, Hover, json, picture, scaleBar, tool, trace } from './kit.ts';
+import { beside, leads, reaches, stands } from './leads.ts';
 import { Reveal, type Been } from './reveal.ts';
 import { lengthOf, RoadNet, upTo } from './roads.ts';
 import { Lettering, WATER, type Label, type Pt, type TypeStyle } from './type.ts';
-import { MapView, type Camera } from './view.ts';
+import { calm, MapView, type Camera } from './view.ts';
 
 export interface ParkHole {
   id: string;
@@ -36,6 +37,8 @@ export interface ParkMap {
   /** Ink the road from one hole to the next, `progress` 0-1 of the way. Null hides it. */
   setRoute(fromHole: string | null, toHole?: string | readonly string[] | null, progress?: number): void;
   setCurrent(hole: string | null): void;
+  /** The holes that count now: the others step back. Null: all of them. */
+  setPlayed(holes: readonly string[] | null): void;
   setJournal(entries: JournalEntry[]): void;
   resize(): void;
   destroy(): void;
@@ -146,29 +149,6 @@ interface Mark {
 
 type Box = readonly [number, number, number, number];
 
-/** Push marks that would lie on one another apart until `gap` pixels are between their middles. The farthest still covers its place. */
-export function spread(marks: { x: number; y: number }[], gap: number): void {
-  for (let n = 0; n < 12; n++) {
-    let still = true;
-    marks.forEach((a, i) => {
-      for (const b of marks.slice(0, i)) {
-        const dx = a.x - b.x;
-        const dy = a.y - b.y;
-        const d = Math.hypot(dx, dy);
-        if (d >= gap - 0.05) continue;
-        still = false;
-        const push = (gap - d) / 2;
-        const [ux, uy] = d > 0.01 ? [dx / d, dy / d] : [0, 1];
-        a.x += ux * push;
-        a.y += uy * push;
-        b.x -= ux * push;
-        b.y -= uy * push;
-      }
-    });
-    if (still) return;
-  }
-}
-
 /**
  * A view close to `cam` in which marks of radius `r` stand clear of the buttons, the scale bar and the edge: those
  * of `must` first of all, of the others as many as may be.
@@ -233,6 +213,8 @@ class Park implements ParkMap {
   private exploredOnce = false;
   private journal: JournalEntry[] = [];
   private readonly holes: Mark[];
+  /** Where the marks stand beside their places, in pixels, worked out for the scale `k`; `now` follows `to`. */
+  private lead: { k: number; to: Pt[]; now: [number, number][]; pins: Pt[] } | null = null;
   private finds: Mark[] = [];
   private findsAt = 0;
   private route: { key: string; pts: Pt[]; progress: number } | null = null;
@@ -271,6 +253,8 @@ class Park implements ParkMap {
           this.stale = true;
           this.type.scale = this.view.w > 900 ? 1.12 : 1;
           this.root.classList.toggle('gm-small', this.view.w < 560);
+          this.root.classList.toggle('gm-tiny', this.view.w < 560 && this.view.h < 300);
+          this.lead = null;
           this.type.reset();
           if (first) this.home(0);
         },
@@ -283,9 +267,14 @@ class Park implements ParkMap {
       const m = this.holes.find((q) => q.on && Math.abs(q.x - x) < 24 && Math.abs(q.y - y) < 24);
       if (!m) return null;
       const r = this.markR();
-      // A journal mark hangs at the lower right of its hole: a name set on that side starts beyond both.
-      const f = this.finds.find((q) => q.on && q.el.dataset['by'] === m.hole!.id);
-      return [m.x - r, m.y - r, f ? f.x + 10 : m.x + r, f ? f.y + 10 : m.y + r];
+      // A journal mark hangs beside its hole: a name set on that side starts beyond both.
+      const f = this.finds.find((q) => q.on && q.el.dataset['by'] === m.hole!.id) ?? m;
+      return [
+        Math.min(m.x - r, f.x - 10),
+        Math.min(m.y - r, f.y - 10),
+        Math.max(m.x + r, f.x + 10),
+        Math.max(m.y + r, f.y + 10),
+      ];
     };
 
     const side = el('div', 'gm-side');
@@ -301,7 +290,7 @@ class Park implements ParkMap {
     this.full.type = 'button';
     this.full.addEventListener('click', () => {
       this.wantAll = this.wantAll ? 0 : 1;
-      this.full.textContent = this.wantAll ? 'Show where I have been' : 'Show all in colour';
+      this.full.textContent = this.wantAll ? 'Only my places' : 'Show all in colour';
       if (this.wantAll) this.box.splice(0, 4, ...this.wide());
       else this.box.splice(0, 4, 0, 0, 4096, 4096);
       this.stale = true;
@@ -451,8 +440,16 @@ class Park implements ParkMap {
 
   private clear(cam: Camera, stops: readonly Pt[] = []): Camera {
     if (!this.sheet) return cam;
-    const rest = this.holes.map((m) => m.at).filter((p) => !stops.includes(p));
-    return clearView(this.view, cam, stops, rest, this.markR() + 4, this.furniture(), (c) =>
+    // Not the places: a mark that stands beside its own is what has to be seen.
+    const at = stands(
+      this.holes.map((m) => m.at),
+      cam.k,
+      this.markR(),
+      this.gap(),
+    );
+    const must = at.filter((_, i) => stops.includes(this.holes[i]!.at));
+    const rest = at.filter((_, i) => !stops.includes(this.holes[i]!.at));
+    return clearView(this.view, cam, must, rest, this.markR() + 4, this.furniture(), (c) =>
       this.view.clampTo(c),
     );
   }
@@ -489,6 +486,12 @@ class Park implements ParkMap {
       if (!m.on) continue;
       const r = m.hole ? this.markR() : 10;
       out.push([m.x - r, m.y - r, m.x + r, m.y + r]);
+      if (!m.hole) continue;
+      const [x, y] = this.view.px(m.at[0], m.at[1]);
+      for (const t of [0, 0.35]) {
+        const [u, v] = [x + (m.x - x) * t, y + (m.y - y) * t];
+        if (Math.hypot(m.x - x, m.y - y) > r) out.push([u - 4, v - 4, u + 4, v + 4]);
+      }
     }
     return out;
   }
@@ -509,6 +512,11 @@ class Park implements ParkMap {
       if (now) m.el.setAttribute('aria-current', 'location');
       else m.el.removeAttribute('aria-current');
     }
+  }
+
+  setPlayed(holes: readonly string[] | null): void {
+    for (const m of this.holes)
+      m.el.classList.toggle('gm-out', holes !== null && !holes.includes(m.hole!.id));
   }
 
   setJournal(entries: JournalEntry[]): void {
@@ -553,7 +561,9 @@ class Park implements ParkMap {
       [...roads.main.map(() => 1), ...roads.minor.map(() => 1.3), ...roads.unpaved.map(() => 2.5)],
     );
     const p = this.net.route(a, b);
-    return p.length ? p : [a, b];
+    // Neighbours a short walk apart: nobody drives round to the other side of the river.
+    const direct = lengthOf([a, b]);
+    return p.length && (direct > 60 || lengthOf(p) < direct * 1.6) ? p : [a, b];
   }
 
   /** Work out where the sheet is in colour. */
@@ -830,7 +840,8 @@ class Park implements ParkMap {
     if (q === 1) ctx.drawImage(out, Math.round(x), Math.round(y));
     else ctx.drawImage(out, x, y, out.width * q, out.height * q);
     this.drawRoute(ctx);
-    this.place();
+    this.place(dt);
+    this.drawLeads(ctx);
     // Not before they have a place: all in one corner they would lie under the pointer there.
     this.marksEl.hidden = false;
     this.type.draw(ctx, dt);
@@ -870,7 +881,43 @@ class Park implements ParkMap {
   }
 
   private markR(): number {
-    return this.view.w < 560 ? 13 : 15;
+    return this.root.classList.contains('gm-tiny') ? 11 : this.view.w < 560 ? 13 : 15;
+  }
+
+  /** Least distance between two marks: a finger has to find the one it means. */
+  private gap(): number {
+    return this.markR() * 2 + (this.root.classList.contains('gm-tiny') ? 4 : 8);
+  }
+
+  /** From each mark that stands aside a thin line to its true place. */
+  private drawLeads(ctx: CanvasRenderingContext2D): void {
+    this.view.toScreen(ctx);
+    const aside = this.holes.flatMap((m) => {
+      if (!m.on) return [];
+      const [x, y] = this.view.px(m.at[0], m.at[1]);
+      return Math.hypot(m.x - x, m.y - y) > 3 ? [{ m, x, y }] : [];
+    });
+    ctx.lineCap = 'round';
+    for (const [colour, width] of [
+      ['rgba(255,253,246,.85)', 3.6],
+      ['#1a1817', 1.2],
+    ] as const) {
+      ctx.beginPath();
+      for (const { m, x, y } of aside) {
+        ctx.moveTo(x, y);
+        ctx.lineTo(m.x, m.y);
+      }
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = width;
+      ctx.stroke();
+      ctx.beginPath();
+      for (const { x, y } of aside) {
+        ctx.moveTo(x, y);
+        ctx.arc(x, y, width < 2 ? 2 : 3.4, 0, 7);
+      }
+      ctx.fillStyle = colour;
+      ctx.fill();
+    }
   }
 
   private barRoom(): number {
@@ -909,16 +956,25 @@ class Park implements ParkMap {
 
   // ------------------------------------------------------------------ marks
   /** Move the marks to where the map is, and gather those that would lie on one another. */
-  private place(): void {
+  private place(dt: number): void {
     const { view } = this;
     if (Math.abs(Math.log(view.cam.k / (this.findsAt || 1e-9))) > 0.12) this.gather();
-    for (const m of this.holes) [m.x, m.y] = view.px(m.at[0], m.at[1]);
-    spread(this.holes, this.markR() * 2 + 2);
+    const lead = this.leads(dt);
+    this.holes.forEach((m, i) => {
+      const [x, y] = view.px(m.at[0], m.at[1]);
+      m.x = x + lead.now[i]![0];
+      m.y = y + lead.now[i]![1];
+    });
     for (const m of [...this.holes, ...this.finds]) {
-      const by = m.hole ? m : this.holes.find((q) => q.hole!.id === m.el.dataset['by']);
-      const [x, y] = by ? [by.x, by.y] : view.px(m.at[0], m.at[1]);
-      m.x = by && by !== m ? x + 17 : x;
-      m.y = by && by !== m ? y + 14 : y;
+      const i = this.holes.findIndex((q) => q.hole!.id === m.el.dataset['by']);
+      const by = m.hole ? null : this.holes[i];
+      const [x, y] = by
+        ? [by.x + lead.pins[i]![0], by.y + lead.pins[i]![1]]
+        : m.hole
+          ? [m.x, m.y]
+          : view.px(m.at[0], m.at[1]);
+      m.x = x;
+      m.y = y;
       m.on = x > -30 && y > -30 && x < view.w + 30 && y < view.h + 30;
       m.el.classList.toggle('gm-off', !m.on);
       // One that is out of sight waits at the edge, so Tab still finds it and nothing scrolls.
@@ -928,6 +984,36 @@ class Park implements ParkMap {
       m.el.style.transform = `translate(${at[0]!.toFixed(1)}px,${at[1]!.toFixed(1)}px)`;
     }
     if (this.hover.on) this.showTip();
+  }
+
+  /** Where the marks stand beside their places. They walk there when the scale has changed. */
+  private leads(dt: number): { now: readonly Pt[]; pins: Pt[] } {
+    const { k } = this.view.cam;
+    let l = this.lead;
+    if (!l || Math.abs(Math.log(k / l.k)) > 0.1) {
+      const at = this.holes.map((m): Pt => [m.at[0] * k, m.at[1] * k]);
+      const to = leads(at, this.markR(), this.gap());
+      const p = at.map((a, i): Pt => [a[0] + to[i]![0], a[1] + to[i]![1]]);
+      const pins = p.map((_, i) => beside(i, p, at, this.markR() + 8));
+      l = this.lead = { k, to, now: l?.now ?? to.map((o) => [o[0], o[1]]), pins };
+      reaches(p, 44).forEach((w, i) => {
+        const e = this.holes[i]!.el.style;
+        e.width = e.height = `${w.toFixed(1)}px`;
+        e.left = e.top = `${(-w / 2).toFixed(1)}px`;
+      });
+      this.type.touch();
+    }
+    const u = calm() ? 1 : Math.min(1, dt * 12);
+    let far = 0;
+    l.now.forEach((o, i) => {
+      const t = l.to[i]!;
+      far = Math.max(far, Math.abs(t[0] - o[0]), Math.abs(t[1] - o[1]));
+      o[0] += (t[0] - o[0]) * u;
+      o[1] += (t[1] - o[1]) * u;
+    });
+    if (far > 0.2) this.view.keep(0);
+    else l.now.forEach((o, i) => ([o[0], o[1]] = l.to[i]!));
+    return l;
   }
 
   private gather(): void {

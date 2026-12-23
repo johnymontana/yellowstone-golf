@@ -24,7 +24,9 @@ import { inside } from '../src/physics/sim.ts';
 import { woodsOf } from '../src/physics/woods.ts';
 import { diskFetcher, holeIds } from './helpers.ts';
 
-const SHOTS = 400;
+const HOLES = await holeIds();
+/** On each hole. All together they stay as many, however many holes there are. */
+const SHOTS = Math.ceil(3600 / HOLES.length);
 const ENDINGS = new Set(['rest', 'holed', 'splash', 'scald', 'out']);
 
 function check(hole: Hole, r: ShotResult, tag: string): void {
@@ -71,7 +73,7 @@ function check(hole: Hole, r: ShotResult, tag: string): void {
   expect(turns, `${tag} trembles`).toBeLessThan(4);
 }
 
-describe.each(await holeIds())('hole %s', async (id) => {
+describe.each(HOLES)('hole %s', async (id) => {
   const hole = await Hole.load(id, diskFetcher);
   const p = hole.json.pins[0]!;
   const pin: V3 = [p[0], p[2], p[1]];

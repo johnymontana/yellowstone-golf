@@ -1,7 +1,9 @@
 /** The front of the brochure: one black band, the living picture, and what there is to do. */
 import type { Game } from '../game/game.ts';
 import { current, dayOf, expedition, toParWords, totals } from '../game/state.ts';
+import { SIDE, roundName } from '../game/stretch.ts';
 import { clockTime, dayText } from '../game/units.ts';
+import { cap, count } from '../graph/words.ts';
 import { button, h, put, show } from './dom.ts';
 import { NOTICE } from './credits.ts';
 
@@ -21,6 +23,7 @@ export class Title {
   private readonly caption = h('p', { class: 'title-caption' });
   private readonly menu = h('nav', { class: 'title-menu', 'aria-label': 'Play' });
   private readonly note = h('p', { class: 'title-load', role: 'status' });
+  private readonly holes = h('span', null, 'Eighteen holes on');
   private readonly view: HTMLElement;
   private readonly game: Game;
   private readonly act: TitleActions;
@@ -36,7 +39,7 @@ export class Title {
         'header',
         { class: 'band band-title' },
         h('h1', { class: 'wordmark' }, 'Grand Loop'),
-        h('p', { class: 'band-side' }, 'Nine holes on', h('br'), 'the park road'),
+        h('p', { class: 'band-side' }, this.holes, h('br'), 'the park road'),
       ),
       this.view,
       h(
@@ -68,6 +71,7 @@ export class Title {
   render(): void {
     const g = this.game;
     const n = g.cards.length;
+    put(this.holes, `${cap(count(n))} ${n === 1 ? 'hole' : 'holes'} on`);
     const saved = g.saved();
     const e = expedition(dayOf(new Date()), g.cards);
     const names = e.holes.map((id) => g.cardMap.get(id)!.name);
@@ -77,13 +81,11 @@ export class Title {
       const t = totals(saved.scores);
       const { mode, day } = saved.setup;
       const what =
-        mode === 'loop'
-          ? 'Grand Loop'
-          : mode === 'hole'
-            ? 'One hole'
-            : day && day !== dayOf(new Date())
-              ? `Expedition of ${dayText(day.slice(5))}`
-              : 'Expedition';
+        mode === 'hole'
+          ? 'One hole'
+          : day && day !== dayOf(new Date())
+            ? `Expedition of ${dayText(day.slice(5))}`
+            : roundName(saved.setup, g.cards);
       const where = saved.phase === 'holed' ? `${c.name} is played` : `hole ${c.number}, ${c.name}`;
       rows.push(
         this.row(
@@ -95,7 +97,11 @@ export class Title {
       );
     }
     rows.push(
-      this.row('Grand Loop', `All ${n === 9 ? 'nine' : n} holes, round the park by road`, this.act.loop),
+      this.row(
+        'Grand Loop',
+        `All ${count(n)} holes${n > SIDE ? ', or nine of them, by road' : ', round the park by road'}`,
+        this.act.loop,
+      ),
       this.row('One hole', 'Any hole, from any tee. Three to five minutes', this.act.hole),
       this.row(
         'Expedition',

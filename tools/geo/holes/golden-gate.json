@@ -214,5 +214,25 @@
   "min": 3,
   "max": 9
  },
- "thermal": "none"
+ "thermal": "none",
+ "wildlife": [
+  {
+   "species": "elk",
+   "at": [
+    -400,
+    250
+   ],
+   "radius": 30,
+   "count": 12
+  },
+  {
+   "species": "crane",
+   "at": [
+    -60,
+    390
+   ],
+   "radius": 10,
+   "count": 2
+  }
+ ]
 }

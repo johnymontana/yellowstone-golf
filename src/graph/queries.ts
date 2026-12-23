@@ -55,6 +55,12 @@ export const Q = {
 
   loadedHoles: `MATCH (h:Hole) WHERE h.mapped RETURN h.id AS id`,
 
+  /** They may be there already: strokes from an old save need them before the hole is played again. */
+  mapZones: `MATCH (h:Hole {id: $hole})
+UNWIND $rows AS row
+MERGE (z:Zone {id: row.id}) SET z = row
+MERGE (h)-[:HAS_ZONE]->(z)`,
+
   mapPlays: `UNWIND $rows AS e
 MATCH (a:Zone {id: e.a}) MATCH (b:Zone {id: e.b})
 CREATE (a)-[:PLAYS_TO {club: e.club, carry: e.carry, w: toFloat(e.w), mine: toFloat(e.w), now: toFloat(e.w), risk: toFloat(e.risk), by: e.by}]->(b)`,
@@ -274,7 +280,7 @@ RETURN expected, [n IN tail(ns) | n.id] AS zones, [x IN rs | x.club] AS clubs, r
 
   roads: `MATCH (a:Hole {id: $from}), (b:Hole) WHERE b.id <> $from
 CALL apoc.algo.dijkstra(a, b, 'ROAD', 'miles') YIELD path, weight
-RETURN b.id AS hole, weight AS miles, [n IN nodes(path) WHERE n:Place | n.name] AS via ORDER BY miles`,
+RETURN b.id AS hole, weight AS miles, [n IN nodes(path) WHERE n:Place | n.name] AS via, [r IN relationships(path) | r.foot] AS feet ORDER BY miles`,
 
   best: `MATCH (r:Round)-[:HAS_CARD]->(c:Card)-[:CARD_OF]->(:Hole {id: $hole}) WHERE r.left IS NULL
 RETURN c.strokes AS strokes, r.id AS round ORDER BY c.strokes, r.seq LIMIT 1`,

@@ -19,10 +19,25 @@ const edges = (type: string, from: Label, to: Label, rows: { a: string; b: strin
 
 export const ddl = (): Step[] => DDL.map((cypher) => ({ q: 'schema', cypher }));
 
-/** The park without the strokes between zones: those are loaded per hole, when the player gets there. */
+/** The zones of a hole. Two thirds of the park are zones, so they wait like the strokes until somebody plays there. */
+const zoneSteps = (h: HoleContent, atlas: Atlas): Step =>
+  step('mapZones', {
+    hole: h.id,
+    rows: (atlas.zones.get(h.id) ?? []).map((z) => ({
+      id: z.id,
+      hole: z.hole,
+      kind: z.kind,
+      name: z.name,
+      x: z.x,
+      z: z.z,
+      toPin: z.pin,
+      worth: z.j,
+    })),
+  });
+
+/** The park without what belongs to one hole alone, zones and strokes: those come when the player gets there. */
 export function parkSteps(atlas: Atlas): Step[] {
   const c = atlas.content;
-  const zones = [...atlas.zones.values()].flat();
   const grounds = c.holes.flatMap((h) => h.grounds.map(([g]) => atlas.ground(`${h.id}/${g}`)!));
   const home = new Map(c.herds.map((h) => [h.id, h.home]));
   const holeIds = new Set(atlas.holes.keys());
@@ -50,19 +65,6 @@ export function parkSteps(atlas: Atlas): Step[] {
         lat: h.lat,
         season: h.season,
         elevation: h.elevation,
-      })),
-    ),
-    nodes(
-      'Zone',
-      zones.map((z) => ({
-        id: z.id,
-        hole: z.hole,
-        kind: z.kind,
-        name: z.name,
-        x: z.x,
-        z: z.z,
-        toPin: z.pin,
-        worth: z.j,
       })),
     ),
     nodes('Club', c.clubs),
@@ -94,12 +96,6 @@ export function parkSteps(atlas: Atlas): Step[] {
       c.reasons.map((r) => ({ id: r.id, text: r.text, sourceTitle: r.source[0], source: r.source[1] })),
     ),
     nodes('Place', c.places),
-    edges(
-      'HAS_ZONE',
-      'Hole',
-      'Zone',
-      zones.map((z) => ({ a: z.hole, b: z.id })),
-    ),
     edges(
       'SEEN_AT',
       'Feature',
@@ -171,13 +167,14 @@ export function parkSteps(atlas: Atlas): Step[] {
         to,
         c.roads
           .filter(([a, b]) => isHole(a) === (from === 'Hole') && isHole(b) === (to === 'Hole'))
-          .map(([a, b, miles]) => ({ a, b, p: { miles } })),
+          .map(([a, b, miles, foot]) => ({ a, b, p: { miles, foot: foot === 'foot' } })),
       ),
     ),
   ].filter((s) => (s.params as { rows: unknown[] }).rows.length);
 }
 
-export function holeSteps(h: HoleContent, clubs: { id: string }[]): Step[] {
+export function holeSteps(h: HoleContent, atlas: Atlas): Step[] {
+  const { clubs } = atlas.content;
   const zone = (i: number) => `${h.id}/${h.zones[i]![0]}`;
   const plays = [];
   for (let i = 0; i < h.plays.length; i += 7) {
@@ -203,6 +200,7 @@ export function holeSteps(h: HoleContent, clubs: { id: string }[]): Step[] {
   const near = [];
   for (let i = 0; i < h.near.length; i += 2) near.push([zone(h.near[i]!), zone(h.near[i + 1]!)]);
   return [
+    zoneSteps(h, atlas),
     step('mapPlays', { rows: plays }),
     step('mapNear', { rows: near }),
     step('mapDone', { hole: h.id }),
@@ -337,8 +335,22 @@ export function saveSteps(save: Save, atlas: Atlas): Step[] {
   return out;
 }
 
+/** The zones that the strokes in these steps are tied to: a save, or what was written since. */
+export function zonesFor(steps: Step[], atlas: Atlas): Step[] {
+  const holes = new Set<string>();
+  const add = (zone: string): void => void holes.add(zone.split('/')[0]!);
+  for (const { q, params } of steps) {
+    if (q === 'shot') add((params as { from: string }).from);
+    if (q === 'load FROM' || q === 'load TO')
+      for (const e of (params as { rows: { b: string }[] }).rows) add(e.b);
+    if (q === 'load TALLY') for (const e of (params as { rows: { a: string }[] }).rows) add(e.a);
+  }
+  return atlas.content.holes.filter((h) => holes.has(h.id)).map((h) => zoneSteps(h, atlas));
+}
+
 /** Throw away everything and load the park, then the save. One transaction: a crash in the middle changes nothing. */
 export async function rebuild(db: Db, atlas: Atlas, save: Save | null): Promise<void> {
   for (const s of ddl()) await db.query(s);
-  await db.tx([step('wipe'), ...parkSteps(atlas), ...(save ? saveSteps(save, atlas) : [])]);
+  const past = save ? saveSteps(save, atlas) : [];
+  await db.tx([step('wipe'), ...parkSteps(atlas), ...zonesFor(past, atlas), ...past]);
 }

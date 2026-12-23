@@ -34,7 +34,7 @@ export function singers(hole: Hole): Singer[] {
   const low = hour < 9 || hour > 17;
   const spring = month >= 4 && month <= 7;
   const rut = month === 9 || (month === 10 && day <= 20);
-  const valley = /lamar|hayden/i.test(`${json.id} ${json.place ?? ''}`);
+  const valley = /lamar|hayden|thunderer/i.test(`${json.id} ${json.place ?? ''}`);
   const stands = (s: string) => {
     const w = json.wildlife?.find((q) => q.species === s);
     return w ? ([w.at[0], w.at[1], w.radius] as Singer['at']) : undefined;

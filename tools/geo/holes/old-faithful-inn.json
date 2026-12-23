@@ -190,5 +190,25 @@
   "from": 220,
   "min": 1,
   "max": 5
- }
+ },
+ "wildlife": [
+  {
+   "species": "bison",
+   "at": [
+    -440,
+    -130
+   ],
+   "radius": 28,
+   "count": 10
+  },
+  {
+   "species": "raven",
+   "at": [
+    -20,
+    330
+   ],
+   "radius": 40,
+   "count": 2
+  }
+ ]
 }

@@ -201,5 +201,25 @@
   "min": 1,
   "max": 6
  },
- "thermal": "none"
+ "thermal": "none",
+ "wildlife": [
+  {
+   "species": "osprey",
+   "at": [
+    60,
+    -110
+   ],
+   "radius": 90,
+   "count": 2
+  },
+  {
+   "species": "raven",
+   "at": [
+    330,
+    -260
+   ],
+   "radius": 40,
+   "count": 3
+  }
+ ]
 }

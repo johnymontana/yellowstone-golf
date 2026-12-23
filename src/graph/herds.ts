@@ -3,13 +3,15 @@
  * the same animals; only a herd that your own ball has moved stands somewhere else. The build has marked the grounds
  * that are in the way of the usual line and made sure that a good one stays open around each of them.
  */
-import type { Atlas, HerdRow } from './content.ts';
+import type { Atlas, HerdRow, HoleContent } from './content.ts';
 import { hash, rng } from './model.ts';
 
-/** How often a hole that can have a herd in the way has one: with the holes that cannot, about one in three of a loop. */
-const IN_THE_WAY = 0.55;
+/** Holes with a herd in the way, as a share of the whole course. */
+const IN_THE_WAY = 0.31;
 /** How often a hole without a herd of its own has one come by. */
 const VISIT = 0.75;
+/** The most of all rounds in which a herd stands in the way where there is only one place for it: a hole must not always look the same. */
+const ONE_PLACE = 0.57;
 
 export interface Placement {
   herd: string;
@@ -29,11 +31,21 @@ export function placeHerds(
   const out: Placement[] = [];
   const taken = new Set(held.values());
   const homeOf = (h: HerdRow): string => h.home.split('/')[0]!;
+  const homes = new Set([...atlas.herds.values()].map(homeOf));
   const free = [...atlas.herds.values()].filter((h) => !held.has(h.id));
   const away = new Map<string, HerdRow>();
+  // About half the holes have a place in the way. They make up for those that have none.
+  const ways = (h: HoleContent): number => h.grounds.filter((g) => g[6] === 1).length;
+  const can = atlas.content.holes.filter((h) => ways(h));
+  const own = can.filter((h) => homes.has(h.id));
+  const ones = own.filter((h) => ways(h) === 1).length;
+  const left = IN_THE_WAY * atlas.content.holes.length - VISIT * (can.length - own.length);
+  let often = left / Math.max(1, own.length);
+  if (often > ONE_PLACE) often = (left - ones * ONE_PLACE) / Math.max(1, own.length - ones);
+  often = Math.min(0.75, Math.max(0.4, often));
 
   for (const hole of atlas.content.holes) {
-    if (!hole.grounds.length || [...atlas.herds.values()].some((h) => homeOf(h) === hole.id)) continue;
+    if (!hole.grounds.length || homes.has(hole.id)) continue;
     const guests = free.filter(
       (h) => !away.has(h.id) && h.range.some((r) => r.hole === hole.id && r.seasons.includes(hole.season)),
     );
@@ -50,7 +62,7 @@ export function placeHerds(
     stand(
       hole.id,
       free.filter((h) => homeOf(h) === hole.id && !away.has(h.id)),
-      IN_THE_WAY,
+      often,
     );
   return out;
 
@@ -70,13 +82,13 @@ export function placeHerds(
     const any = <T>(list: T[]): T | undefined => list[Math.floor(r() * list.length)];
     const shut = hole.grounds.some((g) => g[6] === 1 && taken.has(`${id}/${g[0]}`));
     const elk = rut ? herds.find((h) => h.model === 'elk') : undefined;
-    const closes = r() < often;
+    const near = open().filter((g) => g.shuts);
+    const closes = r() < (near.length > 1 ? often : Math.min(often, ONE_PLACE));
     const chosen = elk ?? any(herds)!;
-    const ways = open().filter((g) => g.shuts);
     const first = shut
       ? undefined
       : elk || closes
-        ? (any(ways) ?? (elk ? open().sort((a, b) => a.off - b.off)[0] : undefined))
+        ? (any(near) ?? (elk ? open().sort((a, b) => a.off - b.off)[0] : undefined))
         : undefined;
     if (first) put(chosen, first);
     for (const h of herds)

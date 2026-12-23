@@ -17,7 +17,7 @@ describe('the content', () => {
   it('has no problems in the engine', async () => expect(await askEngine(content, wasm)).toEqual([]));
 
   it('stays small enough to load beside a hole', () =>
-    expect(JSON.stringify(content).length).toBeLessThan(600_000));
+    expect(JSON.stringify(content).length).toBeLessThan(120_000 + 45_000 * content.holes.length));
 
   it('would be refused with a mistake in it', () => {
     const broken = (f: (c: Content) => void) => {
@@ -44,6 +44,43 @@ describe('the content', () => {
         for (let i = 6; i < h.plays.length; i += 7) h.plays[i] = 1;
       }),
     ).toMatch(/closes every way from tee/);
+  });
+});
+
+describe('the journal in metres', () => {
+  /** "At the foot of" and "warm feet" are no lengths. */
+  const strange = (text: string): string[] =>
+    text
+      .replace(/\bat the foot of\b|\bfoot of a\b|\b(warm|its) feet\b/g, '')
+      .match(
+        /\b(feet|foot|miles?|yards?|inch(es)?|pounds?|acres?|gallons?|Fahrenheit|quarts?|tons?|half a mile)\b|°F/gi,
+      ) ?? [];
+  const texts = [...content.features, ...content.links, ...content.reasons];
+
+  it('has a second text wherever the first holds feet, miles, pounds or Fahrenheit', () => {
+    expect(texts.filter((t) => strange(t.text).length && !t.metric).map((t) => t.text)).toEqual([]);
+    expect(texts.filter((t) => t.metric).length).toBeGreaterThan(30);
+  });
+  it('says the same in both, but for the figures', () => {
+    for (const { text, metric } of texts) {
+      if (!metric) continue;
+      expect(strange(metric), metric).toEqual([]);
+      expect(strange(text).length, `${text} needs no second text`).toBeGreaterThan(0);
+      const bare = (s: string) =>
+        s
+          .replace(/\d[\d,.]*/g, '')
+          .split(/[^\p{L}]+/u)
+          .filter((w) => w.length > 3 && !/^(metres?|feet|foot|miles?)$/.test(w));
+      const kept = bare(text).filter((w) => bare(metric).includes(w)).length;
+      expect(kept / bare(text).length, metric).toBeGreaterThan(0.6);
+    }
+  });
+  it('keeps lengths out of what has no second text', () => {
+    const others = [
+      ...content.features.flatMap((f) => [f.hint, f.starter ?? '', f.geyser?.note ?? '', f.name]),
+      ...Object.values(content.kinds).flatMap((k) => [k.clue, k.clueBack, k.rel, k.back]),
+    ];
+    expect(others.filter((t) => strange(t).length)).toEqual([]);
   });
 });
 

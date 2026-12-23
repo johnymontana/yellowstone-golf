@@ -71,6 +71,8 @@ const bare = (s) =>
   slug(s)
     .replace(/-(geyser|spring|pool|river|falls?)$/, '')
     .replace(/^(the|american|common|gray|grey|yellowstone)-/, '');
+/** A text of park.json is a sentence, or a pair of the same one with feet and with metres. */
+const both = (said) => (Array.isArray(said) ? { text: said[0], metric: said[1] } : { text: said });
 const round = (v, k = 10) => Math.round(v * k) / k;
 const hyp = Math.hypot;
 const km = (a, b) => hyp((a[0] - b[0]) * 111.32 * Math.cos((a[1] * Math.PI) / 180), (a[1] - b[1]) * 110.57);
@@ -201,7 +203,9 @@ export async function build(ids) {
       let at = onMap(hole, f);
       if (!at && f.at) {
         const p = local(hole, f.at);
-        if (Math.max(Math.abs(p[0]), Math.abs(p[1])) < hole.json.size / 2 + 150) at = p;
+        // A mountain is met from as far away as its entry says.
+        if (Math.max(Math.abs(p[0]), Math.abs(p[1])) < hole.json.size / 2 + 150 || hyp(...p) < (f.r ?? 0))
+          at = p;
       }
       const wild = (hole.json.wildlife ?? []).find((w) => species(w.species) === f.id && !HERDS.has(f.id));
       if (wild) at = wild.at;
@@ -223,6 +227,7 @@ export async function build(ids) {
       kind: f.kind,
       hint: f.hint,
       text: f.text,
+      metric: f.metric,
       source: park.sources[f.source],
       seen,
       on: f.on?.map((n) => Surface[n]),
@@ -235,11 +240,11 @@ export async function build(ids) {
   const known = new Set(features.map((f) => f.id));
   const links = park.links
     .filter(([a, , b]) => known.has(a) && known.has(b))
-    .map(([from, type, to, text, source, key, lag]) => ({
+    .map(([from, type, to, said, source, key, lag]) => ({
       from,
       to,
       type,
-      text,
+      ...both(said),
       source,
       url: park.sources[key][1] || undefined,
       title: type === 'INDICATES' || type === 'SHARES_WATER_WITH' ? park.sources[key][0] : undefined,
@@ -422,10 +427,10 @@ export async function build(ids) {
   const isPlace = new Map(park.places);
   const places = park.places.map(([id, name]) => ({ id, name }));
   for (const [s, { name }] of Object.entries(park.sites)) if (!siteOf.has(s)) places.push({ id: s, name });
-  const roads = park.roads.map(([a, b, miles]) => {
+  const roads = park.roads.map(([a, b, miles, ...foot]) => {
     for (const e of [a, b])
       if (!isPlace.has(e) && !park.sites[e]) throw new Error(`road to an unknown place: ${e}`);
-    return [node(a), node(b), miles];
+    return [node(a), node(b), miles, ...foot];
   });
   for (const h of holes)
     if (![...siteOf.values()].includes(h.json.id)) {
@@ -439,9 +444,9 @@ export async function build(ids) {
   const kinds = Object.fromEntries(
     Object.entries(park.kinds).filter(([k]) => links.some((l) => l.type === k)),
   );
-  const reasons = park.reasons.map(([id, text, key, because]) => ({
+  const reasons = park.reasons.map(([id, said, key, because]) => ({
     id,
-    text,
+    ...both(said),
     source: park.sources[key],
     because,
   }));
