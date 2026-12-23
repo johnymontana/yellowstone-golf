@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import type { Hole } from '../course/hole.ts';
+import { load, type Hole } from '../course/hole.ts';
 import { Surface } from '../course/surfaces.ts';
 import type { XZ } from '../course/types.ts';
 import type { Tier } from './quality.ts';
@@ -28,8 +28,7 @@ const MARCH: Record<Tier, March> = {
 };
 
 export async function pixels(path: string): Promise<ImageData> {
-  const r = await fetch(new URL(path, document.baseURI));
-  const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const b = await createImageBitmap(await load(path, (r) => r.blob()), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const g = new OffscreenCanvas(b.width, b.height).getContext('2d', { willReadFrequently: true })!;
   g.drawImage(b, 0, 0);
   const d = g.getImageData(0, 0, b.width, b.height);
@@ -320,6 +319,7 @@ export class Vapor implements Actor {
   private readonly eye = new THREE.Vector3();
   private readonly px = { value: new THREE.Vector2() };
   private readonly scene = new THREE.Scene();
+  readonly apart = this.scene;
   private readonly size = new THREE.Vector2();
   private readonly clear = new THREE.Color();
 
@@ -332,6 +332,8 @@ export class Vapor implements Actor {
         return v;
       });
       live.set(w, p);
+      // The next hole asks for it again.
+      p.catch(() => live.delete(w));
     }
     return p;
   }
@@ -722,9 +724,8 @@ class Steam implements Actor {
 const hole2tiles = (size: number) => Math.ceil(size / TILE);
 
 /** The aerial photograph, small and blurred: the colour a pool lends to the steam above it. */
-async function tintTexture(id: string): Promise<THREE.Texture> {
-  const r = await fetch(new URL(`holes/${id}/albedo.webp`, document.baseURI));
-  const b = await createImageBitmap(await r.blob(), { resizeWidth: 256, resizeHeight: 256, resizeQuality: 'medium' });
+async function tintTexture(photo: ImageData): Promise<THREE.Texture> {
+  const b = await createImageBitmap(photo, { resizeWidth: 256, resizeHeight: 256, resizeQuality: 'medium' });
   const g = new OffscreenCanvas(256, 256).getContext('2d', { willReadFrequently: true })!;
   g.drawImage(b, 0, 0);
   b.close();
@@ -739,6 +740,6 @@ async function tintTexture(id: string): Promise<THREE.Texture> {
 
 /** Steam over every hot spring and vent of the hole. */
 export async function create(w: World): Promise<Actor> {
-  const [v, tint] = await Promise.all([Vapor.for(w), tintTexture(w.hole!.json.id)]);
+  const [v, tint] = await Promise.all([Vapor.for(w), tintTexture(w.land!.small)]);
   return new Steam(w, v, tint);
 }

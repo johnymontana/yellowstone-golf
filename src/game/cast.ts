@@ -23,50 +23,88 @@ interface Parts {
 }
 export type Part = keyof Parts;
 
-/** What the player touches first comes first. */
-const ORDER: Part[] = ['ball', 'course', 'golfer', 'guides', 'forest', 'grass', 'steam', 'geysers', 'falls', 'effects', 'wildlife', 'birds'];
+/** What the title shows. The rest may arrive behind it, what the player touches first before the others. */
+const VIEW: Part[] = ['course', 'forest', 'steam', 'geysers', 'falls'];
+const REST: Part[] = ['ball', 'golfer', 'guides', 'grass', 'effects', 'wildlife', 'birds'];
+export const PARTS = VIEW.length + REST.length;
+
+type Module = { create(w: World, o?: { who: 'a' | 'b' }): Promise<Actor> };
 
 export class Cast {
   readonly parts: Partial<Parts> = {};
   private readonly world: World;
   private readonly golfer: 'a' | 'b';
   private gone = false;
+  private loading: Promise<void> = Promise.resolve();
 
   constructor(world: World, golfer: 'a' | 'b') {
     this.world = world;
     this.golfer = golfer;
   }
 
-  /** Load every part for the hole the world shows. Resolves when all are in or have failed. */
-  async load(onPart: (part: Part, done: number, of: number) => void): Promise<void> {
-    let done = 0;
-    // Fetch the code together, build one at a time: each build is heavy on a phone.
-    const code = ORDER.map((p) => sceneModule<{ create(w: World, o?: { who: 'a' | 'b' }): Promise<Actor> }>(p));
-    for (const [i, name] of ORDER.entries()) {
-      const m = await code[i];
-      if (this.gone) return;
-      if (m?.create) {
-        try {
-          const a = await (name === 'golfer' ? m.create(this.world, { who: this.golfer }) : m.create(this.world));
-          if (this.gone) {
-            a.dispose();
-            return;
-          }
-          this.world.add(a);
-          (this.parts as Record<string, Actor>)[name] = a;
-        } catch (e) {
-          report(`the ${name}`, e);
-        }
-      }
-      onPart(name, ++done, ORDER.length);
-      await new Promise((r) => setTimeout(r));
-    }
+  /** The code of all parts, ahead of their time. */
+  static fetch(): void {
+    for (const p of [...VIEW, ...REST]) void sceneModule(p);
   }
 
-  /** The world has disposed of the actors, or is about to. */
-  leave(): void {
+  /**
+   * Load every part for the hole the world shows, ready to be drawn without a pause. `view` resolves when what can
+   * be seen from afar is in or has failed, `whole` when everything is. `behind` a picture that is already shown the
+   * rest comes one by one, because each part is heavy on a phone.
+   */
+  load(behind: boolean, onPart: (part: Part) => void): { view: Promise<void>; whole: Promise<void> } {
+    const { world } = this;
+    const part = async (name: Part, shown: boolean): Promise<Actor | null> => {
+      let a: Actor | null = null;
+      const m = await sceneModule<Module>(name);
+      if (m?.create && !this.gone) {
+        try {
+          a = await (name === 'golfer' ? m.create(world, { who: this.golfer }) : m.create(world));
+          if (shown) await world.prepare(a.object);
+        } catch (e) {
+          if (!this.gone) report(`the ${name}`, e);
+        }
+      }
+      if (this.gone) {
+        a?.dispose();
+        return null;
+      }
+      if (a) {
+        world.add(a);
+        (this.parts as Record<string, Actor>)[name] = a;
+        // The driver compiles while the next part is built.
+        if (!shown) void world.prepare(a.object);
+      }
+      onPart(name);
+      return a;
+    };
+    const view = (async () => {
+      await Promise.all((behind ? VIEW : [...VIEW, ...REST]).map((p) => part(p, false)));
+      if (!this.gone) await world.prepare();
+      if (!this.gone) world.rehearse();
+    })();
+    const whole = !behind
+      ? view
+      : (async () => {
+          await view;
+          const late: Actor[] = [];
+          for (const p of REST) {
+            await new Promise((r) => setTimeout(r));
+            if (this.gone) return;
+            const a = await part(p, true);
+            if (a) late.push(a);
+          }
+          if (!this.gone) world.rehearse(late);
+        })();
+    this.loading = whole.catch(() => {});
+    return { view, whole };
+  }
+
+  /** The world is about to dispose of the actors. Resolves when none is still being made. */
+  leave(): Promise<void> {
     this.gone = true;
     for (const k of Object.keys(this.parts)) delete (this.parts as Record<string, unknown>)[k];
+    return this.loading;
   }
 
   /** Call one actor; a failure inside it is reported once and forgotten. */

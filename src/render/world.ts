@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { httpFetcher, type Hole } from '../course/hole.ts';
-import { groundAssets, groundTextures } from './assets.ts';
+import { groundTextures, landOf, type Land } from './assets.ts';
 import { Atmosphere, MOODS } from './atmosphere.ts';
 import { Post } from './post.ts';
 import { QUALITY, type Quality, type Tier } from './quality.ts';
@@ -10,6 +10,8 @@ import { Terrain, type GroundTextures } from './terrain.ts';
 /** Anything that lives in the scene of one hole and needs a tick. */
 export interface Actor {
   readonly object: THREE.Object3D;
+  /** A scene the actor draws by itself, into pictures of its own. */
+  readonly apart?: THREE.Scene;
   update?(dt: number, w: World): void;
   dispose(): void;
 }
@@ -43,6 +45,8 @@ export class World {
   readonly post: Post;
   hole: Hole | null = null;
   terrain: Terrain | null = null;
+  /** Files of the ground that others need as well. */
+  land: Land | null = null;
   /** The point the live shadow map follows: usually the ball or golfer. */
   readonly focus = new THREE.Vector3();
   time = 0;
@@ -60,6 +64,8 @@ export class World {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.info.autoReset = false;
+    // Asking for errors makes the page wait for every shader, one after the other.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.sky = new Atmosphere(noise, q);
     this.post = new Post(q);
     this.scene.add(this.sky.sunLight, this.sky.sunLight.target, this.sky.dome);
@@ -75,12 +81,13 @@ export class World {
     return new World(canvas, q, detail, noise);
   }
 
-  async setHole(hole: Hole): Promise<void> {
-    const a = await groundAssets(hole.json, this.detail, this.quality);
+  async setHole(hole: Hole, coming: Promise<Land> = landOf(hole.json, this.quality)): Promise<void> {
+    const land = await coming;
     this.clear();
     this.hole = hole;
     const mood = MOODS[hole.json.light.mood ?? 'fair'] ?? MOODS.fair!;
-    this.terrain = new Terrain(hole, a, this.quality);
+    this.land = land;
+    this.terrain = new Terrain(hole, { ...land, detail: this.detail }, this.quality);
     this.scene.add(this.terrain.group);
     const pin = hole.json.pins[0]!;
     this.sky.apply(this.renderer, this.scene, hole.json.sun, pin[2], mood, hole.json.number);
@@ -97,6 +104,7 @@ export class World {
     // Broken cloud throws patches of shade; a clear or overcast sky does not.
     shared.uCloud.value.x = this.quality.tier === 'low' ? 0 : Math.min(1, mood.cover * 1.9) * 0.72;
     this.focus.set(...Object.values(hole.json.tees)[0]!.at, 0).setY(0);
+    void this.prepare(this.terrain.group);
   }
 
   add(a: Actor): void {
@@ -108,6 +116,49 @@ export class World {
     this.actors = this.actors.filter((x) => x !== a);
     this.scene.remove(a.object);
     a.dispose();
+  }
+
+  /** Build the shaders of what is, or will be, in the scene: one object or everything. The page is not held up. */
+  async prepare(o?: THREE.Object3D): Promise<void> {
+    const r = this.renderer;
+    const was = r.getRenderTarget();
+    // A shader depends on what it draws into.
+    r.setRenderTarget(this.post.target);
+    const ready = o ? [r.compileAsync(o, this.camera, this.scene)] : [this.scene, ...this.actors.flatMap((a) => a.apart ?? [])].map((s) => r.compileAsync(s, this.camera));
+    r.setRenderTarget(was);
+    await Promise.all(ready);
+  }
+
+  /**
+   * Draw everything once, seen or not, on a single pixel. What has never been drawn still has shadows to compile
+   * and textures to send, and would hold up a frame in the middle of a stroke. With `only`, just these actors.
+   */
+  rehearse(only?: readonly Actor[]): void {
+    const undo: (() => void)[] = [];
+    const show = (o: THREE.Object3D) =>
+      o.traverse((x) => {
+        const { visible, frustumCulled } = x;
+        if (visible && !frustumCulled) return;
+        x.visible = true;
+        x.frustumCulled = false;
+        undo.push(() => void ((x.visible = visible), (x.frustumCulled = frustumCulled)));
+      });
+    const cast = only ?? this.actors;
+    const objects = new Set(cast.map((a) => a.object));
+    for (const o of this.scene.children) {
+      if (!only || objects.has(o)) show(o);
+      else if (o.visible && !(o as THREE.Light).isLight) {
+        o.visible = false;
+        undo.push(() => void (o.visible = true));
+      }
+    }
+    for (const a of cast) if (a.apart) show(a.apart);
+    const { target } = this.post;
+    target.viewport.set(0, 0, 1, 1);
+    this.renderer.setRenderTarget(target);
+    this.renderer.render(this.scene, this.camera);
+    target.viewport.set(0, 0, target.width, target.height);
+    for (const f of undo.reverse()) f();
   }
 
   private clear(): void {

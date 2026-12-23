@@ -13,11 +13,33 @@ const packed = typeof __PACKED__ !== 'undefined' && __PACKED__;
 /** All .bin files of the hole asked for last; tools/pack.mjs puts them in one file. */
 let crate: { at: string; files: Promise<Record<string, string>> } | null = null;
 
-async function getJson<T>(path: string): Promise<T> {
-  const r = await fetch(new URL(path, document.baseURI));
-  if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
-  return (await r.json()) as T;
+/** A fault that asking again will not mend. */
+class Refused extends Error {}
+/** Pauses before asking again, milliseconds. */
+const PAUSES = [500, 2000];
+
+/** Phones lose their connection for a moment all the time: what failed is asked for twice more. */
+export async function again<T>(f: () => Promise<T>, pauses: readonly number[] = PAUSES): Promise<T> {
+  for (const pause of pauses) {
+    try {
+      return await f();
+    } catch (e) {
+      if (e instanceof Refused) throw e;
+      await new Promise((r) => setTimeout(r, pause));
+    }
+  }
+  return f();
 }
+
+/** A file under public/, read as `read` says; the connection may also break while reading. */
+export const load = <T>(path: string, read: (r: Response) => Promise<T>): Promise<T> =>
+  again(async () => {
+    const r = await fetch(new URL(path, document.baseURI));
+    if (!r.ok) throw new (r.status < 500 ? Refused : Error)(`${path}: HTTP ${r.status}`);
+    return read(r);
+  });
+
+const getJson = <T>(path: string): Promise<T> => load(path, (r) => r.json() as Promise<T>);
 
 async function unpack(path: string): Promise<ArrayBuffer> {
   const [, dir, name] = /^(holes\/[^/]+)\/(.+)$/.exec(path) ?? [];
@@ -27,7 +49,7 @@ async function unpack(path: string): Promise<ArrayBuffer> {
       const files = getJson<Record<string, string>>(`${dir}/data.json`);
       crate = { at: dir, files };
       // A failed download is asked for again.
-      files.catch(() => (crate = null));
+      files.catch(() => void (crate?.files === files && (crate = null)));
     }
     text = (await crate.files)[name!];
   } else text = (await getJson<{ base64: string }>(`${path}.json`)).base64;
@@ -38,12 +60,7 @@ async function unpack(path: string): Promise<ArrayBuffer> {
   return b.buffer;
 }
 
-export const httpFetcher: Fetcher = async (path) => {
-  if (packed && /\.(bin|glb)$/.test(path)) return unpack(path);
-  const r = await fetch(new URL(path, document.baseURI));
-  if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
-  return r.arrayBuffer();
-};
+export const httpFetcher: Fetcher = (path) => (packed && /\.(bin|glb)$/.test(path) ? unpack(path) : load(path, (r) => r.arrayBuffer()));
 
 export type MaskName = 'fairway' | 'green' | 'sand' | 'tee';
 const MASKS: MaskName[] = ['fairway', 'green', 'sand', 'tee'];
@@ -77,9 +94,11 @@ export class Hole {
     this.surface = surface;
   }
 
-  static async load(id: string, get: Fetcher = httpFetcher): Promise<Hole> {
+  /** `onJson` hears of the hole first, for what can be fetched beside the rest. */
+  static async load(id: string, get: Fetcher = httpFetcher, onJson: (json: HoleJson) => void = () => {}): Promise<Hole> {
     const at = (f: string) => get(`holes/${id}/${f}`);
     const json = JSON.parse(new TextDecoder().decode(await at('hole.json'))) as HoleJson;
+    onJson(json);
     const n = json.size;
     const [ground, trees, masks, cover, light, surface] = await Promise.all([
       at('height.bin').then((b) => Heightfield.decode(b, json.height, n)),

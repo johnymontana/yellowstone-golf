@@ -9,12 +9,13 @@ import { Surface, SURFACE_LABEL, surfaceName } from '../course/surfaces.ts';
 import type { GeyserDef, TeeId, XZ } from '../course/types.ts';
 import type { Forecast, GraphApi, HerdState, JournalEntry, PastTrace, PlayLine, Ref, RoundSetup, ShotRecord } from '../graph/types.ts';
 import type { ClubId, Lie, ShotPlan, ShotResult, ShotType, Swing, V3 } from '../physics/types.ts';
+import { landOf, type Land } from '../render/assets.ts';
 import type { Quality, Tier } from '../render/quality.ts';
-import { guessTier } from '../render/quality.ts';
+import { guessTier, QUALITY } from '../render/quality.ts';
 import { shared } from '../render/shared.ts';
 import { World } from '../render/world.ts';
 import { CameraRig } from './camera.ts';
-import { Cast } from './cast.ts';
+import { Cast, PARTS } from './cast.ts';
 import { loadCards } from './course.ts';
 import { GeyserClock, notice, splashRadius } from './geysers.ts';
 import { countLoss, liftCeiling, lower, told, tooMuch, under, untold } from './ceiling.ts';
@@ -133,19 +134,24 @@ export class Game {
     if (!this.cards.length) throw new Error('No holes found');
     this.cardMap = new Map(this.cards.map((c) => [c.id, c]));
     this.emit({ type: 'load', note: 'Drawing the sky', fraction: 0.05 });
-    this.world = await World.create(this.canvas, this.tier());
+    const tier = this.tier();
+    // The world and its first hole come over the line together.
+    const world = World.create(this.canvas, tier).then((w) => {
+      this.world = w;
+      watchPicture(this.canvas, document, { lost: () => this.lostPicture(), offer: () => this.emit({ type: 'fail', message: 'The picture was lost and did not come back. Your place is saved.' }), reload: () => location.reload() });
+    });
+    Cast.fetch();
     this.governor.onScale = (s) => this.world.setScale(s);
     this.governor.onSlow = () => {
       const t = lower(this.world.quality.tier);
       if (t) this.emit({ type: 'slow', tier: t });
     };
-    watchPicture(this.canvas, document, { lost: () => this.lostPicture(), offer: () => this.emit({ type: 'fail', message: 'The picture was lost and did not come back. Your place is saved.' }), reload: () => location.reload() });
     const saved = this.saved();
     const day = hash(S.dayOf(new Date()));
     // A new player first sees the most famous water in the park; later the title travels.
     const famous = read('explored') === null ? this.cards.find((c) => c.id === 'midway') : undefined;
     const first = saved?.setup.holes[saved.index] ?? famous?.id ?? this.cards[day % this.cards.length]!.id;
-    await this.loadHole(first);
+    await this.loadHole(first, { tier, world });
     if (this.gone) return;
     this.showTitle();
     void this.ears.load(this.settings.volume);
@@ -259,23 +265,39 @@ export class Game {
 
   /* Holes */
 
-  private async loadHole(id: string): Promise<void> {
-    if (this.hole?.json.id === id) return;
+  /** `first`: the title waits only for what it shows, and the world is still being made. */
+  private async loadHole(id: string, first?: { tier: Tier; world: Promise<void> }): Promise<void> {
+    if (this.hole?.json.id === id) {
+      if (!this.arriving) return;
+      this.setStage('loading');
+      await Promise.race([this.arriving, sleep(25_000)]);
+      this.governor.reset();
+      return;
+    }
     const t = ++this.token;
     const name = this.cardMap.get(id)?.name ?? id;
     let done = 0;
-    const steps = 24;
-    const tell = (note: string) => this.emit({ type: 'load', note, fraction: clamp(++done / steps, 0.06, 0.98) });
+    const steps = 16 + (first ? 6 : PARTS);
+    const tell = (note = `Laying out ${name}`) => this.emit({ type: 'load', note, fraction: clamp(++done / steps, 0.06, 0.98) });
     this.setStage('loading');
-    const hole = await Hole.load(id, async (p) => {
+    const get: Fetcher = async (p) => {
       const b = await this.get(p);
-      tell(`Laying out ${name}`);
+      tell();
       return b;
-    });
+    };
+    let land: Promise<Land> | undefined;
+    const [hole] = await Promise.all([
+      Hole.load(id, get, (json) => {
+        land = landOf(json, first ? QUALITY[first.tier] : this.quality, get, tell);
+        land.catch(() => {});
+      }),
+      first?.world.then(() => tell()),
+    ]);
     if (t !== this.token) return;
-    this.cast?.leave();
     this.planner = null;
-    await this.world.setHole(hole);
+    await this.cast?.leave();
+    if (t !== this.token) return;
+    await this.world.setHole(hole, land);
     if (t !== this.token) return;
     this.hole = hole;
     this.ears.place(hole);
@@ -284,15 +306,20 @@ export class Game {
     this.rig.setHole(hole, 0);
     this.setPin(0);
     this.cast = new Cast(this.world, this.settings.golfer);
-    const cast = this.cast;
     // Enough to play with comes first; the rest may arrive while the camera is still flying over.
-    const all = cast.load((part) => {
-      tell(({ forest: 'Planting the trees', grass: 'Letting the grass grow', golfer: 'Finding your clubs', course: 'Cutting the hole', wildlife: 'Counting the herds' } as Record<string, string>)[part] ?? `Laying out ${name}`);
+    const { view, whole } = this.cast.load(!!first, (part) => {
+      tell(({ forest: 'Planting the trees', grass: 'Letting the grass grow', golfer: 'Finding your clubs', course: 'Cutting the hole', wildlife: 'Counting the herds' } as Record<string, string>)[part]);
       this.dressed(part);
     });
-    await Promise.race([all, sleep(25_000)]);
+    const arriving = whole.catch((e) => report('part of the scenery', e)).then(() => {
+      if (this.arriving === arriving) this.arriving = null;
+    });
+    this.arriving = arriving;
+    await Promise.race([first ? view : whole, sleep(25_000)]);
     this.governor.reset();
   }
+  /** Resolves when all parts of this hole are in; null once they are. */
+  arriving: Promise<void> | null = null;
 
   /** A part of the scene has arrived: bring it up to date. */
   private dressed(part: string): void {
