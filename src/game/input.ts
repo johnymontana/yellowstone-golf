@@ -169,7 +169,9 @@ export class Input {
     if (Math.hypot(dx, dy) < TAP_PX) return;
     const low = this.start.y > innerHeight * (1 - zone());
     const down = low ? dy > Math.abs(dx) * 0.8 : dy > Math.abs(dx) * 1.7 && onPlayer(this.start.x, this.start.y, innerWidth, innerHeight, this.game.hud.putting, this.game.settings.lefty);
-    if (dy > 0 && down && this.game.settings.swing === 'flick' && this.canSwing) {
+    // Whoever has not learnt the swing yet and only swipes up wants to strike: it is to say how, not to move the target.
+    const swipe = low && this.game.hud.teach && -dy > Math.abs(dx) * 1.7;
+    if (((dy > 0 && down) || swipe) && this.game.settings.swing === 'flick' && this.canSwing) {
       this.grip = 'swing';
       // Started low, the pull is shortened so that full power still fits on the screen.
       const room = (innerHeight - 16 - this.start.y) / MAX_POWER;

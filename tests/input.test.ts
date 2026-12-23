@@ -164,6 +164,16 @@ describe('the hands on the game', () => {
     expect(calls).toEqual([]);
   });
 
+  it('tells a learner who only swipes up how to swing, and lets everyone else aim with it', () => {
+    game.hud.teach = true;
+    press(200, 560, thumb([160, -150]));
+    expect(said).toEqual([HOW]);
+    expect(calls).toEqual([]);
+    game.hud.teach = false;
+    press(200, 560, thumb([160, -150]));
+    expect(calls).toContain('nudge 0 1');
+  });
+
   it('ends the lesson only after a good swing', () => {
     const slow = thumb([600, 200], [1480, -6]);
     expect(evaluateSwing(slow, L, ASSIST.standard, 1, false, RHYTHM)!.strikeQ).toBeLessThan(0.85);
