@@ -4,6 +4,7 @@ import { heading } from '../course/hole.ts';
 import type { Heightfield } from '../course/heightfield.ts';
 import { interleave } from '../course/planes.ts';
 import type { XZ } from '../course/types.ts';
+import { sunWithBuildings } from './built-shade.ts';
 import { MARSH, moisture } from './marsh.ts';
 import { CURED } from './meadow.ts';
 import type { Quality, Tier } from './quality.ts';
@@ -366,6 +367,11 @@ const HOLE_COLOR = /* glsl */ `
   vec3 cutC = ${glsl(TURF.firstCut)};
   vec3 fairC = ${glsl(TURF.fairway)};
   vec3 greenC = ${glsl(TURF.green)};
+#ifdef MARSH
+  // Turf with its feet in a wet meadow is never thirsty: olive would look like mist among the sedge.
+  fairC = mix(fairC, vec3(0.070, 0.118, 0.036), 0.65);
+  cutC = mix(cutC, vec3(0.056, 0.090, 0.030), 0.65);
+#endif
   float place = vnoise(vXZ * 0.55);
   // Mowing stripes: blades lean away from or toward the viewer.
   vec2 view2 = normalize(ray0.xz + 1e-4);
@@ -748,7 +754,8 @@ export class Terrain {
     const n = hole.n;
     const keep = <T extends THREE.Texture>(t: T) => (this.textures.push(t), t);
     const wet = moisture(hole);
-    const light = keep(planesTexture(wet ? [...hole.light, wet] : hole.light, n));
+    const [, sky, water] = hole.light;
+    const light = keep(planesTexture([sunWithBuildings(hole), sky!, water!, ...(wet ? [wet] : [])], n));
     shared.uLightMap.value = light;
     shared.uHoleSize.value = n;
     const pins = hole.json.pins[0]!;
