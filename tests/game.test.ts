@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Surface } from '../src/course/surfaces.ts';
-import type { HerdState } from '../src/graph/types.ts';
+import type { HerdState, Mode } from '../src/graph/types.ts';
 import type { V3 } from '../src/physics/types.ts';
 import { herdGap, rule, type Found } from '../src/game/rules.ts';
 import { loadCards } from '../src/game/course.ts';
 import * as S from '../src/game/state.ts';
+import { holesOf, roundName, sides, stretchOf } from '../src/game/stretch.ts';
 import { kept, keys, read, restore, write } from '../src/game/store.ts';
 import { comingUp, plain } from '../src/ui/recap.ts';
 import { diskFetcher } from './helpers.ts';
@@ -254,8 +255,8 @@ describe('the recap without the graph', () => {
   });
 });
 
-describe('expedition', () => {
-  const holes = Array.from({ length: 9 }, (_, i) => ({ id: `h${i + 1}`, number: i + 1 }));
+describe.each([9, 18])('expedition on a course of %i', (size) => {
+  const holes = Array.from({ length: size }, (_, i) => ({ id: `h${i + 1}`, number: i + 1 }));
   it('is the same for everyone on a day, and joins neighbouring holes', () => {
     const seen = new Set<string>();
     for (let d = 1; d <= 28; d++) {
@@ -264,7 +265,7 @@ describe('expedition', () => {
       expect(S.expedition(day, [...holes].reverse())).toEqual(e);
       expect(new Set(e.holes).size).toBe(3);
       const n = e.holes.map((h) => Number(h.slice(1)));
-      for (let i = 1; i < 3; i++) expect([1, 8]).toContain(Math.abs(n[i]! - n[i - 1]!));
+      for (let i = 1; i < 3; i++) expect([1, size - 1]).toContain(Math.abs(n[i]! - n[i - 1]!));
       seen.add(e.condition.id + e.holes.join());
     }
     expect(seen.size).toBeGreaterThan(15);
@@ -281,17 +282,53 @@ describe('expedition', () => {
       old = e.holes;
       starts.add(e.holes[0]!);
     }
-    expect(starts.size).toBe(9);
+    expect(starts.size).toBe(size);
     // With few holes there is no way round it, and no harm done.
     expect(S.expedition('2026-05-05', holes.slice(0, 2)).holes).toHaveLength(2);
   });
   it('orders the loop from any hole in either direction', () => {
-    expect(S.loopOrder(holes, 'h8', 1).slice(0, 3)).toEqual(['h8', 'h9', 'h1']);
-    expect(S.loopOrder(holes, 'h2', -1).slice(0, 3)).toEqual(['h2', 'h1', 'h9']);
+    expect(S.loopOrder(holes, `h${size - 1}`, 1).slice(0, 3)).toEqual([`h${size - 1}`, `h${size}`, 'h1']);
+    expect(S.loopOrder(holes, 'h2', -1).slice(0, 3)).toEqual(['h2', 'h1', `h${size}`]);
   });
   it('finds the nearest tee a hole has', () => {
     expect(S.teeFor({ yards: { gold: 400, blue: 350 } }, 'red')).toBe('blue');
     expect(S.teeFor({ yards: { gold: 400, red: 300 } }, 'red')).toBe('red');
+  });
+});
+
+describe('which holes a round goes over', () => {
+  const cards = Array.from({ length: 18 }, (_, i) => ({
+    id: `h${i + 1}`,
+    number: i + 1,
+    name: `Hole ${i + 1}`,
+  })) as S.HoleCard[];
+  const ids = (from: number, to: number) => cards.slice(from - 1, to).map((c) => c.id);
+  it('knows the card, its sides and a choice of holes, in any order of play', () => {
+    expect(holesOf(cards, 'out').map((c) => c.id)).toEqual(ids(1, 9));
+    expect(holesOf(cards, 'in').map((c) => c.id)).toEqual(ids(10, 18));
+    expect(holesOf(cards, 'own', ['h12', 'h3', 'gone']).map((c) => c.id)).toEqual(['h3', 'h12']);
+    expect(stretchOf(S.loopOrder(cards, 'h7', -1), cards)).toBe('all');
+    expect(stretchOf([...ids(4, 9), ...ids(1, 3)], cards)).toBe('out');
+    expect(stretchOf(ids(10, 18), cards)).toBe('in');
+    expect(stretchOf(ids(2, 10), cards)).toBe('own');
+    // On a course of nine all of it is one side of a card.
+    expect(stretchOf(ids(1, 9), cards.slice(0, 9))).toBe('all');
+    expect(sides(cards.slice(0, 9))).toHaveLength(1);
+    expect(sides([cards[11]!, cards[2]!]).map((s) => [s.out, s.holes[0]!.number])).toEqual([
+      [true, 3],
+      [false, 12],
+    ]);
+  });
+  it('gives a round its name', () => {
+    const name = (mode: Mode, holes: string[]) => roundName({ mode, holes }, cards);
+    expect(name('loop', ids(1, 18))).toBe('Grand Loop');
+    // A round put aside when there were nine holes is still whole.
+    expect(name('loop', ids(1, 9))).toBe('Front nine');
+    expect(name('loop', ids(3, 6))).toBe('4 of 18 holes');
+    expect(name('expedition', ids(1, 9))).toBe('Expedition');
+    expect(name('hole', ['h4'])).toBe('Hole 4');
+    const old = S.startRound({ ...setup, mode: 'loop', holes: ids(1, 9) }, {});
+    expect(S.parseRound(JSON.stringify(old), new Set(ids(1, 18)))).toEqual(old);
   });
 });
 

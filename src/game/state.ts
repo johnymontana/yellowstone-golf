@@ -435,7 +435,7 @@ function stage(day: string, ring: number, n: number): number {
   return at % ring;
 }
 
-/** Order of the full loop from a starting hole, clockwise by number or the other way round. */
+/** Order of these holes from a starting hole, by number or the other way round, the last joined to the first. */
 export function loopOrder(holes: Pick<HoleCard, 'id' | 'number'>[], start: string, dir: 1 | -1): string[] {
   const ring = [...holes].sort((a, b) => a.number - b.number).map((h) => h.id);
   const i = Math.max(0, ring.indexOf(start));

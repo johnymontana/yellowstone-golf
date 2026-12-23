@@ -12,6 +12,7 @@ import {
   type HoleScore,
   type Round,
 } from '../game/state.ts';
+import { roundName } from '../game/stretch.ts';
 import { button, h } from './dom.ts';
 import { cardTable, statLine } from './scorecard.ts';
 import type { Screens } from './screens.ts';
@@ -55,12 +56,7 @@ export function openRecap(
 ): void {
   const t = totals(round.scores);
   const c = conditionOf(round.condition);
-  const mode =
-    round.setup.mode === 'loop'
-      ? 'The Grand Loop'
-      : round.setup.mode === 'expedition'
-        ? 'Expedition'
-        : (game.cardMap.get(round.setup.holes[0]!)?.name ?? 'One hole');
+  const mode = roundName(round.setup, game.cards);
   screens.open(
     {
       title: 'The round',

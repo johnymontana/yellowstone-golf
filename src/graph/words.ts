@@ -31,6 +31,14 @@ const SMALL = [
   'ten',
   'eleven',
   'twelve',
+  'thirteen',
+  'fourteen',
+  'fifteen',
+  'sixteen',
+  'seventeen',
+  'eighteen',
+  'nineteen',
+  'twenty',
 ];
 export const count = (n: number): string => SMALL[n] ?? String(n);
 export const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
