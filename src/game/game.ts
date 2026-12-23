@@ -1354,6 +1354,8 @@ export class Game {
     this.save();
     if (r.phase === 'finished') {
       let recap = null;
+      // Carried on from the last card right after the start: without the graph there is no story to tell.
+      for (let i = 0; i < 16 && this.carried && this.graphState === 'loading'; i++) await sleep(250);
       try {
         recap = await Promise.race([this.graph.finishRound(), sleep(6000).then(() => null)]);
       } catch (e) {
