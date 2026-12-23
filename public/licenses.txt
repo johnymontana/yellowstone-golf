@@ -303,3 +303,6 @@ of the files are under the Open Database License: whoever publishes them, or a d
 them, has to name the sources and offer the data under the same licence. The pictures drawn from
 the data (the hole maps and the ground) carry the credit alone. The rest of the land comes from
 works of the United States government in the public domain; the Credits of the game list them.
+
+The names are those of the source, https://github.com/johnymontana/yellowstone-golf, folder public/.
+A published build may keep the same files under data/ and with a longer name.
