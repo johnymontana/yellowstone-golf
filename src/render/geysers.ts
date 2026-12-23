@@ -292,7 +292,7 @@ float vapor(vec3 p, float lod, bool fine, out float h) {
   float g = exp(-(q.z * q.z) / (R * R)) * (q.x < 0.0 ? exp(-(q.x * q.x) / (r0 * r0)) : 1.0);
   g *= smoothstep(low - R * 0.6, low + R * 0.5, y) * smoothstep(top, top - max(past * H * 0.5, R), y);
   // Hot water gives off its steam as it breaks up: the jet stands clear of its own cloud.
-  g *= 0.08 + 0.92 * smoothstep(-r0 * 0.2, r0 * 3.6, q.x);
+  g *= 0.08 + 0.92 * smoothstep(-r0 * 0.2, r0 * 2.6, q.x);
   g *= smoothstep(0.0, 0.3, past) * 1.7 * exp(-age / (min(4.0 + 0.3 * H, 13.0) + min(H * 0.35, 11.0) * uJet.w));
   if (g < 0.015) return 0.0;
   // The pattern rides with the air it was born in.

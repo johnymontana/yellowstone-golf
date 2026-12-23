@@ -160,8 +160,11 @@ export const WATER_OUT = /* glsl */ `
       // Over the shallows along the bank the bed shines through: stones, and long weed that lies with the current.
       float depth = min(max(fl.w, 0.0) * mix(0.20, 0.07, uStream.y), mix(2.5, 0.55, uStream.y));
       vec2 wob = q * 1.6;
-      float stones = texture2D(uWaves, (vXZ + wob) / 2.9).a;
-      #ifndef LITE
+      vec2 pebbles = texture2D(uWaves, (vXZ + wob) / 2.9).ba;
+      float stones = pebbles.y;
+      #ifdef LITE
+      stones = mix(pebbles.x, pebbles.y, 0.35);
+      #else
       stones = mix(stones, texture2D(uWaves, (vXZ + wob * 0.6) / 7.3).b, 0.5);
       #endif
       vec3 bed = mix(vec3(0.050, 0.042, 0.026), vec3(0.165, 0.135, 0.085), smoothstep(0.25, 0.8, stones));
@@ -178,7 +181,7 @@ export const WATER_OUT = /* glsl */ `
     #ifdef SURF
     {
       // Waves turn toward the beach, steepen as it shallows, and break in a line that runs along it.
-      float d = fl.w, wob = texture2D(uWaves, vXZ / 61.0).b * 5.0 + texture2D(uWaves, vXZ / 17.0).b * 1.6;
+      float d = fl.w, wob = texture2D(uWaves, vXZ / 173.0).b * 2.2 + texture2D(uWaves, vXZ / 37.0).b * 0.5;
       float ph = d / 4.6 + uTime / 3.4 + wob, k = fract(ph), set = 0.55 + 0.45 * sin(floor(ph) * 2.4 + vXZ.x * 0.03);
       vec2 e = vec2(2.0 / uField.y, 0.0);
       vec2 inn = normalize(vec2(texture2D(uFlow, fuv + e.xy).w - texture2D(uFlow, fuv - e.xy).w, texture2D(uFlow, fuv + e.yx).w - texture2D(uFlow, fuv - e.yx).w) + 1e-5);
