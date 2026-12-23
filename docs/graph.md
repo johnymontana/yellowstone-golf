@@ -273,18 +273,22 @@ const holes = content.holes.map((h) => h.id);
 let db;
 const park = parkOf(content, wasm, { connect: (hooks) => (db = new Local(wasm, hooks)) });
 await park.boot();
+const ask = async (cypher, params) => console.log(JSON.stringify(await db.query({ q: 'mine', cypher, params }), null, 1));
+
 for (let seed = 1; seed <= 3; seed++) {
   await park.startRound({ mode: 'loop', holes, tee: 'white', difficulty: 'standard', seed });
   for (const hole of holes) {
     await park.arrive(hole, 0);
+    if (seed === 1 && hole === 'lamar') {
+      // In this round a band of pronghorn stands on the fairway: the ways from the white tee now, and as if they had left.
+      await ask(Q.linesFrom, { from: 'lamar/tee-white', cup: 'lamar/cup' });
+      await ask(Q.linesIfOpen, { from: 'lamar/tee-white', cup: 'lamar/cup' });
+    }
     const { strokes, putts } = await play(park, new Atlas(content), hole, seed * 100 + holes.indexOf(hole));
     await park.finishHole(hole, strokes, putts);
   }
   await park.finishRound();
 }
-const ask = async (cypher, params) => console.log(JSON.stringify(await db.query({ q: 'mine', cypher, params }), null, 1));
-
-await ask(Q.linesFrom, { from: 'hayden/tee-white', cup: 'hayden/cup' }); // every first stroke from the tee, and the best way on
 await ask(Q.why, { id: 'hayden-bison' }); // the last thing that happened to this herd, back to its cause
 await ask(Q.frontier); // what the finds point at
 EOF
