@@ -207,6 +207,19 @@ describe('the player', () => {
     expect(started).toHaveLength(2);
   });
 
+  test('an eruption begins with a rush of water, but not for one who comes while it plays', () => {
+    const { ctx, started } = stage();
+    const s = createSound(() => ctx);
+    s.unlock();
+    s.listener([0, 0, 0], 0);
+    const at: [number, number, number] = [0, 0, -100];
+    s.geyser('early', at, 0.9);
+    s.geyser('faithful', at, 0, true);
+    expect(started).toHaveLength(0);
+    for (const power of [0.01, 0.04, 0.09, 0.2, 0.6]) s.geyser('faithful', at, power);
+    expect(started).toHaveLength(1);
+  });
+
   test('loads a loop only where it can be heard', async () => {
     const { ctx } = stage();
     const asked: string[] = [];

@@ -1881,7 +1881,7 @@ export class Game {
       const power = g.power(def.id, t);
       const splashes = g.preplay(def.id, t);
       this.cast.ask('geysers', (a) => (a.setPower(def.id, power), a.setPreplay(def.id, splashes)));
-      this.ears.geyser(def.id, [def.at[0], this.hole.ground.height(...def.at), def.at[1]], power);
+      this.ears.geyser(def.id, [def.at[0], this.hole.ground.height(...def.at), def.at[1]], power, splashes);
     }
   }
 
