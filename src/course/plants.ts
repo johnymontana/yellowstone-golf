@@ -32,7 +32,8 @@ export function inside(poly: XZ[], x: number, z: number): number {
 
 /** Areas with a soft border `edge` metres wide: 1 inside, 0 outside. `wander` moves the border in and out. */
 export class Areas {
-  private readonly list: { poly: XZ[]; box: [number, number, number, number] }[];
+  /** With the square each of them can reach. */
+  readonly list: { poly: XZ[]; box: [number, number, number, number] }[];
   private readonly edge: number;
 
   constructor(polys: XZ[][], edge: number) {

@@ -161,6 +161,8 @@ export interface HoleJson {
   path: XZ[];
   green: XZ[];
   bunkers: XZ[][];
+  /** Turf runs out into the wild ground in tongues and bays, not along a line. */
+  ragged?: boolean;
   /** Colour of the bunker sand: pale quartz, black obsidian or ochre rhyolite. */
   sand?: 'pale' | 'black' | 'ochre';
   trees: number;

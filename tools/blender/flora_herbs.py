@@ -20,6 +20,7 @@ CELLS = {
     "monkey": (640, 256, 256, 256, 900),
     "panic": (896, 256, 128, 128, 800),
     "leaves": (0, 384, 512, 128, 213),
+    "bistort": (512, 384, 128, 128, 290),
 }
 GREEN = np.array((0.092, 0.128, 0.040))
 STRAW = np.array((0.300, 0.245, 0.140))
@@ -86,6 +87,20 @@ def elephant(c, rng):
                 for ear in (-1, 1):
                     c.petal(at, s * 1.2 + ear * 0.9, w * 0.75, w * 0.62, pink * 0.85, rng, tip=0.6)
                 c.stem(curve(at, s * 1.35, w * 1.75, -s * 2.6, 6, wide=c.wide), 0.0011, 0.0005, pink * 1.12, rng, 1)
+
+
+def bistort(c, rng):
+    # Bistort: a thin stem with next to no leaves, and on it a white head like a bottle brush. A meadow holds thousands.
+    blades(c, rng, 12, 0.02, 0.30, (0.18, 0.42), 0.0050, lambda r: GREEN * r.uniform(0.9, 1.3))
+    for k, x in enumerate((-0.095, -0.03, 0.045, 0.105)):
+        a = x * 1.2 + rng.normal(0, 0.03)
+        st = curve((x * 0.55, 0), a, c.tall * (0.94, 0.70, 0.86, 0.62)[k], -a * 0.4, 12, wide=c.wide * 0.9)
+        c.stem(st, 0.0032, 0.0022, GREEN * (1.0, 0.95, 0.9), rng, 0.9)
+        for q in np.linspace(9.6, 11.4, 10):
+            p, d = on(st, q)
+            w = 0.0085 * np.sin(np.pi * np.clip((q - 9.2) / 2.6, 0.12, 0.93)) ** 0.7
+            for s in np.linspace(-1, 1, 4):
+                c.petal(p + (s * w * 0.5, rng.normal(0, 0.002)), d + s * 0.7, 0.009, 0.006, np.array((0.62, 0.59, 0.53)) * rng.uniform(0.6, 1.1), rng, tip=0.6)
 
 
 def rye(c, rng):

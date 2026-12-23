@@ -4,6 +4,7 @@ import { heading } from '../course/hole.ts';
 import type { Heightfield } from '../course/heightfield.ts';
 import { interleave } from '../course/planes.ts';
 import type { XZ } from '../course/types.ts';
+import { MARSH, moisture } from './marsh.ts';
 import { CURED } from './meadow.ts';
 import type { Quality, Tier } from './quality.ts';
 import { RING_WOOD, ROCK_HEAD, ROCK_HOLE, ROCK_RING, ROCK_TYPE, SNOW_RING, rockUniforms } from './rock.ts';
@@ -279,7 +280,7 @@ float vnoise(vec2 p) {
   return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y);
 }
 float fbm(vec2 p) { return vnoise(p) * 0.55 + vnoise(p * 2.13 + 7.1) * 0.28 + vnoise(p * 4.7 + 3.3) * 0.17; }
-${CURED}
+${CURED}${MARSH}
 /** The photo gains colour in the grade, but not where it is green already: meadows turn to emerald. */
 float chroma(vec3 c) { return mix(uGrade.y, uGrade.y * 0.64, smoothstep(0.10, 0.36, 1.0 - max(c.r, c.b) / max(c.g, 1e-3))); }
 #ifdef HOLE
@@ -324,13 +325,19 @@ const HOLE_COLOR = /* glsl */ `
   vec3 photo = texture2D(uPhoto, vec2(fuv.x, 1.0 - fuv.y)).rgb;
   photo = pow(photo, vec3(uGrade.z)) * uGrade.x;
   vec4 sd = (texture2D(uMasks, fuv) * 255.0 - 128.0) / 16.0;
-  vec4 cov = texture2D(uCover, fuv);
-  float waterM = smoothstep(0.35, 0.65, texture2D(uLightMap, fuv).b);
+  vec4 cov = texture2D(uCover, fuv), baked = texture2D(uLightMap, fuv);
+  float hand = fbm(vXZ * 2.7);
+#ifdef MARSH
+  // Sedge stands on tussocks: they break up the rim of the standing water, and grass is all that grows there.
+  float wet = baked.a, sodden = smoothstep(0.08, 0.35, wet);
+  baked.b += (0.5 - hand) * 1.3 * sodden * baked.b * (1.0 - baked.b) * 2.0;
+  cov = mix(cov, vec4(0.0, 1.0, 0.0, 0.0), sodden);
+#endif
+  float waterM = smoothstep(0.35, 0.65, baked.b);
   photo = max(mix(vec3(dot(photo, vec3(0.2126, 0.7152, 0.0722))), photo, mix(chroma(photo), uGrade.y, max(cov.b, waterM))), 0.0);
   photo = cured(photo, (1.0 - cov.b) * (1.0 - 0.9 * cov.r) * (1.0 - 0.6 * cov.a) * (1.0 - waterM));
 
   // Jitter mask edges by a hand's width so mown lines are crisp but not vector-perfect.
-  float hand = fbm(vXZ * 2.7);
   float jit = (hand - 0.5) * 0.35;
   float wide = max(fwidth(sd.r), 0.02);
   float fair = smoothstep(-0.12 - wide, 0.12 + wide, sd.r + jit * 0.5);
@@ -340,7 +347,11 @@ const HOLE_COLOR = /* glsl */ `
   float sandM = smoothstep(-0.06 - wide, 0.06 + wide, sd.b + jit * 0.7) * (1.0 - green);
   float teeM = smoothstep(-0.05 - wide, 0.05 + wide, sd.a);
   float thermal = cov.b;
-  float rough = max(smoothstep(-7.6, -3.2, sd.r + jit * 3.0), smoothstep(-7.6, -2.5, sd.g + jit * 3.0));
+  float bays = 0.0;
+#ifdef RAGGED
+  bays = (vnoise(vXZ * 0.17) - 0.62) * 5.0 + (vnoise(vXZ * 0.55) - 0.5) * 1.8;
+#endif
+  float rough = max(smoothstep(-7.6, -3.2, sd.r + jit * 3.0 + bays), smoothstep(-7.6, -2.5, sd.g + jit * 3.0 + bays));
   // Tees sit in rough too, not on bare ground.
   rough = max(rough, smoothstep(-6.5, -2.5, sd.a + jit * 5.0) * 0.9);
   float crust = smoothstep(0.3, 0.6, thermal);
@@ -350,7 +361,7 @@ const HOLE_COLOR = /* glsl */ `
   // Turf colour: each cut has its own tone, all of them tied to the light of the photo around them.
   vec3 roughC = mix(${glsl(TURF.rough)}, ${glsl(TURF.roughDry)}, fbm(vXZ * 0.21));
   // Water from the sprinklers reaches a little past the mown edge.
-  float moist = max(smoothstep(-5.5, -2.9, sd.r + jit * 3.0), max(smoothstep(-3.6, -1.2, sd.g + jit * 3.0), smoothstep(-2.6, -0.3, sd.a + jit * 3.0)));
+  float moist = max(smoothstep(-5.5, -2.9, sd.r + jit * 3.0 + bays * 0.6), max(smoothstep(-3.6, -1.2, sd.g + jit * 3.0 + bays * 0.6), smoothstep(-2.6, -0.3, sd.a + jit * 3.0)));
   roughC = mix(roughC, ${glsl(TURF.rough)} * 0.92, moist);
   vec3 cutC = ${glsl(TURF.firstCut)};
   vec3 fairC = ${glsl(TURF.fairway)};
@@ -494,6 +505,21 @@ const HOLE_COLOR = /* glsl */ `
   vec3 det = mix(vec3(1.0), da.rgb * 2.0, near) * mix(vec3(1.0), dm.rgb * 2.0, mid);
 
   vec3 base = photo;
+#ifdef MARSH
+  base = marsh(base, wet, vXZ, hand, place, patchy, smoothstep(30.0, 140.0, dist));
+  // What stands in it is dark with peat: the sky does the rest.
+  photo = mix(photo, vec3(0.034, 0.036, 0.018), sodden * waterM);
+#endif
+#ifdef BUNCHES
+  // Bunchgrass: straw-coloured tufts a stride apart, soil and old thatch between. Far off they close to a grain.
+  float open = (1.0 - cov.b) * (1.0 - cov.r) * (1.0 - 0.8 * cov.a) * (1.0 - waterM)
+#ifdef MARSH
+    * (1.0 - sodden)
+#endif
+    * smoothstep(5.0, 24.0, dist) * uGrade.w;
+  float bunchy = smoothstep(0.34, 0.72, 0.62 * vnoise(vXZ * 1.7 + 7.0) + 0.38 * hand);
+  base *= mix(vec3(1.0), mix(vec3(0.70, 0.66, 0.62), vec3(1.26, 1.24, 1.14), bunchy) * mix(vec3(1.0), vec3(1.10, 1.02, 0.86), smoothstep(-0.12, 0.16, patchy)), open * mix(0.85, 0.5, smoothstep(120.0, 420.0, dist)));
+#endif
   base = mix(base, roughC * uTurfTone, rough * mix(0.8, 0.98, moist));
   if (crust > 0.0) {
     // Bunches stand where the slices met blades; between them the soil thins out over the crust.
@@ -586,8 +612,9 @@ function patchTerrain(
   distant: boolean,
   tier: Tier,
   water: WaterLook,
+  look: string,
 ) {
-  const rock = `${'uRock' in uniforms ? '#define ROCK\n' : ''}${'uSnow' in uniforms ? '#define SNOW\n' : ''}${tier === 'low' ? '#define LEAN\n' : `#define RELIEF ${tier === 'high' ? 5 : 2}\n`}`;
+  const rock = `${look}${'uRock' in uniforms ? '#define ROCK\n' : ''}${'uSnow' in uniforms ? '#define SNOW\n' : ''}${tier === 'low' ? '#define LEAN\n' : `#define RELIEF ${tier === 'high' ? 5 : 2}\n`}`;
   return (s: THREE.WebGLProgramParametersWithUniforms) => {
     Object.assign(s.uniforms, uniforms);
     const def = hole
@@ -661,6 +688,10 @@ function patchTerrain(
       '#include <aomap_fragment>',
       `#include <aomap_fragment>
        float gloss = ${hole ? 'mix(0.3, 0.07, turf)' : '0.15'};
+#ifdef MARSH
+       // A low sun over sedge glints on the water between, not on the soil.
+       gloss *= 1.0 - 0.85 * max(sodden, cov.g) * (1.0 - waterM);
+#endif
        reflectedLight.directSpecular *= gloss;
        reflectedLight.indirectSpecular *= gloss;`,
     );
@@ -708,7 +739,8 @@ export class Terrain {
   constructor(hole: Hole, a: GroundAssets, q: Quality) {
     const n = hole.n;
     const keep = <T extends THREE.Texture>(t: T) => (this.textures.push(t), t);
-    const light = keep(planesTexture(hole.light, n));
+    const wet = moisture(hole);
+    const light = keep(planesTexture(wet ? [...hole.light, wet] : hole.light, n));
     shared.uLightMap.value = light;
     shared.uHoleSize.value = n;
     const pins = hole.json.pins[0]!;
@@ -723,8 +755,13 @@ export class Terrain {
     ) => {
       const water = waterLook(kind === 'hole' ? hole : null, q);
       this.textures.push(...water.textures);
+      const { ragged, plants } = hole.json;
+      const look = [wet && 'MARSH', ragged && 'RAGGED', plants?.cured && 'BUNCHES']
+        .filter((d) => d && kind === 'hole')
+        .map((d) => `#define ${d}\n`)
+        .join('');
       return attach(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), {
-        key: `${kind}:${q.tier}:${'uRock' in extra ? 'rock' : ''}${'uSnow' in extra ? 'snow' : ''}:${water.defines}${water.head}`,
+        key: `${kind}:${q.tier}:${'uRock' in extra ? 'rock' : ''}${'uSnow' in extra ? 'snow' : ''}:${look}:${water.defines}${water.head}`,
         patch: patchTerrain(
           {
             uHeight: { value: keep(heightTexture(field)) },
@@ -741,6 +778,7 @@ export class Terrain {
           kind === 'far',
           q.tier,
           water,
+          look,
         ),
       });
     };

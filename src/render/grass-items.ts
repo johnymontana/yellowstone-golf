@@ -17,10 +17,11 @@ import {
   STRIDE,
   Swarm,
 } from './flora.ts';
-import { fbm, step, type Ground, type Growth } from './grass-ground.ts';
+import type { Ground, Growth } from './grass-ground.ts';
 import { autumn } from './foliage.ts';
 import { LEAF_LITTER, type Meadow, PLACE_ATLAS, PLACE_HERBS, type PlaceHerb } from './meadow.ts';
 import { loadModel } from './models.ts';
+import { fbm, step } from './noise.ts';
 import type { Quality, Tier } from './quality.ts';
 import { shared } from './shared.ts';
 import type { World } from './world.ts';
@@ -277,9 +278,7 @@ export class Scatter {
       const p = this.next();
       const size = 0.75 + 0.45 * this.next();
       if (this.clear(x, z) < 6.2) continue;
-      const kind = m.pick(x, z, p, (k, scale, from) =>
-        step(from, from + 0.16, fbm(x * scale + k * 31.7, z * scale - k * 17.3)),
-      );
+      const kind = m.pick(x, z, p);
       if (!kind) continue;
       const [, , , , tall, wide] = PLACE_HERBS[kind];
       const reach = this.r.herbs * (tall > 0.5 ? 1.5 : 1) * (0.5 + 0.5 * this.next());
@@ -455,7 +454,7 @@ const LEAF = /* glsl */ `
   // The first picture of the atlas turns with the grass around it.
   if (vUvT.x < 0.25) {
     vec3 c = diffuseColor.rgb;
-    diffuseColor.rgb = mix(c * vec3(0.92, 0.80, 0.95), dot(c, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.75, 1.2, 0.56), uCured);
+    diffuseColor.rgb = mix(c * vec3(0.72, 0.92, 0.62), dot(c, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.75, 1.2, 0.56), uCured);
   }
 #endif
 `;
