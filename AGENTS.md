@@ -19,9 +19,9 @@ Use Node.js 22.12 or later and npm. Run `npm ci`, then `npm run dev`. No API key
 | `src/main.ts` | Start of the page, the loop's clock, and `window.__game`, the hooks of the browser tests |
 | `src/game/` | One round: order of events, rules, swing, input, camera, wind, geysers, saves. `game.ts` owns the loop; `state.ts` holds the round as plain JSON |
 | `src/course/` | Files of a hole: heights, surfaces, trees. `types.ts` defines the world frame |
-| `src/physics/` | Ball flight, bounce, roll, putting, lies. `index.ts` is the only entrance |
+| `src/physics/` | Ball flight, bounce, roll, putting, lies. `index.ts` begins with how to use it |
 | `src/render/` | The picture: scene, materials, actors. Outside it, `src/game/` borrows only the vectors and the camera of three.js |
-| `src/graph/` | Relate. `types.ts` is the contract with the game, `park.ts` decides what to ask and when to write, `queries.ts` and `sift.ts` hold every statement |
+| `src/graph/` | Relate. `types.ts` is the contract with the game, `park.ts` decides what to ask and when to write, `queries.ts` and `sift.ts` hold the questions, `load.ts` fills the graph |
 | `src/ui/`, `src/ui/map/`, `src/styles/` | Screens, head-up display, park map and hole maps |
 | `src/audio/` | Recordings and sounds made in code. `bank.ts` is written by a tool |
 | `src/content/credits/` | The Credits, one file for each part of the game |
@@ -29,7 +29,7 @@ Use Node.js 22.12 or later and npm. Run `npm ci`, then `npm run dev`. No API key
 | `src/dev/` | Hole viewer and map bench for development. They are not in the build |
 | `tools/` | Pipelines and checks. The game never imports from here |
 
-- **World frame.** Metres, x east, y up (true elevation), z **south**, origin in the middle of the hole's 1,024 m square. Headings are compass degrees. State, physics and files stay in metres. Yards and feet are made in `src/game/units.ts` for display.
+- **World frame.** Metres, x east, y up (true elevation), z **south**, origin in the middle of the hole's 1,024 m square. Headings are compass degrees. State and physics stay in metres. Yards and feet are made in `src/game/units.ts` for display.
 - **One ground.** Drawing and physics read the same `src/course/heightfield.ts`. Do not add a second source of heights to either.
 - **Motion comes from `step(dt)`.** The world never moves by the wall clock, so that tests can run a round without a screen. Actors in `src/render/` export `create(world)` and move in `update(dt)`.
 - **Chance is seeded.** Wind, eruptions, herds, lies and strokes draw from `src/game/random.ts` or `src/physics/rng.ts` with the seed of the round. The same seed gives everyone the same day.
@@ -71,7 +71,7 @@ The number of holes is not fixed. Read it from `public/holes/index.json`, in cod
 ## Edit the graph
 
 - Read [docs/graph.md](docs/graph.md) before changing a question, and its list of [traps in the engine](docs/graph.md#8-traps-in-the-engine).
-- Keep Cypher in `src/graph/queries.ts` and `src/graph/sift.ts`. Values are parameters, labels and types are fixed text. Send numbers that must stay fractions through `toFloat()`.
+- Keep the questions of the game in `src/graph/queries.ts` and `src/graph/sift.ts`, and what fills the graph in `src/graph/load.ts`. The examples of the graph lens in `src/ui/lens.ts` are the only other Cypher. Values are parameters, labels and types are fixed text. Send numbers that must stay fractions through `toFloat()`.
 - Distances, zones, wind and club choice are geometry. Keep them in plain code.
 - History has a cap. Anything new that is stored for each stroke needs one too.
 - A new method in `src/graph/types.ts` must answer with a documented empty value before the engine is there. Give it a stand-in in `src/game/graph-null.ts`.
