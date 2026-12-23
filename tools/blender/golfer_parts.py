@@ -4,7 +4,7 @@ from scipy.spatial import cKDTree
 
 from golfer_anim import norm, smooth
 from golfer_cloth import subdivide, twist_names, with_twist
-from golfer_mesh import Mesh, boundary_loops, cap, collar, from_quads, join, spread, transfer, visible
+from golfer_mesh import Mesh, boundary_loops, cap, collar, even_edge, from_quads, join, spread, transfer, visible
 
 
 class Part:
@@ -61,6 +61,8 @@ def build(who, rig, G1, P1, D, H, log=print):
     edge = max(boundary_loops(top), key=lambda q: np.mean((top.v[q] - neck) @ up) if len(q) > 30 else -9)
     band = cKDTree(top.rest[edge])
     top, top_hi = (m.pick(band.query(m.rest[m.t].mean(1))[0] > 0.017) for m in (top, top_hi))
+    for m in (top, top_hi):
+        even_edge(m, max(boundary_loops(m), key=lambda q: np.mean((m.v[q] - neck) @ up) if len(q) > 30 else -9))
     c, c_lo = collar(top, body, neck, up)
     edge_v = top.v[max(boundary_loops(top), key=lambda q: np.mean((top.v[q] - neck) @ up) if len(q) > 30 else -9)]
     c.w = transfer(c, body, W)

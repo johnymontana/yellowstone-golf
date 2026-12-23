@@ -240,6 +240,13 @@ def boundary_loops(m):
     return loops
 
 
+def even_edge(m, loop, width=0.012):
+    """Takes the steps out of an edge that was cut along whole faces."""
+    sigma = width / np.linalg.norm(np.diff(m.v[loop], axis=0), axis=1).mean()
+    for a in (m.v, m.rest):
+        a[loop] = gaussian_filter1d(a[loop], sigma, axis=0, mode='wrap')
+
+
 def grid(rows, closed=False):
     """Mesh from rows of points; uv runs along rows (u) and across them (v)."""
     rows = np.asarray(rows, float)

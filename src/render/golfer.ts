@@ -115,22 +115,34 @@ const ONE = new THREE.Quaternion();
 
 /**
  * Cloth that lay folded in the armpit at address unfolds in the swing, and its normals then point anywhere: where they
- * leave the surface as drawn, take that surface instead. Slivers of the far side show along every outline and are lit
+ * leave the surface as drawn, take that surface instead. While the arms hang it is crumpled deep in the fold, where the
+ * shadow map is too coarse to keep the sun out. Slivers of the far side show along every outline and are lit
  * like the near side.
  */
 const NORMAL = THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0').replace(
   'vec3 normal = normalize( vNormal );',
   `vec3 normal = normalize( vNormal );
+  float open_ = 1.0;
   if (gl_FrontFacing) {
     vec3 flat_ = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
-    normal = normalize(mix(normal, flat_, smoothstep(0.6, 0.1, dot(normal, flat_))));
+    float fold = smoothstep(0.6, 0.1, dot(normal, flat_));
+    normal = normalize(mix(normal, flat_, fold));
+    open_ = 1.0 - 0.9 * fold * uHang;
+    diffuseColor.rgb *= open_;
   }`,
 );
 /** A bump may not turn away from the eye: the glare there has no bound. */
 const BUMP = `if (gl_FrontFacing) { vec3 v_ = normalize(vViewPosition); normal = normalize(normal + v_ * max(0.1 - dot(normal, v_), 0.0)); }`;
 /** Fibres, and skin to a lesser degree, hide the glare that a hard surface has against a low sun. */
 const CLOTH = `{ float cloth = smoothstep(0.6, 0.85, roughnessFactor);
-  material.specularF90 = gl_FrontFacing ? mix(mix(1.0, 0.3, smoothstep(0.4, 0.55, roughnessFactor)), 0.12, cloth) : 0.0; material.specularColor *= gl_FrontFacing ? mix(1.0, 0.5, cloth) : 0.0; }`;
+  material.specularF90 = gl_FrontFacing ? mix(mix(1.0, 0.3, smoothstep(0.4, 0.55, roughnessFactor)), 0.12, cloth) * open_ : 0.0;
+  material.specularColor *= gl_FrontFacing ? mix(1.0, 0.5, cloth) * open_ : 0.0; }`;
+
+/** A texel of the shadow map is about as wide as an arm's curve is deep: look further off the cloth, or it shades itself. */
+const SHADOW = THREE.ShaderChunk.shadowmap_vertex.replace(
+  'directionalLightShadows[ i ].shadowNormalBias',
+  '1.8 * directionalLightShadows[ i ].shadowNormalBias',
+);
 
 /** What a clip prescribes at one moment, before anything is fitted to ball and ground. */
 class Pose {
@@ -237,6 +249,8 @@ export class Golfer implements GolferActor {
   private readonly materials: THREE.Material[] = [];
   private readonly shades: THREE.Mesh[] = [];
   private readonly fade = { value: 1 };
+  /** 1 with both arms down, 0 with one raised. */
+  private readonly hang = { value: 1 };
   private readonly owned: { dispose(): void }[] = [];
 
   // Joints by role: [lead, trail].
@@ -436,8 +450,10 @@ export class Golfer implements GolferActor {
       key: 'golfer',
       patch: (s) => {
         s.uniforms.uFade = this.fade;
+        s.uniforms.uHang = this.hang;
+        s.vertexShader = s.vertexShader.replace('#include <shadowmap_vertex>', SHADOW);
         s.fragmentShader = s.fragmentShader
-          .replace('#include <common>', '#include <common>\nuniform float uFade;')
+          .replace('#include <common>', '#include <common>\nuniform float uFade, uHang;')
           .replace('#include <normal_fragment_begin>', NORMAL)
           .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP)
           .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + CLOTH)
@@ -1266,6 +1282,8 @@ export class Golfer implements GolferActor {
       this.swingOnly('upperarm_tw', s, cl, u, ix.upperTw[s]!);
       this.forearm(l, h, ix.lowerTw1[s]!, ix.lowerTw2[s]!);
     }
+    const low = (s: number): number => J[ix.upper[s]!]!.position.y - J[ix.hand[s]!]!.position.y;
+    this.hang.value = smooth(0.15, 0.38, min(low(0), low(1)));
     for (const f of this.fingers) {
       const h = J[ix.hand[f.side]!]!;
       const b = J[f.i]!;

@@ -79,6 +79,24 @@ def unfold(G, P, p0, V, W):
     return np.einsum('nij,nj->ni', A, V - c), A
 
 
+def sew(v, F, w):
+    """Closes the slit that the pullover's model has below the neck; it gapes once the cloth hangs."""
+    e = np.sort(np.concatenate([F[:, [i, (i + 1) % 4]] for i in range(4)]), 1)
+    e, n = np.unique(e, axis=0, return_counts=True)
+    open_ = np.unique(e[n == 1])
+    near = open_[(np.abs(v[open_, 2]) < 0.0025) & (v[open_, 0] > 0.05)]
+    # The hem and the neckband cross the middle too, but have no partner on the other side of it.
+    to = np.arange(len(v))
+    for a in near[v[near, 2] < -1e-5]:
+        d = np.linalg.norm(v[near] * [1, 1, -1] - v[a], axis=1)
+        b = near[np.argmin(d)]
+        if d.min() < 0.001 and b != a:
+            to[a] = b
+            v[b, 2] = 0
+    used = np.unique(to)
+    return v[used], np.searchsorted(used, to)[F], w[used]
+
+
 def folds(rig, k, v):
     """0..1: armpits of the pullover and groin of the trousers. Out of sight or bent at address, wide open in the swing."""
     if k == 'top':

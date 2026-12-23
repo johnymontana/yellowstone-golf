@@ -586,7 +586,13 @@ def paint(who, parts, meta, files, H, rig, size, out, log=print):
             c = pics['eyes'](x.uv)[:, :3]
             # Less red in the iris than the source, and room for the lids' shade.
             grey = c @ np.array([0.3, 0.59, 0.11])
-            x.color = (c * 0.55 + grey[:, None] * np.array([1.04, 0.99, 0.92]) * 0.45) * 0.80
+            x.color = (c * 0.55 + grey[:, None] * np.array([1.04, 0.99, 0.92]) * 0.45) * 0.66
+            # What lids, lashes and brow keep off the ball: from above, and towards the corners.
+            y = r[:, 1] - (r[:, 1].min() + r[:, 1].max()) / 2
+            z = np.abs(np.abs(r[:, 2]) - (np.abs(r[:, 2]).min() + np.abs(r[:, 2]).max()) / 2)
+            lid = (1 - 0.62 * ease(-0.003, 0.006, y)) * (1 - 0.4 * ease(0.005, 0.013, z))
+            x.color *= lid[:, None]
+            x.ao = 0.75 * lid
             x.rough = np.full(len(r), 0.12)
         elif n == 'mouth':
             x.color[:] = (0.035, 0.014, 0.012)

@@ -171,7 +171,7 @@ def pose(who, work, mocap):
 
 
 def drape(who, work):
-    from golfer_cloth import Body, Cloth, drape as settle, dual_skin, limb_weights, outside, folds, quad_normals, soften, split_weights, subdivide, twist_names, unfold, with_twist, wrapped
+    from golfer_cloth import Body, Cloth, drape as settle, dual_skin, limb_weights, outside, folds, quad_normals, sew, soften, split_weights, subdivide, twist_names, unfold, with_twist, wrapped
     from golfer_mesh import from_quads
 
     rig, Q, C = Rig(f'{work}/{who}_body.npz'), np.load(f'{work}/{who}_pose.npz'), np.load(f'{work}/{who}_cloth.npz')
@@ -190,6 +190,8 @@ def drape(who, work):
         v, w, F = v[used], w[used], new[F]
         for _ in range(sub):
             v, F, U, w = subdivide(v, F, U, w)
+        if k == 'top':
+            v, F, w = sew(v, F, w)
         return v, F, U, split_weights(rig, v, w)
 
     # The body at address. Skinning alone leaves the shoulders too square: relax them.
