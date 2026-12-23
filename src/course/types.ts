@@ -99,8 +99,6 @@ export interface HoleJson {
   falls?: FallsDef[];
   /** Steam sources that are not springs on the map. */
   steam?: { at: XZ; radius: number; rate: number }[];
-  /** A drop too deep to play out of: a ball that ends below `below` costs a stroke and is dropped at `drop`. */
-  canyon?: { below: number; drop: XZ; text: string };
   wildlife?: WildlifeDef[];
   boardwalks: XZ[][];
   roads: { kind: string; pts: XZ[]; bridge: boolean }[];

@@ -17,6 +17,9 @@ const SWING = [
   { value: 'tap', label: 'One tap', note: 'Tap once for a steady swing at the planned power.' },
 ] as const;
 
+/** Inside another page's frame downloads may be refused. */
+const framed = window.self !== window.top;
+
 export function openSettings(screens: Screens, game: Game, onLarge: () => void): void {
   screens.open({ title: 'Settings' }, () => {
     const set = (p: Partial<Settings>) => game.change(p);
@@ -34,7 +37,7 @@ export function openSettings(screens: Screens, game: Game, onLarge: () => void):
       save.textContent = ok ? 'Your journal and shots are back.' : 'That is not a Grand Loop save.';
       if (ok) paper.hidden = true;
     };
-    // Inside another page's frame a download may be refused: there the save travels as text.
+    // In a frame the save travels as text.
     const text = h('textarea', { rows: '4', spellcheck: 'false', 'aria-label': 'The save as text' });
     const paper = h('div', { class: 'save-text' }, text, button('Load this text', () => void load(text.value), 'button button-plain'));
     paper.hidden = true;
@@ -79,7 +82,7 @@ export function openSettings(screens: Screens, game: Game, onLarge: () => void):
                 save.textContent = 'There is nothing to save yet.';
                 return;
               }
-              if (window.claude) {
+              if (framed) {
                 const copied = await navigator.clipboard.writeText(json).then(() => true, () => false);
                 if (!copied) show(json);
                 save.textContent = copied ? 'Copied. Paste it into a note or a file and keep it.' : 'Copy this text and keep it.';
@@ -89,7 +92,7 @@ export function openSettings(screens: Screens, game: Game, onLarge: () => void):
               a.click();
               setTimeout(() => URL.revokeObjectURL(a.href), 1000);
             }, 'button button-plain'),
-            button('Load a copy', () => (window.claude ? show('') : file.click()), 'button button-plain'), file),
+            button('Load a copy', () => (framed ? show('') : file.click()), 'button button-plain'), file),
           paper,
           wipe, save)),
     };

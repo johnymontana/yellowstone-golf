@@ -57,6 +57,7 @@ out vec4 color;
 uniform vec3 uSunDir;
 uniform float uAlt, uHazeAmt, uCover, uCirrus, uSeed;
 uniform float uDome; // 1: upper half only, most rows near the horizon
+uniform float uShift, uShare;
 uniform vec3 uGround;
 uniform sampler3D uNoise;
 uniform int uSteps;
@@ -146,11 +147,11 @@ void main() {
     if (t0 < 70000.0 && uCover > 0.0) {
       t1 = min(t1, t0 + 26000.0);
       float n = float(uSteps), dt = (t1 - t0) / n;
-      float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uShift);
       vec3 sunC = sunT(o + vec3(0.0, 2500.0, 0.0)) * ${SUN.toFixed(1)};
       vec3 amb = vec3(0.30, 0.38, 0.52) * dot(sunC, vec3(0.33)) * 0.16 + 0.02;
       // The constant stands for light scattered many times inside the cloud, which is what makes it white.
-      float phase = mix(hg(mu, 0.78), hg(mu, -0.25), 0.35) + 0.12;
+      float phase = mix(hg(mu, 0.78), hg(mu, -0.25), 0.35) + 0.155;
       vec3 acc = vec3(0.0);
       float depth = 0.0, wsum = 0.0;
       for (int i = 0; i < uSteps; i++) {
@@ -190,7 +191,7 @@ void main() {
     sky = mix(sky, uGround, smoothstep(0.0, -0.12, d.y));
     trans = 0.0;
   }
-  color = vec4(min(sky, vec3(60.0)), trans);
+  color = vec4(min(sky, vec3(60.0)), trans) * uShare;
 }`;
 
 const VERT = /* glsl */ `out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -206,9 +207,12 @@ export class Atmosphere {
   private readonly bake: THREE.ShaderMaterial;
   private readonly quad: FullScreenQuad;
   private env: THREE.WebGLRenderTarget | null = null;
+  /** Passes over the clouds. */
+  private readonly passes: number;
   exposure = 1;
 
   constructor(noise: Uint8Array<ArrayBuffer>, q: Quality) {
+    this.passes = q.cloudPasses;
     const n = new THREE.Data3DTexture(noise, 64, 64, 64);
     n.format = THREE.RedFormat;
     n.minFilter = n.magFilter = THREE.LinearFilter;
@@ -237,6 +241,9 @@ export class Atmosphere {
       fragmentShader: SKY_FRAG,
       depthTest: false,
       depthWrite: false,
+      blending: THREE.NoBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneFactor,
       uniforms: {
         uSunDir: shared.uSunDir,
         uAlt: { value: 2200 },
@@ -248,6 +255,8 @@ export class Atmosphere {
         uNoise: { value: n },
         uSteps: { value: q.cloudSteps },
         uDome: { value: 0 },
+        uShift: { value: 0 },
+        uShare: { value: 1 },
       },
     });
     this.quad = new FullScreenQuad(this.bake);
@@ -260,10 +269,15 @@ export class Atmosphere {
           vec4 v = inverse(projectionMatrix) * vec4(position.xy, -1.0, 1.0);
           vDir = (v.xyz / v.w) * mat3(viewMatrix); gl_Position = vec4(position.xy, 1.0, 1.0); }`,
         fragmentShader: /* glsl */ `varying vec3 vDir; uniform sampler2D uMap, uHigh; uniform vec3 uSunDir, uSunColor;
+          // Four taps: the grain of the cloud marcher repeats every few texels and averages out.
+          vec4 high(vec2 p) {
+            vec2 o = 0.8 / vec2(textureSize(uHigh, 0));
+            return 0.25 * (textureLod(uHigh, p + o, 0.0) + textureLod(uHigh, p - o, 0.0) + textureLod(uHigh, p + vec2(o.x, -o.y), 0.0) + textureLod(uHigh, p + vec2(-o.x, o.y), 0.0));
+          }
           void main() {
             vec3 d = normalize(vDir);
             float el = asin(clamp(d.y, -1.0, 1.0)), u = atan(d.x, -d.z) * 0.15915494 + 0.5;
-            vec4 s = el > 0.0 ? textureLod(uHigh, vec2(u, sqrt(el * 0.63661977)), 0.0) : textureLod(uMap, vec2(u, el * 0.31830989 + 0.5), 0.0);
+            vec4 s = el > 0.0 ? high(vec2(u, sqrt(el * 0.63661977))) : textureLod(uMap, vec2(u, el * 0.31830989 + 0.5), 0.0);
             float c = dot(d, uSunDir);
             // A limb-darkened disc a little larger than life, so bloom has something to hold on to.
             float disc = smoothstep(0.99993, 0.99998, c);
@@ -306,18 +320,30 @@ export class Atmosphere {
     const prev = r.getRenderTarget();
     const tone = r.toneMapping;
     r.toneMapping = THREE.NoToneMapping;
+    const auto = r.autoClear;
+    r.autoClear = false;
     r.setRenderTarget(this.target);
     u.uDome!.value = 0;
     this.quad.render(r);
     // In strips: phones abort a draw that keeps the GPU busy for too long.
     u.uDome!.value = 1;
+    u.uShare!.value = 1 / this.passes;
     const w = this.high.width / 16;
     this.high.scissorTest = true;
-    for (let i = 0; i < 16; i++) {
-      this.high.scissor.set(i * w, 0, w, this.high.height);
-      r.setRenderTarget(this.high);
-      this.quad.render(r);
+    for (let k = 0; k < this.passes; k++) {
+      // Each pass samples the clouds between the steps of the others; the passes add up.
+      u.uShift!.value = k / this.passes;
+      this.bake.blending = k ? THREE.CustomBlending : THREE.NoBlending;
+      for (let i = 0; i < 16; i++) {
+        this.high.scissor.set(i * w, 0, w, this.high.height);
+        r.setRenderTarget(this.high);
+        this.quad.render(r);
+      }
     }
+    this.bake.blending = THREE.NoBlending;
+    u.uShift!.value = 0;
+    u.uShare!.value = 1;
+    r.autoClear = auto;
     r.setRenderTarget(prev);
     shared.uSkyMap.value = this.target.texture;
     const pm = new THREE.PMREMGenerator(r);
