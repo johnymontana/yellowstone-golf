@@ -409,8 +409,8 @@ export const dayOf = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /**
- * Three holes in a row along the loop road, in one direction, with one condition: the same for everyone on that day, and
- * none of them from the day before.
+ * Three holes in a row by number, upwards or downwards, with one condition: the same for everyone on that day, and none of
+ * them from the day before.
  */
 export function expedition(day: string, holes: Pick<HoleCard, 'id' | 'number'>[]): Expedition {
   const seed = hash(`grand-loop/${day}`);
