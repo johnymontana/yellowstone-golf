@@ -39,10 +39,18 @@ GitHub shows a picture in a README about 830 pixels wide. The diagrams are 1,002
 ## Editing one
 
 - **By hand:** open the file in the editor at [nifdi.app](https://nifdi.app/), or in the one the local server opens in the browser. Save it under the same name.
-- **With an agent:** nifdi's MCP server works on the files where they are. Its folder is set with `NIFDI_ROOT`:
+- **With an agent:** nifdi's MCP server works on the files where they are. Any client that speaks MCP can start it. Its folder is set with `NIFDI_ROOT`, as a full path:
 
-  ```
-  claude mcp add nifdi-diagram -e NIFDI_ROOT="$PWD/docs/diagrams" -- npx -y @nifdi/mcp@0.3.0
+  ```json
+  {
+    "mcpServers": {
+      "nifdi-diagram": {
+        "command": "npx",
+        "args": ["-y", "@nifdi/mcp@0.3.0"],
+        "env": { "NIFDI_ROOT": "/path/to/yellowstone-golf/docs/diagrams" }
+      }
+    }
+  }
   ```
 
 Three things to keep to:
