@@ -371,6 +371,45 @@ def simplify(pts, tol):
     return [[round(x, 1), round(y, 1)] for x, y in LineString(pts).simplify(tol).coords]
 
 
+def brook(line, size):
+    """A stream that runs down its bed, from [[x, z, halfWidth, y], ...]: metres inside its banks and the height of its
+    water, both at every 0.5 m, NaN far from it."""
+    c = (np.arange(2 * size) + 0.5) / 2 - size / 2
+    inside, level = np.full((2 * size, 2 * size), np.nan, "f4"), np.full((2 * size, 2 * size), np.nan, "f4")
+    for a, b in zip(line, line[1:]):
+        reach = max(a[2], b[2]) + 4
+        i = slice(*np.searchsorted(c, [min(a[0], b[0]) - reach, max(a[0], b[0]) + reach]))
+        j = slice(*np.searchsorted(c, [min(a[1], b[1]) - reach, max(a[1], b[1]) + reach]))
+        zz, xx = np.meshgrid(c[j], c[i], indexing="ij")
+        ex, ez = b[0] - a[0], b[1] - a[1]
+        t = np.clip(((xx - a[0]) * ex + (zz - a[1]) * ez) / (ex * ex + ez * ez), 0, 1)
+        d = a[2] + (b[2] - a[2]) * t - np.hypot(xx - a[0] - ex * t, zz - a[1] - ez * t)
+        near = (d > -4) & ~(inside[j, i] >= d)
+        inside[j, i] = np.where(near, d, inside[j, i])
+        level[j, i] = np.where(near, a[3] + (b[3] - a[3]) * t, level[j, i])
+    return inside, level
+
+
+def boulders(rows, seed, water, turf):
+    """Loose rocks along a line: [{line: [[x, z, half], ...], per_100m, size: [least, most]}] -> [[x, z, across], ...]. The
+    large ones lie only in the water, where no ball is played from."""
+    r, out = np.random.default_rng(seed), []
+    half = water.shape[0] / 2
+    for k in rows:
+        p = np.array(k["line"], float)
+        s = np.r_[0, np.cumsum(np.hypot(*np.diff(p[:, :2], axis=0).T))]
+        for u in np.sort(r.uniform(0, s[-1], round(s[-1] * k["per_100m"] / 100))):
+            x, z, reach = (np.interp(u, s, p[:, i]) for i in range(3))
+            x, z = x + r.uniform(-reach, reach), z + r.uniform(-reach, reach)
+            size = k["size"][0] + (k["size"][1] - k["size"][0]) * r.random() ** 2.2
+            j, i = int(z + half), int(x + half)
+            if turf[j, i] > -1.5 or (size > 0.9 and water[j, i] < 0.5):
+                continue
+            if all(math.hypot(x - a, z - b) > (size + c) * 0.45 for a, b, c in out):
+                out.append([round(float(v), 2) for v in (x, z, size)])
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--id", required=True)
@@ -389,7 +428,17 @@ def main():
     q = dict(np.load(c / "derived.npz"))
     dem = q.get("dem", dem)
     fine = lambda poly: draw(poly, 2 * size, 2, size / 2)
-    for k in d.get("fill", []):  # water the survey cut short: [{poly, y}]
+    for k in d.get("fill", []):  # water the survey cut short: [{poly, y}], or [{line}] for one that runs downhill
+        if "line" in k:
+            inside, level = brook(k["line"], size)
+            m = inside > 0
+            q["water"] = np.maximum(q["water"], m)
+            q["cover"] = np.where(m, COVER["water"], q["cover"])
+            inside, level = inside[::2, ::2], level[::2, ::2]
+            bed = dem[:-1, :-1]
+            bank = smooth(-2.5, 0.5, np.nan_to_num(inside, nan=-9))  # its water lies level from bank to bank
+            dem[:-1, :-1] = np.where(bank > 0, bed + (np.nan_to_num(level) - bed) * bank, bed)
+            continue
         m = fine(k["poly"]) > 0
         q["water"] = np.maximum(q["water"], m)
         q["cover"] = np.where(m, COVER["water"], q["cover"])
@@ -635,7 +684,7 @@ def main():
     length = lambda t: sum(math.dist(p, q_) for p, q_ in zip([t["at"], *path], path))
     for t in tees.values():
         t["yards"] = round(length(t) * 1.09361)
-    skip = {"green", "tees", "fairways", "bunkers", "clear", "path", "raise", "max_trees", "tree_margin", "fairway_smooth", "rim", "fill", "thermal", "survey", "walks", "bridges", "driftwood", "trees_first"}
+    skip = {"green", "tees", "fairways", "bunkers", "clear", "path", "raise", "max_trees", "tree_margin", "fairway_smooth", "rim", "fill", "boulders", "thermal", "survey", "walks", "bridges", "driftwood", "trees_first"}
     save_json(out / "hole.json", {
         **{k: v for k, v in d.items() if k not in skip},
         **({"sector": near} if near else {}),
@@ -645,7 +694,8 @@ def main():
         "tees": tees, "pins": pins, "path": path,
         "green": [[round(float(x), 2), round(float(y), 2)] for x, y in closed_spline(d["green"]["poly"], 2.0)],
         "bunkers": [[[round(float(x), 2), round(float(y), 2)] for x, y in closed_spline(b["poly"], 1.5)] for b in d.get("bunkers", [])],
-        "trees": standing, "springs": springs, "boardwalks": walks, **({"platforms": wide} if wide else {}), **({"benches": benches} if benches else {}), "roads": roads, "streams": streams, "buildings": houses,
+        "trees": standing, "springs": springs, "boardwalks": walks, **({"platforms": wide} if wide else {}), **({"benches": benches} if benches else {}),
+        **({"boulders": boulders(d["boulders"], d["number"], water, built)} if "boulders" in d else {}), "roads": roads, "streams": streams, "buildings": houses,
         "sources": {k: v for k, v in site.get("sources", {}).items()},
     })
     write_index()

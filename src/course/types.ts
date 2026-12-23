@@ -194,5 +194,7 @@ export interface HoleJson {
   buildings: { name: string | null; poly: XZ[]; height?: number }[];
   /** Cones, pillars and a viaduct with a model of their own; a ball bounces off them. `line`: the road a viaduct carries. */
   landmarks?: Landmark[];
+  /** Loose rocks in a creek or along a river: x, z and metres across. A ball passes them by: they lie in the water. */
+  boulders?: [number, number, number][];
   sources: Record<string, string[]>;
 }
