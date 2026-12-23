@@ -83,8 +83,9 @@ export class Planner {
     const straight = heading([ball[0], ball[2]], this.target);
     this.lead = ((best.aimDeg - straight + 540) % 360) - 180;
     this.plan = { ...best, aimDeg: difficulty === 'casual' ? best.aimDeg : straight };
-    this.solve(1);
-    this.plan.power = best.power;
+    // The power that reaches it on the right line; on the straight one it may take a little more or less.
+    this.powers.set(this.swing, best.power);
+    this.solve(4);
   }
 
   get putting(): boolean {
@@ -268,6 +269,13 @@ export class Planner {
     return share >= 1 ? 1 : Math.max(0.02, (share - 0.06) / 0.94);
   }
 
+  /** Powers worked out before, so that a club put back into the hand gets its mark back too. */
+  private readonly powers = new Map<string, number>();
+  private get swing(): string {
+    const p = this.plan;
+    return `${p.club} ${p.type} ${p.shape} ${p.height}`;
+  }
+
   private solve(rounds: number): void {
     const p = this.plan;
     this.stale = true;
@@ -277,9 +285,10 @@ export class Planner {
       this.reach = p.puttRange!;
       return;
     }
-    const s = this.sim.solve(p, this.ball, this.lie, to(this.ball, this.target), rounds);
+    const s = this.sim.solve(p, this.ball, this.lie, to(this.ball, this.target), rounds, this.powers.get(this.swing));
     p.power = s.power;
     this.reach = s.reach;
+    this.powers.set(this.swing, s.power);
   }
 
   /**

@@ -5,6 +5,7 @@ import type { HerdState } from '../graph/types.ts';
 import { isThermal, isWater, Surface } from '../course/surfaces.ts';
 import * as P from '../physics/index.ts';
 import { play } from '../physics/sim.ts';
+import { RUN } from '../physics/solve.ts';
 import type { ClubId, Difficulty, Env, Lie, Obstacle, ShotPlan, ShotResult, Swing, V3 } from '../physics/types.ts';
 import { clamp } from './random.ts';
 import type { Found } from './rules.ts';
@@ -92,27 +93,40 @@ export class Sim {
     return { ...f, penalty: null, next: f.end };
   }
 
-  /** Metres the shot travels along the ground, water or not. */
+  /**
+   * Metres the shot travels along the ground, water or not. A ball that runs away down a slope counts to where it
+   * landed, as in physics/solve.ts: otherwise a tap over the edge of a canyon goes farther than a full swing.
+   */
   private reachOf(plan: ShotPlan, from: V3, lie: Lie): number {
     const f = play(this.hole, this.hole, this.calm, from, P.launchFor(plan, lie, P.perfect(plan)), { trees: false });
-    return Math.hypot(f.end[0] - from[0], f.end[2] - from[2]);
+    const land = f.events[0]!.at;
+    const run = RUN[plan.type] * (P.club(plan.club).loft < 20 ? 1.6 : 1);
+    const end = Math.hypot(f.end[0] - land[0], f.end[2] - land[2]) > 8 + run * f.carry ? land : f.end;
+    return Math.hypot(end[0] - from[0], end[2] - from[2]);
   }
 
-  /** Power that brings this shot to rest `want` metres away, and what a full swing would reach. */
-  solve(plan: ShotPlan, from: V3, lie: Lie, want: number, rounds: number): { power: number; reach: number } {
+  /**
+   * Power that brings this shot to rest `want` metres away, and what a full swing would reach. On broken ground several
+   * powers may do; `near` is one that did before, and is kept if it still does, so that the mark does not jump about.
+   */
+  solve(plan: ShotPlan, from: V3, lie: Lie, want: number, rounds: number, near?: number): { power: number; reach: number } {
     const at = (power: number) => this.reachOf({ ...plan, power }, from, lie);
     const reach = at(1);
     if (reach <= want * 1.004) return { power: 1, reach };
+    const close = Math.max(0.3, want * 0.006);
     let lo = 0;
     let hi = 1;
     let dlo = -want;
     let dhi = reach - want;
+    const cost = (p: number, miss: number) => Math.abs(miss) + (near === undefined ? 0 : Math.abs(p - near) * want * 0.15);
     let best = { power: 1, miss: dhi };
-    for (let i = 0; i < rounds; i++) {
-      const p = i % 3 === 2 ? (lo + hi) / 2 : lo + (hi - lo) * clamp(-dlo / (dhi - dlo), 0.06, 0.94);
+    const known = near !== undefined && near < 1 ? 1 : 0;
+    if (near === 1 && dhi < close * 2) return { power: 1, reach };
+    for (let i = 0; i < rounds + known; i++) {
+      const p = i < known ? near! : (i - known) % 3 === 2 ? (lo + hi) / 2 : lo + (hi - lo) * clamp(-dlo / (dhi - dlo), 0.06, 0.94);
       const e = at(p) - want;
-      if (Math.abs(e) < Math.abs(best.miss)) best = { power: p, miss: e };
-      if (Math.abs(e) < Math.max(0.3, want * 0.006)) break;
+      if (cost(p, e) < cost(best.power, best.miss)) best = { power: p, miss: e };
+      if (Math.abs(e) < (i < known ? close * 2 : close)) break;
       if (e < 0) {
         lo = p;
         dlo = e;
