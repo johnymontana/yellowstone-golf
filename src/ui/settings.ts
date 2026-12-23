@@ -27,9 +27,21 @@ export function openSettings(screens: Screens, game: Game, onLarge: () => void):
     const file = h('input', { type: 'file', accept: 'application/json,.json', class: 'hidden-text', tabindex: '-1', 'aria-hidden': 'true', onchange: async (e: Event) => {
       const f = (e.target as HTMLInputElement).files?.[0];
       if (!f) return;
-      const ok = await game.graph.importSave(await f.text()).catch(() => false);
-      save.textContent = ok ? 'Your journal and shots are back.' : 'That file is not a Grand Loop save.';
+      await load(await f.text());
     } });
+    const load = async (text: string) => {
+      const ok = await game.graph.importSave(text).catch(() => false);
+      save.textContent = ok ? 'Your journal and shots are back.' : 'That is not a Grand Loop save.';
+      if (ok) paper.hidden = true;
+    };
+    // Inside another page's frame a download may be refused: there the save travels as text.
+    const text = h('textarea', { rows: '4', spellcheck: 'false', 'aria-label': 'The save as text' });
+    const paper = h('div', { class: 'save-text' }, text, button('Load this text', () => void load(text.value), 'button button-plain'));
+    paper.hidden = true;
+    const show = (json: string) => {
+      text.value = json;
+      paper.hidden = false;
+    };
     let sure = false;
     const wipe = button('Forget everything', async () => {
       if (!sure) {
@@ -67,11 +79,18 @@ export function openSettings(screens: Screens, game: Game, onLarge: () => void):
                 save.textContent = 'There is nothing to save yet.';
                 return;
               }
+              if (window.claude) {
+                const copied = await navigator.clipboard.writeText(json).then(() => true, () => false);
+                if (!copied) show(json);
+                save.textContent = copied ? 'Copied. Paste it into a note or a file and keep it.' : 'Copy this text and keep it.';
+                return;
+              }
               const a = h('a', { href: URL.createObjectURL(new Blob([json], { type: 'application/json' })), download: 'grand-loop.json' });
               a.click();
               setTimeout(() => URL.revokeObjectURL(a.href), 1000);
             }, 'button button-plain'),
-            button('Load a copy', () => file.click(), 'button button-plain'), file),
+            button('Load a copy', () => (window.claude ? show('') : file.click()), 'button button-plain'), file),
+          paper,
           wipe, save)),
     };
   });

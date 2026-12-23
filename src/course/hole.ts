@@ -10,16 +10,39 @@ export type Fetcher = (path: string) => Promise<ArrayBuffer>;
 declare const __PACKED__: boolean | undefined;
 /** Set by `npm run build:packed`, for hosts that serve only web formats: .bin and .glb come as base64 in JSON. */
 const packed = typeof __PACKED__ !== 'undefined' && __PACKED__;
+/** All .bin files of the hole asked for last; tools/pack.mjs puts them in one file. */
+let crate: { at: string; files: Promise<Record<string, string>> } | null = null;
 
-export const httpFetcher: Fetcher = async (path) => {
-  const wrapped = packed && /\.(bin|glb)$/.test(path);
-  const r = await fetch(new URL(wrapped ? `${path}.json` : path, document.baseURI));
+async function getJson<T>(path: string): Promise<T> {
+  const r = await fetch(new URL(path, document.baseURI));
   if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
-  if (!wrapped) return r.arrayBuffer();
-  const s = atob(((await r.json()) as { base64: string }).base64);
+  return (await r.json()) as T;
+}
+
+async function unpack(path: string): Promise<ArrayBuffer> {
+  const [, dir, name] = /^(holes\/[^/]+)\/(.+)$/.exec(path) ?? [];
+  let text: string | undefined;
+  if (dir) {
+    if (crate?.at !== dir) {
+      const files = getJson<Record<string, string>>(`${dir}/data.json`);
+      crate = { at: dir, files };
+      // A failed download is asked for again.
+      files.catch(() => (crate = null));
+    }
+    text = (await crate.files)[name!];
+  } else text = (await getJson<{ base64: string }>(`${path}.json`)).base64;
+  if (text === undefined) throw new Error(`${path}: not in the pack`);
+  const s = atob(text);
   const b = new Uint8Array(s.length);
   for (let k = 0; k < b.length; k++) b[k] = s.charCodeAt(k);
   return b.buffer;
+}
+
+export const httpFetcher: Fetcher = async (path) => {
+  if (packed && /\.(bin|glb)$/.test(path)) return unpack(path);
+  const r = await fetch(new URL(path, document.baseURI));
+  if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
+  return r.arrayBuffer();
 };
 
 export type MaskName = 'fairway' | 'green' | 'sand' | 'tee';
