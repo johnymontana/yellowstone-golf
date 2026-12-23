@@ -1,0 +1,7861 @@
+{
+ "meta": {
+  "generated": "2026-12-23",
+  "fact_checked": "2026-12-23",
+  "crs": "WGS84 lat/lon; xz = metres east, south of the square centre in EPSG:26912",
+  "elevation": "USGS 3DEP 1 m lidar, WY_YellowstoneNP_2020_D20, NAVD88",
+  "altitude_factor": "1 + 0.0000116 * elev_ft (Titleist rule, see golf-physics.md)",
+  "plays_like": "(horizontal_yd + drop_yd) / altitude_factor; overstates the effect of drops on wedge shots",
+  "licences": {
+   "OSM": "ODbL, credit OpenStreetMap contributors",
+   "GT": "GeyserTimes, open database licence, credit GeyserTimes",
+   "GNIS": "USGS, public domain"
+  },
+  "disclaimer": "A work of fiction. Golf is not permitted in Yellowstone National Park, and leaving the boardwalk or hitting objects into canyons or thermal features is dangerous and illegal. Not affiliated with or endorsed by the National Park Service or any Tribe.",
+  "side_yd": "positive = right of the line of play",
+  "side_note": "along_yd is measured on the gold-tee path"
+ },
+ "course": {
+  "name": "Grand Loop",
+  "order": [
+   "midway",
+   "norris",
+   "mammoth",
+   "lamar",
+   "washburn",
+   "canyon",
+   "hayden",
+   "west-thumb",
+   "old-faithful"
+  ],
+  "par": 35,
+  "yards": 3545,
+  "road_links": [
+   {
+    "from": "midway",
+    "to": "norris",
+    "miles": 23.9,
+    "km": 38.5
+   },
+   {
+    "from": "norris",
+    "to": "mammoth",
+    "miles": 21.3,
+    "km": 34.3
+   },
+   {
+    "from": "mammoth",
+    "to": "lamar",
+    "miles": 31.5,
+    "km": 50.7
+   },
+   {
+    "from": "lamar",
+    "to": "washburn",
+    "miles": 24.2,
+    "km": 38.9
+   },
+   {
+    "from": "washburn",
+    "to": "canyon",
+    "miles": 6.8,
+    "km": 10.9
+   },
+   {
+    "from": "canyon",
+    "to": "hayden",
+    "miles": 8.9,
+    "km": 14.3
+   },
+   {
+    "from": "hayden",
+    "to": "west-thumb",
+    "miles": 28.6,
+    "km": 46.0
+   },
+   {
+    "from": "west-thumb",
+    "to": "old-faithful",
+    "miles": 19.1,
+    "km": 30.7
+   },
+   {
+    "from": "old-faithful",
+    "to": "midway",
+    "miles": 7.0,
+    "km": 11.3
+   }
+  ],
+  "junctions": [
+   {
+    "id": "mammoth-jct",
+    "name": "Mammoth",
+    "lat": 44.9767,
+    "lon": -110.7008
+   },
+   {
+    "id": "norris-jct",
+    "name": "Norris Junction",
+    "lat": 44.7365,
+    "lon": -110.6966
+   },
+   {
+    "id": "madison-jct",
+    "name": "Madison Junction",
+    "lat": 44.643,
+    "lon": -110.8637
+   },
+   {
+    "id": "old-faithful-jct",
+    "name": "Old Faithful",
+    "lat": 44.4595,
+    "lon": -110.831
+   },
+   {
+    "id": "west-thumb-jct",
+    "name": "West Thumb Junction",
+    "lat": 44.4147,
+    "lon": -110.5785
+   },
+   {
+    "id": "fishing-bridge-jct",
+    "name": "Fishing Bridge Junction",
+    "lat": 44.5668,
+    "lon": -110.3858
+   },
+   {
+    "id": "canyon-jct",
+    "name": "Canyon Junction",
+    "lat": 44.7352,
+    "lon": -110.4935
+   },
+   {
+    "id": "tower-jct",
+    "name": "Tower-Roosevelt Junction",
+    "lat": 44.9163,
+    "lon": -110.4165
+   }
+  ],
+  "junction_links": [
+   {
+    "from": "mammoth-jct",
+    "to": "norris-jct",
+    "miles": 20.4,
+    "inventory_miles": 21.08
+   },
+   {
+    "from": "norris-jct",
+    "to": "madison-jct",
+    "miles": 14.4,
+    "inventory_miles": 13.38
+   },
+   {
+    "from": "madison-jct",
+    "to": "old-faithful-jct",
+    "miles": 17.5,
+    "inventory_miles": 16.0
+   },
+   {
+    "from": "old-faithful-jct",
+    "to": "west-thumb-jct",
+    "miles": 19.2,
+    "inventory_miles": 17.7
+   },
+   {
+    "from": "west-thumb-jct",
+    "to": "fishing-bridge-jct",
+    "miles": 20.9,
+    "inventory_miles": 20.72
+   },
+   {
+    "from": "fishing-bridge-jct",
+    "to": "canyon-jct",
+    "miles": 15.5,
+    "inventory_miles": 15.49
+   },
+   {
+    "from": "canyon-jct",
+    "to": "tower-jct",
+    "miles": 18.3,
+    "inventory_miles": 18.38
+   },
+   {
+    "from": "tower-jct",
+    "to": "mammoth-jct",
+    "miles": 18.1,
+    "inventory_miles": 18.27
+   },
+   {
+    "from": "norris-jct",
+    "to": "canyon-jct",
+    "miles": 12.3,
+    "inventory_miles": 11.64
+   }
+  ],
+  "inventory_source": "https://fhfl15gisweb.flhd.fhwa.dot.gov/Nps/Reports/Rip/Cycle4/YELL_C4_RouteID.pdf",
+  "site_junction": {
+   "midway": [
+    "madison-jct",
+    "old-faithful-jct"
+   ],
+   "norris": [
+    "norris-jct"
+   ],
+   "mammoth": [
+    "mammoth-jct",
+    "norris-jct"
+   ],
+   "lamar": [
+    "tower-jct"
+   ],
+   "washburn": [
+    "canyon-jct",
+    "tower-jct"
+   ],
+   "canyon": [
+    "canyon-jct",
+    "fishing-bridge-jct"
+   ],
+   "hayden": [
+    "canyon-jct",
+    "fishing-bridge-jct"
+   ],
+   "west-thumb": [
+    "west-thumb-jct",
+    "fishing-bridge-jct"
+   ],
+   "old-faithful": [
+    "old-faithful-jct"
+   ]
+  },
+  "road_source": "OSRM demo router on OpenStreetMap data, computed 2026-12-23. Lamar is a spur on the Northeast Entrance Road. Washburn is measured to the Dunraven Pass trailhead, the canyon to Lookout Point on one-way North Rim Drive. inventory_miles = NPS/FHWA road inventory."
+ },
+ "sites": [
+  {
+   "id": "midway",
+   "dem_key": "midway",
+   "name": "Midway Bluff",
+   "status": "course",
+   "order": 1,
+   "place": "Midway Geyser Basin",
+   "square": {
+    "lat": 44.5255,
+    "lon": -110.8375,
+    "size_m": 1100,
+    "utm12n": {
+     "e0": 512912.8,
+     "n0": 4930254.5
+    },
+    "elev_min_m": 2196.4,
+    "elev_max_m": 2323.8
+   },
+   "terrain": "Steep lodgepole bluff (66 m) above a road, the Firehole River and a flat sinter sheet. Relief in the square 2196-2324 m.",
+   "vegetation": "Lodgepole regrowth on the bluff; bare white sinter with orange and brown runoff mats; no turf on the basin floor.",
+   "ambient": "Heavy steam on cold mornings hides the green and the spring; colours are strongest around midday in summer with little steam (designer note).",
+   "wildlife": [
+    "bison",
+    "osprey",
+    "killdeer",
+    "ephydrid fly"
+   ],
+   "hole": {
+    "name": "Midway Bluff",
+    "par": 4,
+    "yards": 427,
+    "drop_m": -66.3,
+    "plays_like_yd": 327,
+    "tees": {
+     "gold": {
+      "lat": 44.526149,
+      "lon": -110.831596,
+      "xz": [
+       469.0,
+       -73.0
+      ],
+      "elev_m": 2280.8,
+      "yards": 427,
+      "drop_m": -66.3,
+      "plays_like_yd": 327,
+      "slope_pct": 4.9,
+      "note": null
+     },
+     "blue": {
+      "lat": 44.526212,
+      "lon": -110.832061,
+      "xz": [
+       432.0,
+       -80.0
+      ],
+      "elev_m": 2278.9,
+      "yards": 393,
+      "drop_m": -64.4,
+      "plays_like_yd": 298,
+      "slope_pct": 4.6,
+      "note": null
+     },
+     "white": {
+      "lat": 44.525422,
+      "lon": -110.833196,
+      "xz": [
+       342.0,
+       8.0
+      ],
+      "elev_m": 2206.3,
+      "yards": 267,
+      "drop_m": 8.2,
+      "plays_like_yd": 254,
+      "slope_pct": 7.9,
+      "note": "beside the road; 8% pad, level it"
+     }
+    },
+    "landing": [],
+    "green": {
+     "lat": 44.524814,
+     "lon": -110.836143,
+     "xz": [
+      108.0,
+      76.0
+     ],
+     "elev_m": 2214.5,
+     "natural_slope_pct": 2.6,
+     "slope_5m_pct": 2.2
+    },
+    "legs_yd": [
+     427
+    ],
+    "profile_m": [
+     [
+      2280.8,
+      2275.6,
+      2259.4,
+      2243.1,
+      2228.2,
+      2215.1,
+      2206.4,
+      2202.8,
+      2202.0,
+      2207.8,
+      2209.7,
+      2210.8,
+      2211.4,
+      2212.6,
+      2213.5,
+      2214.5
+     ]
+    ],
+    "idea": "Drivable par 4 from a bluff over a river to a green on the edge of the largest hot spring in the park.",
+    "line": "One line, 248 deg. Drive over the road and river. Road at 168-186 yd, river water at 210-235 yd from the gold tee (2020 lidar and 2024 photo); treat 240 yd as the clean carry.",
+    "hazards": [
+     "Firehole River across the line at 210-235 yd",
+     "Indigo Spring 40 yd right of the line at 339 yd",
+     "Excelsior Geyser Crater 189 yd right at 418 yd",
+     "Grand Prismatic mats begin about 80 m past the green (measured from imagery)",
+     "Two unnamed OSM springs 37 m and 50 m from the green centre",
+     "Thin runoff traces cross the south half of the green pad (2024 photo): lift the pad"
+    ],
+    "risk_reward": "Go for it: about 327 yd plays-like, with Indigo Spring on the right as the pot hazard and mats long. Lay up: 245-300 yd to dry sinter, then a 130-180 yd second.",
+    "unlike": "The only drivable par 4, and the biggest single drop from a tee to a playable floor."
+   },
+   "features": [
+    {
+     "name": "Indigo Spring",
+     "kind": "geyser",
+     "lat": 44.525391,
+     "lon": -110.835374,
+     "source": "GT:220",
+     "along_yd": 339,
+     "side_yd": 40,
+     "dist_m": 36
+    },
+    {
+     "name": "Midway Bluff",
+     "kind": "rock",
+     "lat": 44.525495,
+     "lon": -110.831334,
+     "source": "GNIS:1585708",
+     "along_yd": 9,
+     "side_yd": -82,
+     "dist_m": 75
+    },
+    {
+     "name": "Excelsior Geyser Crater",
+     "kind": "lake",
+     "lat": 44.526305,
+     "lon": -110.836799,
+     "source": "GNIS:1588356",
+     "along_yd": 411,
+     "side_yd": 189,
+     "dist_m": 173
+    },
+    {
+     "name": "Excelsior",
+     "kind": "geyser",
+     "lat": 44.526284,
+     "lon": -110.83687,
+     "source": "GT:239",
+     "along_yd": 418,
+     "side_yd": 189,
+     "dist_m": 173
+    },
+    {
+     "name": "Grand Prismatic Spring",
+     "kind": "geyser",
+     "lat": 44.525281,
+     "lon": -110.838274,
+     "source": "OSM:node/12257707161",
+     "along_yd": 577,
+     "side_yd": 123,
+     "dist_m": 177
+    },
+    {
+     "name": "Tromp Spring",
+     "kind": "spring",
+     "lat": 44.526504,
+     "lon": -110.837773,
+     "source": "GNIS:1595707",
+     "along_yd": 480,
+     "side_yd": 244,
+     "dist_m": 228
+    },
+    {
+     "name": "Turquoise Spring",
+     "kind": "geyser",
+     "lat": 44.526651,
+     "lon": -110.837695,
+     "source": "GT:138",
+     "along_yd": 467,
+     "side_yd": 258,
+     "dist_m": 239
+    },
+    {
+     "name": "Turquoise Pool",
+     "kind": "spring",
+     "lat": 44.526691,
+     "lon": -110.837702,
+     "source": "OSM:way/269122366",
+     "along_yd": 466,
+     "side_yd": 263,
+     "dist_m": 243
+    }
+   ]
+  },
+  {
+   "id": "norris",
+   "dem_key": "norris",
+   "name": "Porcelain",
+   "status": "course",
+   "order": 2,
+   "place": "Norris Geyser Basin, Porcelain Basin",
+   "square": {
+    "lat": 44.727,
+    "lon": -110.7045,
+    "size_m": 1100,
+    "utm12n": {
+     "e0": 523400.3,
+     "n0": 4952666.8
+    },
+    "elev_min_m": 2279.3,
+    "elev_max_m": 2321.5
+   },
+   "terrain": "A 20 m rim above a flat, wet sinter basin with shallow streams. Relief 2279-2321 m.",
+   "vegetation": "Lodgepole on the rim; the basin is bare silica with green and rust-coloured runoff.",
+   "ambient": "Loud steam vents. Milky, acidic water. Fumarole steam crosses the line in still, cold air.",
+   "wildlife": [
+    "killdeer",
+    "ephydrid fly",
+    "sagebrush lizard",
+    "bison"
+   ],
+   "hole": {
+    "name": "Porcelain",
+    "par": 3,
+    "yards": 227,
+    "drop_m": -20.2,
+    "plays_like_yd": 188,
+    "tees": {
+     "gold": {
+      "lat": 44.726898,
+      "lon": -110.703415,
+      "xz": [
+       86.0,
+       11.0
+      ],
+      "elev_m": 2302.7,
+      "yards": 227,
+      "drop_m": -20.2,
+      "plays_like_yd": 188,
+      "slope_pct": 6.5,
+      "note": null
+     },
+     "blue": {
+      "lat": 44.727069,
+      "lon": -110.703439,
+      "xz": [
+       84.0,
+       -8.0
+      ],
+      "elev_m": 2298.7,
+      "yards": 207,
+      "drop_m": -16.2,
+      "plays_like_yd": 174,
+      "slope_pct": 14.7,
+      "note": "15% ground: build a deck"
+     },
+     "white": {
+      "lat": 44.727195,
+      "lon": -110.703514,
+      "xz": [
+       78.0,
+       -22.0
+      ],
+      "elev_m": 2296.7,
+      "yards": 190,
+      "drop_m": -14.2,
+      "plays_like_yd": 161,
+      "slope_pct": 16.9,
+      "note": "17% bare ground between two walkways, 6 m clear: build a deck"
+     },
+     "red": {
+      "lat": 44.727557,
+      "lon": -110.703942,
+      "xz": [
+       44.0,
+       -62.0
+      ],
+      "elev_m": 2284.1,
+      "yards": 136,
+      "drop_m": -1.6,
+      "plays_like_yd": 123,
+      "slope_pct": 0.9,
+      "note": "on the basin floor, 20 m from a spring: build a deck"
+     }
+    },
+    "landing": [],
+    "green": {
+     "lat": 44.728611,
+     "lon": -110.704454,
+     "xz": [
+      3.0,
+      -179.0
+     ],
+     "elev_m": 2282.5,
+     "natural_slope_pct": 1.2,
+     "slope_5m_pct": 1.2
+    },
+    "legs_yd": [
+     227
+    ],
+    "profile_m": [
+     [
+      2302.7,
+      2298.2,
+      2292.4,
+      2284.1,
+      2283.6,
+      2282.9,
+      2282.7,
+      2282.6,
+      2282.5
+     ]
+    ],
+    "idea": "Short rim-to-basin drop shot through steam to a green between hot runoff channels.",
+    "line": "One line, 337 deg, from the rim to a dry sinter flat. Runoff lies west and south of the green; a dry bank and the boardwalk lie 24 m north.",
+    "hazards": [
+     "Dark Cavern, Valentine and Guardian geysers 14-26 yd right at 54-83 yd",
+     "Black Growler and Ledge 41-53 yd right at 63-66 yd (steam)",
+     "Cats Eye Spring 52 yd left at 131 yd",
+     "Sprout, Little Whirligig, Splutter Pot and Whirligig 91-107 yd right at 186-212 yd",
+     "Rust-coloured runoff band at 160-185 yd and a green stream at 193-200 yd, just short of the green",
+     "Lizard's Mouth 34 m past the green"
+    ],
+    "risk_reward": "Steam hides the pin at random. Wait for a gap (clock cost only) or play blind to the centre.",
+    "unlike": "The only hole where visibility is the hazard."
+   },
+   "features": [
+    {
+     "name": "Norris Geyser Basin",
+     "kind": "basin",
+     "lat": 44.728553,
+     "lon": -110.704388,
+     "source": "GNIS:1609279",
+     "along_yd": 218,
+     "side_yd": 2,
+     "dist_m": 2
+    },
+    {
+     "name": "Dark Cavern",
+     "kind": "geyser",
+     "lat": 44.72757,
+     "lon": -110.70364,
+     "source": "GT:447",
+     "along_yd": 83,
+     "side_yd": 14,
+     "dist_m": 13
+    },
+    {
+     "name": "Valentine",
+     "kind": "geyser",
+     "lat": 44.727373,
+     "lon": -110.703429,
+     "source": "GT:263",
+     "along_yd": 54,
+     "side_yd": 22,
+     "dist_m": 20
+    },
+    {
+     "name": "Guardian",
+     "kind": "geyser",
+     "lat": 44.72753,
+     "lon": -110.70347,
+     "source": "GT:485",
+     "along_yd": 72,
+     "side_yd": 26,
+     "dist_m": 24
+    },
+    {
+     "name": "Lizard's Mouth",
+     "kind": "geyser",
+     "lat": 44.728848,
+     "lon": -110.70472,
+     "source": "OSM:node/14016312501",
+     "along_yd": 262,
+     "side_yd": -10,
+     "dist_m": 34
+    },
+    {
+     "name": "Black Growler Steam Vent",
+     "kind": "geyser",
+     "lat": 44.727523,
+     "lon": -110.703293,
+     "source": "OSM:node/4416230989",
+     "along_yd": 66,
+     "side_yd": 40,
+     "dist_m": 36
+    },
+    {
+     "name": "Black Growler",
+     "kind": "geyser",
+     "lat": 44.72753,
+     "lon": -110.703276,
+     "source": "GT:533",
+     "along_yd": 66,
+     "side_yd": 41,
+     "dist_m": 38
+    },
+    {
+     "name": "Glacial Melt Geyser",
+     "kind": "geyser",
+     "lat": 44.727641,
+     "lon": -110.704492,
+     "source": "OSM:node/4460196730",
+     "along_yd": 120,
+     "side_yd": -50,
+     "dist_m": 46
+    },
+    {
+     "name": "Cats Eye Spring",
+     "kind": "geyser",
+     "lat": 44.727722,
+     "lon": -110.704566,
+     "source": "GT:576",
+     "along_yd": 131,
+     "side_yd": -52,
+     "dist_m": 47
+    },
+    {
+     "name": "Basin",
+     "kind": "geyser",
+     "lat": 44.726505,
+     "lon": -110.703656,
+     "source": "GT:490",
+     "along_yd": -35,
+     "side_yd": -38,
+     "dist_m": 48
+    },
+    {
+     "name": "Crater Spring",
+     "kind": "geyser",
+     "lat": 44.726505,
+     "lon": -110.703656,
+     "source": "GT:489",
+     "along_yd": -35,
+     "side_yd": -38,
+     "dist_m": 48
+    },
+    {
+     "name": "Ledge",
+     "kind": "geyser",
+     "lat": 44.727551,
+     "lon": -110.70314,
+     "source": "GT:196",
+     "along_yd": 63,
+     "side_yd": 53,
+     "dist_m": 49
+    },
+    {
+     "name": "Harding",
+     "kind": "geyser",
+     "lat": 44.72649,
+     "lon": -110.7031,
+     "source": "GT:486",
+     "along_yd": -56,
+     "side_yd": 5,
+     "dist_m": 52
+    },
+    {
+     "name": "Jetsam Pool",
+     "kind": "geyser",
+     "lat": 44.727689,
+     "lon": -110.703094,
+     "source": "GT:318",
+     "along_yd": 77,
+     "side_yd": 64,
+     "dist_m": 58
+    },
+    {
+     "name": "Yellow Crown Crater",
+     "kind": "geyser",
+     "lat": 44.728903,
+     "lon": -110.705306,
+     "source": "OSM:node/4460196734",
+     "along_yd": 289,
+     "side_yd": -54,
+     "dist_m": 75
+    },
+    {
+     "name": "Sprout Geyser",
+     "kind": "geyser",
+     "lat": 44.72878,
+     "lon": -110.703414,
+     "source": "OSM:node/14016314101",
+     "along_yd": 210,
+     "side_yd": 91,
+     "dist_m": 83
+    },
+    {
+     "name": "Scummy Pool",
+     "kind": "geyser",
+     "lat": 44.72799,
+     "lon": -110.7029,
+     "source": "GT:487",
+     "along_yd": 104,
+     "side_yd": 94,
+     "dist_m": 86
+    },
+    {
+     "name": "Little Whirligig",
+     "kind": "geyser",
+     "lat": 44.728628,
+     "lon": -110.703206,
+     "source": "GT:321",
+     "along_yd": 186,
+     "side_yd": 100,
+     "dist_m": 91
+    },
+    {
+     "name": "Splutter Pot",
+     "kind": "geyser",
+     "lat": 44.72883,
+     "lon": -110.7033,
+     "source": "GT:488",
+     "along_yd": 212,
+     "side_yd": 102,
+     "dist_m": 93
+    },
+    {
+     "name": "Steamvalve Spring",
+     "kind": "geyser",
+     "lat": 44.726027,
+     "lon": -110.703343,
+     "source": "GT:482",
+     "along_yd": -100,
+     "side_yd": -36,
+     "dist_m": 97
+    },
+    {
+     "name": "Whirligig",
+     "kind": "geyser",
+     "lat": 44.72873,
+     "lon": -110.703176,
+     "source": "GT:79",
+     "along_yd": 196,
+     "side_yd": 107,
+     "dist_m": 98
+    },
+    {
+     "name": "Bathtub Spring",
+     "kind": "spring",
+     "lat": 44.726803,
+     "lon": -110.70216,
+     "source": "GNIS:1609420",
+     "along_yd": -54,
+     "side_yd": 95,
+     "dist_m": 100
+    },
+    {
+     "name": "Sunday",
+     "kind": "geyser",
+     "lat": 44.728107,
+     "lon": -110.702641,
+     "source": "GT:255",
+     "along_yd": 108,
+     "side_yd": 120,
+     "dist_m": 110
+    },
+    {
+     "name": "Constant",
+     "kind": "geyser",
+     "lat": 44.728704,
+     "lon": -110.702959,
+     "source": "GT:78",
+     "along_yd": 186,
+     "side_yd": 123,
+     "dist_m": 113
+    },
+    {
+     "name": "Pequito",
+     "kind": "geyser",
+     "lat": 44.729124,
+     "lon": -110.703225,
+     "source": "GT:320",
+     "along_yd": 242,
+     "side_yd": 122,
+     "dist_m": 113
+    },
+    {
+     "name": "Pinwheel",
+     "kind": "geyser",
+     "lat": 44.729119,
+     "lon": -110.70316,
+     "source": "GT:405",
+     "along_yd": 239,
+     "side_yd": 127,
+     "dist_m": 117
+    },
+    {
+     "name": "Monarch Geyser",
+     "kind": "spring",
+     "lat": 44.726163,
+     "lon": -110.704521,
+     "source": "GNIS:1597161",
+     "along_yd": -44,
+     "side_yd": -123,
+     "dist_m": 120
+    },
+    {
+     "name": "Africa",
+     "kind": "geyser",
+     "lat": 44.7285,
+     "lon": -110.702725,
+     "source": "GT:313",
+     "along_yd": 155,
+     "side_yd": 132,
+     "dist_m": 121
+    },
+    {
+     "name": "Colloidal Pool",
+     "kind": "geyser",
+     "lat": 44.72818,
+     "lon": -110.7025,
+     "source": "GT:574",
+     "along_yd": 112,
+     "side_yd": 134,
+     "dist_m": 123
+    },
+    {
+     "name": "Hurricane Vent",
+     "kind": "geyser",
+     "lat": 44.727967,
+     "lon": -110.702337,
+     "source": "GT:514",
+     "along_yd": 82,
+     "side_yd": 137,
+     "dist_m": 125
+    },
+    {
+     "name": "Bear Den",
+     "kind": "geyser",
+     "lat": 44.729466,
+     "lon": -110.705573,
+     "source": "GT:254",
+     "along_yd": 361,
+     "side_yd": -48,
+     "dist_m": 130
+    },
+    {
+     "name": "Fireball",
+     "kind": "geyser",
+     "lat": 44.728731,
+     "lon": -110.702666,
+     "source": "GT:83",
+     "along_yd": 179,
+     "side_yd": 148,
+     "dist_m": 135
+    },
+    {
+     "name": "Fan-Norris",
+     "kind": "geyser",
+     "lat": 44.728772,
+     "lon": -110.702665,
+     "source": "GT:253",
+     "along_yd": 183,
+     "side_yd": 150,
+     "dist_m": 137
+    },
+    {
+     "name": "Ebony",
+     "kind": "geyser",
+     "lat": 44.72953,
+     "lon": -110.70574,
+     "source": "GT:457",
+     "along_yd": 373,
+     "side_yd": -58,
+     "dist_m": 144
+    },
+    {
+     "name": "Fan Geyser",
+     "kind": "geyser",
+     "lat": 44.728811,
+     "lon": -110.702574,
+     "source": "OSM:node/4460196740",
+     "along_yd": 184,
+     "side_yd": 159,
+     "dist_m": 145
+    },
+    {
+     "name": "Arsenic",
+     "kind": "geyser",
+     "lat": 44.72856,
+     "lon": -110.702423,
+     "source": "GT:116",
+     "along_yd": 151,
+     "side_yd": 159,
+     "dist_m": 145
+    },
+    {
+     "name": "Moxie",
+     "kind": "geyser",
+     "lat": 44.72863,
+     "lon": -110.70244,
+     "source": "GT:491",
+     "along_yd": 160,
+     "side_yd": 161,
+     "dist_m": 147
+    },
+    {
+     "name": "Corporal Geyser",
+     "kind": "spring",
+     "lat": 44.725629,
+     "lon": -110.704177,
+     "source": "GNIS:1609417",
+     "along_yd": -115,
+     "side_yd": -122,
+     "dist_m": 153
+    },
+    {
+     "name": "Emerald Spring",
+     "kind": "geyser",
+     "lat": 44.725659,
+     "lon": -110.704263,
+     "source": "GT:465",
+     "along_yd": -109,
+     "side_yd": -127,
+     "dist_m": 153
+    },
+    {
+     "name": "Pinto",
+     "kind": "geyser",
+     "lat": 44.728781,
+     "lon": -110.702396,
+     "source": "GT:82",
+     "along_yd": 175,
+     "side_yd": 172,
+     "dist_m": 157
+    }
+   ]
+  },
+  {
+   "id": "mammoth",
+   "dem_key": "mammoth",
+   "name": "The Staircase",
+   "status": "course",
+   "order": 3,
+   "place": "Mammoth Hot Springs, Lower Terraces",
+   "square": {
+    "lat": 44.9695,
+    "lon": -110.7055,
+    "size_m": 1200,
+    "utm12n": {
+     "e0": 523223.4,
+     "n0": 4979604.4
+    },
+    "elev_min_m": 1885.4,
+    "elev_max_m": 2069.5
+   },
+   "terrain": "Travertine steps falling 65 m from the Main Terrace shoulder to the flat at Liberty Cap. Relief in the square 1885-2069 m.",
+   "vegetation": "Juniper, limber pine and sage on dead travertine; dry grass on the flat.",
+   "ambient": "Lowest and warmest hole on the course; open in winter. Elk on the lawns, bugling in September (common knowledge).",
+   "wildlife": [
+    "elk",
+    "bison",
+    "raven",
+    "coyote"
+   ],
+   "hole": {
+    "name": "The Staircase",
+    "par": 4,
+    "yards": 468,
+    "drop_m": -64.8,
+    "plays_like_yd": 370,
+    "tees": {
+     "gold": {
+      "lat": 44.970442,
+      "lon": -110.707803,
+      "xz": [
+       -182.0,
+       -104.0
+      ],
+      "elev_m": 1981.0,
+      "yards": 468,
+      "drop_m": -64.8,
+      "plays_like_yd": 370,
+      "slope_pct": 1.4,
+      "note": null
+     },
+     "blue": {
+      "lat": 44.970478,
+      "lon": -110.707625,
+      "xz": [
+       -168.0,
+       -108.0
+      ],
+      "elev_m": 1980.6,
+      "yards": 452,
+      "drop_m": -64.3,
+      "plays_like_yd": 356,
+      "slope_pct": 2.9,
+      "note": null
+     },
+     "white": {
+      "lat": 44.970512,
+      "lon": -110.707118,
+      "xz": [
+       -128.0,
+       -112.0
+      ],
+      "elev_m": 1975.6,
+      "yards": 412,
+      "drop_m": -59.3,
+      "plays_like_yd": 323,
+      "slope_pct": 3.4,
+      "note": null
+     },
+     "red": {
+      "lat": 44.970673,
+      "lon": -110.706559,
+      "xz": [
+       -84.0,
+       -130.0
+      ],
+      "elev_m": 1971.6,
+      "yards": 361,
+      "drop_m": -55.3,
+      "plays_like_yd": 280,
+      "slope_pct": 4.7,
+      "note": null
+     }
+    },
+    "landing": [
+     {
+      "lat": 44.971121,
+      "lon": -110.705682,
+      "xz": [
+       -15.0,
+       -180.0
+      ],
+      "elev_m": 1949.1
+     }
+    ],
+    "green": {
+     "lat": 44.973134,
+     "lon": -110.704429,
+     "xz": [
+      83.0,
+      -404.0
+     ],
+     "elev_m": 1916.3,
+     "natural_slope_pct": 0.1,
+     "slope_5m_pct": 0.7
+    },
+    "legs_yd": [
+     201,
+     267
+    ],
+    "profile_m": [
+     [
+      1981.0,
+      1977.4,
+      1974.9,
+      1970.7,
+      1966.8,
+      1957.7,
+      1954.1,
+      1949.1
+     ],
+     [
+      1949.1,
+      1947.3,
+      1944.2,
+      1944.1,
+      1940.9,
+      1938.6,
+      1924.1,
+      1920.2,
+      1917.4,
+      1916.3
+     ]
+    ],
+    "idea": "A stepped par 4: land on one tier, then pitch over the falling terraces to a green beside Liberty Cap.",
+    "line": "Dog-leg left. 201 yd ENE (66 deg) to a bench (8% slope), then 267 yd NNE (24 deg), 33 m down.",
+    "hazards": [
+     "Live terrace edge right of the first leg (viewpoint 103 yd right at 129 yd)",
+     "Terrace faces across the second leg, 14 m drop between 1938 m and 1924 m",
+     "Liberty Cap 16 yd right of the line, 26 yd short of the green centre",
+     "Live apron of the Palette Spring area about 25 m west of the green (2025 photo)",
+     "Clematis Creek long left"
+    ],
+    "risk_reward": "Direct line cuts the corner over the active terraces to within a pitch of the green; a short ball is on travertine and out of play.",
+    "unlike": "Limestone, not lava. White steps instead of bunkers, and the ground runs away from you on every shot."
+   },
+   "features": [
+    {
+     "name": "Liberty Cap",
+     "kind": "mountain",
+     "lat": 44.97288,
+     "lon": -110.70438,
+     "source": "GNIS:1848368",
+     "along_yd": 442,
+     "side_yd": 16,
+     "dist_m": 15
+    },
+    {
+     "name": "Clematis Creek",
+     "kind": "river",
+     "lat": 44.973553,
+     "lon": -110.705222,
+     "source": "GNIS:1586769",
+     "along_yd": 487,
+     "side_yd": -83,
+     "dist_m": 78
+    },
+    {
+     "name": "Viewpoint to the cascade",
+     "kind": "viewpoint",
+     "lat": 44.970107,
+     "lon": -110.705953,
+     "source": "OSM:node/13205873901",
+     "along_yd": 129,
+     "side_yd": 103,
+     "dist_m": 94
+    }
+   ]
+  },
+  {
+   "id": "lamar",
+   "dem_key": "lamar",
+   "name": "The Braids",
+   "status": "course",
+   "order": 4,
+   "place": "Lamar Valley",
+   "square": {
+    "lat": 44.8823,
+    "lon": -110.2288,
+    "size_m": 1200,
+    "utm12n": {
+     "e0": 560906.7,
+     "n0": 4970164.8
+    },
+    "elev_min_m": 1988.9,
+    "elev_max_m": 2031.2
+   },
+   "terrain": "Flat glacial and river valley floor. The whole line stays between 1993.1 and 1995.0 m. A braided gravel river; on the line it is about 65 m of channels and bars (2024 photo).",
+   "vegetation": "Dry grass and sage; green strips on the banks; no trees in play.",
+   "ambient": "Wide sky, strong afternoon wind, cold clear mornings. Road open all winter. Rut noise in August.",
+   "wildlife": [
+    "bison",
+    "wolf",
+    "coyote",
+    "pronghorn",
+    "elk",
+    "grizzly bear",
+    "raven",
+    "bald eagle"
+   ],
+   "hole": {
+    "name": "The Braids",
+    "par": 5,
+    "yards": 605,
+    "drop_m": 0.9,
+    "plays_like_yd": 563,
+    "tees": {
+     "gold": {
+      "lat": 44.880805,
+      "lon": -110.227389,
+      "xz": [
+       113.0,
+       165.0
+      ],
+      "elev_m": 1994.0,
+      "yards": 605,
+      "drop_m": 0.9,
+      "plays_like_yd": 563,
+      "slope_pct": 0.5,
+      "note": "in a dry gravel side channel: raise the pad"
+     },
+     "blue": {
+      "lat": 44.881119,
+      "lon": -110.227246,
+      "xz": [
+       124.0,
+       130.0
+      ],
+      "elev_m": 1994.0,
+      "yards": 565,
+      "drop_m": 0.9,
+      "plays_like_yd": 526,
+      "slope_pct": 0.4,
+      "note": "in a dry gravel side channel: raise the pad"
+     },
+     "white": {
+      "lat": 44.881549,
+      "lon": -110.226949,
+      "xz": [
+       147.0,
+       82.0
+      ],
+      "elev_m": 1994.3,
+      "yards": 507,
+      "drop_m": 0.6,
+      "plays_like_yd": 472,
+      "slope_pct": 0.1,
+      "note": null
+     },
+     "red": {
+      "lat": 44.881989,
+      "lon": -110.226753,
+      "xz": [
+       162.0,
+       33.0
+      ],
+      "elev_m": 1994.5,
+      "yards": 451,
+      "drop_m": 0.4,
+      "plays_like_yd": 420,
+      "slope_pct": 0.4,
+      "note": null
+     }
+    },
+    "landing": [
+     {
+      "lat": 44.882932,
+      "lon": -110.22636,
+      "xz": [
+       192.0,
+       -72.0
+      ],
+      "elev_m": 1994.7
+     }
+    ],
+    "green": {
+     "lat": 44.884531,
+     "lon": -110.223249,
+     "xz": [
+      436.0,
+      -252.0
+     ],
+     "elev_m": 1994.9,
+     "natural_slope_pct": 0.6,
+     "slope_5m_pct": 1.6
+    },
+    "legs_yd": [
+     273,
+     332
+    ],
+    "profile_m": [
+     [
+      1994.0,
+      1993.9,
+      1994.1,
+      1994.2,
+      1994.4,
+      1994.4,
+      1994.6,
+      1994.6,
+      1994.7,
+      1994.7
+     ],
+     [
+      1994.7,
+      1994.0,
+      1994.1,
+      1994.4,
+      1994.7,
+      1994.9,
+      1994.9,
+      1993.1,
+      1993.1,
+      1994.7,
+      1995.0,
+      1994.9,
+      1994.9
+     ]
+    ],
+    "idea": "Flat par 5 along and across a braided river. The hazards walk.",
+    "line": "273 yd NNE (19 deg) to a sage meadow, then 332 yd NE (54 deg) across the main channel.",
+    "hazards": [
+     "River channels and bars at 441-512 yd: 168-239 yd from the landing area (2024 photo)",
+     "Dry gravel side channel at 0-90 yd, under the gold and blue tees: expect spring flood water",
+     "Old channel swale, green grass, beside the green",
+     "Bison herd: 25 yd exclusion radius around each animal"
+    ],
+    "risk_reward": "Carry 240 yd over the river in two, or lay up about 150 yd and play about 180 yd in. The herd decides which side is open.",
+    "unlike": "The only hole with no height change (+0.9 m), and the only one with a moving hazard as the main idea."
+   },
+   "features": []
+  },
+  {
+   "id": "washburn",
+   "dem_key": "washburn",
+   "name": "The Lookout",
+   "status": "course",
+   "order": 5,
+   "place": "Mount Washburn summit",
+   "square": {
+    "lat": 44.7965,
+    "lon": -110.4305,
+    "size_m": 1200,
+    "utm12n": {
+     "e0": 545043.9,
+     "n0": 4960502.3
+    },
+    "elev_min_m": 2751.4,
+    "elev_max_m": 3124.5
+   },
+   "terrain": "Alpine ridge at 3124 m. A saddle at 3074 m, a knoll at 3110 m and a shoulder at 3085 m. Open bowl to the south, floor of the direct line 3058 m.",
+   "vegetation": "Alpine turf, scree, whitebark pine and fir krummholz.",
+   "ambient": "Strongest wind on the course; fast cloud; snow patches into July (designer note). Caldera rim visible to the south.",
+   "wildlife": [
+    "bighorn sheep",
+    "yellow-bellied marmot",
+    "Clark's nutcracker",
+    "grizzly bear",
+    "red squirrel"
+   ],
+   "hole": {
+    "name": "The Lookout",
+    "par": 4,
+    "yards": 437,
+    "drop_m": -39.5,
+    "plays_like_yd": 352,
+    "tees": {
+     "gold": {
+      "lat": 44.797615,
+      "lon": -110.433764,
+      "xz": [
+       -259.0,
+       -122.0
+      ],
+      "elev_m": 3124.2,
+      "yards": 437,
+      "drop_m": -39.5,
+      "plays_like_yd": 352,
+      "slope_pct": 1.6,
+      "note": "on the paved lookout platform, 10 m north of the building"
+     },
+     "red": {
+      "lat": 44.797689,
+      "lon": -110.432461,
+      "xz": [
+       -156.0,
+       -131.0
+      ],
+      "elev_m": 3082.6,
+      "yards": 326,
+      "drop_m": 2.1,
+      "plays_like_yd": 294,
+      "slope_pct": 1.6,
+      "note": "in the saddle"
+     }
+    },
+    "landing": [
+     {
+      "lat": 44.79751,
+      "lon": -110.430869,
+      "xz": [
+       -30.0,
+       -112.0
+      ],
+      "elev_m": 3109.8
+     }
+    ],
+    "green": {
+     "lat": 44.796601,
+     "lon": -110.429134,
+     "xz": [
+      108.0,
+      -12.0
+     ],
+     "elev_m": 3084.6,
+     "natural_slope_pct": 4.0,
+     "slope_5m_pct": 6.0
+    },
+    "legs_yd": [
+     251,
+     186
+    ],
+    "profile_m": [
+     [
+      3124.2,
+      3116.3,
+      3105.0,
+      3085.7,
+      3077.5,
+      3081.6,
+      3087.7,
+      3095.1,
+      3105.0,
+      3109.8
+     ],
+     [
+      3109.8,
+      3106.1,
+      3098.4,
+      3091.7,
+      3089.3,
+      3086.6,
+      3084.6
+     ]
+    ],
+    "idea": "Highest tee in the game, from the fire lookout down a ridge with a cliff bowl on the bold line.",
+    "line": "Safe: 251 yd east (93 deg) over the saddle to the knoll, then 186 yd SE (126 deg) down to the shoulder. Bold: direct over the bowl.",
+    "hazards": [
+     "South bowl: 66 m below the tee on the direct line, no recovery",
+     "Saddle 50 m below the tee short of the knoll",
+     "Shoulder falls at 14-25% beyond the green"
+    ],
+    "risk_reward": "Direct 419 yd, plays 336, over the bowl; safe 437 yd, plays 352, with the second from a crown that sheds weak shots.",
+    "unlike": "Air density. The ball carries about 12% farther than at sea level, and the wind takes it."
+   },
+   "features": [
+    {
+     "name": "Mount Washburn",
+     "kind": "mountain",
+     "lat": 44.797556,
+     "lon": -110.433792,
+     "source": "OSM:node/261131064",
+     "along_yd": -2,
+     "side_yd": 7,
+     "dist_m": 7
+    }
+   ]
+  },
+  {
+   "id": "canyon",
+   "dem_key": "lowerfalls",
+   "name": "Red Rock",
+   "status": "course",
+   "order": 6,
+   "place": "Grand Canyon of the Yellowstone, Lower Falls",
+   "square": {
+    "lat": 44.7168,
+    "lon": -110.4945,
+    "size_m": 1200,
+    "utm12n": {
+     "e0": 540036.9,
+     "n0": 4951615.5
+    },
+    "elev_min_m": 2178.4,
+    "elev_max_m": 2418.7
+   },
+   "terrain": "Lookout Point knoll on the north rim at 2372 m, a natural bench on the canyon wall at 2301 m, river at 2183 m. The bench is about 35 m long and 9 m wide, with 40-80% walls above and below it.",
+   "vegetation": "Dense lodgepole on the rims and on the bench; bare yellow, red and white altered rhyolite walls.",
+   "ambient": "Permanent roar, spray and updraught. Rainbow in the spray in morning sun (designer note). Osprey over the gorge.",
+   "wildlife": [
+    "osprey",
+    "raven",
+    "bighorn sheep",
+    "black bear",
+    "violet-green swallow"
+   ],
+   "hole": {
+    "name": "Red Rock",
+    "par": 3,
+    "yards": 162,
+    "drop_m": -71.5,
+    "plays_like_yd": 77,
+    "tees": {
+     "gold": {
+      "lat": 44.721022,
+      "lon": -110.488516,
+      "xz": [
+       471.0,
+       -472.0
+      ],
+      "elev_m": 2372.4,
+      "yards": 162,
+      "drop_m": -71.5,
+      "plays_like_yd": 77,
+      "slope_pct": 11.6,
+      "note": "knoll beside the real Lookout Point path; flat top is only about 8 m wide: build a deck"
+     }
+    },
+    "landing": [],
+    "green": {
+     "lat": 44.720391,
+     "lon": -110.490163,
+     "xz": [
+      341.0,
+      -401.0
+     ],
+     "elev_m": 2300.8,
+     "natural_slope_pct": 20.3,
+     "slope_5m_pct": 3.1
+    },
+    "legs_yd": [
+     162
+    ],
+    "profile_m": [
+     [
+      2372.4,
+      2354.0,
+      2325.5,
+      2309.6,
+      2305.8,
+      2300.8
+     ]
+    ],
+    "idea": "Seventy metres straight down the canyon wall to a small bench, with the 308 ft Lower Falls behind the flag.",
+    "line": "One line, 242 deg. No fairway. The falls stand 559 m beyond the green and within 1 deg of the line.",
+    "hazards": [
+     "Canyon wall left and long; the river is 118 m below the green and about 160 m from it",
+     "Banks right (40-80%) and short (about 22%) fall toward the bench",
+     "The real Red Point Trail passes under the line at 111 yd and 37 m from the green: leave it out of the game or close it"
+    ],
+    "risk_reward": "162 yd with a 72 m drop. The 1:1 rule says it plays 77 yd, which is too short: use the physics engine. A ball on the right or short bank can feed down to the bench; left and long are lost.",
+    "unlike": "The biggest drop and the smallest target. No lay-up exists."
+   },
+   "features": [
+    {
+     "name": "Canyon Lookout Point",
+     "kind": "viewpoint",
+     "lat": 44.720884,
+     "lon": -110.488581,
+     "source": "OSM:node/886199145",
+     "along_yd": 13,
+     "side_yd": -12,
+     "dist_m": 11
+    },
+    {
+     "name": "Red Rock Point",
+     "kind": "viewpoint",
+     "lat": 44.719863,
+     "lon": -110.490224,
+     "source": "OSM:node/1215632765",
+     "along_yd": 197,
+     "side_yd": -54,
+     "dist_m": 59
+    },
+    {
+     "name": "Red Rock",
+     "kind": "Pillar",
+     "lat": 44.720778,
+     "lon": -110.492438,
+     "source": "GNIS:1609349",
+     "along_yd": 313,
+     "side_yd": 135,
+     "dist_m": 185
+    }
+   ]
+  },
+  {
+   "id": "hayden",
+   "dem_key": "hayden",
+   "name": "The Oxbow",
+   "status": "course",
+   "order": 7,
+   "place": "Hayden Valley, Yellowstone River",
+   "square": {
+    "lat": 44.65,
+    "lon": -110.4607,
+    "size_m": 1200,
+    "utm12n": {
+     "e0": 542763.1,
+     "n0": 4944212.5
+    },
+    "elev_min_m": 2341.1,
+    "elev_max_m": 2422.3
+   },
+   "terrain": "Glacial lake-bed grassland with a slow river, about 70 yd wide where the hole crosses it, in S-bends. Bluff tee at 2369 m, meadow at 2348-2351 m, river at 2341 m.",
+   "vegetation": "Grass and sage; sedge on the banks; no trees in play.",
+   "ambient": "Dawn fog on the river; bison rut in August; very quiet.",
+   "wildlife": [
+    "bison",
+    "grizzly bear",
+    "wolf",
+    "coyote",
+    "trumpeter swan",
+    "American white pelican",
+    "bald eagle",
+    "river otter",
+    "cutthroat trout"
+   ],
+   "hole": {
+    "name": "The Oxbow",
+    "par": 5,
+    "yards": 586,
+    "drop_m": -21.1,
+    "plays_like_yd": 516,
+    "tees": {
+     "gold": {
+      "lat": 44.651153,
+      "lon": -110.464649,
+      "xz": [
+       -314.0,
+       -126.0
+      ],
+      "elev_m": 2368.9,
+      "yards": 586,
+      "drop_m": -21.1,
+      "plays_like_yd": 516,
+      "slope_pct": 0.7,
+      "note": null
+     },
+     "blue": {
+      "lat": 44.652658,
+      "lon": -110.463147,
+      "xz": [
+       -196.0,
+       -294.0
+      ],
+      "elev_m": 2343.5,
+      "yards": 499,
+      "drop_m": 4.2,
+      "plays_like_yd": 462,
+      "slope_pct": 1.0,
+      "note": "far bank, upstream: first carry removed"
+     },
+     "white": {
+      "lat": 44.651485,
+      "lon": -110.462553,
+      "xz": [
+       -148.0,
+       -164.0
+      ],
+      "elev_m": 2349.3,
+      "yards": 399,
+      "drop_m": -1.5,
+      "plays_like_yd": 365,
+      "slope_pct": 0.8,
+      "note": "across the river: one carry removed"
+     }
+    },
+    "landing": [
+     {
+      "lat": 44.651625,
+      "lon": -110.461593,
+      "xz": [
+       -72.0,
+       -180.0
+      ],
+      "elev_m": 2350.7
+     }
+    ],
+    "green": {
+     "lat": 44.649991,
+     "lon": -110.458783,
+     "xz": [
+      152.0,
+      0.0
+     ],
+     "elev_m": 2347.8,
+     "natural_slope_pct": 0.9,
+     "slope_5m_pct": 1.0
+    },
+    "legs_yd": [
+     271,
+     314
+    ],
+    "profile_m": [
+     [
+      2368.9,
+      2362.9,
+      2349.5,
+      2342.4,
+      2341.2,
+      2341.2,
+      2349.3,
+      2349.6,
+      2350.2,
+      2350.7
+     ],
+     [
+      2350.7,
+      2350.7,
+      2350.9,
+      2351.4,
+      2350.5,
+      2350.8,
+      2346.5,
+      2341.6,
+      2341.6,
+      2345.2,
+      2347.3,
+      2347.8
+     ]
+    ],
+    "idea": "Par 5 that crosses the same river twice, to a green on a peninsula.",
+    "line": "271 yd ENE (78 deg) from the bluff over the road and the first bend, then 314 yd SE (129 deg) over the second.",
+    "hazards": [
+     "First crossing at 91-163 yd (2024 photo)",
+     "Second crossing at 451-518 yd: 180-247 yd from the landing area (2024 photo)",
+     "Grand Loop Road under the line at 70-80 yd",
+     "River wraps the green on two sides"
+    ],
+    "risk_reward": "Carry 247 yd in two, or lay up at about 430 yd and play about 155 yd in over the river.",
+    "unlike": "Two forced carries over one river, with fog that lifts as you play."
+   },
+   "features": []
+  },
+  {
+   "id": "west-thumb",
+   "dem_key": "westthumb",
+   "name": "The Fishing Cone",
+   "status": "course",
+   "order": 8,
+   "place": "West Thumb Geyser Basin, Yellowstone Lake",
+   "square": {
+    "lat": 44.417,
+    "lon": -110.5715,
+    "size_m": 1000,
+    "utm12n": {
+     "e0": 534113.1,
+     "n0": 4918279.1
+    },
+    "elev_min_m": 2358.1,
+    "elev_max_m": 2409.2
+   },
+   "terrain": "Small lakeside sinter apron falling 6 m to the shore. Relief 2358-2409 m.",
+   "vegetation": "Lodgepole edge; bare sinter; deep blue pools.",
+   "ambient": "Lake wind from the south-west most afternoons (designer note), waves and steam at the shore; ice into late May or June (common knowledge).",
+   "wildlife": [
+    "bald eagle",
+    "osprey",
+    "river otter",
+    "cutthroat trout",
+    "lake trout",
+    "elk"
+   ],
+   "hole": {
+    "name": "The Fishing Cone",
+    "par": 3,
+    "yards": 187,
+    "drop_m": -6.4,
+    "plays_like_yd": 165,
+    "tees": {
+     "gold": {
+      "lat": 44.417959,
+      "lon": -110.572624,
+      "xz": [
+       -90.0,
+       -106.0
+      ],
+      "elev_m": 2367.2,
+      "yards": 187,
+      "drop_m": -6.4,
+      "plays_like_yd": 165,
+      "slope_pct": 1.0,
+      "note": null
+     },
+     "blue": {
+      "lat": 44.417669,
+      "lon": -110.572362,
+      "xz": [
+       -69.0,
+       -74.0
+      ],
+      "elev_m": 2368.4,
+      "yards": 152,
+      "drop_m": -7.6,
+      "plays_like_yd": 132,
+      "slope_pct": 5.6,
+      "note": null
+     },
+     "red": {
+      "lat": 44.417668,
+      "lon": -110.571872,
+      "xz": [
+       -30.0,
+       -74.0
+      ],
+      "elev_m": 2366.3,
+      "yards": 113,
+      "drop_m": -5.5,
+      "plays_like_yd": 98,
+      "slope_pct": 3.7,
+      "note": null
+     }
+    },
+    "landing": [],
+    "green": {
+     "lat": 44.417267,
+     "lon": -110.570707,
+     "xz": [
+      63.0,
+      -30.0
+     ],
+     "elev_m": 2360.8,
+     "natural_slope_pct": 6.8,
+     "slope_5m_pct": 6.3
+    },
+    "legs_yd": [
+     187
+    ],
+    "profile_m": [
+     [
+      2367.2,
+      2367.0,
+      2366.4,
+      2365.5,
+      2364.4,
+      2362.8,
+      2360.8
+     ]
+    ],
+    "idea": "Short par 3 to an infinity green at the lake, beside a cone that sits in the water.",
+    "line": "One line, 117 deg, between Abyss Pool and the blue pools.",
+    "hazards": [
+     "Abyss Pool 38 yd left at the tee; Black Pool 55 yd left at 43 yd",
+     "Little Cone 17 m from the green centre",
+     "Fishing Cone 36 m past the green",
+     "Lake long and left; Lakeshore Geyser beyond right"
+    ],
+    "risk_reward": "Club choice in lake wind. Front third is safe; the back pin is over the edge of the water.",
+    "unlike": "The only lake hole."
+   },
+   "features": [
+    {
+     "name": "Hillside-West Thumb",
+     "kind": "geyser",
+     "lat": 44.417834,
+     "lon": -110.572052,
+     "source": "GT:236",
+     "along_yd": 51,
+     "side_yd": -9,
+     "dist_m": 8
+    },
+    {
+     "name": "Little Cone",
+     "kind": "geyser",
+     "lat": 44.417421,
+     "lon": -110.570733,
+     "source": "OSM:node/7947182633",
+     "along_yd": 176,
+     "side_yd": -16,
+     "dist_m": 14
+    },
+    {
+     "name": "Abyss Pool",
+     "kind": "geyser",
+     "lat": 44.418248,
+     "lon": -110.57245,
+     "source": "GT:179",
+     "along_yd": -2,
+     "side_yd": -38,
+     "dist_m": 35
+    },
+    {
+     "name": "Fishing Cone",
+     "kind": "geyser",
+     "lat": 44.417292,
+     "lon": -110.570253,
+     "source": "GT:283",
+     "along_yd": 221,
+     "side_yd": -20,
+     "dist_m": 36
+    },
+    {
+     "name": "Roadside Steamer",
+     "kind": "geyser",
+     "lat": 44.417851,
+     "lon": -110.573062,
+     "source": "OSM:node/4416209370",
+     "along_yd": -28,
+     "side_yd": 29,
+     "dist_m": 37
+    },
+    {
+     "name": "Big Cone Spring",
+     "kind": "geyser",
+     "lat": 44.417609,
+     "lon": -110.5706,
+     "source": "GT:295",
+     "along_yd": 176,
+     "side_yd": -41,
+     "dist_m": 38
+    },
+    {
+     "name": "Skinny",
+     "kind": "geyser",
+     "lat": 44.418159,
+     "lon": -110.572045,
+     "source": "GT:219",
+     "along_yd": 34,
+     "side_yd": -44,
+     "dist_m": 41
+    },
+    {
+     "name": "Black Pool",
+     "kind": "geyser",
+     "lat": 44.418202,
+     "lon": -110.571893,
+     "source": "GT:300",
+     "along_yd": 43,
+     "side_yd": -55,
+     "dist_m": 50
+    },
+    {
+     "name": "Twin",
+     "kind": "geyser",
+     "lat": 44.417299,
+     "lon": -110.57272,
+     "source": "GT:235",
+     "along_yd": 28,
+     "side_yd": 75,
+     "dist_m": 69
+    },
+    {
+     "name": "GT-TD4-Lakeshore",
+     "kind": "geyser",
+     "lat": 44.416873,
+     "lon": -110.570019,
+     "source": "GT:584",
+     "along_yd": 262,
+     "side_yd": 16,
+     "dist_m": 70
+    },
+    {
+     "name": "West Thumb Geyser Basin",
+     "kind": "basin",
+     "lat": 44.418557,
+     "lon": -110.572997,
+     "source": "GNIS:1596256",
+     "along_yd": -62,
+     "side_yd": -50,
+     "dist_m": 73
+    },
+    {
+     "name": "Lakeshore",
+     "kind": "geyser",
+     "lat": 44.416773,
+     "lon": -110.569846,
+     "source": "GT:421",
+     "along_yd": 281,
+     "side_yd": 20,
+     "dist_m": 88
+    },
+    {
+     "name": "Ephedra Spring",
+     "kind": "geyser",
+     "lat": 44.416774,
+     "lon": -110.571829,
+     "source": "GT:475",
+     "along_yd": 126,
+     "side_yd": 97,
+     "dist_m": 89
+    },
+    {
+     "name": "Perforated Pool",
+     "kind": "geyser",
+     "lat": 44.41673,
+     "lon": -110.571719,
+     "source": "GT:474",
+     "along_yd": 137,
+     "side_yd": 98,
+     "dist_m": 90
+    },
+    {
+     "name": "Ephedra Pool",
+     "kind": "spring",
+     "lat": 44.416767,
+     "lon": -110.571827,
+     "source": "OSM:node/1223873119",
+     "along_yd": 127,
+     "side_yd": 98,
+     "dist_m": 90
+    },
+    {
+     "name": "Blue Funnel Pool",
+     "kind": "spring",
+     "lat": 44.416807,
+     "lon": -110.571978,
+     "source": "OSM:node/1223873113",
+     "along_yd": 113,
+     "side_yd": 100,
+     "dist_m": 91
+    },
+    {
+     "name": "Blue Funnel Spring",
+     "kind": "geyser",
+     "lat": 44.416786,
+     "lon": -110.571983,
+     "source": "GT:583",
+     "along_yd": 114,
+     "side_yd": 102,
+     "dist_m": 93
+    },
+    {
+     "name": "Staem Vents",
+     "kind": "geyser",
+     "lat": 44.417067,
+     "lon": -110.572973,
+     "source": "OSM:node/4416209373",
+     "along_yd": 21,
+     "side_yd": 110,
+     "dist_m": 101
+    },
+    {
+     "name": "Ledge Spring",
+     "kind": "geyser",
+     "lat": 44.416513,
+     "lon": -110.571476,
+     "source": "GT:473",
+     "along_yd": 168,
+     "side_yd": 112,
+     "dist_m": 102
+    },
+    {
+     "name": "Percolating Spring",
+     "kind": "geyser",
+     "lat": 44.416556,
+     "lon": -110.571592,
+     "source": "GT:582",
+     "along_yd": 157,
+     "side_yd": 112,
+     "dist_m": 102
+    },
+    {
+     "name": "King",
+     "kind": "geyser",
+     "lat": 44.418902,
+     "lon": -110.572034,
+     "source": "GT:228",
+     "along_yd": -6,
+     "side_yd": -125,
+     "dist_m": 115
+    },
+    {
+     "name": "Collapsing Pool",
+     "kind": "geyser",
+     "lat": 44.416529,
+     "lon": -110.571911,
+     "source": "GT:476",
+     "along_yd": 133,
+     "side_yd": 127,
+     "dist_m": 116
+    },
+    {
+     "name": "Surging Spring",
+     "kind": "geyser",
+     "lat": 44.416326,
+     "lon": -110.571424,
+     "source": "GT:477",
+     "along_yd": 182,
+     "side_yd": 130,
+     "dist_m": 119
+    },
+    {
+     "name": "Twin Geysers",
+     "kind": "spring",
+     "lat": 44.416731,
+     "lon": -110.572662,
+     "source": "GNIS:1848608",
+     "along_yd": 64,
+     "side_yd": 135,
+     "dist_m": 123
+    },
+    {
+     "name": "Lakeside Spring",
+     "kind": "spring",
+     "lat": 44.416311,
+     "lon": -110.569866,
+     "source": "OSM:way/1313849062",
+     "along_yd": 304,
+     "side_yd": 71,
+     "dist_m": 125
+    },
+    {
+     "name": "Thumb Paintpots",
+     "kind": "spring",
+     "lat": 44.416335,
+     "lon": -110.572163,
+     "source": "GNIS:1595554",
+     "along_yd": 124,
+     "side_yd": 158,
+     "dist_m": 145
+    },
+    {
+     "name": "Seismograph Pool",
+     "kind": "spring",
+     "lat": 44.415844,
+     "lon": -110.571014,
+     "source": "OSM:node/262876438",
+     "along_yd": 241,
+     "side_yd": 166,
+     "dist_m": 160
+    },
+    {
+     "name": "Bluebell Spring",
+     "kind": "spring",
+     "lat": 44.415761,
+     "lon": -110.571016,
+     "source": "OSM:node/4416203641",
+     "along_yd": 245,
+     "side_yd": 176,
+     "dist_m": 169
+    },
+    {
+     "name": "Beach",
+     "kind": "geyser",
+     "lat": 44.415965,
+     "lon": -110.569433,
+     "source": "OSM:node/12160770519",
+     "along_yd": 357,
+     "side_yd": 92,
+     "dist_m": 177
+    }
+   ]
+  },
+  {
+   "id": "old-faithful",
+   "dem_key": "ugb",
+   "name": "Old Faithful",
+   "status": "course",
+   "order": 9,
+   "place": "Upper Geyser Basin",
+   "square": {
+    "lat": 44.464,
+    "lon": -110.8325,
+    "size_m": 1200,
+    "utm12n": {
+     "e0": 513324.1,
+     "n0": 4923424.0
+    },
+    "elev_min_m": 2229.7,
+    "elev_max_m": 2364.3
+   },
+   "terrain": "Flat meadow and sinter between the road and the Firehole River. Elevation change on the line +2.4 m.",
+   "vegetation": "Dry meadow, sinter patches, scattered lodgepole.",
+   "ambient": "Eruptions on a clock. Bison graze the warm ground in winter. Crowds on the boardwalk are part of the scene.",
+   "wildlife": [
+    "bison",
+    "coyote",
+    "raven",
+    "yellow-bellied marmot",
+    "ephydrid fly",
+    "killdeer"
+   ],
+   "hole": {
+    "name": "Old Faithful",
+    "par": 4,
+    "yards": 446,
+    "drop_m": 2.4,
+    "plays_like_yd": 413,
+    "tees": {
+     "gold": {
+      "lat": 44.463994,
+      "lon": -110.834763,
+      "xz": [
+       -180.0,
+       1.0
+      ],
+      "elev_m": 2233.3,
+      "yards": 446,
+      "drop_m": 2.4,
+      "plays_like_yd": 413,
+      "slope_pct": 3.6,
+      "note": "dry bench between a hot runoff channel and Myriad Creek"
+     },
+     "blue": {
+      "lat": 44.463805,
+      "lon": -110.834625,
+      "xz": [
+       -169.0,
+       22.0
+      ],
+      "elev_m": 2233.5,
+      "yards": 421,
+      "drop_m": 2.3,
+      "plays_like_yd": 390,
+      "slope_pct": 0.9,
+      "note": null
+     },
+     "white": {
+      "lat": 44.463625,
+      "lon": -110.834475,
+      "xz": [
+       -157.0,
+       42.0
+      ],
+      "elev_m": 2233.7,
+      "yards": 396,
+      "drop_m": 2.1,
+      "plays_like_yd": 367,
+      "slope_pct": 1.3,
+      "note": null
+     },
+     "red": {
+      "lat": 44.463318,
+      "lon": -110.83401,
+      "xz": [
+       -120.0,
+       76.0
+      ],
+      "elev_m": 2233.8,
+      "yards": 341,
+      "drop_m": 2.0,
+      "plays_like_yd": 316,
+      "slope_pct": 0.6,
+      "note": null
+     }
+    },
+    "landing": [
+     {
+      "lat": 44.46247,
+      "lon": -110.833007,
+      "xz": [
+       -40.0,
+       170.0
+      ],
+      "elev_m": 2234.1
+     }
+    ],
+    "green": {
+     "lat": 44.461621,
+     "lon": -110.830961,
+     "xz": [
+      123.0,
+      264.0
+     ],
+     "elev_m": 2235.8,
+     "natural_slope_pct": 2.5,
+     "slope_5m_pct": 2.1
+    },
+    "legs_yd": [
+     240,
+     206
+    ],
+    "profile_m": [
+     [
+      2233.3,
+      2233.5,
+      2233.4,
+      2233.7,
+      2233.8,
+      2233.8,
+      2233.9,
+      2234.0,
+      2234.1
+     ],
+     [
+      2234.1,
+      2234.4,
+      2234.7,
+      2234.9,
+      2235.0,
+      2235.2,
+      2235.3,
+      2235.8
+     ]
+    ],
+    "idea": "Classic closing par 4 aimed straight at Old Faithful, timed to its eruption.",
+    "line": "240 yd SE (140 deg) to the meadow, then 206 yd ESE (120 deg).",
+    "hazards": [
+     "Firehole River left the whole way",
+     "Myriad Creek across the line at 56-60 yd",
+     "Beehive 146 yd left at the green: drifts spray across the green in an east or north-east wind",
+     "Castle Geyser 141 yd right, 65 yd behind the tee",
+     "Road right"
+    ],
+    "risk_reward": "Drive down the river side for a flat second and the full view; the right side is safe and blind to the geyser.",
+    "unlike": "The hole has a schedule. Finish as Old Faithful goes off for a journal entry."
+   },
+   "features": [
+    {
+     "name": "Myriad Creek",
+     "kind": "river",
+     "lat": 44.463828,
+     "lon": -110.833557,
+     "source": "GNIS:1609276",
+     "along_yd": 82,
+     "side_yd": -68,
+     "dist_m": 62
+    },
+    {
+     "name": "Sprinkler",
+     "kind": "geyser",
+     "lat": 44.464533,
+     "lon": -110.835747,
+     "source": "GT:208",
+     "along_yd": -105,
+     "side_yd": 24,
+     "dist_m": 99
+    },
+    {
+     "name": "Spatter",
+     "kind": "geyser",
+     "lat": 44.464686,
+     "lon": -110.835539,
+     "source": "GT:577",
+     "along_yd": -108,
+     "side_yd": -1,
+     "dist_m": 99
+    },
+    {
+     "name": "Fissure Spring",
+     "kind": "spring",
+     "lat": 44.464897,
+     "lon": -110.834765,
+     "source": "OSM:way/1316828230",
+     "along_yd": -85,
+     "side_yd": -70,
+     "dist_m": 100
+    },
+    {
+     "name": "Rubber Pool",
+     "kind": "spring",
+     "lat": 44.46496,
+     "lon": -110.834695,
+     "source": "OSM:node/4415201870",
+     "along_yd": -87,
+     "side_yd": -79,
+     "dist_m": 107
+    },
+    {
+     "name": "Liberty Pool",
+     "kind": "geyser",
+     "lat": 44.465018,
+     "lon": -110.835447,
+     "source": "GT:547",
+     "along_yd": -134,
+     "side_yd": -33,
+     "dist_m": 126
+    },
+    {
+     "name": "Beehive's South Bubbler",
+     "kind": "geyser",
+     "lat": 44.462594,
+     "lon": -110.830011,
+     "source": "GT:536",
+     "along_yd": 458,
+     "side_yd": -144,
+     "dist_m": 132
+    },
+    {
+     "name": "Beehive’s West Bubbler",
+     "kind": "geyser",
+     "lat": 44.462621,
+     "lon": -110.830037,
+     "source": "GT:563",
+     "along_yd": 454,
+     "side_yd": -145,
+     "dist_m": 133
+    },
+    {
+     "name": "Beehive",
+     "kind": "geyser",
+     "lat": 44.462613,
+     "lon": -110.829996,
+     "source": "GT:1",
+     "along_yd": 458,
+     "side_yd": -146,
+     "dist_m": 134
+    },
+    {
+     "name": "Tilt",
+     "kind": "geyser",
+     "lat": 44.463959,
+     "lon": -110.836463,
+     "source": "GT:111",
+     "along_yd": -91,
+     "side_yd": 117,
+     "dist_m": 135
+    },
+    {
+     "name": "Tilt's Baby",
+     "kind": "geyser",
+     "lat": 44.463978,
+     "lon": -110.836456,
+     "source": "GT:54",
+     "along_yd": -92,
+     "side_yd": 115,
+     "dist_m": 135
+    },
+    {
+     "name": "Beehive's Close to Cone Indicator",
+     "kind": "geyser",
+     "lat": 44.462625,
+     "lon": -110.829968,
+     "source": "GT:211",
+     "along_yd": 459,
+     "side_yd": -149,
+     "dist_m": 137
+    },
+    {
+     "name": "Beehive's Indicator",
+     "kind": "geyser",
+     "lat": 44.462635,
+     "lon": -110.82995,
+     "source": "GT:11",
+     "along_yd": 460,
+     "side_yd": -151,
+     "dist_m": 138
+    },
+    {
+     "name": "Crested Pool",
+     "kind": "geyser",
+     "lat": 44.464068,
+     "lon": -110.836503,
+     "source": "GT:160",
+     "along_yd": -103,
+     "side_yd": 111,
+     "dist_m": 139
+    },
+    {
+     "name": "Castle",
+     "kind": "geyser",
+     "lat": 44.463668,
+     "lon": -110.836486,
+     "source": "GT:5",
+     "along_yd": -65,
+     "side_yd": 141,
+     "dist_m": 142
+    },
+    {
+     "name": "Depression",
+     "kind": "geyser",
+     "lat": 44.462996,
+     "lon": -110.830645,
+     "source": "GT:12",
+     "along_yd": 386,
+     "side_yd": -158,
+     "dist_m": 145
+    },
+    {
+     "name": "Gizmo",
+     "kind": "geyser",
+     "lat": 44.463786,
+     "lon": -110.83656,
+     "source": "GT:141",
+     "along_yd": -80,
+     "side_yd": 137,
+     "dist_m": 145
+    },
+    {
+     "name": "Scissors Springs",
+     "kind": "geyser",
+     "lat": 44.462891,
+     "lon": -110.830333,
+     "source": "OSM:node/4415201864",
+     "along_yd": 416,
+     "side_yd": -161,
+     "dist_m": 147
+    },
+    {
+     "name": "Scissors",
+     "kind": "geyser",
+     "lat": 44.4629,
+     "lon": -110.830358,
+     "source": "GT:222",
+     "along_yd": 413,
+     "side_yd": -161,
+     "dist_m": 147
+    },
+    {
+     "name": "Tortoise Shell Spring",
+     "kind": "geyser",
+     "lat": 44.463759,
+     "lon": -110.836607,
+     "source": "GT:207",
+     "along_yd": -80,
+     "side_yd": 142,
+     "dist_m": 149
+    },
+    {
+     "name": "Copper Kettle",
+     "kind": "geyser",
+     "lat": 44.462836,
+     "lon": -110.830115,
+     "source": "GT:299",
+     "along_yd": 435,
+     "side_yd": -165,
+     "dist_m": 150
+    },
+    {
+     "name": "Chinese Spring",
+     "kind": "geyser",
+     "lat": 44.462,
+     "lon": -110.82908,
+     "source": "GT:153",
+     "along_yd": 564,
+     "side_yd": -122,
+     "dist_m": 155
+    },
+    {
+     "name": "The Dwarfs",
+     "kind": "geyser",
+     "lat": 44.463208,
+     "lon": -110.830796,
+     "source": "GT:443",
+     "along_yd": 361,
+     "side_yd": -174,
+     "dist_m": 159
+    },
+    {
+     "name": "East Chinaman Spring",
+     "kind": "geyser",
+     "lat": 44.462046,
+     "lon": -110.828972,
+     "source": "OSM:node/11929557485",
+     "along_yd": 570,
+     "side_yd": -131,
+     "dist_m": 165
+    },
+    {
+     "name": "Mouth",
+     "kind": "geyser",
+     "lat": 44.463264,
+     "lon": -110.830615,
+     "source": "GT:250",
+     "along_yd": 372,
+     "side_yd": -188,
+     "dist_m": 172
+    },
+    {
+     "name": "Borah Peak",
+     "kind": "geyser",
+     "lat": 44.462977,
+     "lon": -110.82987,
+     "source": "GT:460",
+     "along_yd": 445,
+     "side_yd": -190,
+     "dist_m": 174
+    },
+    {
+     "name": "Ballcap",
+     "kind": "geyser",
+     "lat": 44.462778,
+     "lon": -110.829485,
+     "source": "GT:424",
+     "along_yd": 486,
+     "side_yd": -186,
+     "dist_m": 174
+    },
+    {
+     "name": "Plume",
+     "kind": "geyser",
+     "lat": 44.46273,
+     "lon": -110.829398,
+     "source": "GT:3",
+     "along_yd": 496,
+     "side_yd": -185,
+     "dist_m": 175
+    },
+    {
+     "name": "Chimney Cone Spouter",
+     "kind": "geyser",
+     "lat": 44.465024,
+     "lon": -110.836459,
+     "source": "OSM:node/4415201871",
+     "along_yd": -190,
+     "side_yd": 34,
+     "dist_m": 177
+    },
+    {
+     "name": "Cascade",
+     "kind": "geyser",
+     "lat": 44.462431,
+     "lon": -110.829014,
+     "source": "GT:183",
+     "along_yd": 543,
+     "side_yd": -170,
+     "dist_m": 179
+    },
+    {
+     "name": "Spume",
+     "kind": "geyser",
+     "lat": 44.462782,
+     "lon": -110.829381,
+     "source": "GT:368",
+     "along_yd": 494,
+     "side_yd": -191,
+     "dist_m": 180
+    },
+    {
+     "name": "Marmot Cave",
+     "kind": "geyser",
+     "lat": 44.463319,
+     "lon": -110.83054,
+     "source": "GT:267",
+     "along_yd": 374,
+     "side_yd": -197,
+     "dist_m": 180
+    },
+    {
+     "name": "Arrowhead Spring",
+     "kind": "geyser",
+     "lat": 44.463451,
+     "lon": -110.830825,
+     "source": "GT:184",
+     "along_yd": 345,
+     "side_yd": -198,
+     "dist_m": 181
+    },
+    {
+     "name": "Lion Group",
+     "kind": "spring",
+     "lat": 44.463551,
+     "lon": -110.831057,
+     "source": "GNIS:1953368",
+     "along_yd": 321,
+     "side_yd": -199,
+     "dist_m": 182
+    },
+    {
+     "name": "Blue Star Spring",
+     "kind": "geyser",
+     "lat": 44.461925,
+     "lon": -110.828642,
+     "source": "GT:273",
+     "along_yd": 602,
+     "side_yd": -133,
+     "dist_m": 187
+    },
+    {
+     "name": "Improbable",
+     "kind": "geyser",
+     "lat": 44.462676,
+     "lon": -110.829131,
+     "source": "GT:310",
+     "along_yd": 519,
+     "side_yd": -191,
+     "dist_m": 187
+    },
+    {
+     "name": "Inverted",
+     "kind": "geyser",
+     "lat": 44.463403,
+     "lon": -110.830461,
+     "source": "GT:124",
+     "along_yd": 375,
+     "side_yd": -209,
+     "dist_m": 191
+    },
+    {
+     "name": "Surge",
+     "kind": "geyser",
+     "lat": 44.46288,
+     "lon": -110.82928,
+     "source": "GT:156",
+     "along_yd": 496,
+     "side_yd": -206,
+     "dist_m": 193
+    },
+    {
+     "name": "Roof",
+     "kind": "geyser",
+     "lat": 44.463292,
+     "lon": -110.830076,
+     "source": "GT:170",
+     "along_yd": 411,
+     "side_yd": -214,
+     "dist_m": 196
+    },
+    {
+     "name": "Little Anemone Geyser",
+     "kind": "geyser",
+     "lat": 44.462722,
+     "lon": -110.828995,
+     "source": "OSM:node/4415201852",
+     "along_yd": 527,
+     "side_yd": -201,
+     "dist_m": 198
+    }
+   ]
+  },
+  {
+   "id": "tower",
+   "dem_key": "tower",
+   "name": "The Narrows",
+   "status": "alternate",
+   "order": null,
+   "place": "Calcite Springs and The Narrows, near Tower Fall",
+   "square": {
+    "lat": 44.9015,
+    "lon": -110.3915,
+    "size_m": 1200,
+    "utm12n": {
+     "e0": 548041.2,
+     "n0": 4972188.5
+    },
+    "elev_min_m": 1854.4,
+    "elev_max_m": 2115.1
+   },
+   "terrain": "122 m deep gorge with basalt columns in the walls. Relief 1854-2115 m.",
+   "vegetation": "Sage and Douglas-fir on the rims.",
+   "ambient": "Sulfur smell from Calcite Springs; hot, dry summer air.",
+   "wildlife": [
+    "osprey",
+    "peregrine falcon",
+    "bighorn sheep",
+    "pronghorn"
+   ],
+   "hole": {
+    "name": "The Narrows",
+    "par": 3,
+    "yards": 261,
+    "drop_m": -7.4,
+    "plays_like_yd": 235,
+    "tees": {
+     "gold": {
+      "lat": 44.902407,
+      "lon": -110.389413,
+      "xz": [
+       164.0,
+       -102.0
+      ],
+      "elev_m": 1991.7,
+      "yards": 261,
+      "drop_m": -7.4,
+      "plays_like_yd": 235,
+      "slope_pct": 5.9,
+      "note": null
+     }
+    },
+    "landing": [],
+    "green": {
+     "lat": 44.901431,
+     "lon": -110.392109,
+     "xz": [
+      -48.0,
+      8.0
+     ],
+     "elev_m": 1984.4,
+     "natural_slope_pct": 7.3,
+     "slope_5m_pct": 9.0
+    },
+    "legs_yd": [
+     261
+    ],
+    "profile_m": [
+     [
+      1991.7,
+      1979.2,
+      1958.5,
+      1922.5,
+      1882.3,
+      1862.1,
+      1863.6,
+      1893.2,
+      1974.5,
+      1984.4
+     ]
+    ],
+    "idea": "Rim-to-rim par 3 over the Yellowstone River.",
+    "line": "261 yd, 243 deg, rim 1992 m to rim 1984 m.",
+    "hazards": [
+     "Gorge 122 m deep",
+     "Column cliff under both rims"
+    ],
+    "risk_reward": "All or nothing at 235 yd plays-like.",
+    "unlike": "Level carry over a gorge; the Canyon hole drops 72 m. Gold tee is on the real Yellowstone River Overlook path and the green is 5 m from a path: move both before use."
+   },
+   "features": [
+    {
+     "name": "Calcite Springs",
+     "kind": "viewpoint",
+     "lat": 44.902549,
+     "lon": -110.392484,
+     "source": "OSM:node/4404587179",
+     "along_yd": 228,
+     "side_yd": 136,
+     "dist_m": 124
+    },
+    {
+     "name": "The Narrows",
+     "kind": "canyon",
+     "lat": 44.900222,
+     "lon": -110.390489,
+     "source": "GNIS:1595449",
+     "along_yd": 203,
+     "side_yd": -194,
+     "dist_m": 178
+    }
+   ]
+  },
+  {
+   "id": "golden-gate",
+   "dem_key": "goldengate",
+   "name": "The Golden Gate",
+   "status": "alternate",
+   "order": null,
+   "place": "Golden Gate Canyon, Rustic Falls",
+   "square": {
+    "lat": 44.933,
+    "lon": -110.725,
+    "size_m": 1200,
+    "utm12n": {
+     "e0": 521699.5,
+     "n0": 4975544.4
+    },
+    "elev_min_m": 2125.0,
+    "elev_max_m": 2312.0
+   },
+   "terrain": "Notch in yellow welded tuff with the road on a viaduct. Relief 2125-2312 m.",
+   "vegetation": "Douglas-fir and lodgepole; lichen on the cliffs.",
+   "ambient": "Funnelled wind from Swan Lake Flat.",
+   "wildlife": [
+    "bighorn sheep",
+    "peregrine falcon",
+    "elk"
+   ],
+   "hole": {
+    "name": "The Golden Gate",
+    "par": 3,
+    "yards": 187,
+    "drop_m": -34.0,
+    "plays_like_yd": 138,
+    "tees": {
+     "gold": {
+      "lat": 44.933843,
+      "lon": -110.723475,
+      "xz": [
+       120.0,
+       -94.0
+      ],
+      "elev_m": 2263.5,
+      "yards": 187,
+      "drop_m": -34.0,
+      "plays_like_yd": 138,
+      "slope_pct": 2.7,
+      "note": null
+     }
+    },
+    "landing": [],
+    "green": {
+     "lat": 44.935052,
+     "lon": -110.724813,
+     "xz": [
+      14.0,
+      -228.0
+     ],
+     "elev_m": 2229.5,
+     "natural_slope_pct": 1.2,
+     "slope_5m_pct": 6.4
+    },
+    "legs_yd": [
+     187
+    ],
+    "profile_m": [
+     [
+      2263.5,
+      2250.5,
+      2215.2,
+      2176.6,
+      2196.1,
+      2202.7,
+      2229.5
+     ]
+    ],
+    "idea": "Par 3 over the road, the creek and a waterfall.",
+    "line": "187 yd, 322 deg, across the notch by Rustic Falls.",
+    "hazards": [
+     "Gorge to 2177 m, 87 m below the tee",
+     "Rustic Falls 14 yd right at 94 yd"
+    ],
+    "risk_reward": "Crosswind in the notch.",
+    "unlike": "A road, a cliff and a waterfall in one frame."
+   },
+   "features": [
+    {
+     "name": "Golden Gate",
+     "kind": "canyon",
+     "lat": 44.934822,
+     "lon": -110.724505,
+     "source": "GNIS:1588961",
+     "along_yd": 149,
+     "side_yd": 4,
+     "dist_m": 3
+    },
+    {
+     "name": "Rustic Falls",
+     "kind": "waterfall",
+     "lat": 44.934522,
+     "lon": -110.724015,
+     "source": "OSM:node/5483100826",
+     "along_yd": 94,
+     "side_yd": 14,
+     "dist_m": 13
+    },
+    {
+     "name": "Kingman Pass",
+     "kind": "canyon",
+     "lat": 44.935419,
+     "lon": -110.721956,
+     "source": "GNIS:1590363",
+     "along_yd": 70,
+     "side_yd": 221,
+     "dist_m": 202
+    }
+   ]
+  },
+  {
+   "id": "great-fountain",
+   "dem_key": "lgb_greatfountain",
+   "name": "White Dome",
+   "status": "alternate",
+   "order": null,
+   "place": "Lower Geyser Basin, Firehole Lake Drive",
+   "square": {
+    "lat": 44.5375,
+    "lon": -110.801,
+    "size_m": 1000,
+    "utm12n": {
+     "e0": 515809.9,
+     "n0": 4931593.9
+    },
+    "elev_min_m": 2221.1,
+    "elev_max_m": 2272.1
+   },
+   "terrain": "Flat sinter apron. Relief 2221-2272 m.",
+   "vegetation": "Bare sinter with dead lodgepole (\"bobby socks\" trees).",
+   "ambient": "Sunset hole; Great Fountain terraces hold reflections.",
+   "wildlife": [
+    "bison",
+    "killdeer"
+   ],
+   "hole": {
+    "name": "White Dome",
+    "par": 4,
+    "yards": 462,
+    "drop_m": -7.4,
+    "plays_like_yd": 418,
+    "tees": {
+     "gold": {
+      "lat": 44.536147,
+      "lon": -110.799368,
+      "xz": [
+       130.0,
+       150.0
+      ],
+      "elev_m": 2232.3,
+      "yards": 462,
+      "drop_m": -7.4,
+      "plays_like_yd": 418,
+      "slope_pct": 2.1,
+      "note": null
+     }
+    },
+    "landing": [
+     {
+      "lat": 44.53777,
+      "lon": -110.800999,
+      "xz": [
+       0.0,
+       -30.0
+      ],
+      "elev_m": 2226.4
+     }
+    ],
+    "green": {
+     "lat": 44.538719,
+     "lon": -110.803136,
+     "xz": [
+      -170.0,
+      -135.0
+     ],
+     "elev_m": 2224.9,
+     "natural_slope_pct": 1.9,
+     "slope_5m_pct": 2.0
+    },
+    "legs_yd": [
+     243,
+     219
+    ],
+    "profile_m": [
+     [
+      2232.3,
+      2230.2,
+      2230.2,
+      2230.1,
+      2228.7,
+      2227.8,
+      2227.1,
+      2226.7,
+      2226.4
+     ],
+     [
+      2226.4,
+      2226.1,
+      2225.9,
+      2225.6,
+      2225.4,
+      2225.2,
+      2225.1,
+      2224.9
+     ]
+    ],
+    "idea": "Par 4 from one geyser to another.",
+    "line": "243 yd NW, then 219 yd WNW.",
+    "hazards": [
+     "Great Fountain 16 m from the line at 77 yd: an eruption closes the tee",
+     "White Dome 76 yd right by the green"
+    ],
+    "risk_reward": "Two clocks: play between them.",
+    "unlike": "Tee and green both sit in geyser spray zones. OpenStreetMap maps the green site as wetland and the tee is 10 m from Firehole Lake Drive: move both before use."
+   },
+   "features": [
+    {
+     "name": "Great Fountain",
+     "kind": "geyser",
+     "lat": 44.536574,
+     "lon": -110.800053,
+     "source": "GT:16",
+     "along_yd": 77,
+     "side_yd": -18,
+     "dist_m": 16
+    },
+    {
+     "name": "Pebble",
+     "kind": "geyser",
+     "lat": 44.538923,
+     "lon": -110.802053,
+     "source": "OSM:node/12259690964",
+     "along_yd": 395,
+     "side_yd": 71,
+     "dist_m": 65
+    },
+    {
+     "name": "Pebble-LGB",
+     "kind": "geyser",
+     "lat": 44.538924,
+     "lon": -110.802045,
+     "source": "GT:327",
+     "along_yd": 394,
+     "side_yd": 71,
+     "dist_m": 65
+    },
+    {
+     "name": "Crack-LGB",
+     "kind": "geyser",
+     "lat": 44.538963,
+     "lon": -110.802022,
+     "source": "GT:302",
+     "along_yd": 395,
+     "side_yd": 76,
+     "dist_m": 70
+    },
+    {
+     "name": "White Dome",
+     "kind": "geyser",
+     "lat": 44.539318,
+     "lon": -110.802819,
+     "source": "GT:65",
+     "along_yd": 476,
+     "side_yd": 76,
+     "dist_m": 71
+    },
+    {
+     "name": "Gemini",
+     "kind": "geyser",
+     "lat": 44.538992,
+     "lon": -110.802062,
+     "source": "GT:71",
+     "along_yd": 400,
+     "side_yd": 77,
+     "dist_m": 71
+    },
+    {
+     "name": "Cave",
+     "kind": "geyser",
+     "lat": 44.538888,
+     "lon": -110.801801,
+     "source": "OSM:node/12259690966",
+     "along_yd": 374,
+     "side_yd": 79,
+     "dist_m": 72
+    },
+    {
+     "name": "Crack",
+     "kind": "geyser",
+     "lat": 44.538965,
+     "lon": -110.801928,
+     "source": "OSM:node/12259690965",
+     "along_yd": 388,
+     "side_yd": 81,
+     "dist_m": 74
+    },
+    {
+     "name": "Prawn",
+     "kind": "geyser",
+     "lat": 44.53633,
+     "lon": -110.800795,
+     "source": "GT:510",
+     "along_yd": 90,
+     "side_yd": -88,
+     "dist_m": 80
+    },
+    {
+     "name": "Surprise Pool",
+     "kind": "geyser",
+     "lat": 44.535774,
+     "lon": -110.80043,
+     "source": "GT:294",
+     "along_yd": 17,
+     "side_yd": -101,
+     "dist_m": 93
+    },
+    {
+     "name": "A-0",
+     "kind": "geyser",
+     "lat": 44.535166,
+     "lon": -110.799714,
+     "source": "GT:96",
+     "along_yd": -79,
+     "side_yd": -94,
+     "dist_m": 112
+    },
+    {
+     "name": "A-1",
+     "kind": "geyser",
+     "lat": 44.535096,
+     "lon": -110.799846,
+     "source": "GT:202",
+     "along_yd": -79,
+     "side_yd": -108,
+     "dist_m": 123
+    },
+    {
+     "name": "A-2",
+     "kind": "geyser",
+     "lat": 44.535015,
+     "lon": -110.799785,
+     "source": "GT:203",
+     "along_yd": -90,
+     "side_yd": -110,
+     "dist_m": 130
+    },
+    {
+     "name": "Buffalo Pool",
+     "kind": "spring",
+     "lat": 44.535177,
+     "lon": -110.800414,
+     "source": "GNIS:1848506",
+     "along_yd": -43,
+     "side_yd": -143,
+     "dist_m": 136
+    },
+    {
+     "name": "Logbridge",
+     "kind": "geyser",
+     "lat": 44.534964,
+     "lon": -110.800153,
+     "source": "GT:45",
+     "along_yd": -77,
+     "side_yd": -139,
+     "dist_m": 145
+    },
+    {
+     "name": "Botryoidal Spring",
+     "kind": "geyser",
+     "lat": 44.534807,
+     "lon": -110.799498,
+     "source": "GT:98",
+     "along_yd": -125,
+     "side_yd": -104,
+     "dist_m": 149
+    },
+    {
+     "name": "Broken Egg Spring",
+     "kind": "spring",
+     "lat": 44.534963,
+     "lon": -110.801745,
+     "source": "GNIS:1609405",
+     "along_yd": 4,
+     "side_yd": -252,
+     "dist_m": 230
+    },
+    {
+     "name": "Firehole Spring",
+     "kind": "geyser",
+     "lat": 44.535136,
+     "lon": -110.801944,
+     "source": "GT:284",
+     "along_yd": 31,
+     "side_yd": -253,
+     "dist_m": 232
+    },
+    {
+     "name": "Diamond Spring",
+     "kind": "geyser",
+     "lat": 44.53409,
+     "lon": -110.79855,
+     "source": "OSM:node/12259690708",
+     "along_yd": -244,
+     "side_yd": -88,
+     "dist_m": 237
+    },
+    {
+     "name": "Octopus Spring",
+     "kind": "spring",
+     "lat": 44.5341,
+     "lon": -110.797851,
+     "source": "OSM:node/10818878065",
+     "along_yd": -279,
+     "side_yd": -38,
+     "dist_m": 257
+    }
+   ]
+  },
+  {
+   "id": "cascade-meadows",
+   "dem_key": "cascade",
+   "name": "The 1958 Hole",
+   "status": "practice",
+   "order": null,
+   "place": "Cascade Meadows, Norris-Canyon Road",
+   "square": {
+    "lat": 44.7365,
+    "lon": -110.5085,
+    "size_m": 1200,
+    "utm12n": {
+     "e0": 538914.9,
+     "n0": 4953797.0
+    },
+    "elev_min_m": 2390.2,
+    "elev_max_m": 2486.2
+   },
+   "terrain": "Gentle natural meadow. Relief 2390-2486 m; the line falls 4.6 m.",
+   "vegetation": "Grass, lodgepole edges.",
+   "ambient": "Quiet; mosquitoes in early summer (designer note).",
+   "wildlife": [
+    "elk",
+    "bison",
+    "grizzly bear"
+   ],
+   "hole": {
+    "name": "The 1958 Hole",
+    "par": 5,
+    "yards": 565,
+    "drop_m": -4.6,
+    "plays_like_yd": 513,
+    "tees": {
+     "gold": {
+      "lat": 44.736827,
+      "lon": -110.502902,
+      "xz": [
+       443.0,
+       -39.0
+      ],
+      "elev_m": 2406.4,
+      "yards": 565,
+      "drop_m": -4.6,
+      "plays_like_yd": 513,
+      "slope_pct": 0.3,
+      "note": null
+     }
+    },
+    "landing": [
+     {
+      "lat": 44.735587,
+      "lon": -110.505603,
+      "xz": [
+       230.0,
+       100.0
+      ],
+      "elev_m": 2404.9
+     }
+    ],
+    "green": {
+     "lat": 44.735124,
+     "lon": -110.508853,
+     "xz": [
+      -27.0,
+      153.0
+     ],
+     "elev_m": 2401.8,
+     "natural_slope_pct": 1.2,
+     "slope_5m_pct": 1.1
+    },
+    "legs_yd": [
+     278,
+     287
+    ],
+    "profile_m": [
+     [
+      2406.4,
+      2406.3,
+      2406.2,
+      2406.0,
+      2405.8,
+      2405.6,
+      2405.5,
+      2405.3,
+      2405.2,
+      2405.0,
+      2404.9
+     ],
+     [
+      2404.9,
+      2404.7,
+      2404.5,
+      2404.2,
+      2404.0,
+      2403.9,
+      2403.8,
+      2403.5,
+      2402.9,
+      2401.8,
+      2401.8
+     ]
+    ],
+    "idea": "Practice ground and lore: the meadow where a golf course was once an idea on a list.",
+    "line": "278 yd SW, then 287 yd W.",
+    "hazards": [
+     "Wet meadow by the creek",
+     "Tree line both sides"
+    ],
+    "risk_reward": "None: a teaching hole.",
+    "unlike": "The only site with a documented link to golf (site match is an inference)."
+   },
+   "features": [
+    {
+     "name": "Cascade Meadows",
+     "kind": "meadow",
+     "lat": 44.7355,
+     "lon": -110.508549,
+     "source": "GNIS:1586416",
+     "along_yd": 530,
+     "side_yd": 40,
+     "dist_m": 36
+    }
+   ]
+  },
+  {
+   "id": "fountain-paint-pot",
+   "dem_key": "lgb_fountain",
+   "name": "Paint Pot",
+   "status": "candidate",
+   "order": null,
+   "place": "Fountain Paint Pot",
+   "square": {
+    "lat": 44.55,
+    "lon": -110.8065,
+    "size_m": 1100,
+    "utm12n": {
+     "e0": 515369.7,
+     "n0": 4932981.3
+    },
+    "elev_min_m": 2209.8,
+    "elev_max_m": 2256.4
+   },
+   "terrain": "Low sinter hill with mudpots. Relief 2210-2256 m.",
+   "vegetation": "Drowned lodgepole, white sinter.",
+   "ambient": "Mud is thin in spring and thick in late summer (common knowledge).",
+   "wildlife": [
+    "bison",
+    "killdeer"
+   ],
+   "hole": {
+    "name": "Paint Pot",
+    "par": 3,
+    "yards": 235,
+    "drop_m": -1.7,
+    "plays_like_yd": 215,
+    "tees": {
+     "gold": {
+      "lat": 44.551094,
+      "lon": -110.803903,
+      "xz": [
+       206.0,
+       -122.0
+      ],
+      "elev_m": 2232.8,
+      "yards": 235,
+      "drop_m": -1.7,
+      "plays_like_yd": 215,
+      "slope_pct": 1.3,
+      "note": null
+     }
+    },
+    "landing": [],
+    "green": {
+     "lat": 44.550783,
+     "lon": -110.806573,
+     "xz": [
+      -6.0,
+      -87.0
+     ],
+     "elev_m": 2231.1,
+     "natural_slope_pct": 0.7,
+     "slope_5m_pct": 4.9
+    },
+    "legs_yd": [
+     235
+    ],
+    "profile_m": [
+     [
+      2232.8,
+      2233.7,
+      2234.6,
+      2233.5,
+      2231.6,
+      2229.8,
+      2229.1,
+      2230.4,
+      2231.1
+     ]
+    ],
+    "idea": "Par 3 to a green between a mudpot and a silica spring.",
+    "line": "235 yd, about W.",
+    "hazards": [
+     "Fountain Paint Pot 25 yd left, 25 yd short of the green",
+     "Red Spouter 29 yd right",
+     "Silex Spring 80 yd left at 189 yd"
+    ],
+    "risk_reward": "Any miss is hot.",
+    "unlike": "Mud, not water. Dropped: same basin type as Midway and Norris."
+   },
+   "features": [
+    {
+     "name": "Fountain Paint Pot",
+     "kind": "spring",
+     "lat": 44.55061,
+     "lon": -110.80624,
+     "source": "OSM:node/304716872",
+     "along_yd": 210,
+     "side_yd": -25,
+     "dist_m": 23
+    },
+    {
+     "name": "Red Spouter",
+     "kind": "geyser",
+     "lat": 44.551062,
+     "lon": -110.806236,
+     "source": "GT:278",
+     "along_yd": 201,
+     "side_yd": 29,
+     "dist_m": 26
+    },
+    {
+     "name": "Leather Pool",
+     "kind": "geyser",
+     "lat": 44.551215,
+     "lon": -110.805984,
+     "source": "GT:279",
+     "along_yd": 176,
+     "side_yd": 44,
+     "dist_m": 40
+    },
+    {
+     "name": "Old Cone-LGB",
+     "kind": "geyser",
+     "lat": 44.55132,
+     "lon": -110.807036,
+     "source": "GT:307",
+     "along_yd": 264,
+     "side_yd": 71,
+     "dist_m": 70
+    },
+    {
+     "name": "Silex Spring",
+     "kind": "geyser",
+     "lat": 44.550196,
+     "lon": -110.805899,
+     "source": "GT:127",
+     "along_yd": 189,
+     "side_yd": -80,
+     "dist_m": 73
+    },
+    {
+     "name": "Old Cone Spring",
+     "kind": "geyser",
+     "lat": 44.551505,
+     "lon": -110.806822,
+     "source": "OSM:node/12260385695",
+     "along_yd": 242,
+     "side_yd": 90,
+     "dist_m": 83
+    },
+    {
+     "name": "PEANOT",
+     "kind": "geyser",
+     "lat": 44.551166,
+     "lon": -110.807636,
+     "source": "GT:309",
+     "along_yd": 319,
+     "side_yd": 61,
+     "dist_m": 95
+    },
+    {
+     "name": "Twig",
+     "kind": "geyser",
+     "lat": 44.551143,
+     "lon": -110.807815,
+     "source": "GT:70",
+     "along_yd": 334,
+     "side_yd": 60,
+     "dist_m": 106
+    },
+    {
+     "name": "Bearclaw",
+     "kind": "geyser",
+     "lat": 44.551075,
+     "lon": -110.807853,
+     "source": "GT:85",
+     "along_yd": 339,
+     "side_yd": 53,
+     "dist_m": 107
+    },
+    {
+     "name": "Celestine Pool",
+     "kind": "geyser",
+     "lat": 44.549646,
+     "lon": -110.806646,
+     "source": "GT:173",
+     "along_yd": 263,
+     "side_yd": -135,
+     "dist_m": 126
+    },
+    {
+     "name": "Jet",
+     "kind": "geyser",
+     "lat": 44.550888,
+     "lon": -110.808252,
+     "source": "GT:68",
+     "along_yd": 377,
+     "side_yd": 36,
+     "dist_m": 134
+    },
+    {
+     "name": "Super Frying Pan",
+     "kind": "geyser",
+     "lat": 44.550946,
+     "lon": -110.808368,
+     "source": "GT:69",
+     "along_yd": 386,
+     "side_yd": 45,
+     "dist_m": 144
+    },
+    {
+     "name": "Fountain",
+     "kind": "geyser",
+     "lat": 44.551184,
+     "lon": -110.808328,
+     "source": "GT:15",
+     "along_yd": 378,
+     "side_yd": 73,
+     "dist_m": 146
+    },
+    {
+     "name": "Morning's Thief",
+     "kind": "geyser",
+     "lat": 44.551517,
+     "lon": -110.80821,
+     "source": "GT:56",
+     "along_yd": 361,
+     "side_yd": 111,
+     "dist_m": 154
+    },
+    {
+     "name": "Morning",
+     "kind": "geyser",
+     "lat": 44.551451,
+     "lon": -110.808287,
+     "source": "GT:120",
+     "along_yd": 369,
+     "side_yd": 104,
+     "dist_m": 155
+    },
+    {
+     "name": "Spasm",
+     "kind": "geyser",
+     "lat": 44.55106,
+     "lon": -110.808702,
+     "source": "GT:87",
+     "along_yd": 412,
+     "side_yd": 63,
+     "dist_m": 172
+    },
+    {
+     "name": "Jelly",
+     "kind": "geyser",
+     "lat": 44.550939,
+     "lon": -110.808841,
+     "source": "GT:123",
+     "along_yd": 426,
+     "side_yd": 50,
+     "dist_m": 181
+    },
+    {
+     "name": "Clepsydra",
+     "kind": "geyser",
+     "lat": 44.551133,
+     "lon": -110.808915,
+     "source": "GT:86",
+     "along_yd": 429,
+     "side_yd": 75,
+     "dist_m": 190
+    },
+    {
+     "name": "Sub",
+     "kind": "geyser",
+     "lat": 44.551845,
+     "lon": -110.808979,
+     "source": "GT:251",
+     "along_yd": 421,
+     "side_yd": 161,
+     "dist_m": 225
+    },
+    {
+     "name": "Old Bellefonaine",
+     "kind": "geyser",
+     "lat": 44.550483,
+     "lon": -110.809494,
+     "source": "OSM:node/12260385727",
+     "along_yd": 491,
+     "side_yd": 5,
+     "dist_m": 234
+    },
+    {
+     "name": "Bellefontaine Geyser",
+     "kind": "spring",
+     "lat": 44.551296,
+     "lon": -110.809469,
+     "source": "GNIS:1597146",
+     "along_yd": 473,
+     "side_yd": 102,
+     "dist_m": 237
+    },
+    {
+     "name": "New Bellefontaine",
+     "kind": "geyser",
+     "lat": 44.551353,
+     "lon": -110.809481,
+     "source": "GT:453",
+     "along_yd": 473,
+     "side_yd": 109,
+     "dist_m": 240
+    },
+    {
+     "name": "Fitful",
+     "kind": "geyser",
+     "lat": 44.551354,
+     "lon": -110.809494,
+     "source": "OSM:node/12162682587",
+     "along_yd": 474,
+     "side_yd": 109,
+     "dist_m": 241
+    },
+    {
+     "name": "Stalactite",
+     "kind": "geyser",
+     "lat": 44.551154,
+     "lon": -110.809636,
+     "source": "GT:140",
+     "along_yd": 490,
+     "side_yd": 87,
+     "dist_m": 247
+    }
+   ]
+  },
+  {
+   "id": "gibbon-falls",
+   "dem_key": "gibbonfalls",
+   "name": "Gibbon Falls",
+   "status": "candidate",
+   "order": null,
+   "place": "Gibbon Falls, caldera rim",
+   "square": {
+    "lat": 44.654,
+    "lon": -110.771,
+    "size_m": 1000,
+    "utm12n": {
+     "e0": 518157.0,
+     "n0": 4944540.9
+    },
+    "elev_min_m": 2128.6,
+    "elev_max_m": 2246.8
+   },
+   "terrain": "43 m deep river gorge on the caldera margin. Relief 2129-2247 m.",
+   "vegetation": "Lodgepole and 1988 regrowth.",
+   "ambient": "Shaded, cool.",
+   "wildlife": [
+    "elk",
+    "raven"
+   ],
+   "hole": {
+    "name": "Over the Rim",
+    "par": 3,
+    "yards": 164,
+    "drop_m": -11.9,
+    "plays_like_yd": 139,
+    "tees": {
+     "gold": {
+      "lat": 44.653278,
+      "lon": -110.770271,
+      "xz": [
+       58.0,
+       80.0
+      ],
+      "elev_m": 2189.3,
+      "yards": 164,
+      "drop_m": -11.9,
+      "plays_like_yd": 139,
+      "slope_pct": 2.7,
+      "note": null
+     }
+    },
+    "landing": [],
+    "green": {
+     "lat": 44.653912,
+     "lon": -110.771934,
+     "xz": [
+      -74.0,
+      10.0
+     ],
+     "elev_m": 2177.5,
+     "natural_slope_pct": 6.2,
+     "slope_5m_pct": 4.9
+    },
+    "legs_yd": [
+     164
+    ],
+    "profile_m": [
+     [
+      2189.3,
+      2178.4,
+      2147.8,
+      2134.9,
+      2160.2,
+      2177.5
+     ]
+    ],
+    "idea": "Par 3 across the gorge below the falls.",
+    "line": "164 yd, about WNW.",
+    "hazards": [
+     "Gorge 43 m deep",
+     "Falls 60 yd right at 79 yd"
+    ],
+    "risk_reward": "Short carry, small shelf.",
+    "unlike": "On the caldera rim. Dropped: weaker version of the Canyon hole."
+   },
+   "features": [
+    {
+     "name": "Gibbon Falls",
+     "kind": "waterfall",
+     "lat": 44.654019,
+     "lon": -110.770746,
+     "source": "OSM:node/261031026",
+     "along_yd": 79,
+     "side_yd": 60,
+     "dist_m": 55
+    }
+   ]
+  },
+  {
+   "id": "firehole-falls",
+   "dem_key": "firehole",
+   "name": "Firehole Canyon",
+   "status": "candidate",
+   "order": null,
+   "place": "Firehole Falls",
+   "square": {
+    "lat": 44.63,
+    "lon": -110.864,
+    "size_m": 1000,
+    "utm12n": {
+     "e0": 510787.6,
+     "n0": 4941858.4
+    },
+    "elev_min_m": 2082.9,
+    "elev_max_m": 2300.7
+   },
+   "terrain": "Lava canyon. Relief 2083-2301 m.",
+   "vegetation": "Lodgepole.",
+   "ambient": "Warm river, swimmers in summer.",
+   "wildlife": [
+    "osprey",
+    "elk"
+   ],
+   "hole": {
+    "name": "Firehole Canyon",
+    "par": 3,
+    "yards": 208,
+    "drop_m": -12.9,
+    "plays_like_yd": 180,
+    "tees": {
+     "gold": {
+      "lat": 44.631168,
+      "lon": -110.862005,
+      "xz": [
+       158.0,
+       -130.0
+      ],
+      "elev_m": 2138.8,
+      "yards": 208,
+      "drop_m": -12.9,
+      "plays_like_yd": 180,
+      "slope_pct": 2.1,
+      "note": null
+     }
+    },
+    "landing": [],
+    "green": {
+     "lat": 44.632592,
+     "lon": -110.863338,
+     "xz": [
+      52.0,
+      -288.0
+     ],
+     "elev_m": 2125.9,
+     "natural_slope_pct": 2.6,
+     "slope_5m_pct": 5.9
+    },
+    "legs_yd": [
+     208
+    ],
+    "profile_m": [
+     [
+      2138.8,
+      2141.5,
+      2137.0,
+      2128.7,
+      2101.9,
+      2114.7,
+      2125.4,
+      2125.9
+     ]
+    ],
+    "idea": "Par 3 over rhyolite lava walls.",
+    "line": "208 yd, about NW.",
+    "hazards": [
+     "Canyon"
+    ],
+    "risk_reward": "Tight trees at the green.",
+    "unlike": "Dark lava walls. Dropped: falls are 199 yd behind the line."
+   },
+   "features": [
+    {
+     "name": "Firehole Falls",
+     "kind": "waterfall",
+     "lat": 44.630772,
+     "lon": -110.864391,
+     "source": "GNIS:1588482",
+     "along_yd": 75,
+     "side_yd": -199,
+     "dist_m": 182
+    }
+   ]
+  },
+  {
+   "id": "sheepeater",
+   "dem_key": "sheepeater",
+   "name": "The Columns",
+   "status": "candidate",
+   "order": null,
+   "place": "Sheepeater Cliff",
+   "square": {
+    "lat": 44.892,
+    "lon": -110.729,
+    "size_m": 1000,
+    "utm12n": {
+     "e0": 521399.0,
+     "n0": 4970988.8
+    },
+    "elev_min_m": 2198.2,
+    "elev_max_m": 2275.8
+   },
+   "terrain": "River flat below a basalt column cliff. Relief 2198-2276 m.",
+   "vegetation": "Open Douglas-fir, sage, willow.",
+   "ambient": "Sheltered.",
+   "wildlife": [
+    "yellow-bellied marmot",
+    "American dipper",
+    "moose"
+   ],
+   "hole": {
+    "name": "The Columns",
+    "par": 4,
+    "yards": 379,
+    "drop_m": -20.9,
+    "plays_like_yd": 328,
+    "tees": {
+     "gold": {
+      "lat": 44.892983,
+      "lon": -110.733377,
+      "xz": [
+       -346.0,
+       -108.0
+      ],
+      "elev_m": 2235.3,
+      "yards": 379,
+      "drop_m": -20.9,
+      "plays_like_yd": 328,
+      "slope_pct": 0.2,
+      "note": null
+     }
+    },
+    "landing": [
+     {
+      "lat": 44.891826,
+      "lon": -110.731534,
+      "xz": [
+       -200.0,
+       20.0
+      ],
+      "elev_m": 2233.9
+     }
+    ],
+    "green": {
+     "lat": 44.891138,
+     "lon": -110.729865,
+     "xz": [
+      -68.0,
+      96.0
+     ],
+     "elev_m": 2214.4,
+     "natural_slope_pct": 0.6,
+     "slope_5m_pct": 3.2
+    },
+    "legs_yd": [
+     212,
+     167
+    ],
+    "profile_m": [
+     [
+      2235.3,
+      2234.6,
+      2234.8,
+      2235.3,
+      2234.7,
+      2233.8,
+      2234.2,
+      2233.9
+     ],
+     [
+      2233.9,
+      2232.8,
+      2232.5,
+      2228.3,
+      2220.7,
+      2215.5,
+      2214.4
+     ]
+    ],
+    "idea": "Short par 4 with a green against basalt columns.",
+    "line": "212 yd SE, then 167 yd SE.",
+    "hazards": [
+     "Gardner River long",
+     "Column talus"
+    ],
+    "risk_reward": "Rebound off the cliff.",
+    "unlike": "A rock backboard. Tied to Tukudika history: use the name with care."
+   },
+   "features": [
+    {
+     "name": "Sheepeater Cliff",
+     "kind": "viewpoint",
+     "lat": 44.891358,
+     "lon": -110.72982,
+     "source": "OSM:node/4401924189",
+     "along_yd": 369,
+     "side_yd": -25,
+     "dist_m": 23
+    }
+   ]
+  },
+  {
+   "id": "gibbon-meadows",
+   "dem_key": "gibbonmdw",
+   "name": "Gibbon Meadows",
+   "status": "candidate",
+   "order": null,
+   "place": "Gibbon Meadows",
+   "square": {
+    "lat": 44.701,
+    "lon": -110.748,
+    "size_m": 1200,
+    "utm12n": {
+     "e0": 519964.5,
+     "n0": 4949767.0
+    },
+    "elev_min_m": 2235.7,
+    "elev_max_m": 2244.3
+   },
+   "terrain": "Very flat wet meadow with a tight meander. Relief 2236-2244 m.",
+   "vegetation": "Sedge and grass.",
+   "ambient": "Elk at dusk; frost most months.",
+   "wildlife": [
+    "elk",
+    "bison",
+    "sandhill crane"
+   ],
+   "hole": {
+    "name": "Meander",
+    "par": 5,
+    "yards": 583,
+    "drop_m": -0.5,
+    "plays_like_yd": 537,
+    "tees": {
+     "gold": {
+      "lat": 44.702616,
+      "lon": -110.746024,
+      "xz": [
+       156.0,
+       -180.0
+      ],
+      "elev_m": 2238.3,
+      "yards": 583,
+      "drop_m": -0.5,
+      "plays_like_yd": 537,
+      "slope_pct": 0.2,
+      "note": null
+     }
+    },
+    "landing": [
+     {
+      "lat": 44.702039,
+      "lon": -110.749636,
+      "xz": [
+       -130.0,
+       -115.0
+      ],
+      "elev_m": 2238.2
+     }
+    ],
+    "green": {
+     "lat": 44.699906,
+     "lon": -110.750075,
+     "xz": [
+      -164.0,
+      122.0
+     ],
+     "elev_m": 2237.8,
+     "natural_slope_pct": 0.2,
+     "slope_5m_pct": 0.4
+    },
+    "legs_yd": [
+     321,
+     262
+    ],
+    "profile_m": [
+     [
+      2238.3,
+      2238.2,
+      2238.2,
+      2237.8,
+      2238.5,
+      2238.2,
+      2238.1,
+      2238.1,
+      2237.5,
+      2237.1,
+      2238.0,
+      2238.2
+     ],
+     [
+      2238.2,
+      2237.8,
+      2238.2,
+      2238.2,
+      2237.9,
+      2237.9,
+      2237.8,
+      2237.8,
+      2237.7,
+      2237.8
+     ]
+    ],
+    "idea": "Par 5 round a small meandering river.",
+    "line": "321 yd W, then 262 yd S.",
+    "hazards": [
+     "Gibbon River crossed twice"
+    ],
+    "risk_reward": "Angle over the bends.",
+    "unlike": "Small-scale river strategy. Dropped: Hayden does it bigger."
+   },
+   "features": []
+  },
+  {
+   "id": "lewis-falls",
+   "dem_key": "lewis",
+   "name": "Lewis Falls",
+   "status": "candidate",
+   "order": null,
+   "place": "Lewis Falls",
+   "square": {
+    "lat": 44.268,
+    "lon": -110.637,
+    "size_m": 1000,
+    "utm12n": {
+     "e0": 528971.9,
+     "n0": 4901703.8
+    },
+    "elev_min_m": 2351.1,
+    "elev_max_m": 2495.2
+   },
+   "terrain": "30 ft falls below a wooded bench. Relief 2351-2495 m.",
+   "vegetation": "Lodgepole, wet meadow.",
+   "ambient": "Deep snow, late spring.",
+   "wildlife": [
+    "moose",
+    "bald eagle"
+   ],
+   "hole": {
+    "name": "Lewis Falls",
+    "par": 3,
+    "yards": 223,
+    "drop_m": -24.3,
+    "plays_like_yd": 180,
+    "tees": {
+     "gold": {
+      "lat": 44.268503,
+      "lon": -110.636671,
+      "xz": [
+       26.0,
+       -56.0
+      ],
+      "elev_m": 2396.8,
+      "yards": 223,
+      "drop_m": -24.3,
+      "plays_like_yd": 180,
+      "slope_pct": 3.2,
+      "note": null
+     }
+    },
+    "landing": [],
+    "green": {
+     "lat": 44.266722,
+     "lon": -110.637271,
+     "xz": [
+      -21.0,
+      142.0
+     ],
+     "elev_m": 2372.5,
+     "natural_slope_pct": 2.1,
+     "slope_5m_pct": 8.2
+    },
+    "legs_yd": [
+     223
+    ],
+    "profile_m": [
+     [
+      2396.8,
+      2393.2,
+      2386.1,
+      2375.7,
+      2367.1,
+      2362.7,
+      2364.8,
+      2365.9,
+      2372.5
+     ]
+    ],
+    "idea": "Par 3 across the lip of the falls.",
+    "line": "223 yd, about SSW.",
+    "hazards": [
+     "Falls 14 yd left at 141 yd"
+    ],
+    "risk_reward": "-",
+    "unlike": "Dropped: far from the loop and lower drama than Canyon."
+   },
+   "features": [
+    {
+     "name": "Lewis Falls",
+     "kind": "waterfall",
+     "lat": 44.267352,
+     "lon": -110.636897,
+     "source": "OSM:node/2028403980",
+     "along_yd": 141,
+     "side_yd": -14,
+     "dist_m": 12
+    },
+    {
+     "name": "Aster Creek",
+     "kind": "river",
+     "lat": 44.267167,
+     "lon": -110.633831,
+     "source": "GNIS:1584981",
+     "along_yd": 99,
+     "side_yd": -279,
+     "dist_m": 255
+    }
+   ]
+  },
+  {
+   "id": "shoshone-basin",
+   "dem_key": "shoshone",
+   "name": "Shoshone Geyser Basin",
+   "status": "candidate",
+   "order": null,
+   "place": "Shoshone Geyser Basin (backcountry)",
+   "square": {
+    "lat": 44.354,
+    "lon": -110.7995,
+    "size_m": 1000,
+    "utm12n": {
+     "e0": 515979.0,
+     "n0": 4911211.6
+    },
+    "elev_min_m": 2375.7,
+    "elev_max_m": 2419.7
+   },
+   "terrain": "Creek through a remote geyser basin. Relief 2376-2420 m.",
+   "vegetation": "Lodgepole, sinter, sedge.",
+   "ambient": "No road; silence.",
+   "wildlife": [
+    "moose",
+    "grizzly bear",
+    "bald eagle"
+   ],
+   "hole": {
+    "name": "Backcountry",
+    "par": 3,
+    "yards": 244,
+    "drop_m": -5.3,
+    "plays_like_yd": 218,
+    "tees": {
+     "gold": {
+      "lat": 44.353823,
+      "lon": -110.801232,
+      "xz": [
+       -138.0,
+       20.0
+      ],
+      "elev_m": 2387.2,
+      "yards": 244,
+      "drop_m": -5.3,
+      "plays_like_yd": 218,
+      "slope_pct": 0.4,
+      "note": null
+     }
+    },
+    "landing": [],
+    "green": {
+     "lat": 44.354539,
+     "lon": -110.79862,
+     "xz": [
+      70.0,
+      -60.0
+     ],
+     "elev_m": 2381.9,
+     "natural_slope_pct": 3.7,
+     "slope_5m_pct": 3.2
+    },
+    "legs_yd": [
+     244
+    ],
+    "profile_m": [
+     [
+      2387.2,
+      2387.2,
+      2385.7,
+      2385.0,
+      2383.8,
+      2382.4,
+      2378.7,
+      2380.7,
+      2381.9
+     ]
+    ],
+    "idea": "Par 3 over Shoshone Creek between geysers.",
+    "line": "244 yd, about ENE.",
+    "hazards": [
+     "Two springs 21 m from the green",
+     "Shoshone Creek"
+    ],
+    "risk_reward": "-",
+    "unlike": "Not on a road, so not on the graph. Good secret hole."
+   },
+   "features": [
+    {
+     "name": "Shoshone Geyser",
+     "kind": "geyser",
+     "lat": 44.353822,
+     "lon": -110.800767,
+     "source": "OSM:node/356511363",
+     "along_yd": 38,
+     "side_yd": 14,
+     "dist_m": 13
+    },
+    {
+     "name": "Shield Springs",
+     "kind": "spring",
+     "lat": 44.354662,
+     "lon": -110.798557,
+     "source": "GNIS:1848569",
+     "along_yd": 254,
+     "side_yd": -12,
+     "dist_m": 15
+    },
+    {
+     "name": "Shoshone Geyser Basin",
+     "kind": "geyser",
+     "lat": 44.354305,
+     "lon": -110.798653,
+     "source": "OSM:node/11979244671",
+     "along_yd": 231,
+     "side_yd": 25,
+     "dist_m": 23
+    },
+    {
+     "name": "Minute Man Geyser",
+     "kind": "geyser",
+     "lat": 44.354734,
+     "lon": -110.798423,
+     "source": "OSM:node/9947960015",
+     "along_yd": 268,
+     "side_yd": -16,
+     "dist_m": 27
+    },
+    {
+     "name": "Shield Geyser",
+     "kind": "geyser",
+     "lat": 44.354934,
+     "lon": -110.797989,
+     "source": "OSM:node/356511743",
+     "along_yd": 312,
+     "side_yd": -25,
+     "dist_m": 67
+    },
+    {
+     "name": "Little Bulger Geyser",
+     "kind": "geyser",
+     "lat": 44.355212,
+     "lon": -110.798267,
+     "source": "OSM:node/356511738",
+     "along_yd": 302,
+     "side_yd": -65,
+     "dist_m": 80
+    },
+    {
+     "name": "Bronze Geyser",
+     "kind": "geyser",
+     "lat": 44.353557,
+     "lon": -110.799113,
+     "source": "OSM:node/356511734",
+     "along_yd": 161,
+     "side_yd": 96,
+     "dist_m": 88
+    },
+    {
+     "name": "Orion Group",
+     "kind": "spring",
+     "lat": 44.35283,
+     "lon": -110.799363,
+     "source": "GNIS:2680575",
+     "along_yd": 109,
+     "side_yd": 171,
+     "dist_m": 156
+    },
+    {
+     "name": "Taurus Spring",
+     "kind": "spring",
+     "lat": 44.352941,
+     "lon": -110.798922,
+     "source": "OSM:node/11886347633",
+     "along_yd": 150,
+     "side_yd": 172,
+     "dist_m": 157
+    },
+    {
+     "name": "Little Giant Geyser",
+     "kind": "geyser",
+     "lat": 44.356325,
+     "lon": -110.797466,
+     "source": "OSM:node/356511739",
+     "along_yd": 415,
+     "side_yd": -167,
+     "dist_m": 219
+    },
+    {
+     "name": "Union",
+     "kind": "geyser",
+     "lat": 44.35221,
+     "lon": -110.799324,
+     "source": "GT:136",
+     "along_yd": 85,
+     "side_yd": 242,
+     "dist_m": 222
+    },
+    {
+     "name": "Black Sulphur Spring",
+     "kind": "spring",
+     "lat": 44.356114,
+     "lon": -110.796509,
+     "source": "GNIS:1848502",
+     "along_yd": 484,
+     "side_yd": -113,
+     "dist_m": 243
+    }
+   ]
+  },
+  {
+   "id": "slough-creek",
+   "dem_key": "slough",
+   "name": "The Kettles",
+   "status": "candidate",
+   "order": null,
+   "place": "Slough Creek and Lamar River confluence",
+   "square": {
+    "lat": 44.933,
+    "lon": -110.312,
+    "size_m": 1200,
+    "utm12n": {
+     "e0": 554288.1,
+     "n0": 4975737.8
+    },
+    "elev_min_m": 1886.6,
+    "elev_max_m": 2172.7
+   },
+   "terrain": "Glacial kettles, erratics and moraine. Relief 1887-2173 m.",
+   "vegetation": "Sage and grass, wet kettles.",
+   "ambient": "Wolf-watching ground; dust and wind.",
+   "wildlife": [
+    "wolf",
+    "bison",
+    "pronghorn",
+    "sandhill crane"
+   ],
+   "hole": {
+    "name": "The Kettles",
+    "par": 4,
+    "yards": 548,
+    "drop_m": -14.6,
+    "plays_like_yd": 496,
+    "tees": {
+     "gold": {
+      "lat": 44.928921,
+      "lon": -110.313367,
+      "xz": [
+       -104.0,
+       454.0
+      ],
+      "elev_m": 1911.7,
+      "yards": 548,
+      "drop_m": -14.6,
+      "plays_like_yd": 496,
+      "slope_pct": 7.2,
+      "note": null
+     }
+    },
+    "landing": [
+     {
+      "lat": 44.930591,
+      "lon": -110.31564,
+      "xz": [
+       -285.0,
+       270.0
+      ],
+      "elev_m": 1889.7
+     }
+    ],
+    "green": {
+     "lat": 44.932656,
+     "lon": -110.31464,
+     "xz": [
+      -208.0,
+      40.0
+     ],
+     "elev_m": 1897.1,
+     "natural_slope_pct": 1.1,
+     "slope_5m_pct": 1.0
+    },
+    "legs_yd": [
+     282,
+     265
+    ],
+    "profile_m": [
+     [
+      1911.7,
+      1908.4,
+      1904.5,
+      1900.8,
+      1899.6,
+      1897.8,
+      1895.3,
+      1895.0,
+      1892.4,
+      1888.8,
+      1889.7
+     ],
+     [
+      1889.7,
+      1888.9,
+      1890.7,
+      1889.7,
+      1888.7,
+      1892.0,
+      1894.3,
+      1895.4,
+      1896.9,
+      1897.1
+     ]
+    ],
+    "idea": "Links-like par 4 among kettle ponds.",
+    "line": "282 yd NNW, then 265 yd NNE.",
+    "hazards": [
+     "Kettle ponds"
+    ],
+    "risk_reward": "Blind bounces.",
+    "unlike": "Best natural links ground. First reserve if a tenth hole is wanted."
+   },
+   "features": []
+  },
+  {
+   "id": "boiling-river",
+   "dem_key": "boiling",
+   "name": "Boiling River",
+   "status": "candidate",
+   "order": null,
+   "place": "Boiling River and Gardner River",
+   "square": {
+    "lat": 44.985,
+    "lon": -110.69,
+    "size_m": 1000,
+    "utm12n": {
+     "e0": 524439.1,
+     "n0": 4981330.8
+    },
+    "elev_min_m": 1720.2,
+    "elev_max_m": 1914.8
+   },
+   "terrain": "Arid river canyon. Relief 1720-1915 m.",
+   "vegetation": "Dry sage and juniper.",
+   "ambient": "Steam where hot water enters the river. Trail and road damaged by the June 2022 flood (common knowledge).",
+   "wildlife": [
+    "bighorn sheep",
+    "elk",
+    "pronghorn"
+   ],
+   "hole": {
+    "name": "45th Parallel",
+    "par": 3,
+    "yards": 191,
+    "drop_m": -0.9,
+    "plays_like_yd": 179,
+    "tees": {
+     "gold": {
+      "lat": 44.984739,
+      "lon": -110.689963,
+      "xz": [
+       3.0,
+       29.0
+      ],
+      "elev_m": 1738.2,
+      "yards": 191,
+      "drop_m": -0.9,
+      "plays_like_yd": 179,
+      "slope_pct": 6.7,
+      "note": null
+     }
+    },
+    "landing": [],
+    "green": {
+     "lat": 44.984571,
+     "lon": -110.687757,
+     "xz": [
+      177.0,
+      47.0
+     ],
+     "elev_m": 1737.3,
+     "natural_slope_pct": 13.8,
+     "slope_5m_pct": 17.2
+    },
+    "legs_yd": [
+     191
+    ],
+    "profile_m": [
+     [
+      1738.2,
+      1736.7,
+      1735.4,
+      1734.2,
+      1733.5,
+      1728.6,
+      1737.3
+     ]
+    ],
+    "idea": "Par 3 over a hot confluence.",
+    "line": "191 yd, about E.",
+    "hazards": [
+     "Gardner River"
+    ],
+    "risk_reward": "Green slope 14%: needs grading.",
+    "unlike": "Dropped: poor green site."
+   },
+   "features": [
+    {
+     "name": "Boiling River",
+     "kind": "spring",
+     "lat": 44.985032,
+     "lon": -110.68929,
+     "source": "GNIS:1589752",
+     "along_yd": 54,
+     "side_yd": -42,
+     "dist_m": 38
+    }
+   ]
+  },
+  {
+   "id": "pelican-valley",
+   "dem_key": "pelican",
+   "name": "Pelican Valley",
+   "status": "candidate",
+   "order": null,
+   "place": "Fishing Bridge and Pelican Creek",
+   "square": {
+    "lat": 44.56,
+    "lon": -110.37,
+    "size_m": 1200,
+    "utm12n": {
+     "e0": 550032.2,
+     "n0": 4934266.9
+    },
+    "elev_min_m": 2358.1,
+    "elev_max_m": 2375.7
+   },
+   "terrain": "Lakeshore lagoon and bar. Relief 2358-2376 m.",
+   "vegetation": "Sedge, lodgepole.",
+   "ambient": "Lake wind; prime grizzly habitat.",
+   "wildlife": [
+    "grizzly bear",
+    "American white pelican",
+    "bald eagle",
+    "bison"
+   ],
+   "hole": {
+    "name": "The Bar",
+    "par": 4,
+    "yards": 499,
+    "drop_m": 1.4,
+    "plays_like_yd": 459,
+    "tees": {
+     "gold": {
+      "lat": 44.562349,
+      "lon": -110.376359,
+      "xz": [
+       -507.0,
+       -257.0
+      ],
+      "elev_m": 2362.2,
+      "yards": 499,
+      "drop_m": 1.4,
+      "plays_like_yd": 459,
+      "slope_pct": 2.7,
+      "note": null
+     }
+    },
+    "landing": [
+     {
+      "lat": 44.561415,
+      "lon": -110.373636,
+      "xz": [
+       -290.0,
+       -155.0
+      ],
+      "elev_m": 2363.2
+     }
+    ],
+    "green": {
+     "lat": 44.560484,
+     "lon": -110.371241,
+     "xz": [
+      -99.0,
+      -53.0
+     ],
+     "elev_m": 2363.6,
+     "natural_slope_pct": 0.2,
+     "slope_5m_pct": 1.4
+    },
+    "legs_yd": [
+     262,
+     237
+    ],
+    "profile_m": [
+     [
+      2362.2,
+      2362.2,
+      2362.5,
+      2363.2,
+      2362.9,
+      2363.3,
+      2362.7,
+      2362.9,
+      2363.5,
+      2363.2
+     ],
+     [
+      2363.2,
+      2364.1,
+      2363.7,
+      2363.4,
+      2363.6,
+      2364.6,
+      2363.9,
+      2363.8,
+      2363.6
+     ]
+    ],
+    "idea": "Par 4 along a lake bar and lagoon.",
+    "line": "262 yd ESE, then 237 yd ESE.",
+    "hazards": [
+     "Lagoon",
+     "Yellowstone Lake"
+    ],
+    "risk_reward": "-",
+    "unlike": "Dropped: West Thumb is the better lake hole."
+   },
+   "features": []
+  },
+  {
+   "id": "obsidian-cliff",
+   "dem_key": "obsidian",
+   "name": "Obsidian Cliff",
+   "status": "excluded",
+   "order": null,
+   "place": "Obsidian Cliff",
+   "square": {
+    "lat": 44.8215,
+    "lon": -110.729,
+    "size_m": 1000,
+    "utm12n": {
+     "e0": 521425.2,
+     "n0": 4963157.3
+    },
+    "elev_min_m": 2244.8,
+    "elev_max_m": 2430.0
+   },
+   "terrain": "98 ft lava cliff above a beaver-meadow valley. Relief 2245-2430 m.",
+   "vegetation": "Willow meadow; post-1988 lodgepole.",
+   "ambient": "Black glass glitters in low sun.",
+   "wildlife": [
+    "beaver",
+    "moose",
+    "elk"
+   ],
+   "hole": {
+    "name": "(not to be built)",
+    "par": 4,
+    "yards": 434,
+    "drop_m": -0.5,
+    "plays_like_yd": 399,
+    "tees": {
+     "gold": {
+      "lat": 44.818838,
+      "lon": -110.730075,
+      "xz": [
+       -84.0,
+       296.0
+      ],
+      "elev_m": 2248.4,
+      "yards": 434,
+      "drop_m": -0.5,
+      "plays_like_yd": 399,
+      "slope_pct": 0.8,
+      "note": null
+     }
+    },
+    "landing": [
+     {
+      "lat": 44.820602,
+      "lon": -110.72989,
+      "xz": [
+       -70.0,
+       100.0
+      ],
+      "elev_m": 2248.0
+     }
+    ],
+    "green": {
+     "lat": 44.822292,
+     "lon": -110.729022,
+     "xz": [
+      -2.0,
+      -88.0
+     ],
+     "elev_m": 2247.9,
+     "natural_slope_pct": 0.3,
+     "slope_5m_pct": 3.9
+    },
+    "legs_yd": [
+     215,
+     219
+    ],
+    "profile_m": [
+     [
+      2248.4,
+      2248.0,
+      2248.0,
+      2248.1,
+      2248.2,
+      2248.1,
+      2247.8,
+      2248.0
+     ],
+     [
+      2248.0,
+      2247.9,
+      2247.9,
+      2247.9,
+      2248.3,
+      2248.0,
+      2248.1,
+      2247.9
+     ]
+    ],
+    "idea": "434 yd meadow par 4 was measured and rejected.",
+    "line": "-",
+    "hazards": [],
+    "risk_reward": "-",
+    "unlike": "Excluded: National Historic Landmark and quarry used for more than 11,000 years. Use only as a respectful journal entry."
+   },
+   "features": [
+    {
+     "name": "Obsidian Cliff",
+     "kind": "rock",
+     "lat": 44.820775,
+     "lon": -110.728,
+     "source": "GNIS:1609281",
+     "along_yd": 291,
+     "side_yd": 146,
+     "dist_m": 134
+    }
+   ]
+  },
+  {
+   "id": "mud-volcano",
+   "dem_key": "mudvolcano",
+   "name": "Mud Volcano",
+   "status": "excluded",
+   "order": null,
+   "place": "Mud Volcano and Dragon's Mouth",
+   "square": {
+    "lat": 44.625,
+    "lon": -110.433,
+    "size_m": 1100,
+    "utm12n": {
+     "e0": 544978.8,
+     "n0": 4941450.4
+    },
+    "elev_min_m": 2343.3,
+    "elev_max_m": 2422.6
+   },
+   "terrain": "Acid mud basin above the Yellowstone River. Relief 2343-2423 m.",
+   "vegetation": "Steam-killed trees, grass.",
+   "ambient": "Rumbling cave, sulfur.",
+   "wildlife": [
+    "bison",
+    "grizzly bear"
+   ],
+   "hole": {
+    "name": "(not to be built)",
+    "par": 4,
+    "yards": 351,
+    "drop_m": -23.2,
+    "plays_like_yd": 299,
+    "tees": {
+     "gold": {
+      "lat": 44.626787,
+      "lon": -110.433991,
+      "xz": [
+       -80.0,
+       -198.0
+      ],
+      "elev_m": 2379.6,
+      "yards": 351,
+      "drop_m": -23.2,
+      "plays_like_yd": 299,
+      "slope_pct": 0.9,
+      "note": null
+     }
+    },
+    "landing": [],
+    "green": {
+     "lat": 44.626722,
+     "lon": -110.429945,
+     "xz": [
+      241.0,
+      -193.0
+     ],
+     "elev_m": 2356.4,
+     "natural_slope_pct": 8.2,
+     "slope_5m_pct": 8.4
+    },
+    "legs_yd": [
+     351
+    ],
+    "profile_m": [
+     [
+      2379.6,
+      2379.9,
+      2378.4,
+      2375.0,
+      2369.0,
+      2368.1,
+      2354.9,
+      2344.0,
+      2344.0,
+      2344.0,
+      2349.2,
+      2355.2,
+      2356.4
+     ]
+    ],
+    "idea": "351 yd river carry was measured and rejected.",
+    "line": "-",
+    "hazards": [],
+    "risk_reward": "-",
+    "unlike": "Excluded: Dragon's Mouth is central to a Kiowa origin tradition and to Crow stories."
+   },
+   "features": [
+    {
+     "name": "Sulphur Caldron",
+     "kind": "spring",
+     "lat": 44.62785,
+     "lon": -110.432852,
+     "source": "GNIS:1609305",
+     "along_yd": 96,
+     "side_yd": -131,
+     "dist_m": 120
+    },
+    {
+     "name": "Turbulent Pool",
+     "kind": "spring",
+     "lat": 44.62828,
+     "lon": -110.433547,
+     "source": "GNIS:1848607",
+     "along_yd": 34,
+     "side_yd": -182,
+     "dist_m": 167
+    },
+    {
+     "name": "Sulfur Cauldron",
+     "kind": "geyser",
+     "lat": 44.628287,
+     "lon": -110.433532,
+     "source": "GT:296",
+     "along_yd": 36,
+     "side_yd": -183,
+     "dist_m": 167
+    },
+    {
+     "name": "Mud Pots",
+     "kind": "geyser",
+     "lat": 44.627718,
+     "lon": -110.435758,
+     "source": "OSM:node/356507467",
+     "along_yd": -156,
+     "side_yd": -110,
+     "dist_m": 174
+    },
+    {
+     "name": "Dragons Mouth Spring",
+     "kind": "spring",
+     "lat": 44.625238,
+     "lon": -110.435058,
+     "source": "GNIS:1609244",
+     "along_yd": -88,
+     "side_yd": 190,
+     "dist_m": 192
+    }
+   ]
+  }
+ ],
+ "rejected": [
+  {
+   "name": "Electric Peak",
+   "lat": 45.005151,
+   "lon": -110.837609,
+   "reason": "Off-road summit, too steep"
+  },
+  {
+   "name": "Artist Point",
+   "lat": 44.7212665,
+   "lon": -110.4794075,
+   "reason": "No usable rim-to-rim pair under 330 m; best view of the falls is from here, use it as the flyover camera"
+  },
+  {
+   "name": "Lewis Canyon, Bunsen Peak",
+   "lat": null,
+   "lon": null,
+   "reason": "Not measured"
+  }
+ ],
+ "geysers": [
+  {
+   "id": "old-faithful",
+   "name": "Old Faithful",
+   "lat": 44.460464,
+   "lon": -110.828155,
+   "site": "old-faithful",
+   "interval_min": 102,
+   "interval_text": "+/-12 (range 54-118)",
+   "geysertimes_min": {
+    "p10": 79,
+    "median": 102,
+    "p90": 113
+   },
+   "duration_min": "1.5-5",
+   "height_ft": "106-184, avg 130",
+   "predictable": true,
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf",
+   "note": "3,700-8,400 US gal per eruption. The NPS activity table (2025) gives 94 or 68 min, +/-10, and the 106-184 ft height: https://www.nps.gov/yell/learn/nature/geyseractivity.htm"
+  },
+  {
+   "id": "beehive",
+   "name": "Beehive",
+   "lat": 44.4626134,
+   "lon": -110.8299965,
+   "site": "old-faithful",
+   "interval_min": null,
+   "interval_text": "10 h to 5 days",
+   "geysertimes_min": {
+    "p10": 944,
+    "median": 1253,
+    "p90": 1632
+   },
+   "duration_min": "4-5",
+   "height_ft": "130-190",
+   "predictable": false,
+   "source": "https://rcn.montana.edu/Features/Detail.aspx?id=9083",
+   "note": "Interval range from the NPS hydrothermal features page: https://www.nps.gov/yell/learn/nature/hydrothermal-features.htm. The NPS activity table says 22-36 h to over two weeks; GeyserTimes (about 21 h) is the current one."
+  },
+  {
+   "id": "beehives-indicator",
+   "name": "Beehive's Indicator",
+   "lat": 44.462635,
+   "lon": -110.82995,
+   "site": "old-faithful",
+   "interval_min": null,
+   "interval_text": "starts seconds to 30 min before Beehive, 15-20 min on average",
+   "geysertimes_min": null,
+   "duration_min": "continues into Beehive",
+   "height_ft": "6-15",
+   "predictable": false,
+   "source": "https://en.wikipedia.org/wiki/Beehive_Geyser",
+   "note": "Wikipedia only for height and timing. Not a guarantee: Beehive can erupt without it."
+  },
+  {
+   "id": "castle",
+   "name": "Castle",
+   "lat": 44.463668,
+   "lon": -110.836486,
+   "site": "old-faithful",
+   "interval_min": 840,
+   "interval_text": "about 14 h on average (NPS)",
+   "geysertimes_min": {
+    "p10": 948,
+    "median": 989,
+    "p90": 1334
+   },
+   "duration_min": "20 water + 30-40 steam",
+   "height_ft": "75",
+   "predictable": true,
+   "source": "https://www.nps.gov/places/000/castle-geyser.htm",
+   "note": "A minor eruption makes the next one unpredictable. Current mode is about 16.5 h (GeyserTimes)."
+  },
+  {
+   "id": "grand",
+   "name": "Grand",
+   "lat": 44.4666627,
+   "lon": -110.8370021,
+   "site": "old-faithful",
+   "interval_min": 390,
+   "interval_text": "+/-60 (NPS table, 2025)",
+   "geysertimes_min": {
+    "p10": 399,
+    "median": 505,
+    "p90": 606
+   },
+   "duration_min": "9-12",
+   "height_ft": "up to 200",
+   "predictable": true,
+   "source": "https://www.nps.gov/places/000/grand-geyser.htm",
+   "note": "Interval: https://www.nps.gov/yell/learn/nature/geyseractivity.htm. GeyserTimes now runs longer, about 8.4 h. Tallest predictable geyser. 1-4 bursts. About half of eruptions pause at 8-9 min and then start again."
+  },
+  {
+   "id": "turban",
+   "name": "Turban",
+   "lat": 44.4667498,
+   "lon": -110.8369954,
+   "site": "old-faithful",
+   "interval_min": 20,
+   "interval_text": "about every 20 min",
+   "geysertimes_min": null,
+   "duration_min": null,
+   "height_ft": null,
+   "predictable": true,
+   "source": "https://www.nps.gov/features/yell/ofvec/exhibits/eruption/prediction/predict4.htm",
+   "note": null
+  },
+  {
+   "id": "vent",
+   "name": "Vent",
+   "lat": 44.466768,
+   "lon": -110.837018,
+   "site": "old-faithful",
+   "interval_min": null,
+   "interval_text": "with Grand",
+   "geysertimes_min": null,
+   "duration_min": null,
+   "height_ft": null,
+   "predictable": true,
+   "source": "https://www.nps.gov/features/yell/ofvec/exhibits/eruption/prediction/predict4.htm",
+   "note": null
+  },
+  {
+   "id": "riverside",
+   "name": "Riverside",
+   "lat": 44.47347,
+   "lon": -110.8409146,
+   "site": "old-faithful",
+   "interval_min": 380,
+   "interval_text": "+/-30",
+   "geysertimes_min": {
+    "p10": 375,
+    "median": 402,
+    "p90": 416
+   },
+   "duration_min": "20",
+   "height_ft": "75",
+   "predictable": true,
+   "source": "https://www.nps.gov/places/000/riverside-geyser.htm",
+   "note": "Arches over the Firehole River."
+  },
+  {
+   "id": "daisy",
+   "name": "Daisy",
+   "lat": 44.4701878,
+   "lon": -110.8441868,
+   "site": "old-faithful",
+   "interval_min": null,
+   "interval_text": "usually regular; wind delays it",
+   "geysertimes_min": {
+    "p10": 105,
+    "median": 111,
+    "p90": 119
+   },
+   "duration_min": "3-5",
+   "height_ft": "75",
+   "predictable": true,
+   "source": "https://www.hmdb.org/m.asp?m=88380",
+   "note": "NPS wayside sign text. The NPS table (2025) still says 2 h 45 min; use GeyserTimes."
+  },
+  {
+   "id": "splendid",
+   "name": "Splendid",
+   "lat": 44.4701949,
+   "lon": -110.8446726,
+   "site": "old-faithful",
+   "interval_min": null,
+   "interval_text": "dormant: last known eruption 1997; now only boils",
+   "geysertimes_min": null,
+   "duration_min": null,
+   "height_ft": null,
+   "predictable": false,
+   "source": "https://www.nps.gov/places/000/splendid-geyser.htm",
+   "note": "Lore only. Do not schedule it."
+  },
+  {
+   "id": "comet",
+   "name": "Comet",
+   "lat": 44.4701955,
+   "lon": -110.8444359,
+   "site": "old-faithful",
+   "interval_min": null,
+   "interval_text": "near-constant splashing",
+   "geysertimes_min": null,
+   "duration_min": null,
+   "height_ft": null,
+   "predictable": false,
+   "source": "https://en.wikipedia.org/wiki/Comet_Geyser",
+   "note": null
+  },
+  {
+   "id": "giant",
+   "name": "Giant",
+   "lat": 44.470657,
+   "lon": -110.840558,
+   "site": "old-faithful",
+   "interval_min": null,
+   "interval_text": "dormant and active phases",
+   "geysertimes_min": {
+    "p10": 10653,
+    "median": 13700,
+    "p90": 18473
+   },
+   "duration_min": "60-90",
+   "height_ft": "200-250",
+   "predictable": false,
+   "source": "https://www.hmdb.org/m.asp?m=88352",
+   "note": "More than 1 million gal per eruption. 14 eruptions logged on GeyserTimes from 26 June to 15 December 2026, 6-13 days apart since August."
+  },
+  {
+   "id": "grotto",
+   "name": "Grotto",
+   "lat": 44.4718025,
+   "lon": -110.8417597,
+   "site": "old-faithful",
+   "interval_min": null,
+   "interval_text": null,
+   "geysertimes_min": {
+    "p10": 162,
+    "median": 206,
+    "p90": 252
+   },
+   "duration_min": "57 (GeyserTimes median)",
+   "height_ft": null,
+   "predictable": false,
+   "source": "https://geysertimes.org/",
+   "note": null
+  },
+  {
+   "id": "lion",
+   "name": "Lion",
+   "lat": 44.4640593,
+   "lon": -110.8309673,
+   "site": "old-faithful",
+   "interval_min": null,
+   "interval_text": "in series; 60-90 min within a series",
+   "geysertimes_min": {
+    "p10": 77,
+    "median": 88,
+    "p90": 99
+   },
+   "duration_min": "6-7 first, 3-5 later",
+   "height_ft": "60 first, 30 later",
+   "predictable": false,
+   "source": "https://www.nps.gov/yell/learn/nature/geyseractivity.htm",
+   "note": "NPS activity table, 2025."
+  },
+  {
+   "id": "giantess",
+   "name": "Giantess",
+   "lat": 44.463531,
+   "lon": -110.829022,
+   "site": "old-faithful",
+   "interval_min": null,
+   "interval_text": "rare: none to 41 eruptions a year",
+   "geysertimes_min": null,
+   "duration_min": "4-48 h",
+   "height_ft": "up to 200",
+   "predictable": false,
+   "source": "https://www.nps.gov/places/000/giantess-geyser.htm",
+   "note": "Duration from https://www.nps.gov/yell/learn/nature/geyseractivity.htm"
+  },
+  {
+   "id": "fan-mortar",
+   "name": "Fan and Mortar",
+   "lat": 44.4743499,
+   "lon": -110.8427914,
+   "site": "old-faithful",
+   "interval_min": null,
+   "interval_text": "irregular: days to months",
+   "geysertimes_min": null,
+   "duration_min": "35",
+   "height_ft": "100+",
+   "predictable": false,
+   "source": "https://www.nps.gov/places/000/mortar-geyser.htm",
+   "note": "Duration and height from https://www.nps.gov/yell/learn/nature/geyseractivity.htm"
+  },
+  {
+   "id": "great-fountain",
+   "name": "Great Fountain",
+   "lat": 44.536574,
+   "lon": -110.8000526,
+   "site": "great-fountain",
+   "interval_min": 690,
+   "interval_text": "+/-120 (NPS table, 2025)",
+   "geysertimes_min": {
+    "p10": 642,
+    "median": 734,
+    "p90": 849
+   },
+   "duration_min": "45-60",
+   "height_ft": "70-200+",
+   "predictable": true,
+   "source": "https://www.nps.gov/yell/learn/nature/geyseractivity.htm",
+   "note": "Overflow starts 70-100 min before (older NPS page: https://www.nps.gov/features/yell/ofvec/exhibits/eruption/prediction/predict6.htm)."
+  },
+  {
+   "id": "white-dome",
+   "name": "White Dome",
+   "lat": 44.539318,
+   "lon": -110.8028189,
+   "site": "great-fountain",
+   "interval_min": null,
+   "interval_text": null,
+   "geysertimes_min": null,
+   "duration_min": null,
+   "height_ft": null,
+   "predictable": false,
+   "source": "https://geysertimes.org/",
+   "note": "No current NPS interval or height found."
+  },
+  {
+   "id": "fountain",
+   "name": "Fountain",
+   "lat": 44.5511839,
+   "lon": -110.808328,
+   "site": "fountain-paint-pot",
+   "interval_min": null,
+   "interval_text": "3.5-11 h",
+   "geysertimes_min": {
+    "p10": 247,
+    "median": 289,
+    "p90": 343
+   },
+   "duration_min": "20+",
+   "height_ft": "10-50",
+   "predictable": false,
+   "source": "https://www.nps.gov/places/000/fountain-geyser.htm",
+   "note": null
+  },
+  {
+   "id": "jet",
+   "name": "Jet",
+   "lat": 44.5508884,
+   "lon": -110.8082518,
+   "site": "fountain-paint-pot",
+   "interval_min": null,
+   "interval_text": "active in the hours before Fountain",
+   "geysertimes_min": null,
+   "duration_min": null,
+   "height_ft": null,
+   "predictable": false,
+   "source": "https://www.nps.gov/places/000/jet-geyser.htm",
+   "note": null
+  },
+  {
+   "id": "spasm",
+   "name": "Spasm",
+   "lat": 44.55106,
+   "lon": -110.808702,
+   "site": "fountain-paint-pot",
+   "interval_min": null,
+   "interval_text": "goes quiet after Fountain",
+   "geysertimes_min": null,
+   "duration_min": null,
+   "height_ft": null,
+   "predictable": false,
+   "source": "https://www.nps.gov/places/000/spasm-geyser.htm",
+   "note": null
+  },
+  {
+   "id": "twig",
+   "name": "Twig",
+   "lat": 44.551143,
+   "lon": -110.807815,
+   "site": "fountain-paint-pot",
+   "interval_min": null,
+   "interval_text": "2-3 h",
+   "geysertimes_min": null,
+   "duration_min": null,
+   "height_ft": "2-10",
+   "predictable": false,
+   "source": "https://www.nps.gov/places/000/twig-geyser.htm",
+   "note": null
+  },
+  {
+   "id": "steamboat",
+   "name": "Steamboat",
+   "lat": 44.7234895,
+   "lon": -110.7030023,
+   "site": "norris",
+   "interval_min": null,
+   "interval_text": "unpredictable; 3 majors logged in the past year",
+   "geysertimes_min": null,
+   "duration_min": "3-40+ water, hours to days steam",
+   "height_ft": ">300 (majors), 6-40 (minors)",
+   "predictable": false,
+   "source": "https://www.nps.gov/yell/learn/nature/steamboat-geyser.htm",
+   "note": "Tallest active geyser. Active phase since 15 March 2018; 48 majors in each of 2019 and 2020."
+  },
+  {
+   "id": "cistern-spring",
+   "name": "Cistern Spring",
+   "lat": 44.723041,
+   "lon": -110.704045,
+   "site": "norris",
+   "interval_min": null,
+   "interval_text": "drains after a Steamboat major",
+   "geysertimes_min": null,
+   "duration_min": null,
+   "height_ft": null,
+   "predictable": false,
+   "source": "https://www.nps.gov/places/000/cistern-spring.htm",
+   "note": "A spring, not a geyser."
+  },
+  {
+   "id": "bonita-pool",
+   "name": "Bonita Pool",
+   "lat": 44.470225,
+   "lon": -110.843996,
+   "site": "old-faithful",
+   "interval_min": null,
+   "interval_text": "overflow varies",
+   "geysertimes_min": null,
+   "duration_min": null,
+   "height_ft": null,
+   "predictable": false,
+   "source": "https://www.hmdb.org/m.asp?m=88380",
+   "note": "A pool in the Daisy group."
+  },
+  {
+   "id": "brilliant-pool",
+   "name": "Brilliant Pool",
+   "lat": 44.470106,
+   "lon": -110.844413,
+   "site": "old-faithful",
+   "interval_min": null,
+   "interval_text": null,
+   "geysertimes_min": null,
+   "duration_min": null,
+   "height_ft": null,
+   "predictable": false,
+   "source": "https://en.wikipedia.org/wiki/Daisy_Geyser",
+   "note": "A pool in the Daisy group."
+  },
+  {
+   "id": "clepsydra",
+   "name": "Clepsydra",
+   "lat": 44.551133,
+   "lon": -110.808915,
+   "site": "fountain-paint-pot",
+   "interval_min": null,
+   "interval_text": "almost without pause since the 1959 earthquake",
+   "geysertimes_min": null,
+   "duration_min": null,
+   "height_ft": null,
+   "predictable": false,
+   "source": "https://www.nps.gov/places/000/clepsydra-geyser.htm",
+   "note": "Position from GeyserTimes."
+  },
+  {
+   "id": "morning",
+   "name": "Morning",
+   "lat": 44.551451,
+   "lon": -110.808287,
+   "site": "fountain-paint-pot",
+   "interval_min": null,
+   "interval_text": "very rare: last eruption 2013 (NPS)",
+   "geysertimes_min": null,
+   "duration_min": null,
+   "height_ft": "150-200",
+   "predictable": false,
+   "source": "https://www.nps.gov/places/000/morning-geyser.htm",
+   "note": "Read as a search extract only. Position from GeyserTimes."
+  },
+  {
+   "id": "west-triplet",
+   "name": "West Triplet",
+   "lat": 44.466388,
+   "lon": -110.83703,
+   "site": "old-faithful",
+   "interval_min": null,
+   "interval_text": null,
+   "geysertimes_min": null,
+   "duration_min": null,
+   "height_ft": null,
+   "predictable": false,
+   "source": "https://geysertimes.org/",
+   "note": "Position only."
+  },
+  {
+   "id": "echinus",
+   "name": "Echinus",
+   "lat": 44.722006,
+   "lon": -110.702055,
+   "site": "norris",
+   "interval_min": null,
+   "interval_text": "episodic: months to years between active spells",
+   "geysertimes_min": {
+    "p10": 314,
+    "median": 598,
+    "p90": 1378
+   },
+   "duration_min": "3-5",
+   "height_ft": "30+ (75 at its best)",
+   "predictable": false,
+   "source": "https://www.usgs.gov/observatories/yvo/news/echinus-geyser-back-action-now",
+   "note": "Woke on 7 February 2026, the first eruption since December 2020. GeyserTimes logged 103 eruptions in the year: 41 in February, 55 since 9 November. The three interval figures are for 27 November to 22 December 2026 only. In February it ran at about 110-120 min for three days. Duration and usual height: https://www.nps.gov/yell/learn/nature/geyseractivity.htm"
+  }
+ ],
+ "geyser_links": [
+  {
+   "from": "beehives-indicator",
+   "to": "beehive",
+   "type": "INDICATES",
+   "text": "Usually starts within 30 minutes before Beehive, 15-20 on average.",
+   "source": "https://en.wikipedia.org/wiki/Beehive_Geyser",
+   "confidence": "published",
+   "ship": true
+  },
+  {
+   "from": "beehives-indicator",
+   "to": "beehive",
+   "type": "SHARES_WATER_WITH",
+   "text": "A side channel of Beehive.",
+   "source": "https://rcn.montana.edu/Features/Detail.aspx?id=9083",
+   "confidence": "published",
+   "ship": true
+  },
+  {
+   "from": "turban",
+   "to": "grand",
+   "type": "INDICATES",
+   "text": "Grand usually starts just before, or within a minute of, a Turban eruption.",
+   "source": "https://www.nps.gov/features/yell/ofvec/exhibits/eruption/prediction/predict4.htm",
+   "confidence": "NPS",
+   "ship": true
+  },
+  {
+   "from": "vent",
+   "to": "grand",
+   "type": "SHARES_WATER_WITH",
+   "text": "Vent and Turban erupt with Grand and go on for about an hour after it. Vent then waits for the next Grand.",
+   "source": "https://www.nps.gov/features/yell/ofvec/exhibits/eruption/prediction/predict4.htm",
+   "confidence": "NPS",
+   "ship": true
+  },
+  {
+   "from": "turban",
+   "to": "vent",
+   "type": "SHARES_WATER_WITH",
+   "text": "Erupt together with Grand.",
+   "source": "https://www.nps.gov/features/yell/ofvec/exhibits/eruption/prediction/predict4.htm",
+   "confidence": "NPS",
+   "ship": true
+  },
+  {
+   "from": "splendid",
+   "to": "daisy",
+   "type": "EXCHANGES_ENERGY_WITH",
+   "text": "When Splendid erupts, Daisy can become irregular. Splendid has not erupted since 1997, so this is history.",
+   "source": "https://www.hmdb.org/m.asp?m=88380",
+   "confidence": "NPS sign",
+   "ship": true
+  },
+  {
+   "from": "bonita-pool",
+   "to": "daisy",
+   "type": "EXCHANGES_ENERGY_WITH",
+   "text": "Heavy overflow at Bonita Pool upsets Daisy.",
+   "source": "https://www.hmdb.org/m.asp?m=88380",
+   "confidence": "NPS sign",
+   "ship": true
+  },
+  {
+   "from": "comet",
+   "to": "daisy",
+   "type": "SHARES_WATER_WITH",
+   "text": "Comet slows after Splendid and sometimes after Daisy. Wikipedia says they \"might be\" connected.",
+   "source": "https://en.wikipedia.org/wiki/Comet_Geyser",
+   "confidence": "secondary",
+   "ship": true
+  },
+  {
+   "from": "brilliant-pool",
+   "to": "daisy",
+   "type": "SHARES_WATER_WITH",
+   "text": "Water level drops about 4 ft when the group erupts.",
+   "source": "https://en.wikipedia.org/wiki/Daisy_Geyser",
+   "confidence": "secondary",
+   "ship": true
+  },
+  {
+   "from": "grotto",
+   "to": "giant",
+   "type": "EXCHANGES_ENERGY_WITH",
+   "text": "Links to the Grotto Group are part of why Giant is unpredictable.",
+   "source": "https://www.hmdb.org/m.asp?m=88352",
+   "confidence": "NPS sign",
+   "ship": true
+  },
+  {
+   "from": "fan-mortar",
+   "to": "fan-mortar",
+   "type": "SHARES_WATER_WITH",
+   "text": "NPS says their activity is closely related. They erupt together. Model as one feature.",
+   "source": "https://www.nps.gov/places/000/mortar-geyser.htm",
+   "confidence": "NPS",
+   "ship": true
+  },
+  {
+   "from": "steamboat",
+   "to": "cistern-spring",
+   "type": "SHARES_WATER_WITH",
+   "text": "Cistern Spring drains after a major eruption. Link confirmed in 1983.",
+   "source": "https://www.nps.gov/places/000/cistern-spring.htm",
+   "confidence": "NPS",
+   "ship": true
+  },
+  {
+   "from": "jet",
+   "to": "fountain",
+   "type": "INDICATES",
+   "text": "Jet erupts more often in the hours before Fountain.",
+   "source": "https://www.nps.gov/places/000/jet-geyser.htm",
+   "confidence": "NPS",
+   "ship": true
+  },
+  {
+   "from": "fountain",
+   "to": "spasm",
+   "type": "EXCHANGES_ENERGY_WITH",
+   "text": "Spasm goes quiet after Fountain.",
+   "source": "https://www.nps.gov/places/000/spasm-geyser.htm",
+   "confidence": "NPS",
+   "ship": true
+  },
+  {
+   "from": "twig",
+   "to": "fountain",
+   "type": "SHARES_WATER_WITH",
+   "text": "Appears to be connected.",
+   "source": "https://www.nps.gov/places/000/twig-geyser.htm",
+   "confidence": "NPS, tentative",
+   "ship": true
+  },
+  {
+   "from": "giantess",
+   "to": "beehive",
+   "type": "SHARES_WATER_WITH",
+   "text": "NPS says Giantess is connected to \"many of the surrounding features\" but does not name Beehive. Do not ship without a better source.",
+   "source": "https://www.nps.gov/places/000/giantess-geyser.htm",
+   "confidence": "unverified",
+   "ship": false
+  },
+  {
+   "from": "clepsydra",
+   "to": "fountain",
+   "type": "EXCHANGES_ENERGY_WITH",
+   "text": "Clepsydra sometimes stops during a Fountain eruption.",
+   "source": "https://www.nps.gov/places/000/clepsydra-geyser.htm",
+   "confidence": "NPS",
+   "ship": true
+  },
+  {
+   "from": "morning",
+   "to": "fountain",
+   "type": "EXCHANGES_ENERGY_WITH",
+   "text": "Wikipedia says they sometimes erupt together but are mostly independent. No NPS or USGS source.",
+   "source": "https://en.wikipedia.org/wiki/Morning_Geyser",
+   "confidence": "unverified",
+   "ship": false
+  },
+  {
+   "from": "west-triplet",
+   "to": "grand",
+   "type": "EXCHANGES_ENERGY_WITH",
+   "text": "Studied, but a 2009 university poster calls the relationship unclear.",
+   "source": "https://minds.wisc.edu/items/42674036-dcf7-4a45-89ad-1aedb16c23f3",
+   "confidence": "unverified",
+   "ship": false
+  }
+ ],
+ "species": [
+  {
+   "id": "bison",
+   "name": "American bison",
+   "kind": "animal",
+   "text": "About 5,300 in 2025. Bulls weigh up to 2,000 lb. Grass and sedge are more than 90% of the diet.",
+   "source": "https://www.nps.gov/yell/learn/nature/bison.htm",
+   "sites": [
+    "lamar",
+    "hayden",
+    "old-faithful",
+    "midway"
+   ]
+  },
+  {
+   "id": "elk",
+   "name": "Elk",
+   "kind": "animal",
+   "text": "10,000-20,000 in summer. 85-90% of what wolves kill in winter (NPS elk page 85%, 2026 handbook 90%).",
+   "source": "https://www.nps.gov/yell/learn/nature/elk.htm",
+   "sites": [
+    "mammoth",
+    "lamar",
+    "canyon"
+   ]
+  },
+  {
+   "id": "wolf",
+   "name": "Gray wolf",
+   "kind": "animal",
+   "text": "At least 84 in January 2026. 31 were brought back in 1995-96.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf",
+   "sites": [
+    "lamar",
+    "hayden"
+   ]
+  },
+  {
+   "id": "grizzly",
+   "name": "Grizzly bear",
+   "kind": "animal",
+   "text": "Eats moths, whitebark nuts, elk and bison, trout and plants.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf",
+   "sites": [
+    "hayden",
+    "washburn",
+    "lamar"
+   ]
+  },
+  {
+   "id": "black-bear",
+   "name": "Black bear",
+   "kind": "animal",
+   "text": "Once fished the same spawning streams as grizzlies.",
+   "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6426464/",
+   "sites": [
+    "canyon"
+   ]
+  },
+  {
+   "id": "coyote",
+   "name": "Coyote",
+   "kind": "animal",
+   "text": "Eats voles, mice, carrion and young elk calves.",
+   "source": "https://www.nps.gov/yell/learn/nature/coyote.htm",
+   "sites": [
+    "hayden",
+    "lamar",
+    "old-faithful"
+   ]
+  },
+  {
+   "id": "cougar",
+   "name": "Cougar",
+   "kind": "animal",
+   "text": "Hunts elk and mule deer.",
+   "source": "https://www.nps.gov/yell/learn/nature/cougar.htm",
+   "sites": [
+    "lamar"
+   ]
+  },
+  {
+   "id": "pronghorn",
+   "name": "Pronghorn",
+   "kind": "animal",
+   "text": "500-600 in 2024, counting some that live north of the park. Runs at 45-50 mph.",
+   "source": "https://www.nps.gov/yell/learn/nature/pronghorn.htm",
+   "sites": [
+    "lamar"
+   ]
+  },
+  {
+   "id": "beaver",
+   "name": "Beaver",
+   "kind": "animal",
+   "text": "121 colonies estimated in 2024. A keystone species.",
+   "source": "https://www.nps.gov/yell/learn/nature/beaver.htm",
+   "sites": [
+    "lamar"
+   ]
+  },
+  {
+   "id": "red-squirrel",
+   "name": "Red squirrel",
+   "kind": "animal",
+   "text": "Stores whitebark cones in middens. Needs mixed forest; rare in pure whitebark stands.",
+   "source": "https://www.nps.gov/yell/learn/how-important-is-whitebark-pine-to-grizzly-bears.htm",
+   "sites": [
+    "washburn"
+   ]
+  },
+  {
+   "id": "river-otter",
+   "name": "River otter",
+   "kind": "animal",
+   "text": "Trout were in 73% of otter scat in 2002-03 and 53% later.",
+   "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6426464/",
+   "sites": [
+    "hayden",
+    "west-thumb"
+   ]
+  },
+  {
+   "id": "bighorn",
+   "name": "Bighorn sheep",
+   "kind": "animal",
+   "text": "Seen on Washburn in summer.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf",
+   "sites": [
+    "washburn",
+    "canyon"
+   ]
+  },
+  {
+   "id": "marmot",
+   "name": "Yellow-bellied marmot",
+   "kind": "animal",
+   "text": "Lives in rocks behind Grand Geyser and on Washburn.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf",
+   "sites": [
+    "washburn",
+    "old-faithful"
+   ]
+  },
+  {
+   "id": "raven",
+   "name": "Common raven",
+   "kind": "bird",
+   "text": "Follows wolves to their kills. 200-300 on the northern range.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf",
+   "sites": [
+    "lamar",
+    "mammoth",
+    "old-faithful"
+   ]
+  },
+  {
+   "id": "osprey",
+   "name": "Osprey",
+   "kind": "bird",
+   "text": "Fish hunter. No nests on Yellowstone Lake in 2023.",
+   "source": "https://www.nps.gov/yell/learn/nature/osprey.htm",
+   "sites": [
+    "canyon",
+    "west-thumb"
+   ]
+  },
+  {
+   "id": "bald-eagle",
+   "name": "Bald eagle",
+   "kind": "bird",
+   "text": "Eats fish, waterfowl and carrion. 31 territories monitored in 2023.",
+   "source": "https://www.nps.gov/yell/learn/nature/bald-eagle.htm",
+   "sites": [
+    "hayden",
+    "west-thumb",
+    "lamar"
+   ]
+  },
+  {
+   "id": "swan",
+   "name": "Trumpeter swan",
+   "kind": "bird",
+   "text": "29 in the park in 2023. Eight were released near Alum Creek in Hayden Valley that year.",
+   "source": "https://www.nps.gov/yell/learn/nature/trumpeter-swan.htm",
+   "sites": [
+    "hayden"
+   ]
+  },
+  {
+   "id": "pelican",
+   "name": "American white pelican",
+   "kind": "bird",
+   "text": "Eats cutthroat trout; nesting success fell with the trout.",
+   "source": "https://www.nps.gov/articles/birds-and-mammals-that-consume-cutthroat-trout.htm",
+   "sites": [
+    "hayden",
+    "west-thumb"
+   ]
+  },
+  {
+   "id": "nutcracker",
+   "name": "Clark's nutcracker",
+   "kind": "bird",
+   "text": "The main planter of whitebark pine.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf",
+   "sites": [
+    "washburn"
+   ]
+  },
+  {
+   "id": "killdeer",
+   "name": "Killdeer",
+   "kind": "bird",
+   "text": "Lives at Norris all year, eating flies from warm water.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf",
+   "sites": [
+    "norris",
+    "old-faithful"
+   ]
+  },
+  {
+   "id": "cutthroat",
+   "name": "Yellowstone cutthroat trout",
+   "kind": "fish",
+   "text": "16 birds and 4 mammals eat it. The 2026 handbook calls it a keystone species.",
+   "source": "https://www.nps.gov/articles/birds-and-mammals-that-consume-cutthroat-trout.htm",
+   "sites": [
+    "west-thumb",
+    "hayden"
+   ]
+  },
+  {
+   "id": "lake-trout",
+   "name": "Lake trout",
+   "kind": "fish",
+   "text": "Not native. Found in Yellowstone Lake in 1994. Lives deeper and spawns in the lake, not in shallow streams, so bears and birds cannot use it as they use cutthroat.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf",
+   "sites": [
+    "west-thumb"
+   ]
+  },
+  {
+   "id": "whitebark",
+   "name": "Whitebark pine",
+   "kind": "plant",
+   "text": "Listed as threatened in January 2023.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf",
+   "sites": [
+    "washburn"
+   ]
+  },
+  {
+   "id": "lodgepole",
+   "name": "Lodgepole pine",
+   "kind": "plant",
+   "text": "Nearly 80% of the park forest. Some cones open only at about 113 F.",
+   "source": "https://www.nps.gov/yell/learn/nature/ecological-consequences-of-fire.htm",
+   "sites": [
+    "midway",
+    "norris",
+    "canyon",
+    "west-thumb"
+   ]
+  },
+  {
+   "id": "sagebrush",
+   "name": "Big sagebrush",
+   "kind": "plant",
+   "text": "Winter food of pronghorn.",
+   "source": "https://www.nps.gov/yell/learn/nature/pronghorn.htm",
+   "sites": [
+    "lamar",
+    "hayden"
+   ]
+  },
+  {
+   "id": "willow",
+   "name": "Willow",
+   "kind": "plant",
+   "text": "Food and timber for beaver.",
+   "source": "https://www.nps.gov/yell/learn/nature/beaver.htm",
+   "sites": [
+    "lamar"
+   ]
+  },
+  {
+   "id": "aspen",
+   "name": "Quaking aspen",
+   "kind": "plant",
+   "text": "Elk eat the bark; beaver cut the wood.",
+   "source": "https://www.nps.gov/yell/learn/nature/elk.htm",
+   "sites": [
+    "lamar"
+   ]
+  },
+  {
+   "id": "grass",
+   "name": "Grasses and sedges",
+   "kind": "plant",
+   "text": "What bison eat.",
+   "source": "https://www.nps.gov/yell/learn/nature/bison.htm",
+   "sites": [
+    "lamar",
+    "hayden"
+   ]
+  },
+  {
+   "id": "mats",
+   "name": "Microbial mats",
+   "kind": "microbe",
+   "text": "Heat-loving microbes that colour the runoff.",
+   "source": "https://www.nps.gov/yell/learn/nature/thermophilic-bacteria.htm",
+   "sites": [
+    "midway",
+    "norris",
+    "old-faithful"
+   ]
+  },
+  {
+   "id": "ephydrid",
+   "name": "Ephydrid fly",
+   "kind": "animal",
+   "text": "Lays salmon-coloured eggs beside hot runoff.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf",
+   "sites": [
+    "old-faithful",
+    "midway",
+    "norris"
+   ]
+  },
+  {
+   "id": "spider",
+   "name": "Mat spiders",
+   "kind": "animal",
+   "text": "Hunt flies on the mats.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf",
+   "sites": [
+    "old-faithful"
+   ]
+  },
+  {
+   "id": "cutworm-moth",
+   "name": "Army cutworm moth",
+   "kind": "animal",
+   "text": "High-country food for grizzlies.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf",
+   "sites": [
+    "washburn"
+   ]
+  },
+  {
+   "id": "pine-beetle",
+   "name": "Mountain pine beetle",
+   "kind": "animal",
+   "text": "Kills whitebark pine; spreads in warm winters.",
+   "source": "https://www.nps.gov/yell/learn/how-important-is-whitebark-pine-to-grizzly-bears.htm",
+   "sites": [
+    "washburn"
+   ]
+  }
+ ],
+ "species_links": [
+  {
+   "from": "wolf",
+   "to": "elk",
+   "type": "PREYS_ON",
+   "text": "Main prey in winter.",
+   "source": "https://www.nps.gov/yell/learn/nature/elk.htm"
+  },
+  {
+   "from": "wolf",
+   "to": "bison",
+   "type": "PREYS_ON",
+   "text": "Kills some, scavenges more.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "from": "wolf",
+   "to": "coyote",
+   "type": "COMPETES_WITH",
+   "text": "Kills coyotes.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "from": "wolf",
+   "to": "cougar",
+   "type": "COMPETES_WITH",
+   "text": "Kills cougars at times.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "from": "grizzly",
+   "to": "bison",
+   "type": "PREYS_ON",
+   "text": "With wolves, the only predator of adult bison.",
+   "source": "https://www.nps.gov/yell/learn/nature/bison.htm"
+  },
+  {
+   "from": "grizzly",
+   "to": "elk",
+   "type": "PREYS_ON",
+   "text": "Calves above all.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "from": "grizzly",
+   "to": "wolf",
+   "type": "USURPS_KILLS_OF",
+   "text": "Takes kills.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "from": "grizzly",
+   "to": "cutthroat",
+   "type": "PREYS_ON",
+   "text": "Fell from about 20,910 fish a year in the late 1980s to 2,266 in the late 1990s and 302 in the late 2000s.",
+   "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6426464/"
+  },
+  {
+   "from": "grizzly",
+   "to": "whitebark",
+   "type": "EATS_SEEDS_OF",
+   "text": "In autumn, from squirrel middens.",
+   "source": "https://www.nps.gov/yell/learn/how-important-is-whitebark-pine-to-grizzly-bears.htm"
+  },
+  {
+   "from": "grizzly",
+   "to": "red-squirrel",
+   "type": "ROBS",
+   "text": "Digs up its cone stores.",
+   "source": "https://www.nps.gov/yell/learn/how-important-is-whitebark-pine-to-grizzly-bears.htm"
+  },
+  {
+   "from": "grizzly",
+   "to": "cutworm-moth",
+   "type": "PREYS_ON",
+   "text": "High slopes.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "from": "black-bear",
+   "to": "cutthroat",
+   "type": "PREYS_ON",
+   "text": "The number of black bears visiting spawning streams fell 64-84% after the trout decline.",
+   "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6426464/"
+  },
+  {
+   "from": "cougar",
+   "to": "elk",
+   "type": "PREYS_ON",
+   "text": "Main prey, with mule deer.",
+   "source": "https://www.nps.gov/yell/learn/nature/cougar.htm"
+  },
+  {
+   "from": "coyote",
+   "to": "elk",
+   "type": "PREYS_ON",
+   "text": "Young calves.",
+   "source": "https://www.nps.gov/yell/learn/nature/coyote.htm"
+  },
+  {
+   "from": "coyote",
+   "to": "pronghorn",
+   "type": "PREYS_ON",
+   "text": "Fawns.",
+   "source": "https://www.nps.gov/yell/learn/nature/pronghorn.htm"
+  },
+  {
+   "from": "raven",
+   "to": "wolf",
+   "type": "FOLLOWS",
+   "text": "Cannot open thick hide, so needs the wolves.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "from": "raven",
+   "to": "elk",
+   "type": "SCAVENGES",
+   "text": "At wolf kills.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "from": "bald-eagle",
+   "to": "elk",
+   "type": "SCAVENGES",
+   "text": "At wolf kills.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "from": "pronghorn",
+   "to": "sagebrush",
+   "type": "EATS",
+   "text": "Winter food.",
+   "source": "https://www.nps.gov/yell/learn/nature/pronghorn.htm"
+  },
+  {
+   "from": "bison",
+   "to": "grass",
+   "type": "EATS",
+   "text": "More than 90% of diet.",
+   "source": "https://www.nps.gov/yell/learn/nature/bison.htm"
+  },
+  {
+   "from": "elk",
+   "to": "aspen",
+   "type": "EATS",
+   "text": "Bark.",
+   "source": "https://www.nps.gov/yell/learn/nature/elk.htm"
+  },
+  {
+   "from": "elk",
+   "to": "grass",
+   "type": "EATS",
+   "text": null,
+   "source": "https://www.nps.gov/yell/learn/nature/elk.htm"
+  },
+  {
+   "from": "beaver",
+   "to": "willow",
+   "type": "EATS",
+   "text": "Preferred winter food.",
+   "source": "https://www.nps.gov/yell/learn/nature/beaver.htm"
+  },
+  {
+   "from": "beaver",
+   "to": "aspen",
+   "type": "EATS",
+   "text": "Food and lodge timber.",
+   "source": "https://www.nps.gov/yell/learn/nature/beaver.htm"
+  },
+  {
+   "from": "osprey",
+   "to": "cutthroat",
+   "type": "PREYS_ON",
+   "text": "Nests on the lake fell from 38 (1987-91) to 3 (2013-17) with the trout.",
+   "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6426464/"
+  },
+  {
+   "from": "bald-eagle",
+   "to": "cutthroat",
+   "type": "PREYS_ON",
+   "text": "Changed its diet when trout fell.",
+   "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6426464/"
+  },
+  {
+   "from": "river-otter",
+   "to": "cutthroat",
+   "type": "PREYS_ON",
+   "text": "Main food.",
+   "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6426464/"
+  },
+  {
+   "from": "pelican",
+   "to": "cutthroat",
+   "type": "PREYS_ON",
+   "text": null,
+   "source": "https://www.nps.gov/articles/birds-and-mammals-that-consume-cutthroat-trout.htm"
+  },
+  {
+   "from": "lake-trout",
+   "to": "cutthroat",
+   "type": "PREYS_ON",
+   "text": "The start of the cascade.",
+   "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6426464/"
+  },
+  {
+   "from": "nutcracker",
+   "to": "whitebark",
+   "type": "PLANTS",
+   "text": "Buries the wingless seeds. Each depends on the other.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "from": "nutcracker",
+   "to": "whitebark",
+   "type": "EATS_SEEDS_OF",
+   "text": "Preferred food.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "from": "red-squirrel",
+   "to": "whitebark",
+   "type": "EATS_SEEDS_OF",
+   "text": "Stores cones in middens.",
+   "source": "https://www.nps.gov/yell/learn/how-important-is-whitebark-pine-to-grizzly-bears.htm"
+  },
+  {
+   "from": "pine-beetle",
+   "to": "whitebark",
+   "type": "KILLS",
+   "text": "Outbreaks hit about 82% of whitebark stands in the region.",
+   "source": "https://www.nps.gov/yell/learn/how-important-is-whitebark-pine-to-grizzly-bears.htm"
+  },
+  {
+   "from": "ephydrid",
+   "to": "mats",
+   "type": "EATS",
+   "text": "Larvae eat the mat.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "from": "spider",
+   "to": "ephydrid",
+   "type": "PREYS_ON",
+   "text": null,
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "from": "killdeer",
+   "to": "ephydrid",
+   "type": "PREYS_ON",
+   "text": null,
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  }
+ ],
+ "facts": [
+  {
+   "id": "gp-size",
+   "topic": "hydrothermal",
+   "site": "midway",
+   "text": "Grand Prismatic is the largest hot spring in Yellowstone, 200-330 ft in diameter and more than 121 ft (37 m) deep. The OpenStreetMap outline measures 311 x 264 ft. Say \"about 300 ft across\".",
+   "source": "https://www.nps.gov/places/000/grand-prismatic-spring.htm"
+  },
+  {
+   "id": "gp-blue",
+   "topic": "colour",
+   "site": "midway",
+   "text": "The centre is about 189 F (87 C), too hot for colour-making microbes. Deep clear water scatters blue light.",
+   "source": "https://www.smithsonianmag.com/travel/science-behind-yellowstones-rainbow-hot-spring-180950483/"
+  },
+  {
+   "id": "gp-yellow",
+   "topic": "colour",
+   "site": "midway",
+   "text": "Yellow ring: about 165 F (74 C). Synechococcus lives at its upper limit and makes carotenoids as sunscreen.",
+   "source": "https://www.smithsonianmag.com/travel/science-behind-yellowstones-rainbow-hot-spring-180950483/"
+  },
+  {
+   "id": "gp-orange",
+   "topic": "colour",
+   "site": "midway",
+   "text": "Orange ring: about 149 F (65 C). Synechococcus with Chloroflexi.",
+   "source": "https://www.smithsonianmag.com/travel/science-behind-yellowstones-rainbow-hot-spring-180950483/"
+  },
+  {
+   "id": "gp-brown",
+   "topic": "colour",
+   "site": "midway",
+   "text": "Outer red-brown ring: about 131 F (55 C). The most varied community.",
+   "source": "https://www.smithsonianmag.com/travel/science-behind-yellowstones-rainbow-hot-spring-180950483/"
+  },
+  {
+   "id": "gp-winter",
+   "topic": "colour",
+   "site": "midway",
+   "text": "Less winter sun means less carotenoid, so the rings turn greener.",
+   "source": "https://www.smithsonianmag.com/travel/science-behind-yellowstones-rainbow-hot-spring-180950483/"
+  },
+  {
+   "id": "mat-bands",
+   "topic": "colour",
+   "site": null,
+   "text": "NPS temperature ranges: Synechococcus 52-74 C (green), Phormidium 35-57 C (orange), Oscillatoria 36-45 C (orange), Calothrix 30-45 C (dark brown), Chloroflexus 35-85 C (green), Thermocrinis 40-79 C (pink, red or orange streamers; NPS pages differ).",
+   "source": "https://www.nps.gov/yell/learn/nature/thermophilic-bacteria.htm"
+  },
+  {
+   "id": "excelsior",
+   "topic": "hydrothermal",
+   "site": "midway",
+   "text": "Excelsior crater is 200 x 300 ft and sends more than 4,000 gal a minute to the Firehole River.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "id": "norris-hot",
+   "topic": "hydrothermal",
+   "site": "norris",
+   "text": "Norris is the hottest and most changeable basin. A drill hole measured 459 F (237 C) at 1,087 ft.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "id": "norris-milky",
+   "topic": "colour",
+   "site": "norris",
+   "text": "Silica or clay makes the acid water milky. Iron oxides, arsenic and cyanobacteria make the reds. Cyanidium glows green.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "id": "totals",
+   "topic": "hydrothermal",
+   "site": null,
+   "text": "More than 10,000 hydrothermal features, more than 500 of them geysers. Water boils at about 199 F (93 C) here.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "id": "fishing-cone",
+   "topic": "history",
+   "site": "west-thumb",
+   "text": "Visitors once cooked trout in Fishing Cone on the line. It is now prohibited. It erupted to 40 ft in 1919.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "id": "abyss",
+   "topic": "hydrothermal",
+   "site": "west-thumb",
+   "text": "Abyss Pool is about 53 ft deep; Black Pool 35-40 ft.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "id": "caldera",
+   "topic": "geology",
+   "site": null,
+   "text": "Three giant eruptions: 2.1 million, 1.3 million and 631,000 years ago. The last made the 30 x 45 mile caldera.",
+   "source": "https://www.nps.gov/yell/learn/nature/volcano.htm"
+  },
+  {
+   "id": "west-thumb-age",
+   "topic": "geology",
+   "site": "west-thumb",
+   "text": "West Thumb is a smaller crater inside the caldera, about 174,000 years old.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "id": "last-lava",
+   "topic": "geology",
+   "site": null,
+   "text": "The last lava flowed about 70,000 years ago.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "id": "travertine",
+   "topic": "geology",
+   "site": "mammoth",
+   "text": "Mammoth lies outside the caldera. Its water dissolves limestone and lays it down as travertine.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "id": "washburn-geo",
+   "topic": "geology",
+   "site": "washburn",
+   "text": "Washburn is half of a volcano about 50 million years old. The eruption 631,000 years ago took the other half. The 2026 handbook gives 10,219 ft in its text and 10,243 ft on its map. Use 10,243: the lidar surface at the tee is 10,250 ft.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "id": "washburn-lookout",
+   "topic": "history",
+   "site": "washburn",
+   "text": "The fire lookout is staffed from mid-June to the end of the fire season.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "id": "canyon-falls",
+   "topic": "geology",
+   "site": "canyon",
+   "text": "Lower Falls 308 ft, Upper Falls 109 ft, Tower Fall 132 ft. The canyon is about 20 miles long and more than 1,000 ft deep.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "id": "canyon-colour",
+   "topic": "geology",
+   "site": "canyon",
+   "text": "Hot water changed the iron in the rhyolite. That made the yellows and reds.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "id": "hayden-lake",
+   "topic": "geology",
+   "site": "hayden",
+   "text": "Ice dammed the river and made a lake here. Its clay bed holds water, so few trees grow.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "id": "hayden-name",
+   "topic": "history",
+   "site": "hayden",
+   "text": "Associated Tribes have asked for the valley to be named Buffalo People's Valley. In 2022 Mount Doane became First Peoples Mountain.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "id": "lake-stats",
+   "topic": "geology",
+   "site": "west-thumb",
+   "text": "Yellowstone Lake: 131.7 square miles, about 430 ft deep. A swimmer lasts 20-30 minutes.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "id": "fires-88",
+   "topic": "fire",
+   "site": null,
+   "text": "In 1988 fire touched 793,880 acres, 36% of the park. A quarter inch of snow on 11 September ended it.",
+   "source": "https://www.nps.gov/yell/learn/nature/1988-fires.htm"
+  },
+  {
+   "id": "serotiny",
+   "topic": "fire",
+   "site": null,
+   "text": "Serotinous lodgepole cones open at about 113 F, so fire plants the next forest.",
+   "source": "https://www.nps.gov/yell/learn/nature/ecological-consequences-of-fire.htm"
+  },
+  {
+   "id": "fear-myth",
+   "topic": "history",
+   "site": null,
+   "text": "\"Tribes feared the geysers\" is a myth. NPS and USGS both reject it. Archaeology and oral history show long use of the geyser basins.",
+   "source": "https://www.nps.gov/articles/archeology-debunkingthemyth-fear-of-yellowstone.htm"
+  },
+  {
+   "id": "people-11000",
+   "topic": "history",
+   "site": null,
+   "text": "People have lived here for more than 11,000 years. 27 Tribes are formally associated with the park.",
+   "source": "https://www.nps.gov/yell/learn/historyculture/associatedtribes.htm"
+  },
+  {
+   "id": "tukudika",
+   "topic": "history",
+   "site": null,
+   "text": "The Tukudika, or Mountain Shoshone, lived here all year. They were forced out in the late 1800s.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "id": "obsidian",
+   "topic": "history",
+   "site": null,
+   "text": "Obsidian from the Cliff was traded as far as Ohio about 1,800 years ago. It is a National Historic Landmark. Leave it where it lies.",
+   "source": "https://www.npshistory.com/publications/yell/handbook/2026.pdf"
+  },
+  {
+   "id": "nez-perce",
+   "topic": "history",
+   "site": null,
+   "text": "In 1877 the Nez Perce crossed the park while the US Army pursued them.",
+   "source": "https://www.nps.gov/yell/learn/historyculture/flightnezperce.htm"
+  },
+  {
+   "id": "trout-cascade",
+   "topic": "wildlife",
+   "site": "west-thumb",
+   "text": "After lake trout came, cutthroat fell. Ospreys, otters and bears lost a food; eagles turned to other prey.",
+   "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6426464/"
+  },
+  {
+   "id": "golf-1958",
+   "topic": "golf",
+   "site": "cascade-meadows",
+   "text": "In 1958 the park concessioner listed \"building a golf course on Cascade Creek Meadows\" among ideas for study. No evidence was found that it was built.",
+   "source": "https://www.govinfo.gov/content/pkg/GOVPUB-I29-PURL-gpo177264/pdf/GOVPUB-I29-PURL-gpo177264.pdf"
+  }
+ ],
+ "rules": [
+  {
+   "park": "Stay 25 yards from bison, elk and all other wildlife; 100 yards from bears, wolves and cougars.",
+   "golf": "Ball at rest inside the distance: free drop outside it. The herd remembers.",
+   "source": "https://www.nps.gov/yell/planyourvisit/safety.htm"
+  },
+  {
+   "park": "Stay on boardwalks and trails in thermal areas. Never touch the water or runoff.",
+   "golf": "Sinter, mats and hot pools are out of play: one stroke, drop at the nearest safe point.",
+   "source": "https://www.nps.gov/yell/planyourvisit/safety.htm"
+  },
+  {
+   "park": "Yellowstone rule 36 CFR 7.13(j): in thermal areas, and in the canyon between the Upper Falls and Inspiration Point, foot travel must stay on boardwalks and marked trails.",
+   "golf": "No free-roam walking off the hole in thermal areas or the canyon. The Red Rock hole breaks this rule in real life; the disclaimer covers it.",
+   "source": "https://www.ecfr.gov/current/title-36/chapter-I/part-7/section-7.13"
+  },
+  {
+   "park": "Never throw or roll objects into thermal features, canyons or down hillsides (36 CFR 2.1(a)(3)).",
+   "golf": "The opening card says so: shots like these would break this rule in the real park.",
+   "source": "https://www.ecfr.gov/current/title-36/chapter-I/part-2/section-2.1"
+  },
+  {
+   "park": "Never feed wildlife (36 CFR 2.2(a)(2)).",
+   "golf": "No items can be left on the course.",
+   "source": "https://www.ecfr.gov/current/title-36/chapter-I/part-2/section-2.2"
+  },
+  {
+   "park": "Leave natural and cultural objects where they are.",
+   "golf": "The journal records; the player never collects.",
+   "source": "https://www.ecfr.gov/current/title-36/chapter-I/part-2/section-2.1"
+  }
+ ],
+ "elevation_checks": [
+  {
+   "site": "midway",
+   "point": "tee_gold",
+   "lat": 44.526149,
+   "lon": -110.831596,
+   "lidar_m": 2280.8,
+   "epqs_m": 2280.92,
+   "diff_m": 0.12
+  },
+  {
+   "site": "midway",
+   "point": "tee_blue",
+   "lat": 44.526212,
+   "lon": -110.832061,
+   "lidar_m": 2278.9,
+   "epqs_m": 2278.99,
+   "diff_m": 0.09
+  },
+  {
+   "site": "midway",
+   "point": "tee_white",
+   "lat": 44.525422,
+   "lon": -110.833196,
+   "lidar_m": 2206.3,
+   "epqs_m": 2206.18,
+   "diff_m": -0.12
+  },
+  {
+   "site": "midway",
+   "point": "green",
+   "lat": 44.524814,
+   "lon": -110.836143,
+   "lidar_m": 2214.5,
+   "epqs_m": 2214.46,
+   "diff_m": -0.04
+  },
+  {
+   "site": "norris",
+   "point": "tee_gold",
+   "lat": 44.726898,
+   "lon": -110.703415,
+   "lidar_m": 2302.7,
+   "epqs_m": 2302.69,
+   "diff_m": -0.01
+  },
+  {
+   "site": "norris",
+   "point": "tee_blue",
+   "lat": 44.727069,
+   "lon": -110.703439,
+   "lidar_m": 2298.7,
+   "epqs_m": 2298.73,
+   "diff_m": 0.03
+  },
+  {
+   "site": "norris",
+   "point": "tee_white",
+   "lat": 44.727195,
+   "lon": -110.703514,
+   "lidar_m": 2296.7,
+   "epqs_m": 2296.81,
+   "diff_m": 0.11
+  },
+  {
+   "site": "norris",
+   "point": "tee_red",
+   "lat": 44.727557,
+   "lon": -110.703942,
+   "lidar_m": 2284.1,
+   "epqs_m": 2284.19,
+   "diff_m": 0.09
+  },
+  {
+   "site": "norris",
+   "point": "green",
+   "lat": 44.728611,
+   "lon": -110.704454,
+   "lidar_m": 2282.5,
+   "epqs_m": 2282.52,
+   "diff_m": 0.02
+  },
+  {
+   "site": "mammoth",
+   "point": "tee_gold",
+   "lat": 44.970442,
+   "lon": -110.707803,
+   "lidar_m": 1981.0,
+   "epqs_m": 1980.99,
+   "diff_m": -0.01
+  },
+  {
+   "site": "mammoth",
+   "point": "tee_blue",
+   "lat": 44.970478,
+   "lon": -110.707625,
+   "lidar_m": 1980.6,
+   "epqs_m": 1980.56,
+   "diff_m": -0.04
+  },
+  {
+   "site": "mammoth",
+   "point": "tee_white",
+   "lat": 44.970512,
+   "lon": -110.707118,
+   "lidar_m": 1975.6,
+   "epqs_m": 1975.58,
+   "diff_m": -0.02
+  },
+  {
+   "site": "mammoth",
+   "point": "tee_red",
+   "lat": 44.970673,
+   "lon": -110.706559,
+   "lidar_m": 1971.6,
+   "epqs_m": 1971.56,
+   "diff_m": -0.04
+  },
+  {
+   "site": "mammoth",
+   "point": "landing1",
+   "lat": 44.971121,
+   "lon": -110.705682,
+   "lidar_m": 1949.1,
+   "epqs_m": 1949.15,
+   "diff_m": 0.05
+  },
+  {
+   "site": "mammoth",
+   "point": "green",
+   "lat": 44.973134,
+   "lon": -110.704429,
+   "lidar_m": 1916.3,
+   "epqs_m": 1916.24,
+   "diff_m": -0.06
+  },
+  {
+   "site": "lamar",
+   "point": "tee_gold",
+   "lat": 44.880805,
+   "lon": -110.227389,
+   "lidar_m": 1994.0,
+   "epqs_m": 1993.89,
+   "diff_m": -0.11
+  },
+  {
+   "site": "lamar",
+   "point": "tee_blue",
+   "lat": 44.881119,
+   "lon": -110.227246,
+   "lidar_m": 1994.0,
+   "epqs_m": 1993.99,
+   "diff_m": -0.01
+  },
+  {
+   "site": "lamar",
+   "point": "tee_white",
+   "lat": 44.881549,
+   "lon": -110.226949,
+   "lidar_m": 1994.3,
+   "epqs_m": 1994.31,
+   "diff_m": 0.01
+  },
+  {
+   "site": "lamar",
+   "point": "tee_red",
+   "lat": 44.881989,
+   "lon": -110.226753,
+   "lidar_m": 1994.5,
+   "epqs_m": 1994.53,
+   "diff_m": 0.03
+  },
+  {
+   "site": "lamar",
+   "point": "landing1",
+   "lat": 44.882932,
+   "lon": -110.22636,
+   "lidar_m": 1994.7,
+   "epqs_m": 1994.72,
+   "diff_m": 0.02
+  },
+  {
+   "site": "lamar",
+   "point": "green",
+   "lat": 44.884531,
+   "lon": -110.223249,
+   "lidar_m": 1994.9,
+   "epqs_m": 1994.9,
+   "diff_m": 0.0
+  },
+  {
+   "site": "washburn",
+   "point": "tee_gold",
+   "lat": 44.797615,
+   "lon": -110.433764,
+   "lidar_m": 3124.2,
+   "epqs_m": 3124.21,
+   "diff_m": 0.01
+  },
+  {
+   "site": "washburn",
+   "point": "tee_red",
+   "lat": 44.797689,
+   "lon": -110.432461,
+   "lidar_m": 3082.6,
+   "epqs_m": 3082.58,
+   "diff_m": -0.02
+  },
+  {
+   "site": "washburn",
+   "point": "landing1",
+   "lat": 44.79751,
+   "lon": -110.430869,
+   "lidar_m": 3109.8,
+   "epqs_m": 3109.77,
+   "diff_m": -0.03
+  },
+  {
+   "site": "washburn",
+   "point": "green",
+   "lat": 44.796601,
+   "lon": -110.429134,
+   "lidar_m": 3084.6,
+   "epqs_m": 3084.61,
+   "diff_m": 0.01
+  },
+  {
+   "site": "canyon",
+   "point": "tee_gold",
+   "lat": 44.721022,
+   "lon": -110.488516,
+   "lidar_m": 2372.4,
+   "epqs_m": 2372.36,
+   "diff_m": -0.04
+  },
+  {
+   "site": "canyon",
+   "point": "green",
+   "lat": 44.720391,
+   "lon": -110.490163,
+   "lidar_m": 2300.8,
+   "epqs_m": 2300.73,
+   "diff_m": -0.07
+  },
+  {
+   "site": "hayden",
+   "point": "tee_gold",
+   "lat": 44.651153,
+   "lon": -110.464649,
+   "lidar_m": 2368.9,
+   "epqs_m": 2368.86,
+   "diff_m": -0.04
+  },
+  {
+   "site": "hayden",
+   "point": "tee_blue",
+   "lat": 44.652658,
+   "lon": -110.463147,
+   "lidar_m": 2343.5,
+   "epqs_m": 2343.5,
+   "diff_m": 0.0
+  },
+  {
+   "site": "hayden",
+   "point": "tee_white",
+   "lat": 44.651485,
+   "lon": -110.462553,
+   "lidar_m": 2349.3,
+   "epqs_m": 2349.23,
+   "diff_m": -0.07
+  },
+  {
+   "site": "hayden",
+   "point": "landing1",
+   "lat": 44.651625,
+   "lon": -110.461593,
+   "lidar_m": 2350.7,
+   "epqs_m": 2350.71,
+   "diff_m": 0.01
+  },
+  {
+   "site": "hayden",
+   "point": "green",
+   "lat": 44.649991,
+   "lon": -110.458783,
+   "lidar_m": 2347.8,
+   "epqs_m": 2347.69,
+   "diff_m": -0.11
+  },
+  {
+   "site": "west-thumb",
+   "point": "tee_gold",
+   "lat": 44.417959,
+   "lon": -110.572624,
+   "lidar_m": 2367.2,
+   "epqs_m": 2367.21,
+   "diff_m": 0.01
+  },
+  {
+   "site": "west-thumb",
+   "point": "tee_blue",
+   "lat": 44.417669,
+   "lon": -110.572362,
+   "lidar_m": 2368.4,
+   "epqs_m": 2368.51,
+   "diff_m": 0.11
+  },
+  {
+   "site": "west-thumb",
+   "point": "tee_red",
+   "lat": 44.417668,
+   "lon": -110.571872,
+   "lidar_m": 2366.3,
+   "epqs_m": 2366.3,
+   "diff_m": -0.0
+  },
+  {
+   "site": "west-thumb",
+   "point": "green",
+   "lat": 44.417267,
+   "lon": -110.570707,
+   "lidar_m": 2360.8,
+   "epqs_m": 2360.8,
+   "diff_m": -0.0
+  },
+  {
+   "site": "old-faithful",
+   "point": "tee_gold",
+   "lat": 44.463994,
+   "lon": -110.834763,
+   "lidar_m": 2233.3,
+   "epqs_m": 2233.4,
+   "diff_m": 0.1
+  },
+  {
+   "site": "old-faithful",
+   "point": "tee_blue",
+   "lat": 44.463805,
+   "lon": -110.834625,
+   "lidar_m": 2233.5,
+   "epqs_m": 2233.49,
+   "diff_m": -0.01
+  },
+  {
+   "site": "old-faithful",
+   "point": "tee_white",
+   "lat": 44.463625,
+   "lon": -110.834475,
+   "lidar_m": 2233.7,
+   "epqs_m": 2233.65,
+   "diff_m": -0.05
+  },
+  {
+   "site": "old-faithful",
+   "point": "tee_red",
+   "lat": 44.463318,
+   "lon": -110.83401,
+   "lidar_m": 2233.8,
+   "epqs_m": 2233.82,
+   "diff_m": 0.02
+  },
+  {
+   "site": "old-faithful",
+   "point": "landing1",
+   "lat": 44.46247,
+   "lon": -110.833007,
+   "lidar_m": 2234.1,
+   "epqs_m": 2234.1,
+   "diff_m": -0.0
+  },
+  {
+   "site": "old-faithful",
+   "point": "green",
+   "lat": 44.461621,
+   "lon": -110.830961,
+   "lidar_m": 2235.8,
+   "epqs_m": 2235.79,
+   "diff_m": -0.01
+  },
+  {
+   "site": "tower",
+   "point": "tee_gold",
+   "lat": 44.902407,
+   "lon": -110.389413,
+   "lidar_m": 1991.7,
+   "epqs_m": 1991.75,
+   "diff_m": 0.05
+  },
+  {
+   "site": "tower",
+   "point": "green",
+   "lat": 44.901431,
+   "lon": -110.392109,
+   "lidar_m": 1984.4,
+   "epqs_m": 1984.31,
+   "diff_m": -0.09
+  },
+  {
+   "site": "golden-gate",
+   "point": "tee_gold",
+   "lat": 44.933843,
+   "lon": -110.723475,
+   "lidar_m": 2263.5,
+   "epqs_m": 2263.66,
+   "diff_m": 0.16
+  },
+  {
+   "site": "golden-gate",
+   "point": "green",
+   "lat": 44.935052,
+   "lon": -110.724813,
+   "lidar_m": 2229.5,
+   "epqs_m": 2229.63,
+   "diff_m": 0.13
+  },
+  {
+   "site": "great-fountain",
+   "point": "tee_gold",
+   "lat": 44.536147,
+   "lon": -110.799368,
+   "lidar_m": 2232.3,
+   "epqs_m": 2232.35,
+   "diff_m": 0.05
+  },
+  {
+   "site": "great-fountain",
+   "point": "landing1",
+   "lat": 44.53777,
+   "lon": -110.800999,
+   "lidar_m": 2226.4,
+   "epqs_m": 2226.37,
+   "diff_m": -0.03
+  },
+  {
+   "site": "great-fountain",
+   "point": "green",
+   "lat": 44.538719,
+   "lon": -110.803136,
+   "lidar_m": 2224.9,
+   "epqs_m": 2224.91,
+   "diff_m": 0.01
+  },
+  {
+   "site": "cascade-meadows",
+   "point": "tee",
+   "lat": 44.736827,
+   "lon": -110.502902,
+   "lidar_m": 2406.4,
+   "epqs_m": 2406.43,
+   "diff_m": 0.03
+  },
+  {
+   "site": "cascade-meadows",
+   "point": "landing1",
+   "lat": 44.735587,
+   "lon": -110.505603,
+   "lidar_m": 2404.9,
+   "epqs_m": 2404.86,
+   "diff_m": -0.04
+  },
+  {
+   "site": "cascade-meadows",
+   "point": "green",
+   "lat": 44.735124,
+   "lon": -110.508853,
+   "lidar_m": 2401.8,
+   "epqs_m": 2401.81,
+   "diff_m": 0.01
+  }
+ ],
+ "placement_checks": [
+  {
+   "site": "midway",
+   "point": "tee_gold",
+   "slope_5m_pct": 4.9,
+   "relief_6m_m": 0.6,
+   "nearest": [],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "midway",
+   "point": "tee_blue",
+   "slope_5m_pct": 4.6,
+   "relief_6m_m": 2.1,
+   "nearest": [],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "midway",
+   "point": "tee_white",
+   "slope_5m_pct": 7.9,
+   "relief_6m_m": 1.1,
+   "nearest": [
+    {
+     "kind": "secondary",
+     "name": "Grand Loop Road",
+     "m": 6.5
+    },
+    {
+     "kind": "water",
+     "name": null,
+     "m": 29.2
+    },
+    {
+     "kind": "river",
+     "name": "Firehole River",
+     "m": 38.2
+    }
+   ],
+   "verdict": "ok",
+   "note": "6 m from the road centre line, just off the pavement"
+  },
+  {
+   "site": "midway",
+   "point": "green",
+   "slope_5m_pct": 2.2,
+   "relief_6m_m": 0.3,
+   "nearest": [
+    {
+     "kind": "geyser",
+     "name": null,
+     "m": 37.0
+    }
+   ],
+   "verdict": "caution",
+   "note": "thin runoff traces across the south half: lift the pad"
+  },
+  {
+   "site": "norris",
+   "point": "tee_gold",
+   "slope_5m_pct": 6.5,
+   "relief_6m_m": 1.2,
+   "nearest": [
+    {
+     "kind": "footway",
+     "name": null,
+     "m": 5.8
+    },
+    {
+     "kind": "path",
+     "name": null,
+     "m": 26.2
+    },
+    {
+     "kind": "building",
+     "name": "Norris Geyser Basin Museum",
+     "m": 37.8
+    }
+   ],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "norris",
+   "point": "tee_blue",
+   "slope_5m_pct": 14.7,
+   "relief_6m_m": 2.0,
+   "nearest": [
+    {
+     "kind": "footway",
+     "name": null,
+     "m": 5.4
+    },
+    {
+     "kind": "path",
+     "name": null,
+     "m": 7.2
+    },
+    {
+     "kind": "geyser",
+     "name": "Valentine Geyser",
+     "m": 31.3
+    }
+   ],
+   "verdict": "caution",
+   "note": "15% ground, 5 m from a walkway: deck"
+  },
+  {
+   "site": "norris",
+   "point": "tee_white",
+   "slope_5m_pct": 16.9,
+   "relief_6m_m": 2.1,
+   "nearest": [
+    {
+     "kind": "path",
+     "name": null,
+     "m": 4.7
+    },
+    {
+     "kind": "footway",
+     "name": null,
+     "m": 8.0
+    },
+    {
+     "kind": "geyser",
+     "name": "Valentine Geyser",
+     "m": 18.6
+    }
+   ],
+   "verdict": "caution",
+   "note": "17% ground, 6.6 m from the walkway in the photo: deck"
+  },
+  {
+   "site": "norris",
+   "point": "tee_red",
+   "slope_5m_pct": 0.9,
+   "relief_6m_m": 1.2,
+   "nearest": [
+    {
+     "kind": "hot_spring",
+     "name": null,
+     "m": 18.6
+    },
+    {
+     "kind": "geyser",
+     "name": "Dark Cavern Geyser",
+     "m": 24.0
+    },
+    {
+     "kind": "path",
+     "name": null,
+     "m": 24.7
+    }
+   ],
+   "verdict": "caution",
+   "note": "bare sinter, 19 m from a hot spring: deck"
+  },
+  {
+   "site": "norris",
+   "point": "green",
+   "slope_5m_pct": 1.2,
+   "relief_6m_m": 0.2,
+   "nearest": [
+    {
+     "kind": "stream",
+     "name": null,
+     "m": 23.7
+    },
+    {
+     "kind": "path",
+     "name": null,
+     "m": 24.4
+    },
+    {
+     "kind": "footway",
+     "name": null,
+     "m": 25.5
+    }
+   ],
+   "verdict": "ok",
+   "note": "dry sinter; runoff 24 m south, boardwalk 24 m north"
+  },
+  {
+   "site": "mammoth",
+   "point": "tee_gold",
+   "slope_5m_pct": 1.4,
+   "relief_6m_m": 0.4,
+   "nearest": [],
+   "verdict": "caution",
+   "note": "on dry travertine of Cleopatra Terrace"
+  },
+  {
+   "site": "mammoth",
+   "point": "tee_blue",
+   "slope_5m_pct": 2.9,
+   "relief_6m_m": 0.7,
+   "nearest": [],
+   "verdict": "caution",
+   "note": "on dry travertine of Cleopatra Terrace"
+  },
+  {
+   "site": "mammoth",
+   "point": "tee_white",
+   "slope_5m_pct": 3.4,
+   "relief_6m_m": 0.5,
+   "nearest": [
+    {
+     "kind": "path",
+     "name": "Mammoth Terraces",
+     "m": 29.0
+    },
+    {
+     "kind": "path",
+     "name": "Mammoth Terraces",
+     "m": 29.1
+    }
+   ],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "mammoth",
+   "point": "tee_red",
+   "slope_5m_pct": 4.7,
+   "relief_6m_m": 1.3,
+   "nearest": [
+    {
+     "kind": "path",
+     "name": "Mammoth Terraces",
+     "m": 13.3
+    },
+    {
+     "kind": "path",
+     "name": "Mammoth Terraces",
+     "m": 19.4
+    }
+   ],
+   "verdict": "caution",
+   "note": "on dry travertine of Minerva Terrace"
+  },
+  {
+   "site": "mammoth",
+   "point": "landing1",
+   "slope_5m_pct": 6.6,
+   "relief_6m_m": 0.9,
+   "nearest": [],
+   "verdict": "caution",
+   "note": "on dry travertine of Minerva Terrace"
+  },
+  {
+   "site": "mammoth",
+   "point": "green",
+   "slope_5m_pct": 0.7,
+   "relief_6m_m": 0.1,
+   "nearest": [
+    {
+     "kind": "path",
+     "name": null,
+     "m": 27.9
+    },
+    {
+     "kind": "parking",
+     "name": "Mammoth Hot Springs Terraces - North East",
+     "m": 36.9
+    },
+    {
+     "kind": "stream",
+     "name": "Clematis Creek",
+     "m": 39.4
+    }
+   ],
+   "verdict": "ok",
+   "note": "live terrace apron about 25 m west"
+  },
+  {
+   "site": "lamar",
+   "point": "tee_gold",
+   "slope_5m_pct": 0.5,
+   "relief_6m_m": 0.1,
+   "nearest": [
+    {
+     "kind": "wetland",
+     "name": null,
+     "m": 26.7
+    }
+   ],
+   "verdict": "caution",
+   "note": "dry gravel side channel: floods in spring"
+  },
+  {
+   "site": "lamar",
+   "point": "tee_blue",
+   "slope_5m_pct": 0.4,
+   "relief_6m_m": 0.1,
+   "nearest": [],
+   "verdict": "caution",
+   "note": "dry gravel side channel: floods in spring"
+  },
+  {
+   "site": "lamar",
+   "point": "tee_white",
+   "slope_5m_pct": 0.1,
+   "relief_6m_m": 0.1,
+   "nearest": [],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "lamar",
+   "point": "tee_red",
+   "slope_5m_pct": 0.4,
+   "relief_6m_m": 0.3,
+   "nearest": [],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "lamar",
+   "point": "landing1",
+   "slope_5m_pct": 1.2,
+   "relief_6m_m": 0.3,
+   "nearest": [],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "lamar",
+   "point": "green",
+   "slope_5m_pct": 1.6,
+   "relief_6m_m": 0.2,
+   "nearest": [],
+   "verdict": "caution",
+   "note": "old channel swale: raise it"
+  },
+  {
+   "site": "washburn",
+   "point": "tee_gold",
+   "slope_5m_pct": 1.6,
+   "relief_6m_m": 1.1,
+   "nearest": [
+    {
+     "kind": "parking",
+     "name": null,
+     "m": 9.1
+    },
+    {
+     "kind": "footway",
+     "name": "Mount Washburn",
+     "m": 9.7
+    },
+    {
+     "kind": "building",
+     "name": "Mount Washburn Lookout Tower",
+     "m": 16.8
+    }
+   ],
+   "verdict": "ok",
+   "note": "paved platform, building 10 m south in the photo"
+  },
+  {
+   "site": "washburn",
+   "point": "tee_red",
+   "slope_5m_pct": 1.6,
+   "relief_6m_m": 0.2,
+   "nearest": [
+    {
+     "kind": "footway",
+     "name": "Mount Washburn South Trail",
+     "m": 7.3
+    }
+   ],
+   "verdict": "ok",
+   "note": "on a gravel track junction"
+  },
+  {
+   "site": "washburn",
+   "point": "landing1",
+   "slope_5m_pct": 4.8,
+   "relief_6m_m": 0.5,
+   "nearest": [],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "washburn",
+   "point": "green",
+   "slope_5m_pct": 6.0,
+   "relief_6m_m": 0.9,
+   "nearest": [],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "canyon",
+   "point": "tee_gold",
+   "slope_5m_pct": 11.6,
+   "relief_6m_m": 1.9,
+   "nearest": [
+    {
+     "kind": "cliff",
+     "name": null,
+     "m": 3.1
+    },
+    {
+     "kind": "footway",
+     "name": "Lookout Point Trail",
+     "m": 5.6
+    },
+    {
+     "kind": "viewpoint",
+     "name": "Canyon Lookout Point",
+     "m": 16.2
+    }
+   ],
+   "verdict": "caution",
+   "note": "natural knoll 8 m wide, path 8 m west and rim 4-5 m east: deck"
+  },
+  {
+   "site": "canyon",
+   "point": "green",
+   "slope_5m_pct": 3.1,
+   "relief_6m_m": 1.2,
+   "nearest": [
+    {
+     "kind": "footway",
+     "name": "Red Point Trail",
+     "m": 37.3
+    },
+    {
+     "kind": "path",
+     "name": "Red Point Trail",
+     "m": 39.4
+    }
+   ],
+   "verdict": "caution",
+   "note": "bench about 35 x 9 m, wooded; 40-80% walls beyond it"
+  },
+  {
+   "site": "hayden",
+   "point": "tee_gold",
+   "slope_5m_pct": 0.7,
+   "relief_6m_m": 0.7,
+   "nearest": [],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "hayden",
+   "point": "tee_blue",
+   "slope_5m_pct": 1.0,
+   "relief_6m_m": 0.1,
+   "nearest": [
+    {
+     "kind": "water",
+     "name": null,
+     "m": 12.5
+    }
+   ],
+   "verdict": "ok",
+   "note": "far bank, river 12 m west"
+  },
+  {
+   "site": "hayden",
+   "point": "tee_white",
+   "slope_5m_pct": 0.8,
+   "relief_6m_m": 0.1,
+   "nearest": [
+    {
+     "kind": "water",
+     "name": null,
+     "m": 12.5
+    }
+   ],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "hayden",
+   "point": "landing1",
+   "slope_5m_pct": 1.2,
+   "relief_6m_m": 0.2,
+   "nearest": [],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "hayden",
+   "point": "green",
+   "slope_5m_pct": 1.0,
+   "relief_6m_m": 0.1,
+   "nearest": [],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "west-thumb",
+   "point": "tee_gold",
+   "slope_5m_pct": 1.0,
+   "relief_6m_m": 0.2,
+   "nearest": [
+    {
+     "kind": "path",
+     "name": "West Thumb Geyser Basin Trail",
+     "m": 17.6
+    },
+    {
+     "kind": "footway",
+     "name": "West Thumb Geyser Basin Trail",
+     "m": 22.1
+    },
+    {
+     "kind": "hot_spring",
+     "name": "Abyss Pool",
+     "m": 28.2
+    }
+   ],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "west-thumb",
+   "point": "tee_blue",
+   "slope_5m_pct": 5.6,
+   "relief_6m_m": 0.7,
+   "nearest": [
+    {
+     "kind": "path",
+     "name": "West Thumb Geyser Basin Trail",
+     "m": 15.7
+    },
+    {
+     "kind": "hot_spring",
+     "name": null,
+     "m": 27.5
+    },
+    {
+     "kind": "geyser",
+     "name": null,
+     "m": 36.0
+    }
+   ],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "west-thumb",
+   "point": "tee_red",
+   "slope_5m_pct": 3.7,
+   "relief_6m_m": 0.5,
+   "nearest": [
+    {
+     "kind": "hot_spring",
+     "name": null,
+     "m": 22.1
+    }
+   ],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "west-thumb",
+   "point": "green",
+   "slope_5m_pct": 6.3,
+   "relief_6m_m": 0.8,
+   "nearest": [
+    {
+     "kind": "geyser",
+     "name": "Little Cone",
+     "m": 17.2
+    },
+    {
+     "kind": "path",
+     "name": "West Thumb Geyser Basin Trail",
+     "m": 18.4
+    },
+    {
+     "kind": "water",
+     "name": "Yellowstone Lake",
+     "m": 21.8
+    }
+   ],
+   "verdict": "ok",
+   "note": "lake 22 m, Little Cone 17 m"
+  },
+  {
+   "site": "old-faithful",
+   "point": "tee_gold",
+   "slope_5m_pct": 3.6,
+   "relief_6m_m": 0.5,
+   "nearest": [
+    {
+     "kind": "stream",
+     "name": "Myriad Creek",
+     "m": 10.5
+    },
+    {
+     "kind": "water",
+     "name": null,
+     "m": 15.3
+    },
+    {
+     "kind": "river",
+     "name": "Firehole River",
+     "m": 20.4
+    }
+   ],
+   "verdict": "ok",
+   "note": "dry bench; runoff 9 m west, Myriad Creek 10 m east"
+  },
+  {
+   "site": "old-faithful",
+   "point": "tee_blue",
+   "slope_5m_pct": 0.9,
+   "relief_6m_m": 0.2,
+   "nearest": [
+    {
+     "kind": "stream",
+     "name": "Myriad Creek",
+     "m": 10.8
+    },
+    {
+     "kind": "water",
+     "name": null,
+     "m": 34.4
+    },
+    {
+     "kind": "river",
+     "name": "Firehole River",
+     "m": 39.2
+    }
+   ],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "old-faithful",
+   "point": "tee_white",
+   "slope_5m_pct": 1.3,
+   "relief_6m_m": 0.1,
+   "nearest": [
+    {
+     "kind": "stream",
+     "name": "Myriad Creek",
+     "m": 8.7
+    }
+   ],
+   "verdict": "ok",
+   "note": "Myriad Creek 9 m"
+  },
+  {
+   "site": "old-faithful",
+   "point": "tee_red",
+   "slope_5m_pct": 0.6,
+   "relief_6m_m": 0.0,
+   "nearest": [
+    {
+     "kind": "stream",
+     "name": "Myriad Creek",
+     "m": 27.1
+    }
+   ],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "old-faithful",
+   "point": "landing1",
+   "slope_5m_pct": 0.3,
+   "relief_6m_m": 0.1,
+   "nearest": [
+    {
+     "kind": "pipeline",
+     "name": null,
+     "m": 4.2
+    },
+    {
+     "kind": "manhole",
+     "name": null,
+     "m": 14.1
+    }
+   ],
+   "verdict": "ok",
+   "note": "a buried pipeline and manhole are close by"
+  },
+  {
+   "site": "old-faithful",
+   "point": "green",
+   "slope_5m_pct": 2.1,
+   "relief_6m_m": 0.2,
+   "nearest": [
+    {
+     "kind": "stream",
+     "name": null,
+     "m": 34.5
+    }
+   ],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "tower",
+   "point": "tee_gold",
+   "slope_5m_pct": 5.9,
+   "relief_6m_m": 0.7,
+   "nearest": [
+    {
+     "kind": "path",
+     "name": "Yellowstone River Overlook",
+     "m": 1.5
+    }
+   ],
+   "verdict": "fail",
+   "note": "on the Yellowstone River Overlook path"
+  },
+  {
+   "site": "tower",
+   "point": "green",
+   "slope_5m_pct": 9.0,
+   "relief_6m_m": 1.0,
+   "nearest": [
+    {
+     "kind": "path",
+     "name": null,
+     "m": 4.9
+    },
+    {
+     "kind": "service",
+     "name": null,
+     "m": 38.3
+    }
+   ],
+   "verdict": "fail",
+   "note": "5 m from a path"
+  },
+  {
+   "site": "golden-gate",
+   "point": "tee_gold",
+   "slope_5m_pct": 2.7,
+   "relief_6m_m": 0.5,
+   "nearest": [
+    {
+     "kind": "path",
+     "name": "Bunsen Peak Trail",
+     "m": 6.2
+    }
+   ],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "golden-gate",
+   "point": "green",
+   "slope_5m_pct": 6.4,
+   "relief_6m_m": 0.7,
+   "nearest": [
+    {
+     "kind": "secondary",
+     "name": "Grand Loop Road",
+     "m": 35.0
+    },
+    {
+     "kind": "parking",
+     "name": null,
+     "m": 38.6
+    }
+   ],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "great-fountain",
+   "point": "tee_gold",
+   "slope_5m_pct": 2.1,
+   "relief_6m_m": 0.5,
+   "nearest": [
+    {
+     "kind": "unclassified",
+     "name": "Firehole Lake Drive",
+     "m": 9.8
+    },
+    {
+     "kind": "parking",
+     "name": null,
+     "m": 14.5
+    },
+    {
+     "kind": "path",
+     "name": "Lower Geyser Basin",
+     "m": 16.6
+    }
+   ],
+   "verdict": "caution",
+   "note": "10 m from Firehole Lake Drive"
+  },
+  {
+   "site": "great-fountain",
+   "point": "landing1",
+   "slope_5m_pct": 1.1,
+   "relief_6m_m": 0.1,
+   "nearest": [
+    {
+     "kind": "unclassified",
+     "name": "Firehole Lake Drive",
+     "m": 13.7
+    }
+   ],
+   "verdict": "ok",
+   "note": null
+  },
+  {
+   "site": "great-fountain",
+   "point": "green",
+   "slope_5m_pct": 2.0,
+   "relief_6m_m": 0.3,
+   "nearest": [
+    {
+     "kind": "wetland",
+     "name": null,
+     "m": 0.0
+    },
+    {
+     "kind": "path",
+     "name": "Lower Geyser Basin",
+     "m": 38.4
+    }
+   ],
+   "verdict": "fail",
+   "note": "inside an OpenStreetMap wetland"
+  }
+ ]
+}
