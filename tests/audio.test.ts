@@ -30,6 +30,7 @@ const KINDS: Synth[] = [
   'holed',
   'herd',
   'hooves',
+  'wash',
   'geyser',
   'building',
   'ui-tick',

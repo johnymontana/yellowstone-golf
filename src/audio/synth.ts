@@ -6,7 +6,7 @@ import type { ShotEventKind } from '../physics/types.ts';
 
 export type StrikeKind = 'strike-wood' | 'strike-iron' | 'strike-wedge' | 'strike-putter';
 export type SoundKind = ShotEventKind | StrikeKind | 'ui-tick' | 'ui-page' | 'found';
-export type Synth = SoundKind | 'hooves';
+export type Synth = SoundKind | 'hooves' | 'wash';
 
 /** Small seeded generator, so that a sound is the same on every device. */
 function dice(seed: number): () => number {
@@ -205,6 +205,29 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
       for (let i = 0; i < 26; i++)
         c.noise(0.03 + c.rnd() ** 1.4 * 0.24, 0.02, 2200, 8500, 0.05 + 0.1 * c.rnd(), decay(0.003, 0.0008));
       c.noise(0.02, 0.3, 1800, 7000, 0.1, decay(0.09, 0.02));
+    },
+  ],
+  // A small wave of the lake: it draws itself up, topples along its length, runs up the gravel and drains away.
+  wash: [
+    3.6,
+    (c) => {
+      const top = 0.7 + c.rnd() * 0.25;
+      const hump = (at: number, up: number, down: number) => (t: number) =>
+        t < at ? Math.exp(-(((t - at) / up) ** 2)) : Math.exp(-(((t - at) / down) ** 1.3));
+      c.noise(0, 2.4, 70, 420, 0.5, hump(top, 0.34, 0.5));
+      c.noise(0.2, 2.4, 380, 2100, 0.62, hump(top - 0.1, 0.22, 0.55));
+      c.noise(0.3, 3, 1800, 7000, 0.26, hump(top + 0.12, 0.3, 0.85));
+      // Pebbles and trapped air tick as the water sinks back between them.
+      for (let k = 0; k < 70; k++) {
+        const at = top + 0.35 + 2.2 * c.rnd() ** 1.5;
+        c.ring(
+          at,
+          900 + 3400 * c.rnd() ** 1.4,
+          0.05 * c.rnd() * Math.exp(-(at - top) / 1.3),
+          0.004 + 0.012 * c.rnd(),
+          -0.4,
+        );
+      }
     },
   ],
   splash: [
