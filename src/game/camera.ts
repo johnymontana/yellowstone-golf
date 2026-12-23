@@ -15,6 +15,9 @@ export type CameraMode = 'vista' | 'flyover' | 'address' | 'putt' | 'flight' | '
 const DEG = Math.PI / 180;
 /** Lowest the lens may sit above the ground, metres. */
 export const CLEAR = 0.5;
+/** Most the lens rises over the player to look past the edge of a tee, and how far it moves back for each metre. */
+const CRANE = 7;
+const BACK = 0.5;
 
 const goal = new THREE.Vector3();
 const look = new THREE.Vector3();
@@ -71,6 +74,11 @@ export class CameraRig {
   private shot: ShotResult | null = null;
   private shotT = 0;
   private landT = 0;
+  /** Height of the flight above the straight way to its landing. */
+  private apex = 0;
+  /** Which side of the line the lens takes in flight, 1 right, and what share of the apex it climbs. */
+  private side = 1;
+  private tall = 0.85;
   private readonly from = new THREE.Vector3();
   private readonly fromLook = new THREE.Vector3();
   private readonly land = new THREE.Vector3();
@@ -193,6 +201,12 @@ export class CameraRig {
     if (far < 0.5) this.dir.set(...along(aimDeg), 0).set(this.dir.x, 0, this.dir.y);
     this.dir.normalize();
     this.land.set(...(first?.at ?? r.end));
+    this.apex = 0;
+    for (let o = 0; o < r.track.length; o += 24) {
+      const u = r.track[o]! / Math.max(this.landT, 0.1);
+      if (u < 1) this.apex = Math.max(this.apex, r.track[o + 2]! - lerp(r.start[1], this.land.y, u));
+    }
+    if (!putt) this.stance(r.track);
     this.from.copy(this.pos.x);
     this.fromLook.copy(this.at.x);
     this.mode = putt ? 'cup' : 'flight';
@@ -270,32 +284,67 @@ export class CameraRig {
     look.set(goal.x + d[0] * 30, goal.y + Math.tan(pitch) * 30, goal.z + d[1] * 30);
   }
 
-  /** How much higher the eye must be to see the green over the edge of the tee; 0 where it is in view, or never will be. */
+  /**
+   * How much higher the eye must be, over a lens `dist` back and `up` above the ball, for a free line to a point `y` high,
+   * past ground up to `reach` metres away. Rising moves the lens back too, and that is part of the sum. Infinity: never.
+   */
+  private rise(to: XZ, y: number, reach: number, dist: number, up: number, clear: number): number {
+    const far = Math.hypot(to[0] - this.ball.x, to[1] - this.ball.z);
+    const [dx, dz] = [(to[0] - this.ball.x) / far, (to[1] - this.ball.z) / far];
+    const goalY = y - this.ball.y;
+    let most = 0;
+    for (let s = 1; s < Math.min(reach, far - 6); s++) {
+      const g = this.ground(this.ball.x + dx * s, this.ball.z + dz * s) - this.ball.y + clear;
+      const need = g * (dist + far) - up * (far - s) - goalY * (dist + s);
+      if (need <= 0) continue;
+      const gain = far - s - BACK * (g - goalY);
+      if (gain <= 0) return Infinity;
+      most = Math.max(most, need / gain);
+    }
+    return most;
+  }
+
+  /** The same for the ground ahead, past the edge of the tee, and for the flag if it is in the picture; 0 where both are in view, or never will be. */
   private crane(dist: number, up: number): number {
     const d = along(this.aim);
-    const far = Math.min(240, Math.hypot(this.pin.x - this.ball.x, this.pin.z - this.ball.z));
-    if (far < 60) return 0;
-    const goalY = this.ground(this.ball.x + d[0] * far, this.ball.z + d[1] * far) + 0.5;
-    let eye = this.ball.y + up;
-    for (let s = 2; s < Math.min(70, far * 0.6); s += 2) {
-      const k = (dist + s) / (dist + far);
-      eye = Math.max(eye, (this.ground(this.ball.x + d[0] * s, this.ball.z + d[1] * s) + 0.2 - goalY * k) / (1 - k));
-    }
-    const more = eye - this.ball.y - up;
-    return more > 9 ? 0 : Math.min(more, 6);
+    const [px, pz] = [this.pin.x - this.ball.x, this.pin.z - this.ball.z];
+    const flag = Math.hypot(px, pz);
+    if (flag < 60) return 0;
+    const far = Math.min(240, flag);
+    const see = (to: XZ, y: number, reach: number) => {
+      const least = this.rise(to, y, reach, dist, up, 0.2);
+      if (least <= 0) return 0;
+      // Well clear of the edge, but without a jump where the edge only just begins to matter.
+      const c = Math.min(this.rise(to, y, reach, dist, up, 0.7), least * 4, CRANE);
+      // From too high the player at the foot of the picture and the goal at the head of it no longer fit into one.
+      const back = dist + c * BACK;
+      const span = Math.atan2(up + c, back) - Math.atan2(up + c + this.ball.y - y, back + Math.hypot(to[0] - this.ball.x, to[1] - this.ball.z));
+      return least > c || span > 27 * DEG ? 0 : c;
+    };
+    const ahead: XZ = [this.ball.x + d[0] * far, this.ball.z + d[1] * far];
+    const wide = Math.atan(Math.tan((this.fov * DEG) / 2) * this.camera.aspect);
+    const off = Math.abs(Math.atan2(px * -d[1] + pz * d[0], px * d[0] + pz * d[1]));
+    return Math.max(see(ahead, this.ground(...ahead) + 0.5, Math.min(70, far * 0.6)), see([this.pin.x, this.pin.z], this.pin.y + 1.9, Infinity) * smooth(wide, wide * 0.8, off));
   }
 
   private aimAddress(): void {
-    const c = this.crane(8, 1.8);
-    if (this.portrait) this.behind(4.8 + c * 0.65, 1.8 + c, -0.4, 56, 0.34 - c * 0.022);
-    else if (this.camera.aspect > 1.9) this.behind(5 + c * 1.5, 1.8 + c, 0.1, 40 + c * 1.5, 0.22);
-    else this.behind(5.4 + c * 1.3, 1.9 + c, 0.1, 42 + c * 1.5, 0.2);
+    if (this.portrait) {
+      // Beside the player's line of sight: his head is as high as the lens and must stand clear of the target.
+      const c = this.crane(4.8, 1.8);
+      this.behind(4.8 + c * BACK, 1.8 + c, 0, 56, 0.34 - c * 0.022);
+      return;
+    }
+    const wide = this.camera.aspect > 1.9;
+    const c = this.crane(wide ? 5 : 5.4, wide ? 1.8 : 1.9);
+    if (wide) this.behind(5 + c * BACK, 1.8 + c, 0.1, 40 + c * 1.5, 0.22);
+    else this.behind(5.4 + c * BACK, 1.9 + c, 0.1, 42 + c * 1.5, 0.2);
   }
 
   private aimPutt(): void {
     const d = Math.hypot(this.pin.x - this.ball.x, this.pin.z - this.ball.z);
     const up = clamp(0.95 + d * 0.05, 1, 1.9);
-    if (this.portrait) this.behind(2.7 + d * 0.06, up, -0.15, 56, 0.34);
+    // The hole must not stand behind the player's head or hands.
+    if (this.portrait) this.behind(2.7 + d * 0.06, up, lerp(-0.02, 0.08, smooth(2, 6, d)), 56, 0.34);
     else this.behind(3 + d * 0.08, up, 0.1, 40, 0.24);
   }
 
@@ -336,6 +385,59 @@ export class CameraRig {
     this.fov = this.portrait ? 74 : 46;
   }
 
+  /**
+   * Where the lens stands while the ball is in the air. It hangs back while the ball draws its arc, then catches up; and it
+   * keeps beside the line and above it, because from straight behind the path is a pole.
+   */
+  private beside(t: number, out: THREE.Vector3): THREE.Vector3 {
+    const from = this.shot!.start;
+    const far = Math.hypot(this.land.x - from[0], this.land.z - from[2]);
+    const near = clamp(far * 0.09, 5, 13);
+    const u = t / Math.max(this.landT, 0.1);
+    const q = smooth(0.1, 1.12, u);
+    const s = lerp(-5, far - near, q);
+    const off = this.side * near * lerp(0.28, 1.6, smooth(0, 0.45, u) * smooth(1, 0.6, q));
+    const up = this.apex * this.tall * smooth(0, 0.5, u) * smooth(1.05, 0.55, q);
+    const x = from[0] + this.dir.x * s - this.dir.z * off;
+    const z = from[2] + this.dir.z * s + this.dir.x * off;
+    return out.set(x, Math.max(lerp(from[1] + 1.8, this.land.y + clamp(near * 0.42, 2.2, 5.5), q) + up, this.ground(x, z) + 1.5), z);
+  }
+
+  /** What stands between two points: 0 nothing, 1 a tree, 3 the ground. */
+  private between(a: THREE.Vector3, b: THREE.Vector3): number {
+    const n = Math.ceil(a.distanceTo(b) / 3);
+    const T = this.hole.trees;
+    let tree = 0;
+    for (let i = 1; i < n; i++) {
+      const p = _v.lerpVectors(a, b, i / n);
+      if (this.ground(p.x, p.z) > p.y) return 3;
+      T.near(p.x, p.z, 5, (k) => {
+        const up = (p.y - this.ground(T.x[k]!, T.z[k]!)) / T.height[k]!;
+        if (up > 0.18 && up < 1 && Math.hypot(T.x[k]! - p.x, T.z[k]! - p.z) < T.radius[k]! * (1.1 - up)) tree = 1;
+      });
+    }
+    return tree;
+  }
+
+  /** The side and the height from which the ball is hidden least on its way. */
+  private stance(track: Float32Array): void {
+    let least = Infinity;
+    for (const [side, tall] of [[1, 0.85], [-1, 0.85], [1, 1.6], [-1, 1.6]] as const) {
+      const was = [this.side, this.tall] as const;
+      this.side = this.lefty ? -side : side;
+      this.tall = tall;
+      let hidden = 0;
+      for (let k = 1; k <= 10; k++) {
+        const t = (this.landT * k) / 10;
+        const o = Math.min(track.length / 4 - 1, Math.round(t * 120)) * 4;
+        hidden += this.between(this.constrain(this.beside(t, goal)), tmp.set(track[o + 1]!, track[o + 2]!, track[o + 3]!));
+      }
+      if (hidden < least) least = hidden;
+      else [this.side, this.tall] = was;
+      if (!least) return;
+    }
+  }
+
   private aimFlight(): void {
     const r = this.shot!;
     const n = r.track.length / 4;
@@ -344,15 +446,12 @@ export class CameraRig {
     const far = Math.hypot(this.land.x - r.start[0], this.land.z - r.start[2]);
     const lead = Math.min(0.9, this.landT * 0.35);
     const down = smooth(this.landT - lead - 0.5, this.landT + 0.15, this.shotT);
-    const dist = clamp(far * 0.12, 5, 16);
-    // In the air: behind and a little above, looking through the ball toward the landing.
-    goal.copy(b).addScaledVector(this.dir, -dist);
-    goal.y = b.y + clamp(far * 0.03, 1.4, 4);
-    look.copy(b).lerp(this.land, 0.22);
+    this.beside(this.shotT, goal);
+    const near = clamp(far * 0.09, 5, 13);
+    const side = this.side;
+    look.copy(b).lerp(this.land, 0.3);
     if (down > 0) {
       // Near the landing: beside the line, high enough to see the roll and the flag.
-      const near = clamp(far * 0.09, 5, 13);
-      const side = this.lefty ? -1 : 1;
       const px = b.x * down + this.land.x * (1 - down);
       const pz = b.z * down + this.land.z * (1 - down);
       const lx = px - this.dir.x * near - this.dir.z * near * 0.28 * side;
@@ -370,20 +469,26 @@ export class CameraRig {
     goal.y += this.lift * k;
   }
 
-  /** Behind a putt; closes in on the hole when the ball gets there. */
-  /** Tilt `at` as much as it takes to keep the flying ball well inside the picture. */
+  /** Turn and tilt `at` as much as it takes to keep the flying ball well inside the picture. */
   private hold(at: THREE.Vector3): void {
     const t = this.shot!.track;
     const o = Math.min(t.length / 4 - 1, Math.max(0, Math.round(this.shotT * 120))) * 4;
     const p = this.camera.position;
+    const [bx, bz] = [t[o + 1]! - p.x, t[o + 3]! - p.z];
     const flat = Math.hypot(at.x - p.x, at.z - p.z) || 1;
+    const half = Math.tan((this.camera.fov * DEG) / 2);
+    const yaw = Math.atan2(at.x - p.x, at.z - p.z);
+    const off = Math.atan2(bx * Math.cos(yaw) - bz * Math.sin(yaw), bx * Math.sin(yaw) + bz * Math.cos(yaw));
+    const wide = Math.atan(half * this.camera.aspect) * 0.55;
+    const to = yaw + off - clamp(off, -wide, wide);
     const pitch = Math.atan2(at.y - p.y, flat);
-    const ball = Math.atan2(t[o + 2]! - p.y, Math.hypot(t[o + 1]! - p.x, t[o + 3]! - p.z) || 1);
+    const ball = Math.atan2(t[o + 2]! - p.y, Math.hypot(bx, bz) || 1);
     const room = this.camera.fov * DEG * 0.24;
-    const want = clamp(pitch, ball - room, ball + room);
-    if (want !== pitch) at.y = p.y + Math.tan(clamp(want, -1.45, 1.45)) * flat;
+    const want = clamp(clamp(pitch, ball - room, ball + room), -1.45, 1.45);
+    if (to !== yaw || want !== pitch) at.set(p.x + Math.sin(to) * flat, p.y + Math.tan(want) * flat, p.z + Math.cos(to) * flat);
   }
 
+  /** Behind a putt; closes in on the hole when the ball gets there. */
   private aimCup(): void {
     const r = this.shot!;
     const n = r.track.length / 4;

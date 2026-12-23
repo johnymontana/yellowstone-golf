@@ -1,0 +1,196 @@
+import * as THREE from 'three';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { Hole } from '../src/course/hole.ts';
+import { CameraRig } from '../src/game/camera.ts';
+import { Planner } from '../src/game/plan.ts';
+import { Sim } from '../src/game/sim.ts';
+import type { ShotResult, V3 } from '../src/physics/types.ts';
+import { Golfer } from '../src/render/golfer.ts';
+import type { World } from '../src/render/world.ts';
+import { diskFetcher, holeIds } from './helpers.ts';
+import { load } from './models.ts';
+
+const HEAD = 0.135;
+const PHONES = [[390, 844], [360, 640]] as const;
+const WIDE = [[1280, 720], [844, 390]] as const;
+
+interface Tee {
+  id: string;
+  tee: string;
+  hole: Hole;
+  sim: Sim;
+  pin: V3;
+  ball: V3;
+  plan: Planner;
+}
+
+const tees: Tee[] = [];
+let figure: GLTF;
+let clubs: GLTF;
+
+beforeAll(async () => {
+  [figure, clubs] = [await load('golfer-a'), await load('clubs')];
+  for (const id of await holeIds()) {
+    const hole = await Hole.load(id, diskFetcher);
+    const [x, z] = hole.json.pins[0]!;
+    const pin: V3 = [x, hole.ground.height(x, z), z];
+    const sim = new Sim(hole, pin, 'standard');
+    sim.set({ wind: { from: 250, speed: 2.5, gust: 4, seed: 1 }, tempC: 14, stimp: 10, wet: 0.3 }, { herds: [], geysers: [], flag: true });
+    for (const [tee, { at }] of Object.entries(hole.json.tees)) {
+      const ball: V3 = [at[0], hole.ground.height(...at), at[1]];
+      const plan = new Planner(sim, ball, 'standard', (aim) => sim.lie(ball, aim, 1, null, false));
+      tees.push({ id, tee, hole, sim, pin, ball, plan });
+    }
+  }
+}, 120_000);
+
+/** The rig as it stands once it has settled behind the ball. */
+function settle(hole: Hole, ball: V3, aim: number, [w, h]: readonly [number, number], lefty = false, putt = false) {
+  const camera = new THREE.PerspectiveCamera(46, w / h, 0.08, 40_000);
+  const rig = new CameraRig(camera, hole);
+  rig.lefty = lefty;
+  rig.setHole(hole, 0);
+  rig.address(ball, aim, putt);
+  for (let i = 0; i < 90; i++) rig.update(1 / 30);
+  camera.updateMatrixWorld();
+  const screen = (p: THREE.Vector3) => {
+    const u = p.clone().project(camera);
+    return new THREE.Vector2(((u.x + 1) / 2) * w, ((1 - u.y) / 2) * h);
+  };
+  return { rig, camera, screen };
+}
+
+/** Metres along the line where the ground first cuts it, or 0. */
+function cut(hole: Hole, from: THREE.Vector3, to: V3): number {
+  const far = Math.hypot(to[0] - from.x, to[2] - from.z);
+  for (let s = 0.5; s < far - 1; s += 0.5) {
+    const k = s / far;
+    const [x, z] = [from.x + (to[0] - from.x) * k, from.z + (to[2] - from.z) * k];
+    if (hole.ground.contains(x, z, 2) && hole.ground.height(x, z) > from.y + (to[1] - from.y) * k) return s;
+  }
+  return 0;
+}
+
+describe('behind the ball on the tee', () => {
+  it('keeps the head of the player clear of the target on a phone', () => {
+    const near: string[] = [];
+    for (const { id, tee, hole, ball, plan } of tees)
+      for (const lefty of [false, true]) {
+        const world = {
+          hole,
+          camera: { position: new THREE.Vector3(ball[0], ball[1] + 1.5, ball[2]) },
+          focus: new THREE.Vector3(...ball),
+          quality: { tier: 'high' },
+        } as unknown as World;
+        const player = new Golfer(world, { figure, clubs });
+        player.lefty = lefty;
+        player.address(ball, plan.plan.aimDeg, plan.plan.club, plan.plan.type);
+        for (let i = 0; i < 40; i++) player.update(1 / 60, world);
+        const head = figureHead(player);
+        for (const size of PHONES) {
+          const { camera, screen } = settle(hole, ball, plan.plan.aimDeg, size, lefty);
+          const radius = ((HEAD / head.distanceTo(camera.position)) * size[1]) / 2 / Math.tan((camera.fov * Math.PI) / 360);
+          const at = new THREE.Vector3(plan.target[0], hole.ground.height(...plan.target), plan.target[1]);
+          const apart = screen(head).distanceTo(screen(at)) / radius;
+          if (apart < 1.5) near.push(`${id} ${tee}${lefty ? ' left-handed' : ''} ${size.join('x')}: ${apart.toFixed(1)}`);
+        }
+      }
+    expect(near).toEqual([]);
+  }, 60_000);
+
+  // From these two the flag stands behind a rise that no lens near the ball can look over.
+  const HIDDEN = ['washburn red', 'hayden red'];
+
+  it('sees the flag past the ground in front of the tee', () => {
+    const hidden = new Set<string>();
+    for (const { id, tee, hole, ball, pin, plan } of tees) {
+      const off = Math.atan2(pin[0] - ball[0], -(pin[2] - ball[2])) - (plan.plan.aimDeg * Math.PI) / 180;
+      for (const size of [...PHONES, ...WIDE]) {
+        const { camera } = settle(hole, ball, plan.plan.aimDeg, size);
+        const wide = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) * 0.8;
+        if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > wide) continue;
+        if (cut(hole, camera.position, [pin[0], pin[1] + 2, pin[2]])) hidden.add(`${id} ${tee}`);
+      }
+    }
+    expect([...hidden].filter((t) => !HIDDEN.includes(t))).toEqual([]);
+  });
+
+  it('shows the green of the falls from every tee, with the ball still in the picture', () => {
+    for (const { hole, ball, pin, plan } of tees.filter((t) => t.id === 'lower-falls'))
+      for (const size of [...PHONES, ...WIDE]) {
+        const { camera, screen } = settle(hole, ball, plan.plan.aimDeg, size);
+        expect(cut(hole, camera.position, [pin[0], pin[1] + 0.3, pin[2]])).toBe(0);
+        const [b, g] = [screen(new THREE.Vector3(...ball)), screen(new THREE.Vector3(...pin))];
+        expect(b.y / size[1]).toBeLessThan(0.93);
+        expect(g.y / size[1]).toBeGreaterThan(0.2);
+        expect(g.y / size[1]).toBeLessThan(0.65);
+      }
+  });
+});
+
+describe('the lens in flight', () => {
+  const at = (r: ShotResult, t: number) => {
+    const o = Math.min(r.track.length / 4 - 1, Math.round(t * 120)) * 4;
+    return new THREE.Vector3(r.track[o + 1], r.track[o + 2]! + 0.03, r.track[o + 3]);
+  };
+  const landing = (r: ShotResult) => r.events.find((e) => e.kind !== 'canopy' && e.kind !== 'trunk')?.t ?? r.duration;
+  const white = () => tees.filter((t) => t.tee === 'white');
+
+  function* fly(t: Tee, size: readonly [number, number], still = false) {
+    const p = t.plan.plan;
+    const r = t.sim.shoot(p, { power: p.power, pathDeg: 0, faceDeg: 0, strikeQ: 1, tempo: 0 }, t.ball, t.plan.lie, 5);
+    const view = settle(t.hole, t.ball, p.aimDeg, size);
+    view.rig.still = still;
+    view.rig.follow(r, p.aimDeg, false);
+    for (let s = 0; s < landing(r) + 1; s += 1 / 30) {
+      view.rig.setShotTime(s);
+      view.rig.update(1 / 30);
+      view.camera.updateMatrixWorld();
+      yield { r, s, ball: at(r, s), ...view };
+    }
+  }
+
+  it('keeps the ball in the picture and no ground in front of it', () => {
+    for (const t of white())
+      for (const size of [PHONES[0], WIDE[0]])
+        for (const f of fly(t, size)) {
+          const u = f.ball.clone().project(f.camera);
+          expect(Math.max(Math.abs(u.x), Math.abs(u.y)), `${t.id} at ${f.s.toFixed(1)} s`).toBeLessThan(0.9);
+          expect(u.z).toBeLessThan(1);
+          expect(cut(t.hole, f.camera.position, [f.ball.x, f.ball.y, f.ball.z]), `${t.id} at ${f.s.toFixed(1)} s`).toBe(0);
+        }
+  });
+
+  it('stands beside the line, so that the way of the ball is a curve', () => {
+    for (const t of white()) {
+      let least = Infinity;
+      for (const f of fly(t, PHONES[0])) {
+        const u = f.s / landing(f.r);
+        if (u < 0.35 || u > 0.75) continue;
+        // How much of the way behind the ball lies across the view.
+        const from = at(f.r, f.s - landing(f.r) * 0.25).sub(f.camera.position);
+        const to = f.ball.clone().sub(f.camera.position);
+        const turn = Math.abs(Math.atan2(from.x * to.z - from.z * to.x, from.x * to.x + from.z * to.z));
+        least = Math.min(least, turn);
+      }
+      expect(least, t.id).toBeGreaterThan(0.08);
+    }
+  });
+
+  it('does not travel when motion is reduced', () => {
+    for (const t of white()) {
+      const spots = new Set<string>();
+      for (const f of fly(t, PHONES[0], true))
+        if (f.s < landing(f.r) - 0.7) spots.add(f.camera.position.toArray().map((v) => v.toFixed(1)).join());
+      expect(spots.size, t.id).toBe(1);
+    }
+  });
+});
+
+function figureHead(player: Golfer): THREE.Vector3 {
+  const { head } = (player as unknown as { bones: Record<string, THREE.Object3D> }).bones;
+  const p = head!.getWorldPosition(new THREE.Vector3());
+  p.y += 0.03;
+  return p;
+}
