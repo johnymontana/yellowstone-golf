@@ -1,6 +1,6 @@
 /** The front of the brochure: one black band, the living picture, and what there is to do. */
 import type { Game } from '../game/game.ts';
-import { conditionOf, current, dayOf, expedition, toParWords, totals } from '../game/state.ts';
+import { current, dayOf, expedition, toParWords, totals } from '../game/state.ts';
 import { clockTime, dayText } from '../game/units.ts';
 import { button, h, put, show } from './dom.ts';
 import { NOTICE } from './credits.ts';
@@ -53,9 +53,9 @@ export class Title {
       const c = g.cardMap.get(current(saved).hole)!;
       const t = totals(saved.scores);
       const { mode, day } = saved.setup;
-      const what = mode === 'loop' ? 'Grand Loop' : mode === 'hole' ? 'One hole' : day && day !== dayOf(new Date()) ? `Expedition of ${dayText(day.slice(5))}` : (conditionOf(saved.condition)?.name ?? 'Expedition');
+      const what = mode === 'loop' ? 'Grand Loop' : mode === 'hole' ? 'One hole' : day && day !== dayOf(new Date()) ? `Expedition of ${dayText(day.slice(5))}` : 'Expedition';
       const where = saved.phase === 'holed' ? `${c.name} is played` : `hole ${c.number}, ${c.name}`;
-      rows.push(this.row('Carry on', `${what}: ${where}${t.holes ? `. ${toParWords(t.toPar)} after ${t.holes}` : ''}`, this.act.resume, 'is-first'));
+      rows.push(this.row('Carry on', `${what}: ${where}${t.holes ? `. ${toParWords(t.toPar).replace('level', 'Level')} after ${t.holes}` : ''}`, this.act.resume, 'is-first'));
     }
     rows.push(
       this.row('Grand Loop', `All ${n === 9 ? 'nine' : n} holes, round the park by road`, this.act.loop),
