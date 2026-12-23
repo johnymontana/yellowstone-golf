@@ -130,22 +130,29 @@ describe('behind the ball on the tee', () => {
 });
 
 describe('the way over the hole', () => {
-  const fly = (hole: Hole, ball: V3, each: (rig: CameraRig, camera: THREE.PerspectiveCamera, progress: number) => void) => {
+  const fly = (hole: Hole, ball: V3, flag: number, each: (camera: THREE.PerspectiveCamera, progress: number, pin: THREE.Vector3) => void) => {
     const { rig, camera } = settle(hole, ball, 0, PHONES[0]);
+    rig.setHole(hole, flag);
+    const [x, z] = hole.json.pins[flag]!;
+    const pin = new THREE.Vector3(x, hole.ground.height(x, z), z);
     const time = rig.flyover(ball);
     for (let t = 0; t < time; t += 1 / 30) {
       rig.update(1 / 30);
       camera.updateMatrixWorld();
-      each(rig, camera, rig.progress);
+      each(camera, rig.progress, pin);
     }
-    return camera;
+    return { camera, pin };
+  };
+  const inside = (p: THREE.Vector3, camera: THREE.PerspectiveCamera, share: number) => {
+    const u = p.clone().project(camera);
+    return u.z < 1 && Math.max(Math.abs(u.x), Math.abs(u.y)) < share;
   };
 
   it('keeps an even speed', () => {
     for (const t of tees.filter((t) => t.tee === 'white')) {
       const speed: number[] = [];
       let was: THREE.Vector3 | null = null;
-      fly(t.hole, t.ball, (_, camera, progress) => {
+      fly(t.hole, t.ball, 0, (camera, progress) => {
         if (was && progress > 0.2 && progress < 0.8) speed.push(camera.position.distanceTo(was));
         was = camera.position.clone();
       });
@@ -153,15 +160,28 @@ describe('the way over the hole', () => {
     }
   });
 
+  it('has the flag in sight on the way in, wherever on the green it stands', () => {
+    for (const t of tees.filter((t) => t.tee === 'white'))
+      t.hole.json.pins.forEach((_, flag) =>
+        fly(t.hole, t.ball, flag, (camera, progress, pin) => {
+          if (progress < 0.65) return;
+          expect(inside(pin, camera, 1), `${t.id}, flag ${flag}, ${progress.toFixed(2)} of the way`).toBe(true);
+          expect(cut(t.hole, camera.position, [pin.x, pin.y + 1, pin.z]), `${t.id}, flag ${flag}, ${progress.toFixed(2)} of the way`).toBe(0);
+        }),
+      );
+  });
+
   it('ends with the falls behind the green', () => {
-    const { hole, ball, pin } = tees.find((t) => t.id === 'lower-falls')!;
-    const camera = fly(hole, ball, () => {});
-    const { top } = hole.json.falls![0]!;
-    for (const p of [new THREE.Vector3(...pin), new THREE.Vector3(top[0], top[2], top[1])]) {
-      const u = p.project(camera);
-      expect(u.z).toBeLessThan(1);
-      expect(Math.max(Math.abs(u.x), Math.abs(u.y))).toBeLessThan(0.8);
-    }
+    const { hole, ball } = tees.find((t) => t.id === 'lower-falls')!;
+    const { top, bottom } = hole.json.falls![0]!;
+    // Half way down the water.
+    const falls = new THREE.Vector3(bottom[0], (top[2] + bottom[2]) / 2, bottom[1]);
+    hole.json.pins.forEach((_, flag) => {
+      const { camera, pin } = fly(hole, ball, flag, () => {});
+      expect(inside(pin, camera, 0.8)).toBe(true);
+      expect(inside(falls, camera, 0.8)).toBe(true);
+      expect(cut(hole, camera.position, [falls.x, falls.y, falls.z])).toBe(0);
+    });
   });
 });
 

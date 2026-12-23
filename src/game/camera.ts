@@ -135,7 +135,9 @@ export class CameraRig {
   flyover(tee: V3): number {
     const pts: XZ[] = [[tee[0], tee[2]], ...this.hole.json.path];
     const end = pts[pts.length - 1]!;
-    if (Math.hypot(end[0] - this.pin.x, end[1] - this.pin.z) > 3) pts.push([this.pin.x, this.pin.z]);
+    // The path ends in the middle of the green. To go there first and to the flag then would turn the lens about.
+    if (pts.length > 1 && Math.hypot(end[0] - this.pin.x, end[1] - this.pin.z) < 40) pts.pop();
+    pts.push([this.pin.x, this.pin.z]);
     const legs = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i]![0], p[1] - pts[i]![1]));
     const len = legs.reduce((n, l) => n + l, 0);
     /** Point this far along the hole; straight on before the tee and past the flag. */
