@@ -79,7 +79,7 @@ export function openSettings(screens: Screens, game: Game, onLook: () => void): 
       }
       forgetRecords();
       await game.recordReplaced();
-      save.textContent = 'Shots, journal, best scores and saved rounds are erased. Your settings stay.';
+      save.textContent = `Shots, journal, best scores and saved rounds are erased. Your settings stay${game.round ? ', and the round you are in goes on' : ''}.`;
     }, 'text-button');
     const here = h('div', { class: 'save-here' }, h('p', null, 'This game is open in another tab, which keeps the record. Strokes here are not remembered.'), button('Play here', async () => {
       await game.bringHere();
