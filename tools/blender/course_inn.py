@@ -29,8 +29,9 @@ UX = (math.cos(TURN), math.sin(TURN))
 VX = (-math.sin(TURN), math.cos(TURN))
 
 TILE = {"logs": (4.4, 2.2), "shingle": (2.24, 2.24), "stone": (1.9, 1.9), "wood": (2.0, 1.0)}
-WALL = (0.60, 0.49, 0.40)
-ROOF = (0.80, 0.74, 0.69)
+# Shingle, tint on the sheet: walls are stained dark brown, roofs have weathered to the grey of driftwood.
+WALL = (0.35, 0.22, 0.14)
+ROOF = (0.98, 0.96, 0.93)
 LOGS = (0.92, 0.86, 0.80)
 TRIM = (0.62, 0.50, 0.38)
 WHITE = (0.95, 0.93, 0.88)
