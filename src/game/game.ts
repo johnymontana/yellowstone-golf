@@ -236,7 +236,7 @@ export class Game {
     this.pinIndex = 0;
     this.rig.setHole(hole, 0);
     this.setPin(0);
-    this.cast = new Cast(this.world);
+    this.cast = new Cast(this.world, this.settings.golfer);
     const cast = this.cast;
     // Enough to play with comes first; the rest may arrive while the camera is still flying over.
     const all = cast.load((part) => {

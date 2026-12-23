@@ -47,6 +47,7 @@ export function openSettings(screens: Screens, game: Game, onLarge: () => void):
         choice('Difficulty', DIFFICULTY, s.difficulty, (v) => set({ difficulty: v })),
         choice('Swing', SWING, s.swing, (v) => { set({ swing: v }); pace.hidden = v !== 'meter'; }),
         pace,
+        choice('Golfer', [{ value: 'a', label: 'In navy', note: 'From the next hole on.' }, { value: 'b', label: 'In red', note: 'From the next hole on.' }], s.golfer, (v) => set({ golfer: v })),
         toggle('Left-handed', 'Turns the golfer and the gauge round', s.lefty, (v) => set({ lefty: v })),
         choice('Distances', [{ value: 'yards', label: 'Yards and feet' }, { value: 'metres', label: 'Metres' }], s.units, (v) => set({ units: v })),
         h('label', { class: 'slider' }, h('span', null, 'Sound'), h('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(s.volume), oninput: (e: Event) => set({ volume: Number((e.target as HTMLInputElement).value) }) })),

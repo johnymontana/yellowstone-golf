@@ -29,23 +29,25 @@ const ORDER: Part[] = ['ball', 'course', 'golfer', 'guides', 'forest', 'grass', 
 export class Cast {
   readonly parts: Partial<Parts> = {};
   private readonly world: World;
+  private readonly golfer: 'a' | 'b';
   private gone = false;
 
-  constructor(world: World) {
+  constructor(world: World, golfer: 'a' | 'b') {
     this.world = world;
+    this.golfer = golfer;
   }
 
   /** Load every part for the hole the world shows. Resolves when all are in or have failed. */
   async load(onPart: (part: Part, done: number, of: number) => void): Promise<void> {
     let done = 0;
     // Fetch the code together, build one at a time: each build is heavy on a phone.
-    const code = ORDER.map((p) => sceneModule<{ create(w: World): Promise<Actor> }>(p));
+    const code = ORDER.map((p) => sceneModule<{ create(w: World, o?: { who: 'a' | 'b' }): Promise<Actor> }>(p));
     for (const [i, name] of ORDER.entries()) {
       const m = await code[i];
       if (this.gone) return;
       if (m?.create) {
         try {
-          const a = await m.create(this.world);
+          const a = await (name === 'golfer' ? m.create(this.world, { who: this.golfer }) : m.create(this.world));
           if (this.gone) {
             a.dispose();
             return;

@@ -8,6 +8,8 @@ export interface Settings {
   difficulty: Difficulty;
   swing: SwingMethod;
   lefty: boolean;
+  /** Which of the two figures plays. */
+  golfer: 'a' | 'b';
   units: 'yards' | 'metres';
   /** 0-1 */
   volume: number;
@@ -19,7 +21,7 @@ export interface Settings {
   meterPace: 1 | 1.5 | 2.2;
 }
 
-export const DEFAULTS: Settings = { difficulty: 'standard', swing: 'flick', lefty: false, units: 'yards', volume: 0.8, quality: 'auto', still: null, large: false, meterPace: 1 };
+export const DEFAULTS: Settings = { difficulty: 'standard', swing: 'flick', lefty: false, golfer: 'a', units: 'yards', volume: 0.8, quality: 'auto', still: null, large: false, meterPace: 1 };
 
 export function loadSettings(): Settings {
   const s = { ...DEFAULTS, ...readJson<Partial<Settings>>('settings', {}) };
@@ -28,6 +30,7 @@ export function loadSettings(): Settings {
   };
   one('difficulty', ['casual', 'standard', 'pro', 'sim']);
   one('swing', ['flick', 'meter', 'tap']);
+  one('golfer', ['a', 'b']);
   one('units', ['yards', 'metres']);
   one('quality', ['auto', 'low', 'medium', 'high']);
   one('meterPace', [1, 1.5, 2.2]);
