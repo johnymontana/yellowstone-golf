@@ -642,7 +642,7 @@ export class Park implements GraphApi {
           const animals = this.atlas.features.get(species)?.as ?? `the ${q.species}`;
           const because = `${id}/d${bump}`;
           met.set(species, 'near');
-          put(step('disturb', { herd: q.id, shot: id, id: because, round, seq: seq + bump, at, text: among ? `Your ball landed among ${animals}` : `Your ball stopped within ${q.keep > 50 ? 'a hundred' : 'twenty-five'} yards of ${animals}` }));
+          put(step('disturb', { herd: q.id, shot: id, id: because, round, seq: seq + bump, at, text: among ? `Your ball landed among ${animals}` : `Your ball stopped within ${farWords(q.keep)} of ${animals}` }));
           put(step('walkAway', { herd: q.id, because, id: `${id}/m${bump}`, round, seq: seq + bump + 1, at }), { herd: q.id });
           bump += 2;
         }
