@@ -2,6 +2,7 @@
   "name": "grand-loop",
   "private": true,
   "version": "0.1.0",
+  "license": "Apache-2.0",
   "description": "Golf on the real ground of Yellowstone, in the browser: 1 m lidar terrain, maps in the park style, and an embedded Relate graph as the game's memory",
   "homepage": "https://github.com/johnymontana/yellowstone-golf#readme",
   "repository": {

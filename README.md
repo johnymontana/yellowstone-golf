@@ -55,3 +55,7 @@ and then, for one hole: `tools/geo/fetch.py --id midway --lon … --lat …`, `d
 ## Sources
 
 Elevation and lidar: U.S. Geological Survey, 3D Elevation Program. Aerial photographs: USDA National Agriculture Imagery Program. Satellite images: contains modified Copernicus Sentinel data 2022 to 2025. Water, paths and buildings: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Park map lines and animal and geyser sounds: National Park Service, public domain. Swing: motion capture from the CMU Graphics Lab (mocap.cs.cmu.edu, funded by NSF EIA-0196217). Textures and model parts: Poly Haven, ambientCG and MakeHuman, CC0. Relate: Neo4j Labs, Apache 2.0. The full list, with links, is under Credits in the game and in `src/content/credits`.
+
+## Licence
+
+The original game code is licensed under [Apache 2.0](LICENSE). Third-party code, fonts, pictures, sounds and geographic data keep their own terms: OpenStreetMap data, for one, is under the Open Database License. The Credits in the game, `src/content/credits` and [public/licenses.txt](public/licenses.txt) name them all.
