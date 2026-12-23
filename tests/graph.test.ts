@@ -86,6 +86,10 @@ describe('a new player', () => {
     const why = await park.why(advice.ref);
     expect(why.length).toBe(2);
     expect(why[1]!.text).toMatch(/yardage book/);
+    // Without a stroke to rest on it still leads somewhere: to the place it aims at.
+    const seen = await park.neighbourhood(advice.ref, 2);
+    expect(seen.nodes[0]!.label).toBe('Zone');
+    expect(seen.edges.length).toBeGreaterThan(1);
     expect(await park.why({ label: 'Herd', id: 'unicorns' })).toEqual([]);
     expect(await park.why({ label: 'Shot', id: 'nothing' })).toEqual([]);
   });
@@ -540,6 +544,9 @@ describe('the caddie', () => {
     const why = await park.why(now.ref);
     expect(why.length).toBe(now.evidence.length + 1);
     expect(why[1]!.text).toMatch(/to rest in the rough/);
+    const seen = (await park.neighbourhood(now.ref)).nodes.map((n) => n.label);
+    expect(seen[0]).toBe('Zone');
+    expect(seen.filter((l) => l === 'Shot').length).toBeGreaterThanOrEqual(now.evidence.length);
   });
 
   it('says how many of how many, and shows exactly those', async () => {
@@ -656,6 +663,37 @@ describe('lines of play', () => {
         expect(open.some((l) => l.open && l.kind === 'smart')).toBe(true);
       }
     }
+    fine(park);
+  });
+});
+
+describe('the list of lines', () => {
+  it('is empty while putting', async () => {
+    const park = parkOf(content, wasm);
+    await park.boot();
+    await park.startRound(setup(1));
+    for (const h of content.holes) {
+      await park.arrive(h.id, 0);
+      const pin = pinOf(h.id);
+      expect(await park.lines(h.id, [pin[0] + 1.5, pin[1]], {})).toEqual([]);
+    }
+    fine(park);
+  });
+
+  it('never gives two lines the same name, from any tee or fairway', async () => {
+    const park = parkOf(content, wasm);
+    await park.boot();
+    await park.startRound(setup(1));
+    let far = 0;
+    for (const h of content.holes) {
+      await park.arrive(h.id, 0);
+      for (const z of atlas.zones.get(h.id)!.filter((q) => q.kind === 'tee' || q.kind === 'fairway')) {
+        const lines = await park.lines(h.id, [z.x, z.z], { herds: [] });
+        expect(new Set(lines.map((l) => l.name)).size, lines.map((l) => l.name).join(' | ')).toBe(lines.length);
+        if (lines.some((l) => /, \d+ yards$/.test(l.name))) far++;
+      }
+    }
+    expect(far).toBeGreaterThan(0);
     fine(park);
   });
 });
