@@ -1315,7 +1315,12 @@ export class Game {
         const moved = new Map(a.herdsMoved.map((h) => [h.id, h]));
         const now = [...(this.due ?? this.herds).filter((h) => !moved.has(h.id)), ...a.herdsMoved.filter((h) => h.hole === this.hole!.json.id)];
         if (this.due) this.due = now;
-        else this.cast.herds((this.herds = now));
+        else {
+          this.cast.herds((this.herds = now));
+          // Already at the ball: the way is open or closed by where they stand now.
+          this.setEnv();
+          if (this.stage === 'aim') void this.think();
+        }
         this.dirty = true;
       },
       (e) => report('the graph', e),
