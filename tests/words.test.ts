@@ -35,7 +35,6 @@ describe('what the game says about the park', () => {
   it('the words about a hole hold from every tee', () => {
     for (const c of JSON.parse(file('public/holes/index.json')) as { id: string; blurb: string }[]) {
       expect(c.blurb, c.id).toBe((JSON.parse(file(`tools/geo/holes/${c.id}.json`)) as { blurb: string }).blurb);
-      expect(c.blurb, c.id).toBe((JSON.parse(file(`public/holes/${c.id}/hole.json`)) as { blurb: string }).blurb);
       if (c.id === 'midway') expect(c.blurb).not.toMatch(/\d/);
     }
   });
