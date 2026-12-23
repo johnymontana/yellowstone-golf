@@ -9,7 +9,7 @@ import type { Tier } from '../render/quality.ts';
 
 const p = new URLSearchParams(location.search);
 const w = await World.create(document.querySelector('canvas')!, (p.get('tier') as Tier) ?? 'high');
-const hole = await Hole.load(p.get('hole') ?? 'gp-test');
+const hole = await Hole.load(p.get('hole') ?? 'midway');
 await w.setHole(hole);
 /** &with=forest,steam loads src/render/<name>.ts and adds what its create(world) returns. */
 const actors: Record<string, Actor> = {};

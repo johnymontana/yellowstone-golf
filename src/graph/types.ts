@@ -87,6 +87,8 @@ export interface JournalEntry {
   /** Where it is, if it has a place. */
   hole: string | null;
   lonlat: [number, number] | null;
+  /** The same place in the hole's frame, when it is on a hole. */
+  at?: XZ | null;
   source: { title: string; url: string } | null;
   links: { to: string; rel: string; text: string; kind: 'science' | 'game' }[];
   foundAt: string | null;
@@ -140,6 +142,24 @@ export interface PastTrace {
   points: XZ[];
 }
 
+/** Something on a hole that can be met: walk within `r` of it, or see it erupt, and call `see`. */
+export interface Sight {
+  id: string;
+  name: string;
+  kind: FeatureKind;
+  at: XZ | null;
+  r: number;
+  how: 'near' | 'eruption' | 'ball' | 'looked';
+  found: boolean;
+}
+
+export interface QueryTiming {
+  q: string;
+  ms: number;
+  rows: number;
+  cypher: string;
+}
+
 export interface GraphApi {
   readonly ready: boolean;
   readonly storage: Storage | null;
@@ -170,4 +190,16 @@ export interface GraphApi {
   exportSave(): Promise<string>;
   importSave(json: string): Promise<boolean>;
   reset(): Promise<void>;
+
+  // Added by the graph module; optional so that a stand-in without them still satisfies the contract.
+
+  /** What can be met on a hole, found or not. */
+  sights?(hole: string): Promise<Sight[]>;
+  /** Forecasts again, after an eruption or a wait. */
+  forecasts?(hole: string, clock: number): Promise<Forecast[]>;
+  /** The newest statements with the time the engine took, for the graph lens. */
+  readonly timings?: readonly QueryTiming[];
+  /** Another tab holds the save: `held` from the start, `paused` when it was taken away. `takeOver` brings it here. */
+  readonly tab?: 'mine' | 'held' | 'paused';
+  takeOver?(): Promise<boolean>;
 }

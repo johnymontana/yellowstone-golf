@@ -765,13 +765,29 @@ export async function create(w: World): Promise<CourseActor> {
   };
 }
 
-/** Level ground beside the tee, ahead of the player and off the line of play. */
+/** How far a sign at p stands in a view from `eye` toward `to`: 1 in the middle of the picture, 0 out of it. */
+function inView(eye: XZ, to: XZ, p: XZ): number {
+  const near = Math.hypot(p[0] - eye[0], p[1] - eye[1]);
+  if (near > 90 || near > Math.hypot(to[0] - eye[0], to[1] - eye[1])) return 0;
+  const a = Math.atan2(p[0] - eye[0], p[1] - eye[1]) - Math.atan2(to[0] - eye[0], to[1] - eye[1]);
+  const off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+  return Math.max(0, 1 - off / (0.12 + Math.atan(3 / near)));
+}
+
+/** Level ground beside the tee, out of the way of every tee's view of the landing ground and the green. */
 function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: number } | null {
   const [fx, fz] = along(yaw);
+  const j = hole.json;
+  const targets: XZ[] = [j.path[0]!, [j.pins[0]![0], j.pins[0]![1]]];
+  const eyes = Object.values(j.tees).map((t): XZ => {
+    const [x, z] = along(t.yaw);
+    return [t.at[0] - x * 4.5, t.at[1] - z * 4.5];
+  });
+  const hides = (p: XZ) => Math.max(...eyes.flatMap((e) => targets.map((t) => inView(e, t, p))));
   let best = Infinity;
   let hit: { at: XZ; bench: XZ; side: number } | null = null;
   for (const side of [-1, 1]) {
-    for (const f of [3.4, 2.2, 1]) {
+    for (const f of [3.4, 2.2, 1, -0.5, -2]) {
       for (const s of [4.7, 5.6, 6.6]) {
         const p = (a: number, b: number): XZ => [at[0] + fx * a - fz * side * b, at[1] + fz * a + fx * side * b];
         const q = p(f, s);
@@ -782,7 +798,7 @@ function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: n
           const n = hole.natural(...r);
           return a + (n === Surface.water || n === Surface.hotwater ? 50 : 0) + (n === Surface.paved || n === Surface.boardwalk ? 8 : 0) + (hole.distance('tee', ...r) > -0.3 ? 4 : 0) + Math.abs(hole.ground.height(...r) - y) * 1.6;
         }, 0);
-        const score = bad + (s - 4.7) * 0.3 + (3.4 - f) * 0.4 + (side > 0 ? 0.1 : 0);
+        const score = bad + hides(q) * 14 + (s - 4.7) * 0.3 + (3.4 - f) * 0.4 + (side > 0 ? 0.1 : 0);
         if (score < best) {
           best = score;
           hit = { at: q, bench: b, side };

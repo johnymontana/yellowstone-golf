@@ -1,0 +1,146 @@
+[
+ {
+  "id": "upper-basin",
+  "number": 1,
+  "name": "Firehole",
+  "place": "Upper Geyser Basin",
+  "par": 4,
+  "blurb": "The Firehole River bends twice between tee and green. Keep to the meadow on the right and Old Faithful stands behind the flag, or follow the bends closely for a shorter second.",
+  "lon": -110.8317,
+  "lat": 44.4625,
+  "yards": {
+   "gold": 400,
+   "blue": 384,
+   "white": 367,
+   "red": 356
+  }
+ },
+ {
+  "id": "midway",
+  "number": 2,
+  "name": "Prismatic",
+  "place": "Midway Geyser Basin",
+  "par": 4,
+  "blurb": "From the bluff, 66 metres down and over the Firehole to turf laid on white sinter. Everything long of the green is Grand Prismatic.",
+  "lon": -110.8352,
+  "lat": 44.5252,
+  "yards": {
+   "gold": 490,
+   "blue": 457,
+   "white": 437,
+   "red": 255
+  }
+ },
+ {
+  "id": "norris",
+  "number": 3,
+  "name": "Porcelain",
+  "place": "Porcelain Basin, Norris",
+  "par": 3,
+  "blurb": "The green lies out in the basin, well below the tee, with milk-blue pools in between. Carry them to the flag, or land on the turf short and left and chip from there.",
+  "lon": -110.7035,
+  "lat": 44.728,
+  "yards": {
+   "gold": 214,
+   "blue": 192,
+   "white": 165,
+   "red": 145
+  }
+ },
+ {
+  "id": "mammoth",
+  "number": 4,
+  "name": "Liberty Cap",
+  "place": "Mammoth Hot Springs",
+  "par": 4,
+  "blurb": "The safe line is the meadow across the road. The short line passes over a roof and a bunker to a green on white travertine, with Liberty Cap standing beside it.",
+  "lon": -110.7052,
+  "lat": 44.9718,
+  "yards": {
+   "gold": 438,
+   "blue": 433,
+   "white": 349,
+   "red": 334
+  }
+ },
+ {
+  "id": "lamar",
+  "number": 5,
+  "name": "Braids",
+  "place": "Lamar Valley",
+  "par": 5,
+  "blurb": "The river has to be crossed once: from the tee, with the second, or with the third. The sooner you cross, the longer the carry and the shorter the way home.",
+  "lon": -110.2258,
+  "lat": 44.8827,
+  "yards": {
+   "gold": 551,
+   "blue": 531,
+   "white": 498,
+   "red": 461
+  }
+ },
+ {
+  "id": "washburn",
+  "number": 6,
+  "name": "Lookout",
+  "place": "Mount Washburn",
+  "par": 4,
+  "blurb": "From the fire lookout to the next knob on the ridge, then down the crest to a green on its edge. The straight line crosses open air.",
+  "lon": -110.432,
+  "lat": 44.7971,
+  "yards": {
+   "gold": 427,
+   "blue": 405,
+   "white": 391,
+   "red": 377
+  }
+ },
+ {
+  "id": "lower-falls",
+  "number": 7,
+  "name": "Red Rock",
+  "place": "Grand Canyon of the Yellowstone",
+  "par": 3,
+  "blurb": "From Lookout Point, 70 metres down to a natural terrace on the canyon wall, with Lower Falls straight behind the flag. The sand under the bank on the right will hold a careful shot. Anything left or long belongs to the river.",
+  "lon": -110.4945,
+  "lat": 44.7178,
+  "yards": {
+   "gold": 161,
+   "blue": 156,
+   "white": 152,
+   "red": 147
+  }
+ },
+ {
+  "id": "hayden",
+  "number": 8,
+  "name": "Slow Water",
+  "place": "Hayden Valley",
+  "par": 5,
+  "blurb": "The Yellowstone bends twice and the hole crosses it twice. Keep to the sage bench and cross with the third, or go for the green on the far meadow with the second.",
+  "lon": -110.4616,
+  "lat": 44.6508,
+  "yards": {
+   "gold": 581,
+   "blue": 570,
+   "white": 547,
+   "red": 411
+  }
+ },
+ {
+  "id": "west-thumb",
+  "number": 9,
+  "name": "Home Water",
+  "place": "West Thumb Geyser Basin",
+  "par": 3,
+  "blurb": "The last shot home goes between Abyss Pool and Black Pool to a white headland on the lake. To protect a good card, play short and left, where there is turf; long is water.",
+  "lon": -110.5712,
+  "lat": 44.417,
+  "yards": {
+   "gold": 202,
+   "blue": 174,
+   "white": 141,
+   "red": 121
+  }
+ }
+]

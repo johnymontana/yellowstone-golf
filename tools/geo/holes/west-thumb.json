@@ -4,7 +4,7 @@
  "name": "Home Water",
  "place": "West Thumb Geyser Basin",
  "par": 3,
- "blurb": "The last shot home goes between Abyss Pool and Black Pool to a white headland on the lake. With a lead to protect, play short and left, where there is turf; long is water.",
+ "blurb": "The last shot home goes between Abyss Pool and Black Pool to a white headland on the lake. To protect a good card, play short and left, where there is turf; long is water.",
  "tees": {
   "gold": {"at": [-157, -50.5], "yaw": 43, "w": 7.5, "l": 9, "lift": 0.25, "blend": 7},
   "blue": {"at": [-147, -76], "yaw": 45, "w": 7, "l": 8.5, "lift": 0.2, "blend": 6},

@@ -1,0 +1,229 @@
+# The graph
+
+The game keeps the park and everything the player does in it as one graph, in an embedded database (Relate 1.7.0, Cypher, compiled to WebAssembly) that runs on the player's own device. This page says what is stored, what is asked, what each question costs, how to add to the content, and, for each question, whether it needs a graph at all.
+
+| File | What it is |
+|---|---|
+| `src/graph/types.ts` | The contract with the game (`GraphApi`) |
+| `src/graph/index.ts` | `createGraph({ units, onChange })` for the browser |
+| `src/graph/park.ts` | What to ask, when to write, how an answer is said |
+| `src/graph/queries.ts`, `sift.ts` | Every statement, and the patterns for the end of a round |
+| `src/graph/client.ts`, `worker.ts`, `engine.ts` | The worker, tabs, recovery |
+| `src/graph/store.ts`, `load.ts` | The save as JSON, in and out |
+| `content/park.json` | The journal, herds and roads, written by hand |
+| `tools/graph/build.mjs` | Holes and `park.json` into `public/graph/content.json` |
+| `tools/graph/validate.mjs` | Is that file fit to ship? |
+
+```
+node tools/graph/build.mjs       # after any change to a hole or to content/park.json; about half a minute
+node tools/graph/validate.mjs    # fails when the file is stale, a hole cannot be played, an entry cannot be found, a claim has no source
+npx vitest run tests/graph       # the same code on the real engine, in Node
+```
+
+## 1. Rules
+
+- The game never waits for the graph. The engine is fetched after the first playable frame. Before it is up, or if it never comes, every method returns its documented empty value.
+- Nothing is asked per frame. Questions are asked on arriving at a hole, on reaching the ball, after a stroke, at the end of a hole or round, and when a panel is opened.
+- Which zone a ball is in, how far it is, how the wind shifts a club: that is geometry and is done in plain code.
+- History is capped (section 6).
+- No herd has a leader or a rank.
+- Every link says where it comes from: `usgs`, `nps`, `paper`, or `game` when it is made up. The validator refuses a scientific link without an address.
+
+## 2. What is stored
+
+The park, loaded from `content.json`:
+
+| Node | One per | Properties |
+|---|---|---|
+| `Hole` | hole | number, name, place, par, lon, lat, season, elevation, mapped |
+| `Zone` | place a ball can lie: a 20 m cell in the open, a compass sector by the green | hole, kind, name, x, z, toPin, worth (expected strokes from here) |
+| `Club` | club | |
+| `Feature` | journal entry | name, said, kind, text, source, sourceTitle, lon, lat, starter, everyMin, lastsMin, heightM |
+| `Herd` | group of animals | name, count, keep (metres), source |
+| `Ground` | place a herd can stand on a hole | hole, x, z, radius, name |
+| `Place` | road junction | name |
+| `Meta` | the one record of which content is loaded | version |
+
+| Relationship | Properties |
+|---|---|
+| `(Zone)-[:PLAYS_TO]->(Zone)` | club, carry, `w` (cost for the reference player: `SKILL` in `src/graph/model.ts`), `mine` (cost for this player), `now` (the same, or null while closed), risk, by (what can close it) |
+| `(Zone)-[:NEXT_TO]->(Zone)`, `(Hole)-[:HAS_ZONE]->(Zone)` | |
+| `(Feature)-[:INDICATES, SHARES_WATER_WITH, EATS, ...]->(Feature)` | text, source, url, lagMin and lagMax for `INDICATES`; the 28 kinds and their wording are in `park.json` under `kinds` |
+| `(Feature)-[:SEEN_AT]->(Hole)` | x, z, r (how near counts as seen) |
+| `(Herd)-[:RANGES]->(Hole)` | seasons |
+| `(Herd)-[:HOME]->(Ground)`, `(Herd)-[:OF_SPECIES]->(Feature)`, `(Ground)-[:ON_HOLE]->(Hole)` | |
+| `(Hole or Place)-[:ROAD]->(Hole or Place)` | miles |
+
+What the player adds, which is also what a save file holds:
+
+| Node | Relationships |
+|---|---|
+| `Player` | `PLAYED` a `Round`; `FOUND {at, hole, how, round, seq}` a `Feature` |
+| `Round` | `HAS_CARD` a `Card`, `HAS_SHOT` a `Shot` |
+| `Card` | `CARD_OF` a `Hole`, `THEN` the next card |
+| `Shot` | `FROM` and `TO` a `Zone`, `WITH` a `Club`, `NEXT` stroke |
+| `Eruption` | `OF` a `Feature`, `CAUSED_BY {rel: 'after'}` the eruption that announced it |
+| `Event` (`disturbed`, `moved`, `found`) | `ABOUT` a `Herd`, `Ground` or `Feature`; `CAUSED_BY` a `Shot`, `Event` or clue |
+| | `(Herd)-[:AT {moved, wary, event}]->(Ground)`: where a herd is now |
+| | `(Zone)-[:TALLY {ground, n, ratio}]->(Club)`: strokes folded away by the cap |
+
+Ids are stable text. A zone's id comes from its place on the ground, not from the order it was found in, so strokes played before a hole is retouched still belong to the right place afterwards. `seq` is a clock that never runs backwards, even when the device clock does.
+
+`CAUSED_BY` always points from what happened to why. "Why?" in the game is one walk along it.
+
+## 3. How a hole becomes a graph
+
+`tools/graph/zones.mjs` works on any baked hole; no hole is known by name.
+
+1. **Zones.** The corridor of play is cut into cells by surface, the ground round the green into rings and compass sectors.
+2. **Strokes.** From each zone, for each club that suits the lie, the shot model is sampled 72 times with the flight model the game plays with. Where the balls end gives the cost and the chance of trouble.
+3. **Value iteration** settles what each zone is worth, and from that each stroke's `w`.
+4. **Closers.** A stroke is tagged with each geyser and each grazing ground that can close it.
+5. **A way is kept open.** Only the best strokes from each zone are kept, but always enough of them that a way to the cup is left with any one thing closed, and with any two where the ground allows it. The validator fails if one closure can block a tee. Pairs that would are listed by the build.
+
+At play time `mine` moves `w` by how each club has done for this player, and `now` is `mine` or null. Dijkstra over `now` therefore gives this player's best line around whatever is in the way at the moment.
+
+## 4. Every question the game asks
+
+Median and worst engine time in milliseconds of processor time, measured in Node 22 on one shared 4-core x86 server, with a save of 878 strokes after 28 full rounds unless marked. **No phone has been measured.** Plan for about four times these numbers, plus roughly a millisecond each way to the worker, and look at the real ones in the graph lens (`graph.timings` keeps the latest statements).
+
+"Graph?" is an honest answer: **yes** where the question is about how things hang together and would be painful otherwise; **handy** where it is easier here because the rest is here; **no** where a table or an array would do as well, and it is asked here only because the data already lives here.
+
+### Arriving at a hole
+
+| Question | Median | Worst | Graph? |
+|---|---|---|---|
+| `mapPlays`, `mapNear`: load the hole's strokes and neighbours, once per save (1) | 58, 15 | 230, 76 | It is the graph |
+| `clubForm`: how each club does for this player | 2.1 | 9.8 | No. An average per club |
+| `weigh`: what each stroke costs this player | 6.2 | 9.4 | No. A pass over the edges, done here so that Dijkstra can use the result |
+| `herdsOn`: who is here | 0.6 | 1.5 | Handy |
+| `shut`: open and close strokes | 5.5 | 6.6 | Handy. Finding the strokes is a scan; what follows from it is not |
+| `lastStroke`: where the counting stopped | 0.4 | 4.5 | No |
+| `eruptionsOf`: which vents ran in this round | 0.5 | 0.6 | No |
+| `signs`: vents that announce another, and when they last ran | 0.6 | 0.7 | **Yes**, small: vent to vent to eruption. The one place where a real link in the ground changes what the player does |
+| `traces`: the last three rounds here, as lines on the map | 1.2 | 1.5 | No |
+
+### At the ball
+
+| Question | Median | Worst | Graph? |
+|---|---|---|---|
+| `shotsHere`: your strokes from this zone and the zones next to it | 1.6 | 3.5 | **Yes**, short: neighbour to stroke to club |
+| `shotsLike`: your full strokes from this kind of ground | 3.9 | 8.1 | No |
+| `tallies`: the same from rounds folded away | 0.4 | 0.7 | No |
+| `puttsLike`: your putts from about this far | 1.2 | 4.8 | No |
+| `linesFrom`: for each stroke possible now, the best way on | 0.9 | 2.3 | **Yes.** A shortest path from every neighbour, with some edges missing |
+| `linesIfOpen`: the same with nothing closed, to say what is lost and why | 1.1 | 2.4 | **Yes** |
+| `fewest`: fewest strokes to the cup, whatever the risk | 0.4 | 1.6 | **Yes** |
+
+### After a stroke
+
+| Question | Median | Worst | Graph? |
+|---|---|---|---|
+| `shot`: the stroke with its five links, in one commit with all it caused | 2.0 | 5.8 | Handy. An append-only log would store it; the links are what the later questions walk |
+| `commit` | 0.4 | 0.6 | |
+| `disturb`, `walkAway`: a ball near a herd, and where the herd goes (2) | 1.1, 3.3 | 2.2, 30 | Handy. It writes the causes that "Why?" and the recap read |
+| `erupt`: an eruption, tied to the one that announced it (2) | 3.2 | 8.7 | **Yes**, small |
+| `find`: write down what was met (2) | 1.5 | 18 | No |
+| `findCause`: which earlier find pointed here (2) | 3.2 | 31 | **Yes** |
+| `findByShot`: or else which stroke (2) | 0.9 | 19 | Handy |
+
+### Opening something
+
+| Question | Median | Worst | Graph? |
+|---|---|---|---|
+| `found`, `starters`: the journal | 1.6, 0.8 | 2.3, 1.1 | No |
+| `frontier`: things not yet found, one link from things found, with the links as clues | 3.1 | 4.4 | **Yes.** This is the journal. The next clue depends on which things you happened to meet first |
+| `why`: from the newest thing that happened, back to the first cause (2) | 1.4 | 3.5 | **Yes.** A chain of unknown length through different kinds of things |
+| `whyEruption`, `whyVent`, `shotById` (2) | 1.1, 0.6 | 14, 3.3 | **Yes**, **yes**, no |
+| `roads`: the way to every other hole | 0.9 | 1.2 | **Yes**, but it is a very small graph. Nine holes and eight junctions could be a table |
+| `around`, `node`: the lens (2) | 1.0, 0.1 | 16, 0.4 | It shows the graph |
+
+### End of a hole and of a round
+
+| Question | Median | Worst | Graph? |
+|---|---|---|---|
+| `best` | 0.6 | 1.6 | No |
+| `card` | 1.3 | 1.5 | No |
+| `checkpoint` | 111 | 125 | Housekeeping |
+| `decider`, `firsts`, `before`, `longest`, `foundIn`, `bestStroke`, `told` | 0.6 to 3.0 | | No. Plain sorting and counting |
+| The 13 patterns in `sift.ts` | 0.6 to 1.9 | | Some. See below |
+| `disturbedIn`, `moveOn` (2) | 0.7, 4.5 | 1.0, 8.1 | Handy: herd, range, season, free ground |
+| `goHome` | 2.0 | | Handy |
+| `endRound`, `dropEruptions`, `shotCount`, `twoRoundsAgo` | 0.3 to 1.5 | | No |
+| `oldRounds`, `fold`, `dropWalks`, `dropShots` | not timed | | No. Only once the cap is reached |
+| The save, as 14 statements | 124 in all | 44 for one | Housekeeping |
+
+Of the patterns told at the end of a round, `herd-moved-on` (stroke, event, event, herd, ground, hole), `foretold`, `redemption`, `one-thing-led` and `old-friend` are walks through things of different kinds and are why the recap can say more than a scorecard. `three-good` and `bounce-back` are short chains that an array would hold just as well. `ace`, `rescue`, `hot-club`, `many-grounds`, `long-putt` and `clean-feet` are filters.
+
+(1) First arrival, a cold statement on a busy machine. On a quieter one 100 to 140 and 20 to 40 were also seen for the largest holes.
+(2) From a shorter run of three rounds in which many statements ran for the first time; the worst value is that first run.
+
+The caddie and the line on the map can name neighbouring clubs for the same shot. A line is planned from the middle of a zone in still air; the caddie uses the exact distance, the wind and your own strokes.
+
+**What would be lost without a graph.** Lines that re-route around an eruption or a herd, "Why?", the clues, and five of the recap's sentences. Those are the reasons it is here. Scores, bests, club averages and distances would be as well served by a few arrays, and nobody should copy this design for those alone.
+
+## 5. Where the save lives
+
+1. **OPFS**, in the worker. Every committed stroke is on disk when the call returns.
+2. **IndexedDB**, when OPFS is missing (Safari's private windows, old browsers): the engine runs in memory and the save is written as JSON after every hole. A stroke played since the last hole is lost with the tab. With OPFS the same JSON is written after each round as a spare copy.
+3. **Memory**, when neither works.
+
+`storage` says which one it is. The save can be downloaded and read back (`exportSave`, `importSave`); a file that is not one of ours, or is damaged, is refused and nothing changes.
+
+- **New content.** When `content.json` has a new version the store is rebuilt: the save is taken out, the park loaded, the save put back. Strokes from a zone that has gone are tied to the zone that covers the spot now, and a herd whose ground has gone goes home.
+- **Two tabs.** One tab holds the store. A second one plays in memory and says so (`tab === 'held'`); `takeOver()` moves the store there and the first tab becomes `paused`.
+- **A crash or a hang.** No answer for 12 seconds, or a trap in the engine: the worker is replaced, the store reopened, play goes on. In memory the store is rebuilt from the last save and the writes since. More than five in a row, each within a minute of the last, and the graph gives up quietly.
+
+Checked in headless Chromium against a production build: OPFS start, reload, take-over in both directions, killed worker, a trap, a runaway question, start without OPFS, reload from IndexedDB, reset and import. Not checked: Safari, Firefox, any phone.
+
+## 6. Keeping it small
+
+- At most 1,000 strokes are kept one by one, some 30 full rounds. Then the oldest rounds are folded into `TALLY` (count and average per zone, ground and club) and their strokes deleted, except those that explain something still told. Cards and discoveries stay.
+- Eruptions are kept for one round.
+- A save is close to 1 KB per stroke: 796 KB at 878 strokes.
+- Strokes between zones are the big part of the park, so a hole's are loaded the first time the player gets there.
+- WebAssembly memory never shrinks. It was 70 MB after those 28 rounds on nine holes. Two things keep it there: `weigh` writes only what differs, and there is a checkpoint after every hole, in memory mode too. Without them 300 arrivals took it from 30 to 306 MB.
+
+## 7. Adding content
+
+Everything is in `content/park.json`.
+
+**An entry.** Add to `features`:
+
+```json
+{
+  "id": "castle", "name": "Castle Geyser", "as": "Castle", "kind": "geyser",
+  "sites": ["upper-basin"], "at": [-110.8365, 44.4637], "r": 260,
+  "source": "castle",
+  "hint": "A few words that go with any clue to it.",
+  "text": "One to three true sentences."
+}
+```
+
+- `source` is a key of `sources`; add the page there first, with its title and address. Read the page. If it does not give a figure, neither do we.
+- `sites` are the places it can be met, by the names under `sites` at the top of the file. A site belongs to the nearest hole within 6 km, so holes can be added, moved or renamed without touching this file.
+- `starter` is for things a new player can meet without a lead: its text is the first clue. Everything else must be linked to something.
+- Give a geyser a `geyser` block. `every: null` means nobody can predict it, and the game will say so.
+
+**A link.** Add to `links`: `[from, kind, to, text, tag, source, lag?]`. The text is what the journal says once both ends are known. The tag is `usgs`, `nps`, `paper` or `game`. `lag` is `[least, most]` minutes, for `INDICATES`.
+
+**A kind of link.** Add to `kinds`: `rel` and `back` are the words read forwards and backwards; `clue` and `clueBack` are what a player reads who has only one end. `{a}` is the end they know. A clue must be true of every link of its kind, and wherever the player happened to meet the end they know: elk are met in Hayden too, so "not far from the elk" would be false for a building in Mammoth. Read it with each link before keeping it.
+
+**A herd.** Add to `herds`, with a source for its range. Ranges name sites and seasons, as published.
+
+Then build, validate, and run the tests. The build refuses to write a file with a problem in it.
+
+**Left out on purpose**, because the sources disagree, are old, or are not ours to tell in a sentence: links between Splendid, Bonita and Daisy and between Grotto and Giant; Obsidian Cliff; the history of the Tribes connected with the park. These deserve their own words from better sources.
+
+**One soft spot.** Beehive's Indicator has a `lag` of 2 to 30 minutes. The USGS page says only "a few minutes", and so does the journal; the wider range decides only whether the game links two eruptions it has seen.
+
+## 8. Traps in the engine
+
+Beyond `docs/research/relate-capabilities.md`:
+
+- A relationship cannot be read after `DELETE` in the same statement, not even inside `CREATE`. Carry its values over in a `WITH` first.
+- The log of changes grows in memory mode too. Checkpoint there as well.
+- `ANY SHORTEST` towards a set of targets that is not bound yet runs into the time limit.
+- One statement per label is about twice as fast as one statement with a list of relationship types when the store also holds thousands of other relationships.
+- JSON has one number type: send what must be a float through `toFloat()`.
+- A `MATCH` that finds nothing makes the rest of the statement write nothing, and says nothing. `shot` checks its answer for that reason.

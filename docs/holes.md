@@ -2,21 +2,23 @@
 
 Par 35. Every hole sits on the real 1 m lidar ground at its real place; only turf, tees, greens and bunkers are added.
 
-| # | id | Name | Place | Par | Idea |
-|---|---|---|---|---|---|
-| 1 | upper-basin | | Upper Geyser Basin | 4 | Old Faithful and the Inn |
-| 2 | midway | Prismatic | Midway Geyser Basin | 4 | From Midway Bluff over the Firehole to turf on white sinter, Grand Prismatic behind the green |
-| 3 | norris | | Porcelain Basin, Norris | 3 | Over acid milk-blue pools |
-| 4 | mammoth | | Mammoth Hot Springs | 4 | Down past the travertine terraces |
-| 5 | lamar | | Lamar Valley | 5 | River bends, bison, the biggest sky |
-| 6 | washburn | | Mount Washburn | 4 | Alpine ridge, the whole caldera below |
-| 7 | lower-falls | | Grand Canyon of the Yellowstone | 3 | Along the rim, Lower Falls behind the flag |
-| 8 | hayden | | Hayden Valley | 5 | Old lake bed, sage swells, elk and cranes |
-| 9 | west-thumb | | West Thumb, Yellowstone Lake | 3 | Home beside the lake and Fishing Cone |
+| # | id | Name | Place | Par | Yards (gold / red) | Bold line and safe line |
+|---|---|---|---|---|---|---|
+| 1 | upper-basin | Firehole | Upper Geyser Basin | 4 | 400 / 356 | Follow the river's two bends for a shorter second, or play right into the meadow and take a long iron with Old Faithful behind the flag. When Beehive erupts, its steam drifts across the straight line |
+| 2 | midway | Prismatic | Midway Geyser Basin | 4 | 490 / 255 | From the bluff, 66 m down over the Firehole to turf on white sinter. Long of the green is Grand Prismatic |
+| 3 | norris | Porcelain | Porcelain Basin, Norris | 3 | 214 / 145 | Carry the milk-blue pools to the flag, or land on the apron short and left and chip |
+| 4 | mammoth | Liberty Cap | Mammoth Hot Springs | 4 | 438 / 334 | Meadow across the road, or straight over a roof and a bunker to a green on travertine |
+| 5 | lamar | Braids | Lamar Valley | 5 | 551 / 461 | One river crossing: from the tee, with the second, or with the third |
+| 6 | washburn | Lookout | Mount Washburn | 4 | 427 / 377 | An iron to the next knob, or over the saddle to the crest |
+| 7 | lower-falls | Red Rock | Grand Canyon of the Yellowstone | 3 | 161 / 147 | 71 m down from Lookout Point to a terrace on the canyon wall, Lower Falls behind the flag. The sand on the right holds a careful shot |
+| 8 | hayden | Slow Water | Hayden Valley | 5 | 581 / 411 | Two crossings of the Yellowstone. The cape line gives a chance at the green in two |
+| 9 | west-thumb | Home Water | West Thumb, Yellowstone Lake | 3 | 202 / 121 | Between Abyss Pool and Black Pool to a headland in the lake, or the turf short and left |
+
+Only the river, the pools and the ground decide where a hole can go. Each routing was chosen from several that were measured on the lidar: slope, carry, line of sight from every tee, and the sun at the hole's own date and hour.
 
 ## Designing a hole
 
-`tools/geo/fetch.py` and `derive.py` have run for all nine; the raw square is in `$YGOLF_CACHE/<id>/` and `sheet.png` there is the drawing board: 1024 x 1024 m, grid every 100 m, contours, elevations and names. World frame: metres from the centre, x east, z **south**, compass headings.
+`tools/geo/fetch.py --id <id> --lon <lon> --lat <lat>` gets the raw data and `derive.py --id <id>` sorts it into ground, trees, water and cover. `fetch.py --far` gets the 200 km around the park once, for the mountains on the skyline. The raw square is in `$YGOLF_CACHE/<id>/`, and `sheet.png` there is the drawing board: 1024 x 1024 m, grid every 100 m, contours, elevations and names. World frame: metres from the centre, x east, z **south**, compass headings.
 
 The design is one file, `tools/geo/holes/<id>.json` (`midway.json` is the model). Then `bake.py --id <id> --plan-only` (about 20 s) writes `plan.png` to the cache, and the full `bake.py --id <id>` (about 60 s) writes the playable hole to `public/holes/<id>/`.
 
@@ -36,6 +38,9 @@ The design is one file, `tools/geo/holes/<id>.json` (`midway.json` is the model)
 | `wildlife` | `{species, at, radius, count}`, the herd's usual place |
 | `light` | `date` MM-DD, `time` local daylight time, `mood`: clear, fair, steamy, dramatic, golden, smoky |
 | `wind` | `from` compass, `min`, `max` m/s |
+| `fill` | `[{poly, y}]`: a stretch of river or lake that the lidar missed, held at a level |
+| `thermal` | `"none"`: pale or orange ground here is rock, gravel or dry grass, not hot crust. A list of polygons: everything inside is hot crust |
+| `survey` | how to read the data at this place: `photo` (year of the aerial photo), `gain` (its brightness), `river` (`photo` finds an unmapped river, `snap` moves a mapped one onto its bed). Lamar uses the 2019 photo because the river moved in the flood of June 2022, after the lidar flight |
 | `max_trees`, `tree_margin` | limits; default 24000, 5 m |
 
 ### What makes a hole good here
