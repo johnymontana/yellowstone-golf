@@ -28,6 +28,7 @@ function slope(extra: Partial<HoleJson> = {}): Hole {
     size,
     light: { date: '07-01' },
     pins: [[0, -100, 75]],
+    path: [],
     tees: { gold: { at: [0, 0], yaw: 0, y: 100.8, deck: [6, 4.6], yards: 110 } },
     buildings: [],
     ...extra,
@@ -105,16 +106,19 @@ describe('a timber tee', () => {
   });
 
   it('keeps rails out of the way of the ball and of the flag', () => {
+    const high = slope({
+      tees: { gold: { at: [0, 0], yaw: 0, y: 101.6, deck: [6, 4.6], yards: 110 } } as HoleJson['tees'],
+    });
     const wood = new Builder(new THREE.Vector3());
     const strip = () => {};
-    placeDecks(hole, wood, { strip }, { color: null, normal: null } as unknown as GroundTextures);
+    placeDecks(high, wood, { strip }, { color: null, normal: null } as unknown as GroundTextures);
     expect(wood.empty).toBe(false);
     let rail = 0;
     for (let i = 0; i < wood.pos.length; i += 3) {
       const [x, y, z] = [wood.pos[i]!, wood.pos[i + 1]!, wood.pos[i + 2]!];
-      if (y > 101.6) rail++;
-      // From half a metre behind the ball, twenty-five degrees to each side of the line.
-      if (z < 0 && Math.abs(x) < (0.5 - z) * 0.466) expect(y - 100.8).toBeLessThan(0.16);
+      if (y > 102.4) rail++;
+      // From level with the ball all the way forward there is nothing but a log at the edge.
+      if (z < 0) expect(y - 101.6).toBeLessThan(0.16);
     }
     expect(rail).toBeGreaterThan(50);
   });
