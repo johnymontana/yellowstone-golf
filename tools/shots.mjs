@@ -67,7 +67,7 @@ const PAST = [
 
 /** @type {Record<string, any>[]} */
 const SHOTS = [
-  /* The nine holes, as they lie there */
+  /* The holes, as they lie there */
   {
     file: 'hero',
     size: 'hero',
@@ -95,6 +95,14 @@ const SHOTS = [
     ui: false,
   },
   {
+    file: 'prismatic-tee',
+    size: 'wide',
+    hole: 'midway',
+    swing: 2600,
+    camera: [[211.8, -110, 2.2], [-126.5, 13.1, 20], 44],
+    ui: false,
+  },
+  {
     file: 'prismatic-approach',
     size: 'wide',
     hole: 'midway',
@@ -102,14 +110,6 @@ const SHOTS = [
     swing: 4600,
     camera: [[-352, -22, 52], [-135, 55, 0], 42],
     ui: false,
-  },
-  {
-    file: 'porcelain-basin',
-    size: 'wide',
-    hole: 'norris',
-    camera: [[100, -60, 30], [-66, 12, 0], 43],
-    ui: false,
-    player: false,
   },
   {
     file: 'porcelain-tee',
@@ -140,7 +140,7 @@ const SHOTS = [
     hole: 'washburn',
     ball: [126, -40],
     swing: 3700,
-    camera: [[118.2, -44.8, 3.2], [195.4, 18.8, 10.3], 44],
+    camera: [[118.2, -44.8, 3.2], [212, -14.3, 7.5], 42],
     ui: false,
   },
   {
@@ -291,8 +291,8 @@ const SHOTS = [
       await page.evaluate(() => window.__game.app.parkMap());
       await page.locator('.map-box canvas').first().waitFor();
       await page.getByRole('button', { name: 'Show all in colour' }).click();
-      // Closer, with Norris above and the lake below.
-      await page.mouse.move(530, 380);
+      // Closer, as far as every hole stays in it.
+      await page.mouse.move(530, 300);
       await page.mouse.wheel(0, -400);
       await page.waitForTimeout(6000);
     },

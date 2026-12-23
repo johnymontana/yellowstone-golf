@@ -44,7 +44,7 @@
 
 You tee off near Old Faithful, play across the Firehole River to Grand Prismatic Spring, down to a terrace in the Grand Canyon of the Yellowstone, and out to a headland in Yellowstone Lake. The ground is the public elevation survey of the park, with a height for every metre. Every tree stands where the lidar found it. Geysers keep the intervals that the park publishes. Bison have the right of way.
 
-Under it runs [Relate](https://github.com/relatedb/relate), an embedded graph database, on the player's own device. It remembers your shots and ties them to the park. That is how the caddie knows your 8-iron, why a line of play closes when a geyser goes up, and why the bison stand somewhere else this time.
+Under it runs [Relate](https://github.com/relatedb/relate), an embedded graph database, on the player's own device. It remembers your shots and ties them to the park. That is how the caddie knows your 8-iron, how the map finds a way round a herd on the fairway, and how the game can tell you why the bison stand somewhere else this time.
 
 There is no account and no key, no advertising and no server behind it. The game sends nothing about you anywhere.
 
@@ -52,17 +52,17 @@ There is no account and no key, no advertising and no server behind it. The game
 
 ### The land is the park
 
-![Porcelain Basin at Norris from above: white and orange crust, a pale blue pool, steam, a boardwalk, and one green with the forest behind it](docs/screenshots/porcelain-basin.webp)
+![Grand Prismatic Spring from above, blue and green with a yellow and orange rim. Behind it a ball is on its way to the green, which lies on white ground, with the Firehole River and wooded hills beyond](docs/screenshots/prismatic-approach.webp)
 
-Each hole is a square of 1,024 metres, surveyed from the air to one metre, with aerial photographs over it. Around it the country goes on in coarser steps to 65 km, so the mountains on the skyline are the ones you would see. There are 24,000 trees on the square at Norris and 56 on the one in the Lamar Valley, each at its own place, height and width, and the ball can hit any of them.
+Each hole is a square of 1,024 metres, surveyed from the air to one metre, with aerial photographs over it. Around it the country goes on in coarser steps to 65 km, so the mountains on the skyline are the ones you would see. There are 23,000 trees on this square at Midway and 56 on the one in the Lamar Valley, each at its own place, height and width, and the ball can hit any of them.
 
 Every hole has one date and one hour. The sun stands where it really stands then, and the shadow of every ridge and tree has been worked out for it. Water, steam, cloud and grass are drawn by the game's own shaders.
 
 ### Geysers keep their own time
 
-![Old Faithful in eruption beside the Old Faithful Inn, seen across the Firehole River and the fairway of hole 1](docs/screenshots/firehole-river.webp)
+![A golfer putts on the green of hole 1 while the white column of Beehive Geyser stands high behind the flag, and other vents steam along the hill](docs/screenshots/firehole-putt.webp)
 
-Old Faithful runs about every 90 minutes and Grand about every six and a half hours, as the park says. Beehive follows its Indicator, the small vent beside it, some minutes later. Steamboat goes up on about one visit in six hundred. A geyser that can be predicted is due within half an hour of your arrival. While it stands in your way the line across it is closed. You may always wait: waiting moves the clock, not the score. The strip at the top says what is coming:
+Old Faithful runs about every 90 minutes and Grand about every six and a half hours, as the park says. Beehive follows its Indicator, the small vent beside it, some minutes later. Steamboat goes up on about one visit in six hundred. One thing is arranged: a geyser that the park predicts is due within half an hour of your arrival. You may always wait for it, because waiting moves the clock and not the score. A ball that flies into the column is thrown about. The strip at the top says what is coming:
 
 ![On the fairway of hole 1 a strip says "Beehive's Indicator is running. Beehive follows a few minutes later", with a link to wait for it, while Old Faithful goes up behind the trees](docs/screenshots/geyser-forecast.webp)
 
@@ -141,7 +141,7 @@ npm run dev
 
 Open the address it prints. To play on a phone in the same network, run `npm run dev -- --host` and open the network address on the phone.
 
-The game chooses a quality for the device: low, medium or high. You can change it under **Settings**, **Picture**. Without WebAssembly you can still play; then the caddie has no memory and the journal stays empty.
+The game chooses a quality for the device: low, medium or high. You can choose another under **Settings**, **Picture**, and it is used from the next start on. Without WebAssembly you can still play; then the caddie has no memory and the journal stays empty.
 
 **What has not been tried yet:** the game has been played in Chromium, at the sizes of a phone and of a desktop. Nobody has tried it on a real phone, in Safari or in Firefox so far. Reports are [welcome](https://github.com/johnymontana/yellowstone-golf/issues).
 
@@ -153,7 +153,7 @@ The game chooses a quality for the device: low, medium or high. You can change i
 2. **Pull back** in the lower part of the screen, with a thumb or with the mouse. The longer the pull, the fuller the swing. A gauge like the scale bar of a map says what each length is worth and marks the power that was planned.
 3. **Flick up** through the ring where you began. A straight flick starts the ball straight, a crooked or hurried one curves it. The game learns the rhythm that is usual for you.
 
-A putt is the same movement without the rhythm: the pull sets the distance, the flick the line. A new player starts on the first hole from the red tees. Two other ways to swing are in **Settings**:
+A putt is the same movement without the rhythm: the pull sets the distance, the flick the line. A new player is offered hole 1 from the red tees. Two other ways to swing are in **Settings**:
 
 ![A backswing on the tee of hole 5, with a meter across the picture: a scale in yards, a needle on its way up and a mark at 297 yards](docs/screenshots/three-taps.webp)
 
@@ -197,6 +197,7 @@ One thumb is enough. The game also plays with the phone on its side:
 | <kbd>F</kbd> | Look round, and back |
 | <kbd>R</kbd> | See the last shot again |
 | <kbd>M</kbd> <kbd>J</kbd> <kbd>C</kbd> | Map, journal, scorecard |
+| <kbd>+</kbd> <kbd>−</kbd> and the arrows | On a map: closer, wider, and move it |
 | <kbd>&#96;</kbd> | Look underneath: the live graph |
 | <kbd>Esc</kbd> | Back, or the menu |
 
@@ -208,7 +209,7 @@ The mouse does what a thumb does. The menu and Settings show this list too.
 |---|---|
 | **Grand Loop** | Every hole. Start where you like and go round either way; after each hole the road offers up to three places to drive to |
 | **One hole** | Any hole from any tee, in three to five minutes |
-| **Expedition** | A new one every day, the same for everybody: three holes joined by road, the herds in the same places, and one condition, such as a cold front, the elk rut or three weeks without rain |
+| **Expedition** | A new one every day, the same for everybody: three holes joined by road, the herds in the same places, one thing to find, and one condition, such as a cold front, the elk rut or three weeks without rain |
 
 You can stop anywhere. The round is kept, and the title offers to go on with it.
 
@@ -219,7 +220,7 @@ You can stop anywhere. The round is kept, and the title offers to go on with it.
 | Pro | Your power is your own, and so is the read of the green |
 | Sim | Nothing. Walk the green to see its slope |
 
-**Rules worth knowing.** Water costs a stroke. Boardwalks, roads and buildings are free relief. At five over par you may pick up, so no hole can trap you. "Wait five minutes" in the menu costs nothing.
+**Rules worth knowing.** Water costs a stroke. Boardwalks, roads and buildings are free relief. You may pick up at any time, and at five over par the hole ends by itself, so no hole can trap you. "Wait five minutes" in the menu costs nothing.
 
 ### Settings that make it easier to play
 
@@ -227,7 +228,7 @@ You can stop anywhere. The round is kept, and the title offers to go on with it.
 - **Larger controls** makes buttons and type bigger and the pull longer.
 - **Reduce motion** shows cuts and still views in place of camera moves. It follows the setting of your system until you change it.
 - **Left-handed** turns the golfer and the gauge round.
-- Yards and feet, or metres. Volume. A golfer in navy or in red.
+- Yards and feet, or metres. The volume of the sound. A golfer in navy or in red.
 - **Your record** saves everything you did to a file, reads it back, or forgets it.
 
 ## The holes
@@ -248,13 +249,13 @@ Par 35, and 3,464 yards from the gold tees. The last column is the date and the 
 
 | 1 Firehole | 2 Prismatic |
 |---|---|
-| ![Hole 1: a putt on the green by the Firehole River while Beehive Geyser goes up behind the flag](docs/screenshots/firehole-putt.webp) | ![Hole 2: Grand Prismatic Spring, blue with a yellow and orange rim, in front of the green on white ground](docs/screenshots/prismatic-approach.webp) |
+| ![Hole 1: the green across the blue Firehole River, with Old Faithful in eruption behind it and the tall wooden Old Faithful Inn on the right](docs/screenshots/firehole-river.webp) | ![Hole 2: a drive from the tee on the bluff beside a wooden sign. Below lie the river, the fairway on white ground, and Grand Prismatic Spring with its orange rim](docs/screenshots/prismatic-tee.webp) |
 | Keep right in the meadow with Old Faithful behind the flag, or follow the river's two bends for a shorter second. When Beehive goes up, its steam drifts across the straight line. | From the bluff, 66 m down over the Firehole to turf on white sinter. Long of the green lies Grand Prismatic Spring. The red tees are across the river already. |
 | **3 Porcelain** | **4 Liberty Cap** |
 | ![Hole 3: the tee above Porcelain Basin, with a wooden sign, steam vents and a boardwalk on the way to the green](docs/screenshots/porcelain-tee.webp) | ![Hole 4: a putt on the green beside Liberty Cap, a cone of travertine, with the white and yellow terraces of Mammoth behind](docs/screenshots/liberty-cap-green.webp) |
 | Carry the milk-blue pools to the flag, or land short and left and chip. | The meadow across the road, or straight over a roof and a bunker to a green on travertine beside Liberty Cap. |
 | **5 Braids** | **6 Lookout** |
-| ![Hole 5: on the tee in the Lamar Valley beside a wooden sign, with the river on the right and mountains on both sides](docs/screenshots/braids-tee.webp) | ![Hole 6: on the tee at the top of Mount Washburn, with a bare ridge in front and blue country to the horizon](docs/screenshots/lookout-ridge.webp) |
+| ![Hole 5: on the tee in the Lamar Valley beside a wooden sign, with the river on the right and mountains on both sides](docs/screenshots/braids-tee.webp) | ![Hole 6: the second shot from the crest of Mount Washburn, the ball in the air above a green on a narrow ridge, and blue country to the horizon](docs/screenshots/lookout-ridge.webp) |
 | The river has to be crossed once: from the tee, with the second, or with the third. | From the fire lookout to the next knob on the ridge, or over open air to the crest. |
 | **7 Red Rock** | **8 Slow Water** |
 | ![Hole 7: a putt on the terrace in the canyon, with the Lower Falls behind](docs/screenshots/red-rock-green.webp) | ![Hole 8: the low sun on the Yellowstone River in Hayden Valley, with the green on its bank](docs/screenshots/slow-water-evening.webp) |
@@ -280,7 +281,7 @@ A round of golf is linked, and so is the park. A stroke follows the stroke befor
 
 | In the game | In the graph | Engine time |
 |---|---|---|
-| **Lines of play.** The map shows the good ways to the hole. One closes when a geyser or a herd is in the way, and the next best takes its place | Pieces of ground joined by strokes, each with a cost. A closed stroke loses its cost, and Dijkstra finds this player's best way through the rest | 0.9 ms, and 5.5 ms to open and close strokes |
+| **Lines of play.** The map shows the good ways to the hole. One closes when a herd stands in the way, and the next best takes its place | Pieces of ground joined by strokes, each with a cost. A closed stroke loses its cost, and Dijkstra finds this player's best way through the rest. | 0.9 ms, and 5.5 ms to open and close strokes |
 | **"Why?"** Why did the bison leave, why is this line closed, why does Old Faithful run every hour and a half | One walk of unknown length along `CAUSED_BY`, or along `BECAUSE` through what the park says | 1.4 ms |
 | **The journal.** What you found points at what you have not | The unknown neighbours of known things, with the kind of link as the clue | 3.1 ms |
 | **The caddie.** What you did from here before | From the ball's piece of ground to its neighbours, to the strokes played there, to the clubs | 1.6 ms |
@@ -289,6 +290,8 @@ A round of golf is linked, and so is the park. A stroke follows the stroke befor
 | **The end of the round.** Three lines about what happened | Patterns over the chain of strokes and events: a herd that moved on, a stroke that made up for the last one, one thing that led to another | 0.6 to 1.9 ms each |
 | **The road.** Which places are next, and how far | Shortest paths over holes and junctions | 0.9 ms |
 | **A check on every change** | From every tee the cup can be reached with any one thing in the way, every entry can be found, every claim has a source | in CI |
+
+A geyser closes strokes in the same way as a herd, but on these nine holes hardly any stroke passes close to one.
 
 Times are medians in Node.js on one shared server with 28 rounds in the save, from [docs/graph.md](docs/graph.md), which has every question with its worst case. No phone has been measured. All of this is asked while nothing moves: on arriving, at the ball, after a stroke, when a panel opens.
 
@@ -357,7 +360,7 @@ To ask in the game, press <kbd>&#96;</kbd> and type. It takes no parameters, so 
 
 ![What the graph holds. The park's part: holes, zones, clubs, grounds, herds, journal entries and reasons. The player's part: player, rounds, cards, shots, events and eruptions. Shots lead from zone to zone, events are about herds and caused by shots, and the player has found journal entries.](docs/diagrams/graph-model.nifdi.svg)
 
-The park's part is made when a hole is made: its ground is cut into pieces, and each club that suits the ground is tried 72 times from each piece with the flight model of the game. That gives about 1,400 pieces of ground and 7,500 strokes for the nine holes. Written by hand are the 87 entries of the journal, 112 links between them, each with its source, and the ranges of the herds. The player's part grows by about 1 KB for a stroke and is kept to 1,000 strokes, some 30 rounds; older ones are folded into averages.
+The park's part is made when a hole is made: its ground is cut into pieces, and each club that suits the ground is tried 72 times from each piece with the flight model of the game. That gives about 1,400 pieces of ground and 7,500 strokes for the nine holes. Written by hand are the 87 entries of the journal, 112 links between them, each with its source or the mark that the game made it up, and the ranges of the herds. The player's part grows by about 1 KB for a stroke and is kept to 1,000 strokes, some 30 rounds; older ones are folded into averages.
 
 ### What the graph is not for
 
@@ -374,14 +377,14 @@ That comparison, with queries and timings, is in [embedded graph databases in ga
 
 | Source | Used for | Detail |
 |---|---|---|
-| [USGS 3D Elevation Program](https://www.usgs.gov/3d-elevation-program), lidar of 2020 | Ground, trees, canopy | 1 m heights for the hole, and every tree from the point cloud |
+| [USGS 3D Elevation Program](https://www.usgs.gov/3d-elevation-program), lidar of 2020 | Ground, trees, canopy | 1 m heights for the hole, and the trees from the point cloud |
 | USDA National Agriculture Imagery Program | The photograph on the ground | Trees and their shadows are taken out, so that none stands on a picture of itself |
 | [Copernicus](https://dataspace.copernicus.eu) Sentinel-2 | The country around, to 16 km | Summer pictures of 2022 to 2025 |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Rivers, pools, boardwalks, roads, buildings | Moved onto the bed or the edge that the lidar shows |
 
 Four steps make a hole, in Python: `fetch.py` gets the data, `derive.py` sorts it into ground, trees, water and cover, `bake.py` lays the designed hole into it and works out sun, shadow and open sky for its date and hour, and `hole.py` draws its map. The design is one JSON file with tees, landing spots, green and bunkers. The result is a folder of 4 to 7 MB under `public/holes`.
 
-The ball rolls on the same heights that you see. A tree that stops it is a tree in the picture. The survey gives a tree its place, height and crown, but not its species: that is chance, and the game does not pretend otherwise. [docs/holes.md](docs/holes.md) shows every field of a design file, and [CONTRIBUTING.md](CONTRIBUTING.md#add-a-hole) the steps from a place to a hole.
+The ball rolls on the same heights that you see. A tree that stops it is a tree in the picture. A square keeps up to 24,000 of them; where the lidar found more, as at Norris, those farthest from play are left out. The survey gives a tree its place, height and crown, but not its species: that is chance, and the game does not pretend otherwise. [docs/holes.md](docs/holes.md) shows every field of a design file, and [CONTRIBUTING.md](CONTRIBUTING.md#add-a-hole) the steps from a place to a hole.
 
 ## How the maps are made
 
