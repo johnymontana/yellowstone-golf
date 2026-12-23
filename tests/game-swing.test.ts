@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rng } from '../src/game/random.ts';
-import { ASSIST, Meter, PullFlick, RHYTHM, evaluatePutt, evaluateSwing, learnRhythm, meterSwing, oneTap, pullLength, type Sample } from '../src/game/swing.ts';
+import { ASSIST, Meter, PullFlick, RHYTHM, evaluatePutt, evaluateSwing, learnRhythm, meterSwing, oneTap, pullLength, strikeWords, type Sample } from '../src/game/swing.ts';
 
 const L = 219;
 const d = ASSIST.standard;
@@ -52,6 +52,26 @@ describe('pull and flick', () => {
     expect(sim.strikeQ).toBeLessThan(easy.strikeQ);
     const lefty = evaluateSwing(QUICK, L, ASSIST.sim, 1, true)!;
     expect(lefty.faceDeg).toBeGreaterThan(sim.faceDeg);
+  });
+
+  it('names a miss from the side the golfer stands on', () => {
+    // Late through the ball: the face is still open, to the right for one hand and to the left for the other.
+    const late = tail(FAST, 3);
+    const right = evaluateSwing(late, L, d)!;
+    const left = evaluateSwing(late, L, d, 1, true)!;
+    expect(right.faceDeg).toBeGreaterThan(0.6);
+    expect(left.faceDeg).toBeLessThan(-0.6);
+    expect(strikeWords(right, false)).toContain('slow, face open');
+    expect(strikeWords(left, false, true)).toContain('slow, face open');
+    const putt = { power: 1, pathDeg: 2, faceDeg: 2, strikeQ: 1, tempo: 0 };
+    expect(strikeWords(putt, true)).toBe('Pushed a little');
+    expect(strikeWords(putt, true, true)).toBe('Pulled a little');
+  });
+
+  it('does not call a strike pure that flies far off the line', () => {
+    expect(strikeWords(evaluateSwing(GOOD, L, d)!, false)).toMatch(/^(Pure|Solid)/);
+    expect(strikeWords(evaluateSwing(shift(GOOD, 640, 50), L, d)!, false)).toBe('Crooked: face open');
+    expect(strikeWords(evaluateSwing(shift(GOOD, 640, -50), L, d)!, false)).toBe('Crooked: face closed');
   });
 
   it('gives no free distance past full', () => {

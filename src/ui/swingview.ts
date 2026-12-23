@@ -92,14 +92,19 @@ export class SwingView {
     // The style sheet keeps this half width clear of both edges.
     this.word.style.setProperty('--half', `${this.word.offsetWidth / 2}px`);
     this.word.style.setProperty('--x', `${this.ax || innerWidth / 2}px`);
-    // Above the lesson, not across it.
-    const over = this.lesson.hidden ? Infinity : this.lesson.getBoundingClientRect().top - 56;
-    this.word.style.top = `${Math.min((this.ay || innerHeight * 0.68) - 18, over)}px`;
+    // Above the lesson, not across it. On a phone held sideways the strip of the geysers is there: in place of its sentence.
+    const box = this.lesson.hidden ? null : this.lesson.getBoundingClientRect();
+    const instead = box !== null && box.top < innerHeight * 0.45 && innerWidth > innerHeight;
+    this.lesson.classList.toggle('is-told', instead);
+    this.word.style.top = `${instead ? this.lesson.lastElementChild!.getBoundingClientRect().bottom : Math.min((this.ay || innerHeight * 0.68) - 18, box ? box.top - 56 : Infinity)}px`;
     this.word.classList.remove('is-on');
     void this.word.offsetWidth;
     this.word.classList.add('is-on');
     clearTimeout(this.timer);
-    this.timer = window.setTimeout(() => this.word.classList.remove('is-on'), 1600);
+    this.timer = window.setTimeout(() => {
+      this.word.classList.remove('is-on');
+      this.lesson.classList.remove('is-told');
+    }, 1600);
   }
 
   /** Lay the three-tap meter across the lower part of the screen. */

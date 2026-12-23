@@ -16,8 +16,8 @@ export const DIFFICULTY = [
 
 const SWING = [
   { value: 'flick', label: 'Pull and flick', note: 'Pull back, then flick up through the ball.' },
-  { value: 'meter', label: 'Three taps', note: 'Tap to start, tap for power, tap to strike.' },
-  { value: 'tap', label: 'One tap', note: 'Tap once for a steady swing at the planned power.' },
+  { value: 'meter', label: 'Three taps', note: 'Tap low on the screen to start, again for power, again to strike.' },
+  { value: 'tap', label: 'One tap', note: 'Tap low on the screen for a steady swing at the planned power.' },
 ] as const;
 
 /** Inside another page's frame downloads may be refused. */

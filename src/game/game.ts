@@ -1101,7 +1101,7 @@ export class Game {
       g.strike(Math.min(1, s.power), () => (this.impactIn = 0));
     });
     write('played', '1');
-    this.emit({ type: 'strike', words: strikeWords(s, putt), swing: s, putt });
+    this.emit({ type: 'strike', words: strikeWords(s, putt, this.settings.lefty), swing: s, putt });
     return true;
   }
 

@@ -27,7 +27,7 @@ export const keyList = (s: Pick<Settings, 'swing'>): [keys: string[], does: stri
   [['Shift'], 'With the keys above: slowly'],
   [['Q', 'E'], 'Longer or shorter club. The mouse wheel does the same'],
   [['1', '\u2013', '5'], 'Kind of shot, in the order of the shot sheet'],
-  [['Z', 'X'], 'Bend it: more draw, more fade'],
+  [['Z', 'X'], 'Bend it more to the left, more to the right'],
   [['F'], 'Look round, and back. The aim keys and the wheel then move the camera'],
   [['R'], 'See the last shot again'],
   [['M'], 'Hole map when it is your shot, else the park map'],

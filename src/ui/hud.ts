@@ -128,7 +128,7 @@ export class Hud {
     put(r.club!, s.club.name);
     put(r.reach!, s.club.reach);
     put(r.type!, s.putting ? 'Read' : s.type.label);
-    put(r.shape!, s.shape === 0 && s.height === 0 ? (s.putting ? 'Walk round' : 'Shape') : [['Full draw', 'Draw', '', 'Fade', 'Full fade'][s.shape + 2], ['Low', '', 'High'][s.height + 1]].filter(Boolean).join(', '));
+    put(r.shape!, s.shape === 0 && s.height === 0 ? (s.putting ? 'Walk round' : 'Shape') : [['Full draw', 'Draw', '', 'Fade', 'Full fade'][(this.game.settings.lefty ? -s.shape : s.shape) + 2], ['Low', '', 'High'][s.height + 1]].filter(Boolean).join(', '));
 
     show(r.intro!, s.stage === 'intro');
     if (s.stage === 'intro') {
