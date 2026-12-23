@@ -183,10 +183,11 @@ export class Scatter {
     for (const [x, z] of this.grid(x0, z0, 18)) {
       const s = h.natural(x, z);
       if (s !== Surface.meadow && s !== Surface.sage && s !== Surface.forest) continue;
-      if (this.clear(x, z) < 6.2 || plane(2, x, z) > 0.2 || h.plane(h.light[2]!, x, z) > 40 || this.baked(x, z)) continue;
+      if (this.clear(x, z) < 6.2 || plane(2, x, z) > 0.2 || h.plane(h.light[2]!, x, z) > 40) continue;
       const p = this.next();
       const size = 0.72 + 0.5 * this.next();
       this.ground.at(x, z, g);
+      if (g.density < 0.6 && this.baked(x, z)) continue;
       // Each flower keeps to its own patches.
       const at = (k: number, scale: number, from: number) => step(from, from + 0.16, fbm(x * scale + k * 31.7, z * scale - k * 17.3));
       if (s === Surface.forest) {
