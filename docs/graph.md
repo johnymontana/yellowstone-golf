@@ -86,7 +86,7 @@ Ids are stable text. A zone's id comes from its place on the ground, not from th
 1. **Zones.** The corridor of play is cut into cells by surface, the ground round the green into rings and compass sectors.
 2. **Strokes.** From each zone, for each club that suits the lie, the shot model is sampled 72 times with the flight model the game plays with. Where the balls end gives the cost and the chance of trouble.
 3. **Value iteration** settles what each zone is worth, and from that each stroke's `w`.
-4. **Closers.** A stroke is tagged with each geyser and each grazing ground that can close it.
+4. **Closers.** A stroke is tagged with each geyser and each grazing ground that can close it. On the present holes the herds do nearly all of it: of 7,542 strokes only two pass a geyser, both of them Beehive, and neither is part of a line that starts on a fairway or a tee.
 5. **Grounds for herds.** Besides those the hole's designer drew, up to three are added where a herd is in the way of a line shown from the white tee: the sensible one first, then the safe one. A place is taken only if a line within half a stroke of the best is left from every tee, also with herds on all the grounds beside the way. No ground reaches a green, or a tee with the distance the park asks for.
 6. **A way is kept open.** Only the best strokes from each zone are kept, but always enough of them that a way to the cup is left with any one thing closed, and with any two where the ground allows it. The validator fails if one closure can block a tee. Pairs that would are listed by the build.
 
@@ -255,7 +255,7 @@ Beyond `docs/research/relate-capabilities.md`:
 
 ## 9. Ask it yourself
 
-**In the game.** The `` ` `` key, or "Look underneath" in the journal, shows the live graph and has a box for Cypher. It reads and does not write, shows at most 300 rows, and says how long the engine took. It takes no parameters: put the values in place of `$id` and the like. A hole's strokes are there once you have been to the hole.
+**In the game.** The `` ` `` key, or "Look underneath" in the journal, shows the live graph and has a box for Cypher. It reads and does not write, takes at most 300 rows of an answer and shows the first 60, and says how long the engine took. It takes no parameters: put the values in place of `$id` and the like. A hole's strokes are there once you have been to the hole.
 
 **In Node**, on the real engine and the real content, from the root of the repository after `npm ci`. The files are TypeScript, which Node.js runs as they are from version 22.18 on. A stand-in golfer plays three rounds first, so that there is something to remember; that takes about 15 seconds.
 
