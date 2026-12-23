@@ -1,5 +1,6 @@
 /** Everything people have built on a hole: pin, tees, signs, bunkers' edges, boardwalks, bridges and lodges. */
 import * as THREE from 'three';
+import { deckAt } from '../course/decks.ts';
 import type { Hole } from '../course/hole.ts';
 import { along } from '../course/hole.ts';
 import { Surface } from '../course/surfaces.ts';
@@ -984,9 +985,12 @@ function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: n
   const hides = (p: XZ) => Math.max(...eyes.flatMap((e) => targets.map((t) => inView(e, t, p))));
   let best = Infinity;
   let hit: { at: XZ; bench: XZ; side: number } | null = null;
+  const { decks } = hole.ground;
+  // The rail of a deck needs room beside it.
+  const rail = deckAt(decks, ...at) ? 0.9 : 0;
   for (const side of [-1, 1]) {
     for (const f of [3.4, 2.2, 1, -0.5, -2]) {
-      for (const s of [4.7, 5.6, 6.6]) {
+      for (const s of [4.7 + rail, 5.6 + rail, 6.6 + rail]) {
         const p = (a: number, b: number): XZ => [
           at[0] + fx * a - fz * side * b,
           at[1] + fz * a + fx * side * b,
@@ -1002,10 +1006,11 @@ function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: n
             (n === Surface.water || n === Surface.hotwater ? 50 : 0) +
             (n === Surface.paved || n === Surface.boardwalk ? 8 : 0) +
             (hole.distance('tee', ...r) > -0.3 ? 4 : 0) +
+            (deckAt(decks, ...r) ? 50 : 0) +
             Math.abs(hole.ground.height(...r) - y) * 1.6
           );
         }, 0);
-        const score = bad + hides(q) * 34 + (s - 4.7) * 0.3 + (3.4 - f) * 0.4 + (side > 0 ? 0.1 : 0);
+        const score = bad + hides(q) * 34 + (s - rail - 4.7) * 0.3 + (3.4 - f) * 0.4 + (side > 0 ? 0.1 : 0);
         if (score < best) {
           best = score;
           hit = { at: q, bench: b, side };

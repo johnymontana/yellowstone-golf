@@ -271,14 +271,26 @@ function frame(b: Builder, hole: Hole, d: Deck, seed: number): void {
       rand(id, 8),
     );
   }
-  const n = Math.ceil((2 * H) / 0.6);
-  for (let i = 1; i < n; i++) {
-    const v = -H + (2 * H * i) / n;
+  // An even number, so that none lies in the middle: the player's eye would look along its side, where a sliver of it
+  // can win the depth test against the turf above.
+  const n = 2 * Math.ceil(H / 0.6);
+  for (let i = 0; i < n; i++) {
+    const v = -H + (2 * H * (i + 0.5)) / n;
     b.beam(at(-L + 0.08, v, top), at(L - 0.08, v, top), 0.05, JOIST, 3, 0.5, rand(i, 9), false);
   }
   const rows = L > 3 ? [-L + 0.5, 0, L - 0.35] : [-L + 0.5, L - 0.35];
   const cols = H > 2.6 ? [-H + 0.4, 0, H - 0.4] : [-H + 0.35, H - 0.35];
   const under = top - JOIST - 0.11;
+  // A deck that lies low rests on sleepers sunk halfway into the ground; their ends show under the rim.
+  if (Math.min(...rows.flatMap((u) => cols.map((v) => ground(u, v)))) > under - 0.12) {
+    const lowest = top - RIM;
+    for (const u of [-L + 0.34, -L / 3, L / 3, L - 0.34]) {
+      const [y, z] = [ground(u, -H), ground(u, H)];
+      if (Math.min(y, z) > lowest - 0.01) continue;
+      log(b, at(u, -H - 0.12, lowest - 0.11), at(u, H + 0.12, lowest - 0.11), 0.12, 0.11, id++, 0.72);
+    }
+    return;
+  }
   for (const u of rows) {
     if (Math.min(...cols.map((v) => ground(u, v))) > under - 0.12) continue;
     log(b, at(u, -H + 0.02, under), at(u, H - 0.02, under), 0.115, 0.105, id++, 0.6);
@@ -543,6 +555,8 @@ export function placeDecks(
   );
   g.setIndex(idx);
   const m = turf(detail, hole.json.light.date);
+  m.polygonOffset = true;
+  m.polygonOffsetFactor = m.polygonOffsetUnits = -1;
   const mesh = new THREE.Mesh(g, m);
   mesh.position.copy(o);
   mesh.receiveShadow = true;

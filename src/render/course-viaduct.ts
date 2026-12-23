@@ -292,6 +292,18 @@ export function guardWall(k: Landmark, ground: Heightfield, to: Builder, seed: n
     }
     for (const side of [1, -1]) {
       const low = foot(side * (WALL_HALF + 0.05));
+      // Mortar behind the joints.
+      const core = side * WALL_HALF * 0.86;
+      const [g, h] = side > 0 ? [0, 1] : [1, 0];
+      to.quad(
+        e(g, core, low),
+        e(h, core, low),
+        e(h, core, base + WALL_HIGH - 0.06),
+        e(g, core, base + WALL_HIGH - 0.06),
+        uv,
+        0.62,
+        [0.95, 0.9, 0.82],
+      );
       for (let c = 0; base - 0.1 - c * COURSE > low; c++) {
         id++;
         const y1 = base - 0.1 - c * COURSE + 0.03 * rand(id, 1);

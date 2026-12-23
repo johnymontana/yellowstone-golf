@@ -498,6 +498,10 @@ def main():
             houses.append(dict(name=proper(t.get("name")), poly=simplify(p, 0.3), height=tall))
     wide = structures.platforms(d_osm(c), walks, d.get("walks", []))
     benches = structures.seats(d_osm(c), half) + d.get("benches", [])
+    # Feet have worn the ground bare where people sit: no brush grows through a bench.
+    for k in benches:
+        worn = structures.below(k, 0.9, *np.meshgrid(post[:-1] + 0.5, post[:-1] + 0.5))
+        surf[worn & np.isin(surf, [SURFACE["meadow"], SURFACE["sage"]])] = SURFACE["gravel"]
     surf[(np.asarray(hot) > 0) & (surf == SURFACE["water"])] = SURFACE["hotwater"]
     # The outline on the map is rarely the shore: a pool that is mostly hot is hot to its edge.
     lab, k = nd.label((surf == SURFACE["water"]) | (surf == SURFACE["hotwater"]))
