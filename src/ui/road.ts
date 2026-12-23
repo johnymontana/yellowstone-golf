@@ -14,7 +14,7 @@ export function openRoad(screens: Screens, game: Game, go: (hole: string) => voi
     const map = parkView(game, (id) => pick(id));
     const list = h('div', { class: 'ways' }, h('p', { class: 'quiet' }, 'Unfolding the map'));
     const blurb = h('div', { class: 'setup-blurb' });
-    const next = button('', () => go(chosen));
+    const next = button(`Drive to ${game.cardMap.get(chosen)!.name}`, () => go(chosen));
     let ids: string[] = [];
     const ink = () => {
       cancelAnimationFrame(raf);

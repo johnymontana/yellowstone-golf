@@ -18,16 +18,18 @@ export function setBest(hole: string, tee: TeeId, difficulty: Difficulty, stroke
 }
 
 /** The keys that are a record of play, and not a choice the player made. */
-const isRecord = (k: string): boolean => /^(best\/|round(\/|$)|explored$|expeditions$|played$|rhythm$)/.test(k);
+const isRecord = (k: string): boolean => /^(best\/|round(\/|$)|waiting\/|explored$|expeditions$|played$|rhythm$)/.test(k);
+/** Rounds under way, and what the graph has not heard yet, stay on this device. */
+const travels = (k: string): boolean => isRecord(k) && !/^(round|waiting)/.test(k);
 
-/** Records that travel with a saved copy: all but the round in progress. */
+/** Records that travel with a saved copy: all but the rounds in progress. */
 export function packRecords(): Record<string, string> {
-  return Object.fromEntries(keys().filter((k) => isRecord(k) && !k.startsWith('round')).map((k) => [k, read(k)!]));
+  return Object.fromEntries(keys().filter(travels).map((k) => [k, read(k)!]));
 }
 
 export function unpackRecords(data: unknown): void {
   if (!data || typeof data !== 'object') return;
-  for (const [k, v] of Object.entries(data)) if (isRecord(k) && !k.startsWith('round') && typeof v === 'string' && v.length < 20_000) write(k, v);
+  for (const [k, v] of Object.entries(data)) if (travels(k) && typeof v === 'string' && v.length < 20_000) write(k, v);
 }
 
 export function forgetRecords(): void {

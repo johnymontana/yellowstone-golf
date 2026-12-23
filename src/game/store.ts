@@ -1,16 +1,20 @@
 /** localStorage that may be missing, full or forbidden (private windows, sandboxed frames). */
 const KEY = 'grand-loop/';
 const memory = new Map<string, string>();
+/** Keys that are in memory only. For all others the device is right: another tab may have changed them. */
+const stray = new Set<string>();
 
 export function read(key: string): string | null {
+  if (stray.has(key)) return memory.get(key) ?? null;
   try {
-    return localStorage.getItem(KEY + key) ?? memory.get(key) ?? null;
+    return localStorage.getItem(KEY + key);
   } catch {
     return memory.get(key) ?? null;
   }
 }
 
 export function write(key: string, value: string | null): void {
+  stray.delete(key);
   if (value === null) memory.delete(key);
   else memory.set(key, value);
   try {
@@ -18,27 +22,38 @@ export function write(key: string, value: string | null): void {
     else localStorage.setItem(KEY + key, value);
   } catch {
     // Kept in memory for this visit.
+    if (value !== null) stray.add(key);
   }
 }
 
 /** All keys there are, without the prefix. */
 export function keys(): string[] {
-  const all = new Set(memory.keys());
+  const all = new Set<string>();
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i)!;
       if (k.startsWith(KEY)) all.add(k.slice(KEY.length));
     }
+    for (const k of stray) all.add(k);
   } catch {
     // Only what this visit wrote.
+    for (const k of memory.keys()) all.add(k);
   }
   return [...all];
 }
 
-/** Everything written in this visit, for a host that swaps in a new version of the page. */
-export const kept = (): Record<string, string> => Object.fromEntries(memory);
+/**
+ * Everything written in this visit, for a host that swaps in a new version of the page. Not `boot`: it says that this
+ * page is running, and the next one would read it as a crash.
+ */
+export const kept = (): Record<string, string> => Object.fromEntries([...memory].filter(([k]) => k !== 'boot'));
 export function restore(data: unknown): void {
-  if (data && typeof data === 'object') for (const [k, v] of Object.entries(data)) if (typeof v === 'string') memory.set(k, v);
+  if (!data || typeof data !== 'object') return;
+  for (const [k, v] of Object.entries(data)) {
+    if (typeof v !== 'string') continue;
+    memory.set(k, v);
+    if (read(k) === null) stray.add(k);
+  }
 }
 
 export function readJson<T>(key: string, fallback: T): T {

@@ -29,7 +29,7 @@ const ORDER: Part[] = ['ball', 'course', 'golfer', 'guides', 'forest', 'grass', 
 export class Cast {
   readonly parts: Partial<Parts> = {};
   private readonly world: World;
-  private readonly golfer: 'a' | 'b';
+  private golfer: 'a' | 'b';
   private gone = false;
 
   constructor(world: World, golfer: 'a' | 'b') {
@@ -47,19 +47,47 @@ export class Cast {
       if (this.gone) return;
       if (m?.create) {
         try {
-          const a = await (name === 'golfer' ? m.create(this.world, { who: this.golfer }) : m.create(this.world));
+          const who = this.golfer;
+          const a = await (name === 'golfer' ? m.create(this.world, { who }) : m.create(this.world));
           if (this.gone) {
             a.dispose();
             return;
           }
           this.world.add(a);
           (this.parts as Record<string, Actor>)[name] = a;
+          if (name === 'golfer' && who !== this.golfer) await this.recast(this.golfer);
         } catch (e) {
           report(`the ${name}`, e);
         }
       }
       onPart(name, ++done, ORDER.length);
       await new Promise((r) => setTimeout(r));
+    }
+  }
+
+  get who(): 'a' | 'b' {
+    return this.golfer;
+  }
+
+  /** The other golfer on the same hole. Resolves when the figure stands there, or could not be made. */
+  async recast(who: 'a' | 'b'): Promise<void> {
+    this.golfer = who;
+    // Not there yet: see load().
+    if (!this.parts.golfer) return;
+    const m = await sceneModule<{ create(w: World, o: { who: 'a' | 'b' }): Promise<GolferActor> }>('golfer');
+    try {
+      const a = await m?.create(this.world, { who });
+      const old = this.parts.golfer;
+      if (!a) return;
+      if (this.gone || !old || who !== this.golfer) {
+        a.dispose();
+        return;
+      }
+      this.world.remove(old);
+      this.world.add(a);
+      this.parts.golfer = a;
+    } catch (e) {
+      report('the golfer', e);
     }
   }
 

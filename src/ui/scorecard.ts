@@ -1,6 +1,6 @@
 /** The card, set as a table: circles for under par, squares for over, as on paper. */
 import type { Game } from '../game/game.ts';
-import { scoreName, toParText, toParWords, totals, type HoleCard, type HoleScore, type Round } from '../game/state.ts';
+import { scoreName, teeFor, toParText, toParWords, totals, type HoleCard, type HoleScore, type Round } from '../game/state.ts';
 import { button, h } from './dom.ts';
 import type { Screens } from './screens.ts';
 
@@ -44,23 +44,24 @@ export function openCard(screens: Screens, game: Game): void {
   screens.open({ title: 'Scorecard', side: r.setup.mode === 'expedition' ? 'Expedition' : r.setup.mode === 'loop' ? 'Grand Loop' : 'One hole' }, () => ({ el: h('div', { class: 'page' }, cardTable(r, game.cardMap), statLine(r)) }));
 }
 
-/** After the last putt of a hole. */
-export function openHoled(screens: Screens, game: Game, score: HoleScore, card: HoleCard, last: boolean, best: number | null, next: () => void): void {
+/** After the last putt of a hole. `best` is from before this score. */
+export function openHoled(screens: Screens, game: Game, score: HoleScore, card: HoleCard, last: boolean, best: number | null, act: { next: () => void; again: () => void; leave: () => void }): void {
   const r = game.round!;
   const t = totals(r.scores);
+  const from = `from the ${teeFor(card, r.setup.tee)} tees`;
   screens.open({ title: `${card.name}`, side: `Hole ${card.number}`, fixed: true, cls: 'sheet-holed' }, () => {
     const facts: string[] = [];
     if (!score.pickedUp) facts.push(`${score.strokes} ${score.strokes === 1 ? 'stroke' : 'strokes'}, ${score.putts} ${score.putts === 1 ? 'putt' : 'putts'}`);
     else facts.push(`Five over is as far as a hole goes, so ${score.strokes} on the card`);
     if (score.penalties) facts.push(`${score.penalties} penalty ${score.penalties === 1 ? 'stroke' : 'strokes'}`);
-    if (best !== null && !score.pickedUp) facts.push(score.strokes < best ? `Your best here was ${best}` : score.strokes === best ? 'Level with your best here' : `Your best here is ${best}`);
+    if (best !== null && !score.pickedUp) facts.push(score.strokes < best ? `Your best ${from} was ${best}` : score.strokes === best ? `Level with your best ${from}` : `Your best ${from} is ${best}`);
     return {
       el: h('div', { class: 'page' },
         h('p', { class: 'holed-name' }, scoreName(score)),
         h('p', { class: 'lead' }, facts.join('. '), '.'),
         r.scores.length > 1 ? cardTable(r, game.cardMap) : null,
         t.holes > 1 ? h('p', { class: 'quiet' }, `${toParWords(t.toPar).replace(/^./, (c) => c.toUpperCase())} after ${t.holes} holes`) : null,
-        h('div', { class: 'actions' }, button(last ? 'Finish the round' : 'On to the next hole', next, 'button', { autofocus: true }), r.setup.mode === 'hole' ? button('Play it again', () => game.again(), 'button button-plain') : null)),
+        h('div', { class: 'actions' }, button(last ? 'Finish the round' : 'On to the next hole', act.next, 'button', { autofocus: true }), r.setup.mode === 'hole' ? button('Play it again', act.again, 'button button-plain') : last ? null : button('Leave the round', act.leave, 'button button-plain'))),
     };
   });
 }

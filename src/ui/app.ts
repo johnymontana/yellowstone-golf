@@ -4,6 +4,7 @@ import { Input } from '../game/input.ts';
 import { dayOf, expedition, toParWords, totals } from '../game/state.ts';
 import { readJson, write } from '../game/store.ts';
 import type { Ref } from '../graph/types.ts';
+import { BackGesture } from './back.ts';
 import { announce, button, h, show } from './dom.ts';
 import { openCredits } from './credits.ts';
 import { Hud } from './hud.ts';
@@ -11,7 +12,7 @@ import { openJournal } from './journal.ts';
 import { openLens } from './lens.ts';
 import { openHoleMap, openParkMap } from './maps.ts';
 import { openMenu } from './menu.ts';
-import { openRecap } from './recap.ts';
+import { comingUp, openRecap } from './recap.ts';
 import { openRoad } from './road.ts';
 import { Screens } from './screens.ts';
 import { openCard, openHoled } from './scorecard.ts';
@@ -31,6 +32,7 @@ export class App {
   private readonly swing = new SwingView();
   private readonly ruling: HTMLElement;
   private readonly veil: HTMLElement;
+  private readonly gesture: BackGesture;
   private busy = false;
 
   constructor(root: HTMLElement, canvas: HTMLCanvasElement, game: Game) {
@@ -71,7 +73,13 @@ export class App {
       game.covered = covered;
       this.input.enabled = !open;
       this.compose();
+      this.gesture.sync();
     };
+    // Back does what Escape does, and nothing at all where the player owes an answer.
+    this.gesture = new BackGesture({
+      can: () => this.screens.isOpen || game.round !== null || game.stage === 'loading',
+      back: () => (this.screens.isOpen ? this.screens.dismiss() : void this.key('escape')),
+    });
     addEventListener('resize', () => this.compose());
     // Safari counts the end of a tap, not its start.
     for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => game.ears.wake(), { capture: true });
@@ -110,13 +118,23 @@ export class App {
         case 'holed':
           this.hud.hush();
           this.ruling.hidden = true;
-          openHoled(this.screens, game, e.score, e.card, e.last, e.best, () => {
-            this.screens.clear();
-            if (e.last || game.round!.setup.mode === 'hole') void this.go(() => game.next());
-            else openRoad(this.screens, game, (hole) => {
+          openHoled(this.screens, game, e.score, e.card, e.last, e.best, {
+            next: () => {
               this.screens.clear();
-              void this.go(() => game.next(hole));
-            });
+              if (e.last || game.round!.setup.mode === 'hole') void this.go(() => game.next());
+              else openRoad(this.screens, game, (hole) => {
+                this.screens.clear();
+                void this.go(() => game.next(hole));
+              });
+            },
+            again: () => {
+              this.screens.clear();
+              void this.go(() => game.again());
+            },
+            leave: () => {
+              this.screens.clear();
+              game.leave();
+            },
           });
           break;
         case 'finished':
@@ -155,7 +173,7 @@ export class App {
       await f();
     } catch (e) {
       console.error(e);
-      this.fail('This hole could not be loaded. Check the connection and try again.');
+      this.fail('This hole could not be loaded. Check the connection and try again.', f);
     } finally {
       this.busy = false;
     }
@@ -177,7 +195,12 @@ export class App {
       if (c.hole) announce(`Hole ${c.hole.number}, shot ${c.stroke}. ${c.toPin.n} ${c.toPin.unit} to the pin. ${c.lie}.`);
     }
     if (s === 'flight') this.ruling.hidden = true;
-    if (s === 'intro') this.away();
+    // Until the player decides, it is said again before every stroke.
+    if (s === 'intro' || s === 'aim') this.away();
+    // The card is up: there is nothing to choose from the menu.
+    const menu = this.hud.el.querySelector<HTMLElement>('.hud-band .icon-button');
+    if (menu) show(menu, s !== 'holed');
+    this.gesture.sync();
   }
 
   /** Tell the camera which part of the picture the paper leaves free. */
@@ -202,11 +225,18 @@ export class App {
     document.documentElement.style.setProperty('--load', String(fraction));
   }
 
-  fail(message: string): void {
+  /** `again`: what failed, to be tried once more. Without it nothing has ever started, and only loading the page anew helps. */
+  fail(message: string, again?: () => Promise<void>): void {
     document.getElementById('first')?.remove();
     this.veil.hidden = true;
+    const run = (f: () => Promise<void>) => () => {
+      this.screens.clear();
+      void this.go(f);
+    };
     this.screens.open({ title: 'Something went wrong', fixed: true, cls: 'sheet-slip' }, () => ({
-      el: h('div', { class: 'page' }, h('p', { class: 'reading' }, message), h('div', { class: 'actions' }, button('Try again', () => location.reload()))),
+      el: h('div', { class: 'page' }, h('p', { class: 'reading' }, message), h('div', { class: 'actions' },
+        button('Try again', again ? run(again) : () => location.reload()),
+        again ? button('Back to the start', run(() => this.game.home()), 'button button-plain') : null)),
     }));
   }
 
@@ -222,16 +252,19 @@ export class App {
   private async finished(round: NonNullable<Game['round']>, recap: Parameters<typeof openRecap>[3]): Promise<void> {
     const { setup } = round;
     let quest: string | null = null;
+    let next: string | null = null;
     if (setup.mode === 'expedition') {
-      const q = await quarry(this.game, expedition(dayOf(new Date()), this.game.cards));
+      // It counts for the day it was set, whenever it is finished.
+      const day = setup.day ?? dayOf(new Date());
+      next = comingUp(setup.day, this.game.cards);
+      const q = await quarry(this.game, { ...expedition(day, this.game.cards), holes: setup.holes, seed: setup.seed });
       if (q) quest = q.found ? `You were asked to find ${q.name.replace(/^The /, 'the ')}, and you did.` : `${q.name} is still out there.`;
       const all = readJson<Record<string, string>>('expeditions', {});
-      const day = dayOf(new Date());
       const t = totals(round.scores);
       all[day] ??= `${t.strokes}, ${toParWords(t.toPar)}`;
       write('expeditions', JSON.stringify(Object.fromEntries(Object.entries(all).slice(-40))));
     }
-    openRecap(this.screens, this.game, round, recap, quest, {
+    openRecap(this.screens, this.game, round, recap, { quest, next }, {
       why: (ref, title) => this.why(ref, title),
       home: () => {
         this.screens.clear();
@@ -285,6 +318,8 @@ export class App {
   }
 
   private key(k: string): boolean {
+    // A hole on its way cannot be left, and there is nothing yet to look at.
+    if (this.game.stage === 'loading') return false;
     const play = this.game.round !== null;
     if (k === 'm') {
       if (this.game.stage === 'aim') this.holeMap();
@@ -292,9 +327,9 @@ export class App {
     } else if (k === 'j') this.journal();
     else if (k === '`') this.lens(null);
     else if (k === 'c' && play) openCard(this.screens, this.game);
-    else if (k === 'escape' && play) {
+    else if (k === 'escape' && play && this.game.stage !== 'holed') {
       if (this.game.free) this.game.freeLook(false);
-      else this.menu();
+      else if (!this.game.endReplay()) this.menu();
     } else return false;
     return true;
   }
