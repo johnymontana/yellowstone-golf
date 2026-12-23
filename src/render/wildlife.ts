@@ -189,6 +189,8 @@ export async function create(w: World): Promise<Herds> {
       group.add(shade.mesh);
       keep.push({ herd, slot: 0, looks: l, packs: [], scene: new THREE.Scene(), outlines: [], shade, level: new Uint8Array(herd.animals.length), fresh: new Uint8Array(herd.animals.length) });
     }
+    // While the shaders of those that leave are still there.
+    void w.prepare(actor);
     for (const m of members) {
       if (keep.includes(m)) continue;
       drop(m);
@@ -211,6 +213,9 @@ export async function create(w: World): Promise<Herds> {
 
   const actor: Herds = {
     object: group,
+    get apart() {
+      return members.map((m) => m.scene);
+    },
     get herds() {
       return members.map((m) => m.herd);
     },

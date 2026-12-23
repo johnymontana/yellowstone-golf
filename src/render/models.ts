@@ -9,6 +9,10 @@ const cache = new Map<string, Promise<GLTF>>();
 /** A model from public/models, loaded once. Clone what you take from it (SkeletonUtils.clone for rigs). */
 export function loadModel(name: string): Promise<GLTF> {
   let p = cache.get(name);
-  if (!p) cache.set(name, (p = httpFetcher(`models/${name}.glb`).then((b) => loader.parseAsync(b, ''))));
+  if (!p) {
+    cache.set(name, (p = httpFetcher(`models/${name}.glb`).then((b) => loader.parseAsync(b, ''))));
+    // The next hole asks for it again.
+    p.catch(() => cache.delete(name));
+  }
   return p;
 }

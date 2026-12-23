@@ -1,6 +1,6 @@
 import { Game } from './game/game.ts';
 import { App } from './ui/app.ts';
-import { kept, restore } from './game/store.ts';
+import { carried, kept, restore } from './game/store.ts';
 
 declare global {
   interface Window {
@@ -30,6 +30,7 @@ const hooksOf = (game: Game, app: App, ready: () => boolean) => ({
 });
 
 async function start(data: unknown): Promise<void> {
+  restore(carried());
   restore(data);
   const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
   const game = new Game(canvas);
@@ -51,7 +52,8 @@ async function start(data: unknown): Promise<void> {
     game.start();
     requestAnimationFrame(tick);
     ready = true;
-    // Let the first picture reach the screen before the engine's download competes with it.
+    // First the picture, then what the player will hold in hand, then the engine: its download is the largest.
+    await Promise.race([game.arriving, new Promise((r) => setTimeout(r, 25_000))]);
     setTimeout(() => void game.bootGraph(), 400);
   } catch (e) {
     console.error(e);

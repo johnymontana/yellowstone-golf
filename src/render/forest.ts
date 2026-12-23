@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { httpFetcher, type Hole } from '../course/hole.ts';
-import { Heightfield } from '../course/heightfield.ts';
+import type { Heightfield } from '../course/heightfield.ts';
 import { planes8 } from '../course/planes.ts';
 import { TreeKind } from '../course/trees.ts';
 import { bytes, Chunks, cutoutTexture, plantDepth, plantGeometry, plantMaterial, rawTexture, STRIDE, Swarm, textureTarget } from './flora.ts';
@@ -852,20 +852,18 @@ export async function create(w: World): Promise<ForestActor> {
   const q = w.quality;
   const size = FAR[q.tier].branches;
   const at = `holes/${hole.json.id}/`;
-  const c = hole.json.rings.ring4;
-  const [models, branch, normals, ring, canopy, light] = await Promise.all([
+  const { ring4, ringLight } = w.land!;
+  const [models, branch, normals, canopy] = await Promise.all([
     loadModels(),
     cutoutTexture(w.renderer, 'flora-branches-color', 'flora-branches-alpha', size, q.anisotropy, THREE.RepeatWrapping),
     rawTexture('flora-branches-normal', false),
-    httpFetcher(`${at}ring4.bin`).then((b) => Heightfield.decode(b, c, c.size)),
     httpFetcher(`${at}canopy4.bin`).then((b) => planes8(b, 512, 1)),
-    httpFetcher(`${at}ringlight.bin`).then((b) => planes8(b, 512, 4)),
   ]);
   const small = textureTarget(size / 2, size / 2, 1);
   small.texture.wrapT = THREE.RepeatWrapping;
   copy(w.renderer, normals, small);
   normals.dispose();
-  return new Forest(w, models, [branch, small], ring, canopy[0]!, light[0]!);
+  return new Forest(w, models, [branch, small], ring4.field, canopy[0]!, ringLight[0]!);
 }
 
 function copy(r: THREE.WebGLRenderer, from: THREE.Texture, to: THREE.WebGLRenderTarget): void {

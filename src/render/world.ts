@@ -1,15 +1,17 @@
 import * as THREE from 'three';
 import { httpFetcher, type Hole } from '../course/hole.ts';
-import { groundAssets, groundTextures } from './assets.ts';
+import { groundTextures, landOf, type Detail, type Land } from './assets.ts';
 import { Atmosphere, MOODS } from './atmosphere.ts';
 import { Post } from './post.ts';
 import { QUALITY, type Quality, type Tier } from './quality.ts';
 import { shared } from './shared.ts';
-import { Terrain, type GroundTextures } from './terrain.ts';
+import { Terrain } from './terrain.ts';
 
 /** Anything that lives in the scene of one hole and needs a tick. */
 export interface Actor {
   readonly object: THREE.Object3D;
+  /** Scenes the actor draws by itself, into pictures of its own. */
+  readonly apart?: readonly THREE.Scene[];
   update?(dt: number, w: World): void;
   dispose(): void;
 }
@@ -43,23 +45,29 @@ export class World {
   readonly post: Post;
   hole: Hole | null = null;
   terrain: Terrain | null = null;
+  /** Files of the ground that others need as well. */
+  land: Land | null = null;
   /** The point the live shadow map follows: usually the ball or golfer. */
   readonly focus = new THREE.Vector3();
   time = 0;
   private actors: Actor[] = [];
-  private readonly detail: GroundTextures;
+  private readonly detail: Detail;
   private scale = 1;
   private day = 0.7;
   private eye = 1;
   private readonly from = new THREE.Vector2();
+  /** Materials of the hole before, not disposed of yet. */
+  private readonly worn: THREE.Material[] = [];
 
-  private constructor(canvas: HTMLCanvasElement, q: Quality, detail: GroundTextures, noise: Uint8Array<ArrayBuffer>) {
+  private constructor(canvas: HTMLCanvasElement, q: Quality, detail: Detail, noise: Uint8Array<ArrayBuffer>) {
     this.quality = q;
     this.detail = detail;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.info.autoReset = false;
+    // Asking for errors makes the page wait for every shader, one after the other.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.sky = new Atmosphere(noise, q);
     this.post = new Post(q);
     this.scene.add(this.sky.sunLight, this.sky.sunLight.target, this.sky.dome);
@@ -75,12 +83,13 @@ export class World {
     return new World(canvas, q, detail, noise);
   }
 
-  async setHole(hole: Hole): Promise<void> {
-    const a = await groundAssets(hole.json, this.detail, this.quality);
+  async setHole(hole: Hole, coming: Promise<Land> = landOf(hole.json, this.quality)): Promise<void> {
+    const land = await coming;
     this.clear();
     this.hole = hole;
     const mood = MOODS[hole.json.light.mood ?? 'fair'] ?? MOODS.fair!;
-    this.terrain = new Terrain(hole, a, this.quality);
+    this.land = land;
+    this.terrain = new Terrain(hole, { ...land, detail: this.detail }, this.quality);
     this.scene.add(this.terrain.group);
     const pin = hole.json.pins[0]!;
     this.sky.apply(this.renderer, this.scene, hole.json.sun, pin[2], mood, hole.json.number);
@@ -97,6 +106,12 @@ export class World {
     // Broken cloud throws patches of shade; a clear or overcast sky does not.
     shared.uCloud.value.x = this.quality.tier === 'low' ? 0 : Math.min(1, mood.cover * 1.9) * 0.72;
     this.focus.set(...Object.values(hole.json.tees)[0]!.at, 0).setY(0);
+    void this.prepare({ object: this.terrain.group });
+  }
+
+  /** Bring the ground close to the player into focus. Not needed from afar. */
+  sharpen(): Promise<void> {
+    return this.detail.sharpen();
   }
 
   add(a: Actor): void {
@@ -110,7 +125,76 @@ export class World {
     a.dispose();
   }
 
+  /** Build the shaders of what is, or will be, in the scene: one actor or everything. The page is not held up. */
+  async prepare(a?: Pick<Actor, 'object' | 'apart'>): Promise<void> {
+    const r = this.renderer;
+    const was = r.getRenderTarget();
+    // A shader depends on what it draws into.
+    r.setRenderTarget(this.post.target);
+    const made = [r.compile(a?.object ?? this.scene, this.camera, this.scene)];
+    for (const x of a ? [a] : this.actors) for (const s of x.apart ?? []) made.push(r.compile(s, this.camera));
+    r.setRenderTarget(was);
+    // Not compileAsync: it never ends when a material is disposed of in the meantime.
+    const busy = (m: THREE.Material) => (r.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram?.isReady() === false;
+    for (const m of made.flatMap((x) => [...x])) while (busy(m)) await new Promise((f) => setTimeout(f, 10));
+  }
+
+  /**
+   * Draw everything once, seen or not, on a single pixel. What has never been drawn still has shadows to compile
+   * and textures to send, and would hold up a frame in the middle of a stroke. With `only`, just these actors.
+   * `scenery` has large textures and may never come into view: what the camera does not see of it is left out.
+   */
+  rehearse(only?: readonly Actor[], scenery?: Actor): void {
+    const undo: (() => void)[] = [];
+    const show = (o: THREE.Object3D) =>
+      o.traverse((x) => {
+        const { visible, frustumCulled } = x;
+        if (visible && !frustumCulled) return;
+        x.visible = true;
+        x.frustumCulled = frustumCulled && o === scenery?.object;
+        undo.push(() => void ((x.visible = visible), (x.frustumCulled = frustumCulled)));
+      });
+    const cast = only ?? this.actors;
+    const objects = new Set(cast.map((a) => a.object));
+    for (const o of this.scene.children) {
+      if (!only || objects.has(o)) show(o);
+      else if (o.visible && !(o as THREE.Light).isLight) {
+        o.visible = false;
+        undo.push(() => void (o.visible = true));
+      }
+    }
+    for (const a of cast) a.apart?.forEach(show);
+    const { target } = this.post;
+    target.viewport.set(0, 0, 1, 1);
+    try {
+      this.renderer.setRenderTarget(target);
+      this.renderer.render(this.scene, this.camera);
+    } finally {
+      target.viewport.set(0, 0, target.width, target.height);
+      for (const f of undo.reverse()) f();
+    }
+    for (const m of this.worn.splice(0)) m.dispose();
+  }
+
+  /**
+   * A shader goes with the last material that uses it, and the next hole needs nearly all of them again. So what the
+   * actors of this hole dispose of waits until the next one has been drawn.
+   */
+  private keepShaders(o: THREE.Object3D): void {
+    o.traverse((x) => {
+      for (const m of [(x as THREE.Mesh).material, x.customDepthMaterial].flat()) {
+        if (!m || Object.hasOwn(m, 'dispose')) continue;
+        m.dispose = () => {
+          delete (m as Partial<THREE.Material>).dispose;
+          this.worn.push(m);
+        };
+      }
+    });
+  }
+
   private clear(): void {
+    this.keepShaders(this.scene);
+    for (const a of this.actors) a.apart?.forEach((s) => this.keepShaders(s));
     for (const a of [...this.actors]) this.remove(a);
     if (this.terrain) {
       this.scene.remove(this.terrain.group);

@@ -9,17 +9,20 @@ import { Surface, SURFACE_LABEL, surfaceName } from '../course/surfaces.ts';
 import type { GeyserDef, TeeId, XZ } from '../course/types.ts';
 import type { Advice, Forecast, GraphApi, HerdState, JournalEntry, PastTrace, PlayLine, Ref, RoundSetup, ShotRecord } from '../graph/types.ts';
 import type { ClubId, Lie, ShotPlan, ShotResult, ShotType, Swing, V3 } from '../physics/types.ts';
+import { landOf, type Land } from '../render/assets.ts';
 import type { Quality, Tier } from '../render/quality.ts';
-import { guessTier } from '../render/quality.ts';
+import { guessTier, QUALITY } from '../render/quality.ts';
 import { shared } from '../render/shared.ts';
 import { World } from '../render/world.ts';
 import { CameraRig } from './camera.ts';
-import { Cast } from './cast.ts';
+import { Cast, PARTS } from './cast.ts';
 import { loadCards } from './course.ts';
 import { GeyserClock, notice, splashRadius } from './geysers.ts';
-import { Governor } from './governor.ts';
+import { countLoss, liftCeiling, lower, told, tooMuch, under, untold } from './ceiling.ts';
+import { Governor, idleFrame } from './governor.ts';
 import { Diary, nearby, type Entry } from './diary.ts';
 import { graphModule, report } from './modules.ts';
+import { watchPicture } from './picture.ts';
 import { Planner, SHOT_LABEL } from './plan.ts';
 import { clamp, hash, smooth } from './random.ts';
 import { herdGap, rule } from './rules.ts';
@@ -108,7 +111,9 @@ export class Game {
   private hudT = 0;
   private raf = 0;
   private lastFrame = 0;
-  private skipDraw = false;
+  private drew = false;
+  /** Milliseconds the page itself needed for the last picture. */
+  private work = 0;
   private lastTouch = 0;
   private token = 0;
   private roundStarted = false;
@@ -145,11 +150,16 @@ export class Game {
     if (!this.cards.length) throw new Error('No holes found');
     this.cardMap = new Map(this.cards.map((c) => [c.id, c]));
     this.emit({ type: 'load', note: 'Drawing the sky', fraction: 0.05 });
-    this.world = await World.create(this.canvas, this.tier());
+    const tier = this.tier();
+    // The world and its first hole come over the line together.
+    const world = World.create(this.canvas, tier).then((w) => {
+      this.world = w;
+      watchPicture(this.canvas, document, { lost: () => this.lostPicture(), offer: () => this.emit({ type: 'fail', message: 'The picture was lost and did not come back. Your place is saved.' }), reload: () => location.reload() });
+    });
+    Cast.fetch();
     this.governor.onScale = (s) => this.world.setScale(s);
     this.governor.onSlow = () => {
-      const lower: Record<Tier, Tier | null> = { high: 'medium', medium: 'low', low: null };
-      const t = lower[this.world.quality.tier];
+      const t = lower(this.world.quality.tier);
       if (t) this.emit({ type: 'slow', tier: t });
     };
     const saved = this.saved();
@@ -157,20 +167,42 @@ export class Game {
     // A new player first sees the most famous water in the park; later the title travels.
     const famous = read('explored') === null ? this.cards.find((c) => c.id === 'midway') : undefined;
     const first = saved?.setup.holes[saved.index] ?? famous?.id ?? this.cards[day % this.cards.length]!.id;
-    await this.loadHole(first);
+    await this.loadHole(first, { tier, world });
+    if (this.gone) return;
     this.showTitle();
-    void this.ears.load(this.settings.volume);
+    void Promise.resolve(this.arriving).then(() => this.ears.load(this.settings.volume));
   }
 
   private tier(): Tier {
     const want = this.settings.quality === 'auto' ? guessTier() : this.settings.quality;
     // The flag stays set when the page was killed while visible, which on a phone means out of memory.
-    const crashed = read('boot') === 'running';
+    if (read('boot') === 'running') tooMuch(under(want));
     const mark = () => write('boot', document.hidden ? 'ok' : 'running');
     document.addEventListener('visibilitychange', mark);
     addEventListener('pagehide', () => write('boot', 'ok'));
     mark();
-    return crashed && this.settings.quality === 'auto' ? (want === 'high' ? 'medium' : 'low') : want;
+    this.lighter = untold(want);
+    return under(want);
+  }
+  /** The picture has been made lighter, and there was no strip to say it in yet. */
+  private lighter = false;
+  private gone = false;
+
+  /** The graphics context is gone. Answers whether to load the page again without asking. */
+  private lostPicture(): boolean {
+    this.gone = true;
+    this.stop();
+    // Browsers draw a broken picture in its place.
+    this.canvas.style.visibility = 'hidden';
+    // Whatever was still loading must not go on to show a picture.
+    this.token++;
+    this.entered++;
+    if (this.round) this.save();
+    const times = countLoss();
+    if (times > 1) tooMuch(this.world.quality.tier);
+    this.emit({ type: 'load', note: 'The picture was lost. Getting it back', fraction: 0 });
+    this.setStage('loading');
+    return times < 3;
   }
 
   get quality(): Quality {
@@ -325,23 +357,40 @@ export class Game {
 
   /* Holes */
 
-  private async loadHole(id: string): Promise<void> {
-    if (this.hole?.json.id === id) return;
+  /** `first`: the title waits only for what it shows, and the world is still being made. */
+  private async loadHole(id: string, first?: { tier: Tier; world: Promise<void> }): Promise<void> {
+    if (this.hole?.json.id === id) {
+      if (!this.arriving) return;
+      this.setStage('loading');
+      await Promise.race([this.arriving, sleep(25_000)]);
+      this.governor.reset();
+      return;
+    }
     const t = ++this.token;
     const name = this.cardMap.get(id)?.name ?? id;
     let done = 0;
-    const steps = 24;
-    const tell = (note: string) => this.emit({ type: 'load', note, fraction: clamp(++done / steps, 0.06, 0.98) });
+    let steps = 15 + PARTS.view + (first ? 1 : PARTS.rest);
+    const tell = (note = `Laying out ${name}`) => this.emit({ type: 'load', note, fraction: clamp(++done / steps, 0.06, 0.98) });
     this.setStage('loading');
-    const hole = await Hole.load(id, async (p) => {
+    const get: Fetcher = async (p) => {
       const b = await this.get(p);
-      tell(`Laying out ${name}`);
+      tell();
       return b;
-    });
+    };
+    let land: Promise<Land> | undefined;
+    const [hole] = await Promise.all([
+      Hole.load(id, get, (json) => {
+        land = landOf(json, first ? QUALITY[first.tier] : this.quality, get, tell);
+        land.catch(() => {});
+      }),
+      first?.world.then(() => tell()),
+    ]);
     if (t !== this.token) return;
-    this.cast?.leave();
     this.planner = null;
-    await this.world.setHole(hole);
+    // A part that never comes must not keep the player here.
+    if (this.cast) await Promise.race([this.cast.leave(), sleep(8000)]);
+    if (t !== this.token) return;
+    await this.world.setHole(hole, land);
     if (t !== this.token) return;
     this.hole = hole;
     this.geysers = null;
@@ -351,15 +400,22 @@ export class Game {
     this.rig.setHole(hole, 0);
     this.setPin(0);
     this.cast = new Cast(this.world, this.settings.golfer);
-    const cast = this.cast;
     // Enough to play with comes first; the rest may arrive while the camera is still flying over.
-    const all = cast.load((part) => {
-      tell(({ forest: 'Planting the trees', grass: 'Letting the grass grow', golfer: 'Finding your clubs', course: 'Cutting the hole', wildlife: 'Counting the herds' } as Record<string, string>)[part] ?? `Laying out ${name}`);
+    const { view, whole } = this.cast.load(!!first, (part) => {
+      tell(({ forest: 'Planting the trees', grass: 'Letting the grass grow', golfer: 'Finding your clubs', course: 'Cutting the hole', wildlife: 'Counting the herds' } as Record<string, string>)[part]);
       this.dressed(part);
     });
-    await Promise.race([all, sleep(25_000)]);
-    this.governor.reset(performance.now());
+    const arriving = whole.catch((e) => report('part of the scenery', e)).then(() => {
+      if (this.arriving === arriving) this.arriving = null;
+    });
+    this.arriving = arriving;
+    await Promise.race([first ? view : whole, sleep(25_000)]);
+    // Whoever starts on this hole before the rest is in waits for that alone.
+    [done, steps] = [0, PARTS.rest];
+    this.governor.reset();
   }
+  /** Resolves when all parts of this hole are in; null once they are. */
+  arriving: Promise<void> | null = null;
 
   /** A part of the scene has arrived: bring it up to date. */
   private dressed(part: string): void {
@@ -1451,6 +1507,7 @@ export class Game {
     const was = this.settings.difficulty;
     this.settings = { ...this.settings, ...patch };
     saveSettings(this.settings);
+    if (patch.quality) liftCeiling();
     this.ears.volume(this.settings.volume);
     if (patch.units) this.speak(patch.units);
     if (this.world && this.cast && this.rig) {
@@ -1599,23 +1656,31 @@ export class Game {
   private readonly clearAt = new Vector3();
 
   start(): void {
+    if (this.gone) return;
     const frame = (now: number) => {
       this.raf = requestAnimationFrame(frame);
       const ms = now - this.lastFrame;
       this.lastFrame = now;
+      const drew = this.drew;
+      this.drew = false;
       if (document.hidden || !this.hole || this.stage === 'loading') return;
-      // Golf is mostly standing still: half the frames will do while nothing is happening, and the phone stays cool.
+      if (drew) this.governor.frame(ms, this.work);
       const idle = (this.stage === 'aim' || this.stage === 'title') && now - this.lastTouch > 1500 && this.world.quality.tier !== 'high';
       this.acc += Math.min(0.1, ms / 1000);
-      this.skipDraw = idle && !this.skipDraw;
-      if (this.skipDraw) return;
+      if (idle && !idleFrame(this.acc)) return;
       const dt = this.acc;
       this.acc = 0;
       if (this.covered) return;
+      const from = performance.now();
       this.step(dt);
       this.world.render();
-      this.governor.target = idle ? 1000 / 30 : 1000 / 60;
-      this.governor.frame(idle ? ms * 2 : ms, now);
+      this.drew = true;
+      this.work = performance.now() - from;
+      if (this.lighter && this.stage === 'aim' && !this.paused) {
+        this.lighter = false;
+        told();
+        this.emit({ type: 'say', text: 'The picture was too heavy for this device, so it is lighter now. You can change it in the settings.' });
+      }
     };
     this.lastFrame = performance.now();
     this.raf = requestAnimationFrame(frame);

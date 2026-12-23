@@ -48,16 +48,6 @@ export class Photo {
     this.size = size;
   }
 
-  static async load(id: string, size: number): Promise<Photo> {
-    const n = 512;
-    const b = await (await fetch(new URL(`holes/${id}/albedo.webp`, document.baseURI))).blob();
-    const im = await createImageBitmap(b, { resizeWidth: n, resizeHeight: n, resizeQuality: 'medium' });
-    const g = new OffscreenCanvas(n, n).getContext('2d', { willReadFrequently: true })!;
-    g.drawImage(im, 0, 0, n, n);
-    im.close();
-    return new Photo(g.getImageData(0, 0, n, n).data, n, size);
-  }
-
   at(x: number, z: number, out: number[]): void {
     const { n, px } = this;
     const u = Math.min(Math.max((x / this.size + 0.5) * n - 0.5, 0), n - 1.001);

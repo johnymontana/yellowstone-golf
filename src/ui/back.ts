@@ -61,7 +61,7 @@ export class BackGesture {
     try {
       while (this.at < DEEP) {
         const at = this.at + 1;
-        this.page.history.pushState({ [MARK]: { at, length: Math.min(50, this.page.history.length + 1) } }, '');
+        this.page.history.pushState({ ...(this.page.history.state as object | null), [MARK]: { at, length: Math.min(50, this.page.history.length + 1) } }, '');
         this.at = at;
         this.length = this.page.history.length;
       }

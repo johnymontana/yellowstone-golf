@@ -344,7 +344,8 @@ class Grass implements GrassActor {
 
 export async function create(w: World): Promise<GrassActor> {
   const hole = w.hole!;
-  const photo = await Photo.load(hole.json.id, hole.n);
+  const { data, width } = w.land!.small;
+  const photo = new Photo(data, width, hole.n);
   const ground = new Ground(hole, photo);
   return new Grass(w, ground, await Items.load(w, ground));
 }
