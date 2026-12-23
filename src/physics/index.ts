@@ -87,12 +87,14 @@ export function fixtures(hole: Hole, pin: V3 | null): Obstacle[] {
       for (const b of blocks(k, hole.ground)) block(k.name, b.poly, b.low, b.high);
       continue;
     }
-    const low = hole.ground.height(...k.at);
+    const foot = hole.ground.height(...k.at);
     const poly = Array.from({ length: 10 }, (_, i): XZ => [
       k.at[0] + k.radius * Math.cos(i * 0.6283),
       k.at[1] + k.radius * Math.sin(i * 0.6283),
     ]);
-    block(k.name, poly, low, low + k.height);
+    // On a slope its lower side reaches further down than its middle.
+    const low = Math.min(foot, ...poly.map((p) => hole.ground.height(...p) - 0.3));
+    block(k.name, poly, low, foot + k.height);
   }
   // A ball that rolls against a tee deck from below stays there; one that lies on it is above its walls.
   for (const d of hole.ground.decks) {

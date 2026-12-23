@@ -120,6 +120,22 @@ describe('a timber tee', () => {
   });
 });
 
+describe('a pillar of rock on a slope', () => {
+  // So wide that its lower edge stands four metres below its middle.
+  const rock: Landmark = { model: 'spire_a', name: 'a spire', at: [0, -40], radius: 16, height: 30 };
+  const hole = slope({ tees: {}, landmarks: [rock] });
+  const fly = (z: number, azDeg: number) => {
+    const shot = { speed: 30, launchDeg: azDeg ? 12 : -12, azDeg, spinRpm: 0, axisDeg: 0 };
+    const { track } = simulate(hole, env(hole), [0, hole.ground.height(0, z) + 0.3, z], shot);
+    return track.filter((_, i) => i % 4 === 3);
+  };
+
+  it('keeps a ball out from below as well as from above', () => {
+    expect(Math.max(...fly(-62, 180))).toBeLessThan(-55);
+    expect(Math.min(...fly(-16, 0))).toBeGreaterThan(-25);
+  });
+});
+
 describe('things along a line', () => {
   const line: Landmark['line'] = [
     [-40, -30],
