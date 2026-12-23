@@ -164,6 +164,10 @@ p .text-button { min-height: 0; padding: 10px 2px; margin: -10px 0; font: inheri
 .hud { position: absolute; inset: 0; display: flex; flex-direction: column; color: #fff; }
 .hud-band { flex: none; gap: 11px; padding-right: calc(6px + var(--r)); }
 .hud-band .icon-button { margin: 0; }
+/* The card after a hole. There is no menu button then: the score moves to where the text ends. */
+.hud[data-stage='holed'] .hud-band { padding-right: calc(var(--gap) + var(--r)); }
+/* A tall card would cover half of the band, and says the same. */
+@media (max-width: 759px) { .hud[data-stage='holed'] .hud-band { visibility: hidden; } }
 .hud-num { font: 700 1.875rem/1 var(--sign); }
 .hud-hole { flex: 1; min-width: 0; display: grid; line-height: 1.22; }
 .hud-hole strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9375rem; }
