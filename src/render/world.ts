@@ -73,6 +73,8 @@ export class World {
     const a0 = (w.from * Math.PI) / 180;
     const v = (w.min + w.max) / 2;
     shared.uWind.value.set(-Math.sin(a0) * v, 0.5, Math.cos(a0) * v);
+    // Broken cloud throws patches of shade; a clear or overcast sky does not.
+    shared.uCloud.value.x = this.quality.tier === 'low' ? 0 : Math.min(1, mood.cover * 1.9) * 0.72;
     this.focus.set(...Object.values(hole.json.tees)[0]!.at, 0).setY(0);
   }
 
@@ -117,6 +119,10 @@ export class World {
   update(dt: number): void {
     this.time += dt;
     shared.uTime.value = this.time;
+    const c = shared.uCloud.value;
+    const wind = shared.uWind.value;
+    c.z = -wind.x * 2.2 * this.time * c.y + 3.1;
+    c.w = -wind.z * 2.2 * this.time * c.y + 7.7;
     this.camera.updateMatrixWorld();
     this.sky.follow(this.focus.x, this.focus.y, this.focus.z, this.quality.shadowRadius);
     this.terrain?.update(this.camera, this.quality);

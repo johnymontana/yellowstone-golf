@@ -25,6 +25,8 @@ export const shared = {
   uHoleSize: { value: 1024 },
   /** Centre (xz) and half width of the area the live shadow map covers. */
   uShadowArea: { value: new THREE.Vector3(0, 0, 60) },
+  /** Cloud shadows: strength 0-1, cells per metre, drift (x, z) in cells. */
+  uCloud: { value: new THREE.Vector4(0, 1 / 2400, 0, 0) },
 };
 export type SharedUniforms = typeof shared;
 
@@ -41,6 +43,7 @@ uniform float uMistScale;
 uniform sampler2D uLightMap;
 uniform float uHoleSize;
 uniform vec3 uShadowArea;
+uniform vec4 uCloud;
 
 vec2 skyUv(vec3 d) {
   return vec2(atan(d.x, -d.z) * 0.15915494 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5);
@@ -70,6 +73,19 @@ vec3 bakedLight(vec2 xz) {
   vec2 uv = xz / uHoleSize + 0.5;
   vec2 e = step(vec2(0.0), uv) * step(uv, vec2(1.0));
   return mix(vec3(1.0, 1.0, 0.0), texture2D(uLightMap, uv).rgb, e.x * e.y);
+}
+float cloudCell(vec2 p) {
+  vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
+  vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + vec2(1, 1), vec2(127.1, 311.7)))) * 4375.85);
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
+/** Sunlight left after the clouds. Shade is lighter over the hole itself, so play stays readable. */
+float cloudShade(vec2 xz) {
+  if (uCloud.x <= 0.0) return 1.0;
+  vec2 p = xz * uCloud.y + uCloud.zw;
+  float n = cloudCell(p) * 0.62 + cloudCell(p * 2.7 + 5.3) * 0.26 + cloudCell(p * 6.1 + 1.7) * 0.12;
+  float a = uCloud.x * mix(0.35, 1.0, smoothstep(500.0, 1500.0, length(xz)));
+  return 1.0 - a * smoothstep(0.52, 0.66, n);
 }
 /** 1 where the live shadow map is trustworthy, 0 where the baked map takes over. */
 float liveShadow(vec2 xz) {
@@ -110,8 +126,9 @@ export function attach<T extends THREE.Material>(m: T, o: AttachOptions = {}): T
           `vec3 bakedL = bakedLight((cameraPosition + vRay).xz);
            float liveL = liveShadow((cameraPosition + vRay).xz);
            #include <lights_fragment_begin>
-           reflectedLight.directDiffuse *= mix(bakedL.r, 1.0, liveL);
-           reflectedLight.directSpecular *= mix(bakedL.r, 1.0, liveL);`,
+           float cloudL = cloudShade((cameraPosition + vRay).xz);
+           reflectedLight.directDiffuse *= mix(bakedL.r, 1.0, liveL) * cloudL;
+           reflectedLight.directSpecular *= mix(bakedL.r, 1.0, liveL) * cloudL;`,
         )
         .replace(
           '#include <aomap_fragment>',

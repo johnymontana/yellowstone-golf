@@ -388,14 +388,14 @@ const WATER_OUT = /* glsl */ `
     vec3 rd = reflect(vd, wn); rd.y = abs(rd.y) + rough2 * 0.8;
     vec3 sky = textureLod(uSkyMap, skyUv(normalize(rd)), 1.0 + rough2 * 28.0).rgb;
     // The far bank: where the sky is hemmed in, low reflections see trees and slope instead.
-    float bank = smoothstep(0.02, 0.0, rd.y - (1.0 - bakedL.g) * 0.9 - 0.05);
+    float bank = smoothstep(0.09, -0.05, rd.y - (1.0 - bakedL.g) * 0.9 - 0.04);
     sky = mix(sky, vec3(0.030, 0.042, 0.022) * uSunColor * 0.16, bank * 0.85);
     vec3 hv = normalize(uSunDir - vd);
     float nh = max(dot(wn, hv), 0.0);
     float gp = mix(900.0, 2400.0, hot) / (1.0 + rough2 * 160.0);
-    float glint = pow(nh, gp) * gp * 0.042 * mix(bakedL.r, 1.0, liveL) * step(0.0, uSunDir.y);
+    float glint = pow(nh, gp) * gp * 0.042 * mix(bakedL.r, 1.0, liveL) * cloudL * step(0.0, uSunDir.y);
     vec3 body = photo * mix(vec3(0.62, 0.78, 0.80), vec3(1.0, 1.06, 1.08), hot);
-    vec3 lit = body * (uSunColor * max(uSunDir.y, 0.0) * bakedL.r + 3.14159 * textureLod(uSkyMap, vec2(0.5, 0.9), 6.0).rgb * bakedL.g) * 0.318;
+    vec3 lit = body * (uSunColor * max(uSunDir.y, 0.0) * bakedL.r * cloudL + 3.14159 * textureLod(uSkyMap, vec2(0.5, 0.9), 6.0).rgb * bakedL.g) * 0.318;
     vec3 wc = mix(lit, sky, fres) + uSunColor * glint * fres;
     outgoingLight = mix(outgoingLight, wc, waterM);
   }
@@ -445,8 +445,8 @@ function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean) {
         .replace('#include <opaque_fragment>', `${WATER_OUT}\n#include <opaque_fragment>`);
     if (!hole) {
       s.fragmentShader = s.fragmentShader.replace(
-        'reflectedLight.directDiffuse *= mix(bakedL.r, 1.0, liveL);',
-        'bakedL = vec3(ringL, 0.0); liveL = 0.0; reflectedLight.directDiffuse *= mix(bakedL.r, 1.0, liveL);',
+        'reflectedLight.directDiffuse *= mix(bakedL.r, 1.0, liveL) * cloudL;',
+        'bakedL = vec3(ringL, 0.0); liveL = 0.0; reflectedLight.directDiffuse *= bakedL.r * cloudL;',
       );
     }
     if (hole) {

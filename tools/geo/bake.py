@@ -308,6 +308,9 @@ def main():
     cov = q["cover"]
     wt = {k: nd.gaussian_filter((cov == v).astype("f4"), 1.5).reshape(size, 2, size, 2).mean((1, 3)) for k, v in COVER.items()}
     water = q["water"].reshape(size, 2, size, 2).mean((1, 3))
+    # Mapped shores wander up the banks: water is only where the ground is level with the water beside it.
+    low = nd.minimum_filter(np.where(water > 0.5, dem[:-1, :-1], 1e4), 11)
+    water = water * (1 - smooth(0.18, 0.5, dem[:-1, :-1] - low))
     built = np.maximum.reduce([fw, gr + 1.5, sand, tee + 0.5])
     water = water * (built < 0)
     ids = np.stack([wt[k] for k in COVER]).argmax(0)
@@ -446,8 +449,19 @@ def main():
         "trees": len(rec), "springs": springs, "boardwalks": walks, "roads": roads, "streams": streams, "buildings": houses,
         "sources": {k: v for k, v in site.get("sources", {}).items()},
     })
+    write_index()
     kb = {p.name: round(p.stat().st_size / 1024) for p in sorted(out.iterdir())}
     print(f"{a.id}: sun az {az:.0f} alt {alt:.0f}, {len(rec)} trees, {sum(kb.values()) / 1024:.1f} MB {kb}")
+
+
+def write_index():
+    """public/holes/index.json: what the menus need to know before a hole is loaded, in playing order."""
+    rows = []
+    for p in OUT.glob("*/hole.json"):
+        h = load_json(p)
+        if "place" in h:
+            rows.append({k: h.get(k) for k in ("id", "number", "name", "place", "par", "blurb", "lon", "lat")} | {"yards": {k: t["yards"] for k, t in h["tees"].items()}})
+    save_json(OUT / "index.json", sorted(rows, key=lambda h: h["number"]))
 
 
 def d_osm(c):
