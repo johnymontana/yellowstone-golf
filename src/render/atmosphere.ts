@@ -20,6 +20,35 @@ export const MOODS: Record<string, Mood> = {
   smoky: { cover: 0.1, cirrus: 0.2, haze: 4, mist: 0, exposure: 1.1 },
 };
 
+/**
+ * Soft shadow edges without noise: a cubic B-spline over 4 x 4 texels, in four reads that the hardware blends.
+ * three.js turns its five samples by another angle at every pixel, and that shows as a crosshatch on pale ground.
+ */
+export function smoothShadows(chunk: string): string {
+  const from = chunk.indexOf('vec2 texelSize = vec2( 1.0 ) / shadowMapSize;');
+  const end = ') * 0.2;';
+  const to = chunk.indexOf(end, from);
+  if (from < 0 || to < 0) return chunk;
+  return `${chunk.slice(0, from)}
+    vec2 q = shadowCoord.xy * shadowMapSize - 0.5, f = fract(q), g = 1.0 - f, cell = q - f + 0.5;
+    vec2 w1 = 2.0 / 3.0 - f * f * (1.0 - 0.5 * f), w3 = f * f * f / 6.0;
+    vec2 near = g * g * g / 6.0 + w1, far = 1.0 - near;
+    vec2 a = (cell - 1.0 + w1 / near) / shadowMapSize, b = (cell + 1.0 + w3 / far) / shadowMapSize;
+    shadow = near.y * (near.x * texture(shadowMap, vec3(a, shadowCoord.z)) + far.x * texture(shadowMap, vec3(b.x, a.y, shadowCoord.z)))
+      + far.y * (near.x * texture(shadowMap, vec3(a.x, b.y, shadowCoord.z)) + far.x * texture(shadowMap, vec3(b, shadowCoord.z)));
+  ${chunk.slice(to + end.length)}`;
+}
+THREE.ShaderChunk.shadowmap_pars_fragment = smoothShadows(THREE.ShaderChunk.shadowmap_pars_fragment);
+
+/** Move `at` by less than a texel, so that the grid of a shadow map cast from `sun` stands still on the ground. */
+export function snap(at: THREE.Vector3, sun: THREE.Vector3, step: number): THREE.Vector3 {
+  // The axes that three.js gives the light's camera.
+  const x = new THREE.Vector3(0, 1, 0).cross(sun).normalize();
+  const y = new THREE.Vector3().crossVectors(sun, x);
+  const [u, v] = [at.dot(x), at.dot(y)];
+  return at.addScaledVector(x, Math.round(u / step) * step - u).addScaledVector(y, Math.round(v / step) * step - v);
+}
+
 /** Solar irradiance above the air, in the renderer's arbitrary units. */
 const SUN = 20;
 const RE = 6360e3;
@@ -149,9 +178,10 @@ void main() {
       float n = float(uSteps), dt = (t1 - t0) / n;
       float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uShift);
       vec3 sunC = sunT(o + vec3(0.0, 2500.0, 0.0)) * ${SUN.toFixed(1)};
+      sunC = mix(sunC, vec3(dot(sunC, vec3(0.3, 0.5, 0.2))), 0.4);
       vec3 amb = vec3(0.30, 0.38, 0.52) * dot(sunC, vec3(0.33)) * 0.16 + 0.02;
       // The constant stands for light scattered many times inside the cloud, which is what makes it white.
-      float phase = mix(hg(mu, 0.78), hg(mu, -0.25), 0.35) + 0.155;
+      float phase = mix(hg(mu, 0.78), hg(mu, -0.25), 0.35) + 0.2;
       vec3 acc = vec3(0.0);
       float depth = 0.0, wsum = 0.0;
       for (int i = 0; i < uSteps; i++) {
@@ -291,9 +321,8 @@ export class Atmosphere {
     this.dome.renderOrder = 10; // after opaque ground: only uncovered pixels are shaded
     const s = this.sunLight.shadow;
     s.mapSize.set(q.shadowMap, q.shadowMap);
-    s.bias = -0.0004;
+    s.bias = -0.00012;
     s.normalBias = 0.04;
-    s.radius = 2.2;
     this.sunLight.castShadow = true;
   }
 
@@ -354,7 +383,7 @@ export class Atmosphere {
     scene.environment = this.env.texture;
   }
 
-  /** Aim the live shadow map at (x, y, z), snapped to texels so edges do not crawl. */
+  /** Aim the live shadow map at (x, y, z), a whole number of texels from where it was, so edges do not crawl. */
   follow(x: number, y: number, z: number, radius: number): void {
     const l = this.sunLight;
     const c = l.shadow.camera;
@@ -366,9 +395,7 @@ export class Atmosphere {
       c.updateProjectionMatrix();
     }
     const d = shared.uSunDir.value;
-    const step = (2 * radius) / l.shadow.mapSize.x;
-    const q = (v: number) => Math.round(v / step) * step;
-    l.target.position.set(q(x), q(y), q(z));
+    snap(l.target.position.set(x, y, z), d, (2 * radius) / l.shadow.mapSize.x);
     l.position.copy(l.target.position).addScaledVector(d, 350);
     l.target.updateMatrixWorld();
     l.updateMatrixWorld();
