@@ -1738,8 +1738,4 @@ export class Game {
   touched(): void {
     this.lastTouch = performance.now();
   }
-
-  whyRef(): Ref | null {
-    return this.advice?.ref ?? null;
-  }
 }
