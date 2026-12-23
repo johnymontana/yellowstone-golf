@@ -605,7 +605,7 @@ const WATER_OUT = /* glsl */ `
 const SLICES = { low: [2, 1.2], medium: [3, 1.12], high: [5, 1.02] } as const;
 
 function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean, distant: boolean, tier: Tier) {
-  const rock = `${'uRock' in uniforms ? '#define ROCK\n' : ''}${'uSnow' in uniforms ? '#define SNOW\n' : ''}${tier === 'low' ? '#define LEAN\n' : `#define RELIEF ${tier === 'high' ? 6 : 3}\n`}`;
+  const rock = `${'uRock' in uniforms ? '#define ROCK\n' : ''}${'uSnow' in uniforms ? '#define SNOW\n' : ''}${tier === 'low' ? '#define LEAN\n' : `#define RELIEF ${tier === 'high' ? 5 : 2}\n`}`;
   return (s: THREE.WebGLProgramParametersWithUniforms) => {
     Object.assign(s.uniforms, uniforms);
     const def = hole

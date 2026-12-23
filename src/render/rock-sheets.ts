@@ -41,7 +41,8 @@ async function fetchSheets(q: Quality): Promise<RockSheets> {
     t.minFilter = THREE.LinearMipmapLinearFilter;
     t.magFilter = THREE.LinearFilter;
     t.generateMipmaps = true;
-    t.anisotropy = q.anisotropy;
+    // They are laid along the wall already.
+    t.anisotropy = Math.min(q.anisotropy, q.tier === 'high' ? 4 : 2);
     t.unpackAlignment = 1;
     t.needsUpdate = true;
     return t;

@@ -300,23 +300,24 @@ Stone stoneAt(vec3 p, vec3 px, vec3 py, vec3 flat_, vec2 broad, vec3 seen, float
   q.y += (vnoise(vec2(q.x * 0.009, q.y * 0.021) / grow) - 0.5) * tile * 0.4;
 #ifdef RELIEF
   // What stands out hides what lies behind it, and keeps the sun from it.
-  float deep = ROCK_DEPTH[int(layer)] * grow, sunny = dot(uSunDir.xz, face);
+  float deep = ROCK_DEPTH[int(layer)] * grow, sunny = dot(uSunDir.xz, face), wide = float(textureSize(uWall, 0).x) / tile;
+  // Plain taps at one level, and none where a whole rib is a pixel wide.
+  float level = log2(max(length(qx), length(qy)) * wide);
   if (dist < 260.0 * grow) {
     vec3 v = normalize(cameraPosition - p);
     // From a blurred relief: a sharp one would tear the picture into swirls.
-    float lod = log2(float(textureSize(uWall, 0).x) * deep * 0.4 / tile);
-    float high = textureLod(uWall, vec3(q / tile * vec2(1.0, -1.0), layer), max(lod, log2(length(qx) / tile * float(textureSize(uWall, 0).x)))).a;
+    float high = textureLod(uWall, vec3(q / tile * vec2(1.0, -1.0), layer), max(log2(wide * deep * 0.4), level)).a;
     q += (0.7 - high) * deep * vec2(dot(v.xz, ta), v.y) / max(dot(v.xz, face), 0.5) * -0.6 * smoothstep(260.0 * grow, 120.0 * grow, dist) * smoothstep(1.0, 25.0, dist);
   }
 #endif
   c = sheet(layer, q, qx, qy, tile, n);
 #ifdef RELIEF
-  if (sunny > 0.03) {
+  if (sunny > 0.03 && level < 4.5) {
     vec2 slide = vec2(dot(uSunDir.xz, ta), uSunDir.y) / max(sunny, 0.18);
     float open_ = 1.0;
     for (int k = 1; k <= RELIEF; k++) {
       float d = (1.0 - c.a) * float(k) / float(RELIEF + 1);
-      float h = textureGrad(uWall, vec3((q + slide * d * deep) / tile * vec2(1.0, -1.0), layer), qx / tile, qy / tile).a;
+      float h = textureLod(uWall, vec3((q + slide * d * deep) / tile * vec2(1.0, -1.0), layer), max(level, 0.0)).a;
       open_ = min(open_, 1.0 - smoothstep(0.02, 0.14, h - c.a - d));
     }
     s.lit = open_;
@@ -340,18 +341,17 @@ Stone stoneAt(vec3 p, vec3 px, vec3 py, vec3 flat_, vec2 broad, vec3 seen, float
   {
     const vec2 u = vec2(0.231, -0.231);
     vec3 uv = vec3(q / tile * u + 0.37, layer);
-    vec4 big = textureGrad(uWall, uv, qx / tile * u, qy / tile * u);
+    vec4 big = textureLod(uWall, uv, max(level - 2.1, 0.0));
     c.rgb *= mix(vec3(1.0), mix(vec3(1.0), big.rgb * 2.0, 0.75 * calm) * (0.72 + 0.4 * big.a), own);
-    n += (textureGrad(uWallN, uv, qx / tile * u, qy / tile * u).rg * 2.0 - 1.0) * 0.6 * calm * own;
   }
 #endif
   // And much smaller, for whoever stands close.
   near *= own;
-  if (near > 0.03) {
+  if (near > 0.08) {
     // Weathered ribs are cracked rock too, seen from here.
     vec2 m; vec4 d = sheet(layer == 1.0 ? 2.0 : layer, q + 11.0, qx, qy, tile / (layer == 1.0 ? 5.3 : 6.7), m);
-    c.rgb *= mix(vec3(1.0), d.rgb, near * 0.8);
-    n += m * near * 0.7;
+    c.rgb *= mix(vec3(1.0), d.rgb, (near - 0.08) * 0.87);
+    n += m * (near - 0.08) * 0.76;
   }
   // Rain cuts rills where it runs fast; a gentle fan is smooth.
   float steepish = smoothstep(0.12, 0.3, tilt);
