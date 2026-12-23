@@ -19,11 +19,11 @@ From `research/embedded-graph-databases-in-games.md`. A feature stays only if th
 | Mechanic | What the player sees | What the graph does |
 |---|---|---|
 | **M1 Caddie** | "8-iron. Your last six from the first cut flew 141, a little right." | Finds your own shots from this kind of ground at this place or its neighbours, shrinks small samples toward the club's norm, cites the shots it used. Silent when it has fewer than three. |
-| **M2 Lines of play** | Two or three lines on the yardage map: safe, bold, never tried. A line closes when a geyser erupts across it or a herd lies down on it. | Zones and shots are a weighted graph per hole. `apoc.algo.dijkstra` and `shortestPath` over the edges that are open now. |
+| **M2 Lines of play** | One to four lines on the yardage map: safe, sensible, bold, never tried, as many as really differ. A line closes while a geyser erupts across it or a herd stands on it. On about one hole in three a herd is in the way of one when you arrive, and there is always another nearly as good. | Zones and shots are a weighted graph per hole. `apoc.algo.dijkstra` and `shortestPath` over the edges that are open now. |
 | **M3 Field journal** | Finding one thing points at the next. The park map is pencil and paper until you have been there; then it fills with colour. | The frontier: undiscovered neighbours of discovered things, with the relation as the clue ("something nearby shares its water"). |
-| **M4 Linked geysers** | "Beehive's Indicator is running. Beehive usually follows within 30 minutes." You can wait, or play before the wind and spray. | `INDICATES`, `SHARES_WATER_WITH`, `EXCHANGES_ENERGY_WITH` edges between vents, each with its published source. |
-| **M5 Why?** | A small "Why?" beside any odd fact: *The herd is on the sixth fairway because it left Hayden, because your ball landed among it on Tuesday.* | A `CAUSED_BY` path, walked back to the shot. |
-| **M7 Wildlife that remembers** | Animals you disturbed are somewhere else next round. | Herds, ranges and `DISTURBED_BY` history that persists. No herd has a leader or a rank. |
+| **M4 Linked geysers** | "Beehive's Indicator is running. Beehive usually follows within 30 minutes." You can wait, or play before the wind and spray. | `INDICATES` and `SHARES_WATER_WITH` edges between vents, each with its published source. |
+| **M5 Why?** | A small "Why?" beside an odd fact, where there is something true to say: *The Hayden bison left Hayden Valley for Midway because your ball came close, because of your 7-iron on Tuesday.* Or, with the park's own page as the source: *Old Faithful runs about every hour and a half because a long eruption uses up more water and heat.* | A `CAUSED_BY` path, walked back to the shot, or a `BECAUSE` path through what the park says about itself. |
+| **M7 Wildlife that remembers** | The herds stand somewhere else each round, the same for everyone with the same seed. Animals you disturbed are where they fled to for the rest of the round and at the start of the next. | Herds, their grounds and ranges, and what disturbed them, which persists. No herd has a leader or a rank. |
 | **M8 Recap** | Three lines and a map after the round: the moment that decided it, a first, and a link nobody planned. | Pattern queries over the round's chain of shots and events. |
 | **M6 Validator** | Nothing. | In CI: every hole reachable from every tee with every single closure, every journal entry reachable, every scientific edge sourced. |
 
@@ -53,7 +53,7 @@ Every hole has its own fixed light: a real date and hour whose sun direction is 
 
 - **Grand Loop:** all nine. Starting point and direction are the player's; the road graph decides which holes come next. Between holes the camera draws back to the park map and the route is inked in.
 - **One hole:** any hole, any tee.
-- **Expedition:** a new one each day, the same for everyone (seeded by date): three holes joined by road, one condition (wind from the south, cold front, rut season...), and one thing to find.
+- **Expedition:** a new one each day, the same for everyone (seeded by date): three holes joined by road, the same herds in the same places, and one condition (wind from the south, cold front, elk rut...).
 - **Field journal** and **park map:** open at any time.
 
 Tees: gold (long), blue, white, red. Difficulty: Casual, Standard, Pro, Sim, which set the swing window and assists (see `research/golf-physics.md`, section 9).

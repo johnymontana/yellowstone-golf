@@ -14,7 +14,7 @@ export class Local implements Connection {
 
   constructor(wasm: InitInput, hooks: Partial<Hooks> = {}) {
     this.engine = new Engine(wasm);
-    this.hooks = { prepare: async () => {}, onPaused: () => {}, onRestart: () => {}, onTiming: () => {}, ...hooks };
+    this.hooks = { prepare: async () => {}, onFull: async () => {}, onPaused: () => {}, onRestart: () => {}, onTiming: () => {}, ...hooks };
   }
 
   async open(): Promise<void> {

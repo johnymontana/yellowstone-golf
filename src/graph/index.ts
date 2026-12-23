@@ -31,7 +31,13 @@ export function createGraph(o: GraphOptions = {}): Graph {
     },
     store: browserStore,
     // Best-effort storage can be evicted. Asked for once there is something to lose.
-    onWorthKeeping: () => void navigator.storage?.persist?.().catch(() => false),
+    onWorthKeeping: () => {
+      try {
+        void navigator.storage?.persist?.().catch(() => false);
+      } catch {
+        // Some browsers throw at the very name in a private window.
+      }
+    },
     onChange: o.onChange,
   });
   // A hidden tab may never come back. The checkpoint after each hole covers the rest.

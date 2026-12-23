@@ -23,6 +23,8 @@ export interface ClientOptions {
   hangMs: number;
   /** Runs after every opening, before other callers get in: loads content, restores a save. */
   prepare: (db: Db, where: 'opfs' | 'memory') => Promise<void>;
+  /** The device is full. `db` can still be read: the moment to take the save out, before going on in memory. */
+  onFull: (db: Db) => Promise<void>;
   onPaused: () => void;
   onRestart: () => void;
   onTiming: (t: Timing) => void;
@@ -40,6 +42,21 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const LOAD_MS = 90_000;
 /** Opening includes the download of the engine. The game is played without it meanwhile, so patience costs nothing. */
 const OPEN_MS = 300_000;
+/** The worker's own small script says hello when it runs. Without that, nobody is there to be patient with. */
+const START_MS = 60_000;
+/** What the engine says of itself when a write did not reach the disk, which in practice means that there is no room. */
+const lostFooting = (e: unknown): boolean => e instanceof GraphError && /close and reopen/i.test(e.message);
+/** A worker killed in the middle of a statement holds its file locks for up to a few seconds. */
+const PATIENT = 40;
+
+function channel(name: string): BroadcastChannel | null {
+  try {
+    return new BroadcastChannel(name);
+  } catch {
+    // Missing, or refused together with all other storage.
+    return null;
+  }
+}
 
 /**
  * Page side of the engine: request/response over the worker, OPFS with a fallback to memory, one tab at a time
@@ -57,6 +74,10 @@ export class Client implements Db {
   private recovering: Promise<void> | null = null;
   private failures = 0;
   private failedAt = 0;
+  private closed = false;
+  /** There is a store on the disk that was left for want of room. */
+  private left = false;
+  private hello: ReturnType<typeof setTimeout> | undefined;
   private readonly bus: BroadcastChannel | null;
   private readonly o: ClientOptions;
   /** Used by `prepare`, which must not wait for the recovery it is part of. */
@@ -64,7 +85,7 @@ export class Client implements Db {
 
   constructor(o: ClientOptions) {
     this.o = o;
-    this.bus = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(`grand-loop:${o.name}`);
+    this.bus = channel(`grand-loop:${o.name}`);
     if (this.bus)
       this.bus.onmessage = async (e) => {
         if (e.data !== 'release' || this.where !== 'opfs' || this.paused) return;
@@ -79,14 +100,12 @@ export class Client implements Db {
     await this.openAndPrepare(steal, steal ? 20 : 5);
   }
 
-  async query<T = Record<string, unknown>>(s: Step): Promise<T[]> {
-    await this.recovering;
-    return this.queryNow<T>(s);
+  query<T = Record<string, unknown>>(s: Step): Promise<T[]> {
+    return this.steady(() => this.queryNow<T>(s));
   }
 
-  async tx(steps: Step[]): Promise<Record<string, unknown>[][]> {
-    await this.recovering;
-    return this.txNow(steps);
+  tx(steps: Step[]): Promise<Record<string, unknown>[][]> {
+    return this.steady(() => this.txNow(steps));
   }
 
   async ask(s: Step): Promise<{ env: Envelope<Record<string, unknown>>; ms: number }> {
@@ -99,10 +118,43 @@ export class Client implements Db {
   }
 
   async close(): Promise<void> {
+    this.closed = true;
     if (this.worker && !this.paused) await this.send({ op: 'close' }, 3000).catch(() => {});
-    this.worker?.terminate();
-    this.worker = null;
+    this.stopWorker('the engine was closed');
     this.bus?.close();
+  }
+
+  /** Erase the store that a full disk still holds, and begin again there. Throws if it cannot be erased. */
+  async forget(): Promise<void> {
+    if (!this.left) return;
+    this.stopWorker('starting again');
+    const all = await (await navigator.storage.getDirectory()).getDirectoryHandle('relate');
+    for (let i = 0; ; i++)
+      try {
+        await all.removeEntry(this.o.name, { recursive: true });
+        break;
+      } catch (e) {
+        // The worker that has just been stopped lets go of its files a moment later.
+        if (i > PATIENT) throw e;
+        await sleep(150);
+      }
+    this.left = false;
+    await this.openAndPrepare(false, PATIENT);
+  }
+
+  /**
+   * A write that did not reach the disk leaves the store refusing everything, reads included, until it is opened
+   * again. Open it again and try once more; if the disk still says no, take what is there along and go on in memory.
+   */
+  private async steady<T>(f: () => Promise<T>): Promise<T> {
+    await this.recovering;
+    for (let go = 0; ; go++)
+      try {
+        return await f();
+      } catch (e) {
+        if (!lostFooting(e) || go > 1) throw e;
+        await this.recover(go > 0);
+      }
   }
 
   private async askNow(step: Step): Promise<{ env: Envelope<Record<string, unknown>>; ms: number }> {
@@ -131,18 +183,40 @@ export class Client implements Db {
     return out;
   }
 
-  private async openAndPrepare(steal: boolean, tries: number): Promise<void> {
-    this.where = await this.openStore(steal, tries);
-    await this.o.prepare(this.direct, this.where);
+  private async openAndPrepare(steal: boolean, tries: number, full = false): Promise<void> {
+    this.where = null;
+    let where = await this.openStore(steal, tries);
+    if (where === 'opfs' && !full)
+      try {
+        await this.o.prepare(this.direct, where);
+        this.where = where;
+        return;
+      } catch (e) {
+        if (!lostFooting(e)) throw e;
+        this.stopWorker('the device is full');
+        where = await this.openStore(false, PATIENT);
+      }
+    if (where === 'opfs') {
+      await this.o.onFull(this.direct);
+      this.stopWorker('the device is full');
+      this.left = true;
+      await this.openIn('memory');
+      where = 'memory';
+    }
+    await this.o.prepare(this.direct, where);
+    this.where = where;
+  }
+
+  private openIn(mode: 'opfs' | 'memory'): Promise<unknown> {
+    return this.send({ op: 'open', name: this.o.name, mode, timeoutMs: this.o.statementTimeoutMs }, OPEN_MS);
   }
 
   private async openStore(steal: boolean, tries: number): Promise<'opfs' | 'memory'> {
-    const once = (mode: 'opfs' | 'memory') => this.send({ op: 'open', name: this.o.name, mode, timeoutMs: this.o.statementTimeoutMs }, OPEN_MS);
     this.paused = false;
     this.locked = false;
     for (let i = 0; i < tries; i++) {
       try {
-        await once('opfs');
+        await this.openIn('opfs');
         return 'opfs';
       } catch (e) {
         // Not locked means there is no OPFS here (private window, old browser) or the store cannot be read.
@@ -152,22 +226,22 @@ export class Client implements Db {
         await sleep(150);
       }
     }
-    await once('memory');
+    await this.openIn('memory');
     return 'memory';
   }
 
-  /** The instance is dead (trap) or stuck: new worker, reopen. OPFS keeps every committed statement. */
-  private recover(): Promise<void> {
+  /** The instance is dead (trap), stuck or refuses: new worker, reopen. OPFS keeps every committed statement. */
+  private recover(full = false): Promise<void> {
+    if (this.closed) return Promise.resolve();
     return (this.recovering ??= (async () => {
-      // A worker killed in the middle of a statement holds its file locks for up to a few seconds.
-      const tries = this.where === 'opfs' ? 40 : 1;
+      const tries = this.where === 'opfs' ? PATIENT : 1;
       this.stopWorker('the engine was restarted');
       // A crash now and then, from a question typed into the lens for instance, is not a broken engine. One after the other is.
       const now = Date.now();
       this.failures = now - this.failedAt < 60_000 ? this.failures + 1 : 1;
       this.failedAt = now;
       if (this.failures > 5) throw new GraphError('the engine keeps failing');
-      await this.openAndPrepare(false, tries);
+      await this.openAndPrepare(false, tries, full);
       this.o.onRestart();
     })()
       .catch((e: unknown) => {
@@ -181,6 +255,7 @@ export class Client implements Db {
   }
 
   private stopWorker(why: string): void {
+    clearTimeout(this.hello);
     this.worker?.terminate();
     this.worker = null;
     for (const p of this.pending.values()) {
@@ -214,7 +289,15 @@ export class Client implements Db {
 
   private spawn(): Worker {
     const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'graph' });
+    // A worker that cannot start, or that died, answers nobody. Dropped at once, the next request gets a new one.
+    const dead = (why: string) => {
+      if (this.worker !== w) return;
+      this.stopWorker(why);
+      if (this.where) void this.recover();
+    };
+    this.hello = setTimeout(() => dead('the engine worker did not start'), START_MS);
     w.onmessage = (e: MessageEvent<Res>) => {
+      clearTimeout(this.hello);
       const m = e.data;
       const p = this.pending.get(m.id);
       if (!p) return;
@@ -225,14 +308,7 @@ export class Client implements Db {
       p.reject(new GraphError(m.message, m.trap, m.locked));
       if (m.trap) void this.recover();
     };
-    w.onerror = (e) => {
-      const why = e.message || 'the engine worker failed to start';
-      for (const p of this.pending.values()) {
-        clearTimeout(p.timer);
-        p.reject(new GraphError(why));
-      }
-      this.pending.clear();
-    };
+    w.onerror = (e) => dead(e.message || 'the engine worker failed to start');
     return w;
   }
 }

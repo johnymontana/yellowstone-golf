@@ -13,12 +13,14 @@ export function chain(steps: CausalStep[]): HTMLElement {
 export function openWhy(screens: Screens, game: Game, ref: Ref, title: string, lens: (ref: Ref) => void): void {
   screens.open({ title, cls: 'sheet-slip' }, () => {
     const body = h('div', { class: 'page' }, h('p', { class: 'quiet' }, 'Looking back'));
-    void game.graph.why(ref).then((found) => {
+    void game.graph.why(ref).catch(() => []).then((found: CausalStep[]) => {
       // The strip has said it in today's numbers; the sheet says the same.
       const said = game.hud.advice;
       const steps = found.map((s, i) => (i === 0 && said?.ref?.id === ref.id ? { ...s, text: said.line.replace(/\.$/, '') } : s));
+      const sources = [...new Map(steps.flatMap((s) => (s.source ? [[s.source.url, s.source.title] as const] : [])))];
       body.replaceChildren(
-        steps.length ? chain(steps) : h('p', null, 'Nothing is recorded about this yet. It will be, once you have played a little.'),
+        steps.length ? chain(steps) : h('p', null, 'There is nothing to say about this yet.'),
+        ...sources.map(([href, name]) => h('p', { class: 'source' }, 'Source: ', h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, name))),
         game.graph.ready ? button('Look underneath', () => lens(ref), 'text-button') : '',
       );
     });

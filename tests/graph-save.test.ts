@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Surface } from '../src/course/surfaces.ts';
 import { Atlas, type Content } from '../src/graph/content.ts';
 import type { Client, Db } from '../src/graph/client.ts';
+import { placeHerds } from '../src/graph/herds.ts';
 import { Local } from '../src/graph/local.ts';
 import { Park } from '../src/graph/park.ts';
 import { memoryStore } from '../src/graph/store.ts';
@@ -189,6 +190,40 @@ describe('a long career', () => {
     expect(save.length).toBeLessThan(1_500_000);
     const slow = [...park.timings].filter((t) => t.ms > 1500);
     expect(slow).toEqual([]);
+  });
+});
+
+describe('the longest drive', () => {
+  it('stays the record after its stroke has been folded away', async () => {
+    const park = parkOf(content, wasm, { now: time() });
+    await park.boot();
+    const hole = holes[0]!;
+    const z = atlas.zones.get(hole)![0]!;
+    const pin = content.holes[0]!.pins[0]!;
+    let seed = 0;
+    const round = async (far: number, more: number) => {
+      // Without a herd here: a stroke that disturbs one is kept for telling, too.
+      do seed++;
+      while (placeHerds(atlas, seed).some((p) => p.ground.startsWith(`${hole}/`)));
+      await park.startRound(setup(seed));
+      await park.arrive(hole, 0);
+      // Other strokes first: one that led to a find is kept for telling.
+      for (let k = 1; k < more; k++) await park.shot(record({ hole, stroke: k, club: '9i', from: [z.x, z.z], to: [z.x + 100, z.z + (k % 50)], surface: Surface.fairway, endSurface: Surface.fairway, pin }));
+      await park.shot(record({ hole, stroke: more, club: 'dr', from: [z.x, z.z], to: [z.x, z.z + far], surface: Surface.tee, endSurface: Surface.fairway, pin }));
+      await park.finishHole(hole, more, 0);
+      return (await park.finishRound())!.firsts.join('. ');
+    };
+    await round(370, 400);
+    await round(300, 400);
+    await round(310, 400);
+    expect((await park.cypher('MATCH (s:Shot) WHERE s.total > 360 RETURN count(s) AS n')).rows[0]!['n']).toBe(0);
+    expect(await round(340, 1)).not.toMatch(/longest/);
+    const b = parkOf(content, wasm, { now: time() });
+    await b.boot();
+    expect(await b.importSave(await park.exportSave())).toBe(true);
+    expect((await b.cypher(`MATCH (p:Player) RETURN p.longest AS n`)).rows[0]!['n']).toBe(370);
+    expect(await round(380, 1)).toMatch(/Your longest drive to finish on a fairway: 416 yards/);
+    expect(park.trouble).toBeNull();
   });
 });
 

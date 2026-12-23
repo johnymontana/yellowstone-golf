@@ -83,6 +83,15 @@ const ENDED: Record<SurfaceName, string> = {
 };
 export const ended = (s: SurfaceId): string => ENDED[surfaceName(s)];
 
+/** How much something was worth: "0.4 of a stroke", "one stroke", "1.3 strokes". */
+export const strokeWords = (n: number): string => (n.toFixed(1) === '1.0' ? 'one stroke' : n < 1 ? `${n.toFixed(1)} of a stroke` : `${n.toFixed(1)} strokes`);
+
+/** A herd on one of its grounds: "on the left side of the fairway", "in the meadow on the right". */
+export const standing = (ground: string): string => `${/ side of the fairway$|^the (fairway|warm ground) /.test(ground) ? 'on ' : /^the edge/.test(ground) ? 'at ' : /^(the|a) /.test(ground) ? 'in ' : ''}${ground}`;
+
+/** Shown once, when `full` turns true. */
+export const FULL = 'There is no room left on this device. The game remembers what you do until you close it. To keep it, save a copy in Settings.';
+
 const DAY = 86_400_000;
 /** "today", "yesterday", "on Tuesday", "on 3 May" */
 export function when(iso: string, now: Date): string {

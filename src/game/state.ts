@@ -88,7 +88,7 @@ export function startRound(setup: RoundSetup, pars: Record<string, number>, cond
   return {
     v: 1,
     id: `r${setup.seed.toString(36)}`,
-    setup,
+    setup: condition === 'rut' ? { ...setup, rut: true } : setup,
     condition,
     index: 0,
     phase: 'arrive',

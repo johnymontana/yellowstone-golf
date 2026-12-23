@@ -4,11 +4,12 @@
  * JSON has one number type, so floats go through toFloat(); a missing node makes a MATCH write nothing, silently;
  * a relationship cannot be read after DELETE in the same statement, so carry its values over in a WITH first.
  */
+import { Surface } from '../course/surfaces.ts';
 
 /** Labels a save file contains, and the relationship types that belong to the player rather than to the park. */
 export const SAVE_LABELS = ['Player', 'Round', 'Card', 'Shot', 'Event', 'Eruption'] as const;
 export const SAVE_RELS = ['PLAYED', 'HAS_CARD', 'CARD_OF', 'THEN', 'HAS_SHOT', 'NEXT', 'FROM', 'TO', 'WITH', 'FOUND', 'AT', 'ABOUT', 'CAUSED_BY', 'OF', 'TALLY'] as const;
-export const PARK_LABELS = ['Meta', 'Hole', 'Zone', 'Club', 'Feature', 'Herd', 'Ground', 'Place'] as const;
+export const PARK_LABELS = ['Meta', 'Hole', 'Zone', 'Club', 'Feature', 'Herd', 'Ground', 'Place', 'Reason'] as const;
 export const LABELS = [...PARK_LABELS, ...SAVE_LABELS] as const;
 export type Label = (typeof LABELS)[number];
 
@@ -41,6 +42,12 @@ CREATE (a)-[:NEXT_TO]->(b)`,
   startRound: `MERGE (p:Player {id: 'me'})
 CREATE (p)-[:PLAYED]->(r:Round {id: $id, at: $at, seq: $seq, mode: $mode, tee: $tee, difficulty: $difficulty, seed: $seed, holes: $holes, done: false})
 RETURN r.id AS id`,
+
+  /** The round a saved game belongs to, however long ago it was left. */
+  openRound: `MATCH (r:Round {seed: $seed, mode: $mode, done: false}) RETURN r.id AS id ORDER BY r.seq DESC LIMIT 1`,
+
+  /** Begun again from the start: the try before it is over. Its strokes still say how you hit the ball, its cards count nowhere. */
+  leaveRounds: `MATCH (r:Round {seed: $seed, mode: $mode, done: false}) SET r.done = true, r.left = true`,
 
   /** The newest moment on record: a device clock that was set back must not repeat an id or an order. */
   lastSeq: `MATCH (n) WHERE n:Round OR n:Shot OR n:Event RETURN max(n.seq) AS seq`,
@@ -81,7 +88,7 @@ OPTIONAL MATCH (e:Eruption {round: $round})-[:OF]->(s)
 RETURN g.id AS geyser, s.id AS sign, s.name AS name, l.text AS text, l.lagMin AS lagMin, l.lagMax AS lagMax, max(e.clock) AS last`,
 
   traces: `MATCH (r:Round)-[:HAS_CARD]->(c:Card)-[:CARD_OF]->(:Hole {id: $hole})
-WHERE r.id <> $round
+WHERE r.id <> $round AND r.left IS NULL
 WITH r, c ORDER BY r.seq DESC LIMIT 3
 MATCH (r)-[:HAS_SHOT]->(s:Shot {hole: $hole})
 WITH r, c, s ORDER BY s.k
@@ -115,17 +122,36 @@ RETURN s.id AS id`,
 CREATE (h)<-[:ABOUT]-(d:Event {id: $id, kind: 'disturbed', herd: h.id, round: $round, seq: $seq, at: $at, text: $text})-[:CAUSED_BY {rel: 'because'}]->(s)
 RETURN d.id AS id`,
 
+  /** Where every herd stands, whether a ball sent it there, and whether a round has been played since. */
+  herdSpots: `MATCH (h:Herd)-[at:AT]->(g:Ground)
+OPTIONAL MATCH (r:Round {id: at.held})-[:HAS_CARD]->(c:Card) WHERE r.left IS NULL
+RETURN h.id AS herd, g.id AS ground, at.event IS NOT NULL AS chased, count(c) > 0 AS met`,
+
+  /** A chased herd is still there when the next round begins. */
+  holdHerds: `MATCH (h:Herd)-[at:AT]->(:Ground) WHERE h.id IN $herds SET at.held = $round`,
+
+  unplace: `MATCH (h:Herd)-[at:AT]->(:Ground) WHERE h.id IN $herds DELETE at`,
+
+  place: `UNWIND $rows AS e
+MATCH (h:Herd {id: e.herd}) MATCH (g:Ground {id: e.ground})
+CREATE (h)-[:AT {moved: e.moved, rut: e.rut, round: $round}]->(g)
+RETURN count(h) AS n`,
+
+  placedFor: `MATCH (p:Player {id: 'me'}) RETURN p.placed AS round`,
+
+  placed: `MATCH (p:Player {id: 'me'}) SET p.placed = $round`,
+
   /** The herd walks to a free place on the same hole: near, but clearly somewhere else. */
   walkAway: `MATCH (h:Herd {id: $herd})-[at:AT]->(here:Ground)-[:ON_HOLE]->(:Hole)<-[:ON_HOLE]-(g:Ground)
 WHERE g.id <> here.id AND NOT EXISTS { (:Herd)-[:AT]->(g) }
 MATCH (d:Event {id: $because})
-WITH h, at, coalesce(at.wary, 0) AS wary, here, g, d, sqrt((g.x - here.x) ^ 2 + (g.z - here.z) ^ 2) AS far
+WITH h, at, here, g, d, sqrt((g.x - here.x) ^ 2 + (g.z - here.z) ^ 2) AS far
 ORDER BY CASE WHEN far < 60 THEN 1 ELSE 0 END, far, g.id LIMIT 1
 DELETE at
-CREATE (h)-[:AT {moved: NOT EXISTS { (h)-[:HOME]->(g) }, event: $id, wary: wary + 1, round: $round}]->(g)
+CREATE (h)-[:AT {moved: true, event: $id, round: $round}]->(g)
 CREATE (h)<-[:ABOUT]-(m:Event {id: $id, kind: 'moved', herd: h.id, round: $round, seq: $seq, at: $at, text: h.name + ' walked to ' + g.name})-[:CAUSED_BY {rel: 'because'}]->(d)
 CREATE (m)-[:ABOUT]->(g)
-RETURN h.id AS id, g.id AS ground, m.id AS event, NOT EXISTS { (h)-[:HOME]->(g) } AS moved`,
+RETURN h.id AS id, g.id AS ground, m.id AS event`,
 
   // The journal
 
@@ -206,9 +232,8 @@ ORDER BY expected`,
   linesIfOpen: `MATCH (a:Zone {id: $from})-[r:PLAYS_TO]->(b:Zone), (t:Zone {id: $cup})
 CALL apoc.algo.dijkstra(b, t, 'PLAYS_TO>', 'mine') YIELD path, weight
 WITH r, b, r.mine + weight AS expected, nodes(path) AS ns, [r] + relationships(path) AS rs
-ORDER BY expected LIMIT 3
 RETURN expected, [b.id] + [n IN tail(ns) | n.id] AS zones, [x IN rs | x.club] AS clubs, reduce(s = 0.0, x IN rs | s + x.risk) AS risk,
-       [x IN rs WHERE x.now IS NULL | x.by] AS by`,
+       [x IN rs WHERE x.now IS NULL | x.by] AS by ORDER BY expected`,
 
   /** Fewest strokes to the green, whatever the risk. */
   fewest: `MATCH (a:Zone {id: $from}), (t:Zone {id: $cup})
@@ -223,12 +248,19 @@ RETURN expected, [n IN tail(ns) | n.id] AS zones, [x IN rs | x.club] AS clubs, r
 CALL apoc.algo.dijkstra(a, b, 'ROAD', 'miles') YIELD path, weight
 RETURN b.id AS hole, weight AS miles, [n IN nodes(path) WHERE n:Place | n.name] AS via ORDER BY miles`,
 
-  best: `MATCH (r:Round)-[:HAS_CARD]->(c:Card)-[:CARD_OF]->(:Hole {id: $hole})
+  best: `MATCH (r:Round)-[:HAS_CARD]->(c:Card)-[:CARD_OF]->(:Hole {id: $hole}) WHERE r.left IS NULL
 RETURN c.strokes AS strokes, r.id AS round ORDER BY c.strokes, r.seq LIMIT 1`,
 
+  /** One card a hole: finishing it again in the same round writes over the first. */
   card: `MATCH (r:Round {id: $round}), (h:Hole {id: $hole})
-OPTIONAL MATCH (r)-[:HAS_CARD]->(prev:Card {k: $k - 1})
-CREATE (r)-[:HAS_CARD]->(c:Card {id: $id, hole: $hole, k: $k, par: h.par, strokes: $strokes, putts: $putts, toPar: $strokes - h.par})-[:CARD_OF]->(h)
+OPTIONAL MATCH (r)-[:HAS_CARD]->(o:Card) WHERE o.id <> $id
+WITH r, h, count(o) + 1 AS k
+MERGE (c:Card {id: $id})
+SET c.k = coalesce(c.k, k), c.hole = $hole, c.par = h.par, c.strokes = $strokes, c.putts = $putts, c.toPar = $strokes - h.par
+MERGE (r)-[:HAS_CARD]->(c)
+MERGE (c)-[:CARD_OF]->(h)
+WITH r, c
+OPTIONAL MATCH (r)-[:HAS_CARD]->(prev:Card {k: c.k - 1}) WHERE NOT EXISTS { (prev)-[:THEN]->(c) }
 FOREACH (x IN CASE WHEN prev IS NULL THEN [] ELSE [prev] END | CREATE (x)-[:THEN]->(c))
 RETURN c.id AS id`,
 
@@ -248,21 +280,13 @@ RETURN h.id AS herd, max(d.seq) AS seq`,
 MATCH (h)-[u:RANGES]->(there:Hole)<-[:ON_HOLE]-(g:Ground)
 WHERE there.id <> here.id AND there.season IN u.seasons AND NOT EXISTS { (:Herd)-[:AT]->(g) }
 MATCH (d:Event {kind: 'disturbed', round: $round})-[:ABOUT]->(h)
-WITH h, at, coalesce(at.wary, 0) AS wary, here, there, g, d
+WITH h, at, here, there, g, d
 ORDER BY point.distance(point({longitude: here.lon, latitude: here.lat}), point({longitude: there.lon, latitude: there.lat})), g.id, d.seq DESC LIMIT 1
 DELETE at
-CREATE (h)-[:AT {moved: true, event: $id, wary: wary, round: $round}]->(g)
+CREATE (h)-[:AT {moved: true, event: $id, round: $round}]->(g)
 CREATE (h)<-[:ABOUT]-(m:Event {id: $id, kind: 'moved', herd: h.id, round: $round, seq: $seq, at: $at, text: h.name + ' left ' + here.place + ' for ' + there.place})-[:CAUSED_BY {rel: 'because'}]->(d)
 CREATE (m)-[:ABOUT]->(g)
 RETURN h.id AS id, there.id AS hole`,
-
-  /** Left alone for two rounds, it comes home. */
-  goHome: `MATCH (h:Herd)-[at:AT {moved: true}]->(:Ground), (h)-[:HOME]->(g:Ground)
-WHERE NOT EXISTS { (h)<-[:ABOUT]-(d:Event {kind: 'disturbed'}) WHERE d.seq > $since }
-  AND NOT EXISTS { (o:Herd)-[:AT]->(g) WHERE o.id <> h.id }
-DELETE at
-CREATE (h)-[:AT {moved: false, wary: 0}]->(g)
-RETURN h.id AS id`,
 
   // Why?
 
@@ -273,6 +297,19 @@ MATCH p = (e)-[:CAUSED_BY*0..12]->(root) WHERE NOT EXISTS { (root)-[:CAUSED_BY]-
 RETURN [n IN nodes(p) | {label: labels(n)[0], p: properties(n)}] AS chain, [r IN relationships(p) | properties(r)] AS rels
 ORDER BY length(p) DESC LIMIT 1`,
 
+  /** Where a herd stands, and the first reason that fits the animal, the place, the season and the day. */
+  whyHere: `MATCH (h:Herd {id: $id})-[at:AT]->(g:Ground)-[:ON_HOLE]->(o:Hole)
+OPTIONAL MATCH (h)-[:OF_SPECIES]->(:Feature)-[u:HABIT]->(r:Reason)
+WHERE (u.rut IS NULL OR at.rut) AND (u.seasons IS NULL OR o.season IN u.seasons) AND (u.holes IS NULL OR o.id IN u.holes) AND (u.lands IS NULL OR g.land IN u.lands)
+WITH h, at, g, u, r ORDER BY u.rank LIMIT 1
+RETURN h.name AS name, g.name AS ground, at.event IS NOT NULL AS chased, r.id AS reason`,
+
+  whyGeyser: `MATCH (f:Feature {id: $id})-[:BECAUSE]->(r:Reason) RETURN r.id AS reason`,
+
+  /** A reason and the reasons behind it. */
+  reasons: `MATCH p = (r:Reason {id: $id})-[:BECAUSE*0..5]->(root:Reason) WHERE NOT EXISTS { (root)-[:BECAUSE]->() }
+RETURN [n IN nodes(p) | properties(n)] AS chain LIMIT 1`,
+
   whyEruption: `MATCH (e:Eruption {id: $id})
 MATCH p = (e)-[:CAUSED_BY*0..12]->(root) WHERE NOT EXISTS { (root)-[:CAUSED_BY]->() }
 RETURN [n IN nodes(p) | {label: labels(n)[0], p: properties(n)}] AS chain, [r IN relationships(p) | properties(r)] AS rels
@@ -282,7 +319,7 @@ ORDER BY length(p) DESC LIMIT 1`,
 
   /** What the park's own plumbing says about a vent. */
   whyVent: `MATCH (g:Feature {id: $id})-[l:INDICATES|SHARES_WATER_WITH]-(o:Feature)
-RETURN o.id AS id, o.name AS name, type(l) AS type, startNode(l).id = $id AS out, l.text AS text, l.source AS source ORDER BY CASE type(l) WHEN 'INDICATES' THEN 0 ELSE 1 END, id`,
+RETURN o.id AS id, o.name AS name, type(l) AS type, startNode(l).id = $id AS out, l.text AS text, l.url AS url ORDER BY CASE type(l) WHEN 'INDICATES' THEN 0 ELSE 1 END, id`,
 
   // The lens
 
@@ -311,6 +348,13 @@ WHERE s.kind <> 'putt' AND s.power >= 0.88
 WITH z, c, s.ground AS ground, count(s) AS n, avg(s.ratio) AS ratio
 MERGE (z)-[t:TALLY {ground: ground}]->(c)
 SET t.ratio = (coalesce(t.n, 0) * coalesce(t.ratio, 0.0) + n * ratio) / (coalesce(t.n, 0) + n), t.n = coalesce(t.n, 0) + n`,
+
+  /** The longest drive to finish on a fairway outlives the stroke. */
+  foldLongest: `UNWIND $rounds AS rid
+MATCH (:Round {id: rid})-[:HAS_SHOT]->(s:Shot) WHERE s.club = 'dr' AND s.surface2 = ${Surface.fairway}
+WITH max(s.total) AS far
+MATCH (p:Player {id: 'me'}) WHERE far > coalesce(p.longest, 0.0)
+SET p.longest = far`,
 
   /** Old walks of the herds, except the ones that explain where a herd is now. */
   dropWalks: `MATCH (e:Event) WHERE e.round IN $rounds AND e.kind IN ['disturbed', 'moved']

@@ -21,6 +21,11 @@ const CORRIDOR = 62;
 const SAMPLES = 72;
 const KEEP_BISON = 23;
 const MAX_GROUNDS = 5;
+const GROUND_RADIUS = 18;
+/** The tee a new player is given, and so the line most people see. */
+const USUAL_TEE = 'white';
+/** Strokes a line may cost more and still be a good one. */
+const GOOD = 0.5;
 
 const hyp = Math.hypot;
 const round1 = (v) => Math.round(v * 10) / 10;
@@ -422,6 +427,8 @@ export function deriveStrokes(hole, d, closers) {
     cases.forEach((closed, i) => {
       const n = steps[i];
       if (n[a] === Infinity) return;
+      // And from a tee the best of what is left, not just the shortest.
+      if (zones[a].kind === 'tee' && i < singles.length) keep.add(es.find((e) => !(e.by & closed) && n[e.to] < Infinity) ?? es[0]);
       if (![...keep].some((e) => !(e.by & closed) && n[e.to] < n[a])) keep.add(es.find((e) => !(e.by & closed) && n[e.to] < n[a]));
     });
     return [...keep].sort((p, q) => p.q - q.q);
@@ -429,7 +436,46 @@ export function deriveStrokes(hole, d, closers) {
   const stuck = steps.slice(0, singles.length).map((n, i) => ({ closed: i ? closers[i - 1].id : null, zones: zones.filter((_, a) => a !== cup && n[a] === Infinity).map((z) => z.id) })).filter((s) => s.zones.length);
   // Pairs that leave a tee without a way: the closing things may still overlap for a minute or two, so this is only reported.
   const tight = pairs.filter((_, i) => zones.some((z, a) => z.kind === 'tee' && steps[singles.length + i][a] === Infinity)).map((p) => closers.filter((_, k) => p & (1 << k)).map((c) => c.id));
-  return { V, kept, stuck, tight, table };
+  return { V, kept, cand, stuck, tight, table };
+}
+
+/** The best line from a zone to the hole over these strokes: its cost, its risk and the zones it goes through. `shut`: places that cannot be played to. */
+export function route(zones, strokes, from, shut = () => false) {
+  const cup = zones.length - 1;
+  const cost = new Array(zones.length).fill(Infinity);
+  const risk = new Array(zones.length).fill(0);
+  const via = new Array(zones.length).fill(-1);
+  const done = new Set();
+  cost[from] = 0;
+  for (;;) {
+    let a = -1;
+    for (let i = 0; i < cost.length; i++) if (!done.has(i) && cost[i] < (a < 0 ? Infinity : cost[a])) a = i;
+    if (a < 0 || a === cup) break;
+    done.add(a);
+    for (const e of strokes[a]) {
+      if (e.to !== cup && shut(zones[e.to])) continue;
+      if (cost[a] + e.w < cost[e.to]) {
+        cost[e.to] = cost[a] + e.w;
+        risk[e.to] = risk[a] + e.risk;
+        via[e.to] = a;
+      }
+    }
+  }
+  const path = [];
+  for (let a = cup; via[a] >= 0; a = via[a]) path.unshift(a);
+  return { cost: cost[cup], risk: risk[cup], path };
+}
+
+/** The sensible, the safe and the bold line from a tee on an ordinary day, chosen as the game chooses them (Park.choose): the places each goes through. */
+export function usualLines(zones, strokes, tee) {
+  const all = strokes[tee].map((e) => {
+    const r = route(zones, strokes, e.to);
+    return { cost: e.w + r.cost, risk: e.risk + r.risk, path: [e.to, ...r.path], left: zones[e.to].pin };
+  }).filter((l) => l.cost < Infinity).sort((a, b) => a.cost - b.cost);
+  const smart = all[0];
+  const calm = all.filter((l) => l.cost <= smart.cost + 0.45).reduce((p, l) => (l.risk < p.risk - 0.04 ? l : p), smart);
+  const bold = all.filter((l) => l.cost <= smart.cost + 0.6).reduce((p, l) => (l.left < p.left - 12 ? l : p), smart);
+  return [...new Set([smart, calm, bold])].map((l) => l.path.map((i) => zones[i]).filter((z) => z.kind !== 'cup'));
 }
 
 /**
@@ -483,22 +529,25 @@ export function deriveGrounds(hole, d, herds, keepOut) {
     return `${land} ${COMPASS[Math.round(heading(mid, [x, z]) / 45) % 8]} of the green`;
   };
   for (const w of herds) out.push({ at: w.at, radius: Math.max(8, Math.min(30, w.radius)), species: w.species, name: name(...w.at) });
-  const radius = 18;
+  const radius = GROUND_RADIUS;
   const open = (s) => s === Surface.meadow || s === Surface.sage || s === Surface.rough || s === Surface.fairway || s === Surface.firstCut;
+  /** Room for a herd: open ground, about level, and clear of tees and green by more than the distance people keep. */
+  const fits = (x, z) => {
+    if (!open(R.surface(x, z)) || R.canopy(x, z)) return false;
+    if (edgeDistance(h.green, x, z) < radius + KEEP_BISON + 14 || inside(h.green, x, z)) return false;
+    if (Object.values(h.tees).some((t) => hyp(t.at[0] - x, t.at[1] - z) < radius + KEEP_BISON + 12)) return false;
+    let ok = 0;
+    for (let a = 0; a < 360; a += 45) {
+      const [dx, dz] = along(a);
+      if (open(R.surface(x + dx * 12, z + dz * 12)) && Math.abs(R.ground(x + dx * 12, z + dz * 12) - R.ground(x, z)) < 2.4) ok++;
+    }
+    return ok >= 7;
+  };
   const spots = [];
   for (let x = -hole.n / 2 + 60; x < hole.n / 2 - 60; x += 20)
     for (let z = -hole.n / 2 + 60; z < hole.n / 2 - 60; z += 20) {
-      if (!open(R.surface(x, z)) || R.canopy(x, z)) continue;
       const off = Math.min(...lines.map((l) => toPolyline(x, z, l)));
-      if (off > 170) continue;
-      if (edgeDistance(h.green, x, z) < radius + KEEP_BISON + 14 || inside(h.green, x, z)) continue;
-      if (Object.values(h.tees).some((t) => hyp(t.at[0] - x, t.at[1] - z) < radius + KEEP_BISON + 12)) continue;
-      let ok = 0;
-      for (let a = 0; a < 360; a += 45) {
-        const [dx, dz] = along(a);
-        if (open(R.surface(x + dx * 12, z + dz * 12)) && Math.abs(R.ground(x + dx * 12, z + dz * 12) - R.ground(x, z)) < 2.4) ok++;
-      }
-      if (ok < 7) continue;
+      if (off > 170 || !fits(x, z)) continue;
       spots.push({ x, z, off });
     }
   // Farthest-point order, starting beside the line of play, so that a herd that moves really moves.
@@ -512,7 +561,97 @@ export function deriveGrounds(hole, d, herds, keepOut) {
   function gap(q) {
     return Math.min(...out.map((o) => hyp(o.at[0] - q.x, o.at[1] - q.z))) - q.off * 0.35;
   }
-  return out;
+  return Object.assign(out, { fits, name });
+}
+
+const near = (g) => (z) => hyp(z.x - g.at[0], z.z - g.at[1]) < g.radius + KEEP_BISON;
+/** A herd this near to the way is part of the picture, metres. */
+const BESIDE = 60;
+/** How far a ground is from the way that these lines take from the usual tee. */
+const away = (zones, lines) => {
+  const legs = lines.flatMap((l) => [zones[usualTee(zones)], ...l].slice(0, -1).map((a, i) => [a, l[i]]));
+  return (g) => Math.min(...legs.map(([a, b]) => {
+    const [vx, vz] = [b.x - a.x, b.z - a.z];
+    const t = Math.min(1, Math.max(0, ((g.at[0] - a.x) * vx + (g.at[1] - a.z) * vz) / (vx * vx + vz * vz || 1)));
+    return hyp(g.at[0] - a.x - vx * t, g.at[1] - a.z - vz * t);
+  }));
+};
+const usualTee = (zones) => Math.max(0, zones.findIndex((z) => z.id === `tee-${USUAL_TEE}`));
+
+/**
+ * Adds grounds that are in the way of the lines a player is shown from the usual tee, where the hole has room for
+ * them. Such a ground must leave a line hardly worse than the best from every tee, also with herds on all the grounds
+ * beside the way: whatever the seed puts where, there is always a good way. `own`: how many come from the designer.
+ */
+export function addGrounds(d, strokes, grounds, own, say = () => {}) {
+  const { zones } = d;
+  const tees = zones.flatMap((z, i) => (z.kind === 'tee' ? [i] : []));
+  const lines = usualLines(zones, strokes.kept, usualTee(zones));
+  const best = new Map(tees.map((t) => [t, route(zones, strokes.cand, t).cost]));
+  const extra = (shut) => Math.max(...tees.map((t) => route(zones, strokes.cand, t, shut).cost - best.get(t)));
+  const shuts = (g) => lines.some((l) => l.some(near(g)));
+
+  const keep = grounds.filter((g, i) => i < own || !shuts(g) || extra(near(g)) <= GOOD);
+  const gap = (g) => Math.min(...keep.map((o) => hyp(o.at[0] - g.at[0], o.at[1] - g.at[1])), Infinity);
+  lines.forEach((line, k) => {
+    const spots = [];
+    for (const z of line) {
+      if (z.kind === 'green' || z.kind === 'fringe') continue;
+      for (let x = Math.ceil((z.x - 36) / 8) * 8; x <= z.x + 36; x += 8)
+        for (let y = Math.ceil((z.z - 36) / 8) * 8; y <= z.z + 36; y += 8) {
+          const from = hyp(x - z.x, y - z.z);
+          if (from > 36 || !grounds.fits(x, y)) continue;
+          const g = { at: [x, y], radius: GROUND_RADIUS, species: null, name: grounds.name(x, y), from };
+          g.cost = extra(near(g));
+          if (g.cost <= GOOD) spots.push(g);
+        }
+    }
+    // The dearest first: that is where it is felt.
+    spots.sort((a, b) => Math.round((b.cost - a.cost) * 10) || a.from - b.from || a.at[0] - b.at[0]);
+    while (keep.filter((g) => line.some(near(g))).length < 2 - k) {
+      const next = spots.find((g) => gap(g) > 38);
+      if (!next) break;
+      keep.push(next);
+    }
+  });
+  // Animals ought to be seen, too: one ground at least within sight of the way, where it costs next to nothing.
+  const to = away(zones, lines);
+  if (!keep.some((g) => to(g) < BESIDE)) {
+    const spots = [];
+    const [t, end] = [zones[usualTee(zones)], lines[0].at(-1)];
+    for (let x = Math.ceil((Math.min(t.x, end.x) - BESIDE) / 8) * 8; x <= Math.max(t.x, end.x) + BESIDE; x += 8)
+      for (let y = Math.ceil((Math.min(t.z, end.z) - BESIDE) / 8) * 8; y <= Math.max(t.z, end.z) + BESIDE; y += 8) {
+        const g = { at: [x, y], radius: GROUND_RADIUS, species: null, name: grounds.name(x, y) };
+        const far = to(g);
+        if (far > BESIDE || shuts(g) || !grounds.fits(x, y)) continue;
+        const cost = extra(near(g));
+        if (cost < 0.15) spots.push({ g, k: cost * 100 + Math.abs(far - BESIDE / 2) });
+      }
+    spots.sort((a, b) => a.k - b.k || a.g.at[0] - b.g.at[0] || a.g.at[1] - b.g.at[1]);
+    if (spots[0]) keep.push(spots[0].g);
+    else say('no room for a herd within sight of the way');
+  }
+  // With everything beside the way taken as well.
+  for (;;) {
+    const beside = keep.filter((g) => !shuts(g));
+    const bad = keep.filter(shuts).find((g) => extra((z) => near(g)(z) || beside.some((b) => near(b)(z))) > GOOD);
+    if (!bad) break;
+    // The one beside the way without which it is fine has to go, or else this one.
+    const guilty = beside.find((b) => keep.indexOf(b) >= own && extra((z) => near(bad)(z) || beside.some((o) => o !== b && near(o)(z))) <= GOOD) ?? bad;
+    if (keep.indexOf(guilty) < own) {
+      say(`the herd at ${guilty.name} leaves no good line`);
+      break;
+    }
+    keep.splice(keep.indexOf(guilty), 1);
+  }
+  return keep;
+}
+
+/** For each ground: does it close a line shown from the usual tee, and how far is it from these lines? The nearest is for an animal that ought to be seen. */
+export function inTheWay(d, strokes, grounds) {
+  const lines = usualLines(d.zones, strokes.kept, usualTee(d.zones));
+  const to = away(d.zones, lines);
+  return grounds.map((g) => ({ shuts: lines.some((l) => l.some(near(g))), off: Math.round(to(g)) }));
 }
 
 export const kindIndex = (k) => ZONE_KINDS.indexOf(k);
