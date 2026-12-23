@@ -39,7 +39,18 @@ export interface Sound {
 
 const SPEED = 335;
 /** Splashes before an eruption are heard near the vent, as this share of its power. */
-const SPLASH = 0.05;
+const SPLASH = 0.1;
+
+/**
+ * Level of an eruption `d` metres off: `power` 0-1, `loud` 1 for a column of 45 m. Its recording is nearly all low
+ * rumble, which the ear hears 7 to 10 dB below wind or river at the same level, so it plays that much above them: the
+ * full column of Old Faithful stands over a breeze at the last green, and Riverside beside its river.
+ */
+export function roar(power: number, loud: number, d: number): number {
+  const l = (4.6 * power ** 0.7 * loud * 60) / (60 + d);
+  return l > 1 ? 1 + (l - 1) / (1 + (l - 1) * 0.8) : l;
+}
+
 /** Seconds between looks at the scene: gains glide in between. */
 const TICK = 0.12;
 
@@ -484,7 +495,7 @@ export function createSound(
       const x = v.at[0] - ear[0];
       const z = v.at[2] - ear[2];
       const d = Math.hypot(x, v.at[1] - ear[1], z);
-      const level = 2.1 * v.power ** 0.7 * v.loud * (60 / (60 + d));
+      const level = roar(v.power, v.loud, d);
       if (!v.voicing) {
         if (level < 0.012) continue;
         const loop: LoopName = v.fountain ? 'fountain' : 'cone';

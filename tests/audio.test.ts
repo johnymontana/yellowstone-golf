@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { BANK } from '../src/audio/bank.ts';
 import { chorus, singers } from '../src/audio/calls.ts';
 import { hear, places, type Heard } from '../src/audio/places.ts';
-import { createSound } from '../src/audio/sound.ts';
+import { createSound, roar } from '../src/audio/sound.ts';
 import { synth, variants, type Synth } from '../src/audio/synth.ts';
 import { Hole } from '../src/course/hole.ts';
 
@@ -61,6 +61,15 @@ describe('sounds made in code', () => {
     };
     expect(share('strike-wood')).toBeGreaterThan(0.9);
     expect(share('splash')).toBeLessThan(0.3);
+  });
+});
+
+describe('an eruption', () => {
+  test('fills the ear at the green, carries to the tee, and never overdrives', () => {
+    expect(roar(1, 1, 127)).toBeGreaterThan(1.2);
+    expect(roar(1, 1, 560)).toBeGreaterThan(0.3);
+    expect(roar(1, 1.5, 20)).toBeLessThan(2.1);
+    expect(roar(0.1, 1, 127)).toBeLessThan(roar(1, 1, 127) / 3);
   });
 });
 
