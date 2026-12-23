@@ -6,6 +6,7 @@ import { Chunks, STRIDE } from '../src/render/flora.ts';
 import { pickModel } from '../src/render/forest.ts';
 import { Ground, Photo, type Growth } from '../src/render/grass-ground.ts';
 import { CHUNK, KINDS, Scatter } from '../src/render/grass-items.ts';
+import { TURF } from '../src/render/terrain.ts';
 import { diskFetcher, holeIds } from './helpers.ts';
 
 /** A plain olive photo: colours are not under test here. */
@@ -38,6 +39,53 @@ it('gives every kind of tree a model of its own kind', () => {
     expect(pickModel(TreeKind.young, 5, 1, 2, r)).toBeGreaterThanOrEqual(9);
     expect(pickModel(TreeKind.lodgepole, 18, 1.4, 6, r)).toBeLessThan(3);
   }
+});
+
+it('paints turf in the olive of high country, not in emerald', () => {
+  for (const [r, g, b] of [TURF.green, TURF.fairway, TURF.firstCut, TURF.rough]) {
+    expect(g).toBeGreaterThan(r);
+    expect(r).toBeGreaterThan(b);
+    expect(1 - b / g).toBeLessThan(0.65);
+  }
+});
+
+it('gives no more colour to meadows that are green in the photo', () => {
+  const vivid = (rgb: number[]) => 1 - Math.min(...rgb) / Math.max(...rgb);
+  const seen = (r: number, g: number, b: number) => {
+    const px = new Uint8ClampedArray(16 * 16 * 4);
+    for (let i = 0; i < px.length; i += 4) px.set([r, g, b, 255], i);
+    const out = [0, 0, 0];
+    new Photo(px, 16, 100).at(0, 0, out);
+    return vivid(out);
+  };
+  const linear = (r: number, g: number, b: number) => vivid([r, g, b].map((v) => Math.pow((v / 255 + 0.055) / 1.055, 2.4)));
+  expect(seen(110, 138, 95)).toBeLessThan(linear(110, 138, 95) * 1.04);
+  // Yellow stone and dry grass keep the warmth the grade gives them.
+  expect(seen(170, 145, 100)).toBeGreaterThan(linear(170, 145, 100) * 1.08);
+});
+
+it('lets dry bunches grow in the soil round turf on sinter, and nowhere else on it', async () => {
+  const hole = await Hole.load('midway', diskFetcher);
+  const ground = new Ground(hole, photo(hole.n));
+  const g = blank();
+  let rim = 0;
+  let grown = 0;
+  for (let z = -400; z < 400; z += 1.7) {
+    for (let x = -400; x < 400; x += 1.7) {
+      if (hole.surfaceAt(x, z) !== Surface.sinter || hole.plane(hole.cover[2]!, x, z) < 200) continue;
+      const out = Math.min(-3 - hole.distance('fairway', x, z), -1.2 - hole.distance('green', x, z), -hole.distance('tee', x, z));
+      ground.at(x, z, g);
+      if (out > 2.5) expect(g.density, `${x}, ${z}`).toBe(0);
+      if (out < 0.2 || out > 0.8) continue;
+      rim++;
+      if (g.density <= 0) continue;
+      grown++;
+      expect(g.dry).toBe(1);
+      expect(g.length).toBeLessThan(0.14);
+    }
+  }
+  expect(rim).toBeGreaterThan(50);
+  expect(grown / rim).toBeGreaterThan(0.35);
 });
 
 describe.each(await holeIds())('plants of %s', async (id) => {

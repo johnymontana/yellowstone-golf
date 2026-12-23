@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type { Hole } from '../course/hole.ts';
 import { Surface } from '../course/surfaces.ts';
-import { TURF } from './terrain.ts';
+import { TURF, season } from './terrain.ts';
 
 const fract = (v: number) => v - Math.floor(v);
 /** The value noise of the ground shader, so that blades and ground share their patches. */
@@ -72,7 +72,7 @@ export class Photo {
       out[c] = mix(mix(L[px[o + c]!]!, L[px[o + 4 + c]!]!, a), mix(L[px[o + n * 4 + c]!]!, L[px[o + n * 4 + 4 + c]!]!, a), b);
     }
     const l = 0.2126 * out[0]! + 0.7152 * out[1]! + 0.0722 * out[2]!;
-    const chroma = 1.18 * (1 - 0.28 * step(0.1, 0.36, 1 - Math.max(out[0]!, out[2]!) / Math.max(out[1]!, 1e-3)));
+    const chroma = 1.18 * (1 - 0.36 * step(0.1, 0.36, 1 - Math.max(out[0]!, out[2]!) / Math.max(out[1]!, 1e-3)));
     for (let c = 0; c < 3; c++) out[c] = Math.max(l + (out[c]! - l) * chroma, 0);
   }
 }
@@ -101,10 +101,12 @@ export class Ground {
   private readonly photo: Photo;
   /** Direction of play. */
   readonly mow: [number, number];
+  private readonly season: ReturnType<typeof season>;
 
   constructor(hole: Hole, photo: Photo) {
     this.hole = hole;
     this.photo = photo;
+    this.season = season(hole.json.light.date);
     const tee = Object.values(hole.json.tees)[0]!.at;
     const pin = hole.json.pins[0]!;
     const l = Math.hypot(pin[0] - tee[0], pin[1] - tee[1]) || 1;
@@ -140,16 +142,17 @@ export class Ground {
     // The same layers of colour, in the same order, as HOLE_COLOR in terrain.ts.
     const f = fbm(x * 0.21, z * 0.21);
     const patchy = fbm(x * 0.09, z * 0.09) - 0.5;
-    const thirst = step(0.42, 0.92, place * 0.55 + hand * 0.65) * 0.42 + Math.max(patchy, 0) * 0.5;
+    const { tint } = this.season;
+    const thirst = (step(0.42, 0.92, place * 0.55 + hand * 0.65) * 0.42 + Math.max(patchy, 0) * 0.5) * this.season.thirst;
     const inside = Math.max(fair + 3, green + 1.2, tee);
     const fray = hand * 0.6 + place * 0.4 - 0.5;
     const soil = crust * step(-1.5, 0, inside + fray * 1.4);
     const rim = crust * step(1.3, 0, inside + fray * 1.6) * 0.75;
     for (let k = 0; k < 3; k++) {
-      let v = mix(c[k]!, mix(mix(TURF.rough[k]!, TURF.roughDry[k]!, f), TURF.rough[k]! * 0.92, moist), rough * mix(0.8, 0.98, moist));
+      let v = mix(c[k]!, mix(mix(TURF.rough[k]!, TURF.roughDry[k]!, f), TURF.rough[k]! * 0.92, moist) * tint[k]!, rough * mix(0.8, 0.98, moist));
       v = mix(v, STRAW[k]!, soil * 0.9);
-      v = mix(v, mix(TURF.firstCut[k]!, TURF.fairwayDry[k]! * 0.9, rim), cut);
-      c[k] = mix(v, mix(TURF.fairway[k]!, TURF.fairwayDry[k]!, thirst) * (1 + 0.22 * patchy + 0.2 * (hand - 0.5) + 0.1 * (place - 0.5)), mown);
+      v = mix(v, mix(TURF.firstCut[k]!, TURF.fairwayDry[k]! * 0.9, rim) * tint[k]!, cut);
+      c[k] = mix(v, mix(TURF.fairway[k]!, TURF.fairwayDry[k]!, thirst) * (1 + 0.22 * patchy + 0.2 * (hand - 0.5) + 0.1 * (place - 0.5)) * tint[k]!, mown);
     }
     if (green > -0.12 || sand > -0.08 || water > 0.35) return;
     const under = h.natural(x, z);
