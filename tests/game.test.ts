@@ -1,9 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Surface } from '../src/course/surfaces.ts';
 import type { HerdState } from '../src/graph/types.ts';
 import type { V3 } from '../src/physics/types.ts';
 import { herdGap, rule, type Found } from '../src/game/rules.ts';
+import { loadCards } from '../src/game/course.ts';
 import * as S from '../src/game/state.ts';
+import { kept, keys, read, restore, write } from '../src/game/store.ts';
+import { comingUp, plain } from '../src/ui/recap.ts';
+import { diskFetcher } from './helpers.ts';
 
 const setup = { mode: 'loop' as const, holes: ['a', 'b', 'c'], tee: 'blue' as const, difficulty: 'standard' as const, seed: 7 };
 const fresh = () => S.startRound(setup, { a: 4, b: 3, c: 5 });
@@ -97,6 +101,103 @@ describe('saved rounds', () => {
     expect(S.parseRound('{', known)).toBeNull();
     expect(S.parseRound('{"v":1}', known)).toBeNull();
     expect(S.parseRound(JSON.stringify(fresh()), new Set(['a']))).toBeNull();
+    expect(S.parseRound(JSON.stringify({ ...fresh(), phase: 'elsewhere' }), known)).toBeNull();
+  });
+  it('come back on the card of a finished hole with its best, but not when the round is over', () => {
+    const r = S.remember(S.pickUp(fresh()), 5);
+    const back = S.parseRound(JSON.stringify(r), known)!;
+    expect(back).toEqual(r);
+    expect(S.current(back).before).toBe(5);
+    let end = back;
+    for (let i = 0; i < 2; i++) end = S.pickUp(S.nextHole(end));
+    end = S.nextHole(end);
+    expect(end.phase).toBe('finished');
+    expect(S.parseRound(JSON.stringify(end), known)).toBeNull();
+  });
+});
+
+describe('difficulty changed on the way', () => {
+  it('counts a hole for the easiest setting a stroke was played with', () => {
+    let r = S.address(fresh());
+    r = S.eased(r, 'standard', 'casual');
+    r = S.eased(r, 'casual', 'pro');
+    expect(S.current(r).eased).toBeUndefined();
+    r = play(r, false, rest(Surface.fairway));
+    r = S.eased(r, 'pro', 'casual');
+    r = S.eased(S.address(r), 'casual', 'sim');
+    expect(S.current(r).eased).toBe('casual');
+    r = S.nextHole(S.pickUp(r));
+    expect(S.current(r).eased).toBeUndefined();
+    expect(r.setup.difficulty).toBe('sim');
+  });
+});
+
+describe('the store', () => {
+  const device = () => {
+    const kept = new Map<string, string>();
+    return {
+      kept, full: false,
+      get length() { return kept.size; },
+      key: (i: number) => [...kept.keys()][i] ?? null,
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem(k: string, v: string) {
+        if (this.full) throw new Error('full');
+        kept.set(k, v);
+      },
+      removeItem: (k: string) => void kept.delete(k),
+    };
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('hands everything to the next version of the page but the mark of a start', () => {
+    vi.stubGlobal('localStorage', device());
+    write('boot', '1');
+    write('best/a/blue/pro', '3');
+    expect(kept()).toHaveProperty('best/a/blue/pro', '3');
+    expect(kept()).not.toHaveProperty('boot');
+  });
+  it('believes the device, which another tab may have changed, and keeps what does not fit', () => {
+    const d = device();
+    vi.stubGlobal('localStorage', d);
+    write('one', '1');
+    d.kept.delete('grand-loop/one');
+    expect(read('one')).toBeNull();
+    d.full = true;
+    write('two', '2');
+    expect(read('two')).toBe('2');
+    expect(keys()).toEqual(['two']);
+    d.full = false;
+    write('two', '3');
+    expect(d.kept.get('grand-loop/two')).toBe('3');
+  });
+  it('works without a device', () => {
+    vi.stubGlobal('localStorage', undefined);
+    write('one', '1');
+    expect(read('one')).toBe('1');
+    write('one', null);
+    expect(read('one')).toBeNull();
+    restore({ three: '3', four: 4 });
+    expect(read('three')).toBe('3');
+    expect(read('four')).toBeNull();
+  });
+});
+
+describe('the recap without the graph', () => {
+  const scores = (...list: [strokes: number, pickedUp?: boolean][]): S.HoleScore[] => list.map(([strokes, pickedUp = false], i) => ({ ...S.startRound(setup, {}).scores[0]!, hole: 'abc'[i]!, par: 4, strokes, putts: 2, done: true, pickedUp }));
+  const name = (id: string) => id.toUpperCase();
+  it('does not praise a hole that was not finished', () => {
+    expect(plain(scores([9, true]), name)).toEqual(['You picked up at A.']);
+    expect(plain(scores([9, true], [9, true]), name)).toEqual(['You picked up on every hole.']);
+    expect(plain(scores([9, true], [4]), name)).toEqual(['Par at B was the best of it.', 'A took the most: you picked up.', '4 putts in 2 holes.']);
+    expect(plain(scores([5]), name)).toEqual(['Bogey at A.']);
+    expect(plain([], name)).toEqual([]);
+  });
+  it('says what tomorrow brings after an Expedition, and what today does after an older one', async () => {
+    const cards = await loadCards(diskFetcher);
+    const now = new Date(2026, 8, 30, 23, 30);
+    const next = S.expedition('2026-10-01', cards);
+    expect(comingUp('2026-09-30', cards, now)).toBe(`Tomorrow: ${next.condition.name.toLowerCase()}, starting at ${cards.find((c) => c.id === next.holes[0])!.name}.`);
+    expect(comingUp('2026-09-29', cards, now)).toMatch(/^Today's Expedition: /);
   });
 });
 

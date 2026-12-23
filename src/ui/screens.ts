@@ -43,7 +43,7 @@ export class Screens {
       if (e.key === 'Escape' && !top.options.fixed) {
         e.preventDefault();
         e.stopPropagation();
-        this.back();
+        this.dismiss();
       } else if (e.key === 'Tab') this.trap(e, top.root);
     }, true);
   }
@@ -87,6 +87,11 @@ export class Screens {
     } else for (const u of this.under) u.inert = false;
     if (o.back instanceof HTMLElement && o.back.isConnected) o.back.focus({ preventScroll: true });
     this.changed();
+  }
+
+  /** Escape or Back: the sheet on top goes, unless it waits for an answer. */
+  dismiss(): void {
+    if (this.top && !this.top.options.fixed) this.back();
   }
 
   clear(): void {
