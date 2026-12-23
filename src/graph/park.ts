@@ -42,6 +42,7 @@ import {
   far,
   farWords,
   goal,
+  inMetres,
   groundKind,
   leaning,
   minutes,
@@ -586,7 +587,7 @@ export class Park implements GraphApi {
       if (running && running.last !== null) {
         next = running.last + ((running.lagMin + running.lagMax) / 2) * 60;
         window = ((running.lagMax - running.lagMin) / 2) * 60;
-        text = `${running.name} is running. ${running.text}`;
+        text = `${running.name} is running. ${this.said(running.text)}`;
       } else if (last !== undefined && g.every !== null) {
         next = last + g.every * 60;
         window = (g.spread ?? g.every * 0.2) * 60;
@@ -600,7 +601,11 @@ export class Park implements GraphApi {
         next,
         window,
         text,
-        signs: mine.map((s) => ({ geyser: s.sign, name: s.name, text: `${s.name} is running. ${s.text}` })),
+        signs: mine.map((s) => ({
+          geyser: s.sign,
+          name: s.name,
+          text: `${s.name} is running. ${this.said(s.text)}`,
+        })),
         ref: { label: 'Feature', id: f.id },
       });
     }
@@ -1049,6 +1054,11 @@ export class Park implements GraphApi {
   }
 
   /** A link as the journal words it, seen from the end that is known. */
+  /** A text about the park as this player reads it: with metres for those who have chosen them. */
+  private said(text: string): string {
+    return (inMetres() && this.atlas.metric.get(text)) || text;
+  }
+
   private linkText(l: LinkRow, known: string): { rel: string; clue: string } {
     const k = this.atlas.content.kinds[l.type]!;
     const out = l.from === known;
@@ -1102,7 +1112,7 @@ export class Park implements GraphApi {
           {
             to,
             rel: w.rel,
-            text: known ? l.text : again ? this.atlas.features.get(to)!.hint : w.clue,
+            text: known ? this.said(l.text) : again ? this.atlas.features.get(to)!.hint : w.clue,
             kind: l.source === 'game' ? ('game' as const) : ('science' as const),
           },
         ];
@@ -1112,7 +1122,7 @@ export class Park implements GraphApi {
         hole: r.hole || (f.seen[0]?.hole ?? null),
         state: 'found',
         clue: null,
-        text: f.text,
+        text: this.said(f.text),
         source: { title: f.source[0], url: f.source[1] },
         links,
         foundAt: r.at,
@@ -1535,7 +1545,7 @@ export class Park implements GraphApi {
     return chain.map((p) => ({
       how: 'because',
       step: {
-        text: String(p['text']).replace(/\.$/, ''),
+        text: this.said(String(p['text'])).replace(/\.$/, ''),
         ref: { label: 'Reason', id: String(p['id']) },
         rel: null,
         source: { title: String(p['sourceTitle']), url: String(p['source']) },
@@ -1558,10 +1568,11 @@ export class Park implements GraphApi {
       .map((r) => {
         const k = this.atlas.content.kinds[r.type]!;
         const title = this.atlas.content.links.find((l) => l.url === r.url)?.title;
+        const said = this.said(r.text);
         return {
           how: r.out ? k.rel : k.back,
           step: {
-            text: (r.text.startsWith(r.name) ? r.text : `${r.name}. ${r.text}`).replace(/\.$/, ''),
+            text: (said.startsWith(r.name) ? said : `${r.name}. ${said}`).replace(/\.$/, ''),
             ref: { label: 'Feature', id: r.id },
             rel: null,
             ...(r.url && title && { source: { title, url: r.url } }),

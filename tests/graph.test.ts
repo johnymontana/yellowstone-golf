@@ -7,7 +7,7 @@ import { placeHerds } from '../src/graph/herds.ts';
 import type { Park } from '../src/graph/park.ts';
 import type { Advice, HerdState, RoundSetup } from '../src/graph/types.ts';
 import type { ClubId } from '../src/physics/types.ts';
-import { standing } from '../src/graph/words.ts';
+import { speak, standing } from '../src/graph/words.ts';
 import { journalState, NOTHING, type JournalState } from '../src/ui/journal.ts';
 import { lie, parkOf, play, record } from '../tools/graph/golfer.ts';
 
@@ -1062,6 +1062,30 @@ describe('the journal', () => {
     expect(why.length).toBe(2);
     expect(why[1]!.text).toContain(start.as ?? start.name);
     expect(why[1]!.ref).toEqual({ label: 'Entry', id: start.id });
+    fine(park);
+  });
+
+  it('speaks metres to those who have chosen them, in what is known already as well', async () => {
+    const park = parkOf(content, wasm);
+    await park.boot();
+    await park.startRound(setup(1));
+    for (const f of content.features)
+      if (f.metric || atlas.links.get(f.id)!.some((l) => l.metric)) await park.see(f.id, holes[0]!, 'near');
+    const said = async () =>
+      (await park.journal()).flatMap((e) => [e.text ?? '', ...e.links.map((l) => l.text)]).filter(Boolean);
+    const long = [...content.features, ...content.links].filter((t) => t.metric);
+    const before = await said();
+    for (const t of long) expect(before).toContain(t.text);
+    speak('metres');
+    const after = await said();
+    const why = await park.why({ label: 'Feature', id: 'steamboat' });
+    speak('yards');
+    for (const t of long) {
+      expect(after).toContain(t.metric);
+      expect(after).not.toContain(t.text);
+    }
+    expect(why.map((w) => w.text).join('. ')).toMatch(/140 metres/);
+    expect(await said()).toEqual(before);
     fine(park);
   });
 

@@ -7,6 +7,8 @@ export type Units = 'yards' | 'metres';
 let units: Units = 'yards';
 /** The player's choice, for every sentence written from now on. */
 export const speak = (u: Units): void => void (units = u);
+/** Whether a text about the park that has a metric twin is to be read in that one. */
+export const inMetres = (): boolean => units === 'metres';
 /** A distance along the ground as a bare number: "141". */
 export const far = (m: number): number => Math.round(units === 'yards' ? m / 0.9144 : m);
 /** The same with its unit: "141 yards". */
