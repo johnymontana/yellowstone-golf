@@ -25,6 +25,26 @@ describe('waiting and dropping', () => {
     expect(s.words.at(-1)).toMatch(/later/);
   });
 
+  it('meets every stroke with a gust of its own, and the same ones when the round is played again', async () => {
+    const s = new Stand();
+    // The first shot of the hole, asked for again after each stroke: only the gusts can make it another.
+    const round = async () => {
+      await s.tee('lamar', { seed: 10, condition: 'south-wind' });
+      const { ball, lie, plan } = s.planner;
+      const first = { ...plan };
+      const sides: number[] = [];
+      for (let i = 0; i < 3; i++) {
+        if (i) await s.play();
+        (s.game as unknown as { setEnv(): void }).setEnv();
+        sides.push(s.inside.sim.shoot(first, { ...PERFECT, power: first.power }, ball, lie, 7).side);
+      }
+      return sides;
+    };
+    const sides = await round();
+    expect(Math.max(...sides) - Math.min(...sides)).toBeGreaterThan(1);
+    expect(await round()).toEqual(sides);
+  });
+
   it('takes one at a time, and no swing in between', async () => {
     const s = new Stand();
     await s.tee('hayden', { seed: 9 });
