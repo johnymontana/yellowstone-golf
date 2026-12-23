@@ -244,6 +244,32 @@ describe('the lens in flight', () => {
   });
 });
 
+describe('beside the hole after a short putt', () => {
+  it('shows the player from the cap to the shoes, or not at all', () => {
+    const bad: string[] = [];
+    for (const { id, hole, pin } of tees.filter((t) => t.tee === 'white'))
+      for (const total of [0.2, 0.6, 1, 1.4, 1.75])
+        for (const lefty of [false, true])
+          for (const size of [...PHONES, ...WIDE, [2560, 1080]] as const) {
+            const x = pin[0];
+            const z = pin[2] + total;
+            const ball: V3 = [x, hole.ground.height(x, z), z];
+            const { rig, camera, screen } = settle(hole, ball, 0, size, lefty, true);
+            rig.follow({ track: new Float32Array([0, ...ball, 1, ...pin]), duration: 1, events: [], start: ball, end: pin, holed: true } as unknown as ShotResult, 0, true);
+            rig.setShotTime(1);
+            for (let i = 0; i < 120; i++) rig.update(1 / 30);
+            camera.updateMatrixWorld();
+            // He stands beside the ball, on the left of the line if he is right-handed.
+            const at = (up: number) => screen(new THREE.Vector3(x + (lefty ? 0.75 : -0.75), ball[1] + up, z));
+            const [cap, shoes, cup] = [at(1.85), at(0), screen(new THREE.Vector3(...pin))];
+            const [w, h] = size;
+            const inside = (p: THREE.Vector2) => p.x > w * 0.1 && p.x < w * 0.9 && p.y > 50 && p.y < h * 0.95;
+            if (!inside(cap) || !inside(shoes) || !inside(cup)) bad.push(`${id} ${total} m${lefty ? ' left-handed' : ''} ${size.join('x')}: ${[cap, shoes, cup].map((p) => p.toArray().map(Math.round).join()).join(' ')}`);
+          }
+    expect(bad).toEqual([]);
+  });
+});
+
 function figureHead(player: Golfer): THREE.Vector3 {
   const { head } = (player as unknown as { bones: Record<string, THREE.Object3D> }).bones;
   const p = head!.getWorldPosition(new THREE.Vector3());
