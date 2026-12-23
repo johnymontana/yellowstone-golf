@@ -431,5 +431,6 @@
   "photo": 2019,
   "gain": 1.2,
   "river": "photo"
- }
+ },
+  "sector": {"at": [-512, 2560], "size": 3072}
 }

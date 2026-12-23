@@ -7,6 +7,8 @@ import { Heightfield } from '../course/heightfield.ts';
 import { planes8 } from '../course/planes.ts';
 import type { HoleJson } from '../course/types.ts';
 import type { Quality } from './quality.ts';
+import { rockSheets } from './rock-sheets.ts';
+import { sectorOf } from './sector.ts';
 
 const tex = new THREE.TextureLoader();
 
@@ -18,7 +20,7 @@ export async function photo(path: string, anisotropy: number): Promise<THREE.Tex
 }
 
 /** Pixels of an image file, read back through a canvas. */
-async function pixels(path: string): Promise<ImageData> {
+export async function pixels(path: string): Promise<ImageData> {
   const b = await createImageBitmap(await load(path, (r) => r.blob()), {
     colorSpaceConversion: 'none',
     premultiplyAlpha: 'none',
@@ -126,7 +128,7 @@ export async function landOf(
     ]);
     return { field, photo: p };
   };
-  const [[p, small], ring4, ring32, ring128, ringLight, ringWater] = await Promise.all([
+  const [[p, small], ring4, ring32, ring128, ringLight, ringWater, rock, sector] = await Promise.all([
     seen(photo(`${at}albedo.webp`, q.anisotropy).then(async (t) => [t, await shrink(t)] as const)),
     seen(ring('ring4')),
     seen(ring('ring32')),
@@ -135,6 +137,8 @@ export async function landOf(
     hole.rings.ring128
       ? get(`${at}ringwater.bin`).then((b) => planes8(b, 512, 4))
       : [0, 0, 0, 255].map((v) => new Uint8Array(512 * 512).fill(v)),
+    hole.rock?.length ? rockSheets(q) : null,
+    sectorOf(hole, q, get, photo),
   ]);
-  return { photo: p, small, ring4, ring32, ring128, ringLight, ringWater };
+  return { photo: p, small, ring4, ring32, ring128, ringLight, ringWater, rock, sector };
 }

@@ -39,6 +39,7 @@ from scipy.interpolate import splev, splprep
 import structures
 from common import CACHE, ROOT, load_json, proper, save_json, survey
 from derive import COVER, fill_nearest
+import rocks
 
 HOLES = ROOT / "tools" / "geo" / "holes"
 OUT = ROOT / "public" / "holes"
@@ -601,6 +602,7 @@ def main():
             w = (smooth(reach, 0, r) * m)[..., None]
             pictures[k] = im * (1 - w) + near * w
             near = np.median(pictures[k][m & (r > reach * 0.4)], 0) if (m & (r > reach * 0.4)).any() else near
+    near = rocks.sector(d, c, out, ring, pictures, (az, alt)) if "sector" in d else None  # changes the rings' posts too
     rings = {}
     for k, s, step in (("ring4", 4096, 0.05), ("ring32", 32768, 0.1), ("ring128", 131072, 0.5))[: 3 if beyond else 2]:
         rings[k] = dict(size=s, **write_height(out / f"{k}.bin", ring[k], step))
@@ -610,6 +612,8 @@ def main():
     ndvi4, lum4 = (t4[3] - t4[0]) / np.maximum(t4[3] + t4[0], 1), t4[:3].mean(0)
     tree4 = nd.uniform_filter(((lum4 < 92) & (ndvi4 > -0.05)).astype("f4"), 4)[2::4, 2::4]
     tree4 = tree4 * (wet["ring4"] < 0.5)  # deep water is as dark as a wood
+    if "snow" in d:
+        tree4 = rocks.treeline(tree4, ring["ring4"])
     (out / "canopy4.bin").write_bytes(pack8(q8(tree4)))
 
     # Shadows and sky exposure of the surrounding country, so ranges shade each other at low sun.
@@ -636,6 +640,7 @@ def main():
     skip = {"green", "tees", "fairways", "bunkers", "clear", "path", "raise", "max_trees", "tree_margin", "fairway_smooth", "rim", "fill", "thermal", "survey", "walks", "bridges"}
     save_json(out / "hole.json", {
         **{k: v for k, v in d.items() if k not in skip},
+        **({"sector": near} if near else {}),
         "lon": site["lon"], "lat": site["lat"], "e0": site["e0"], "n0": site["n0"], "size": size,
         "height": write_height(out / "height.bin", *steps(z, np.maximum.reduce([fw, gr, sand, tee]))), "rings": rings,
         "sun": dict(azimuth=round(az, 2), altitude=round(alt, 2)),
