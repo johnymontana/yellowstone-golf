@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { Hole } from '../src/course/hole.ts';
 import { planes8 } from '../src/course/planes.ts';
@@ -12,6 +12,9 @@ import { Builder } from '../src/render/course-parts.ts';
 import { fit, lineWidth } from '../src/render/course-sign.ts';
 import { clip, layDecks, resample } from '../src/render/course-walks.ts';
 import { diskFetcher, holeIds } from './helpers.ts';
+
+// Some of these look at every metre of every hole, and there are eighteen.
+vi.setConfig({ testTimeout: 120_000 });
 
 describe('ball', () => {
   it('has 332 dimples, evenly spread', () => {
