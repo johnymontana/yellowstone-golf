@@ -31,12 +31,13 @@ const mark = (s: HoleScore): HTMLElement => {
 
 const cell = (cls: string, text: string | HTMLElement) => h('td', { class: cls }, text);
 
-/** One side of the card, or a round too short to have two. */
+/** One side of the card, or the `whole` of a round too short to have two. */
 function side(
   name: string,
   rows: { s: HoleScore; now: boolean }[],
   cards: Map<string, HoleCard>,
   sum: string,
+  whole = false,
 ): HTMLElement {
   const t = totals(rows.map((r) => r.s));
   const row = ({ s, now }: { s: HoleScore; now: boolean }, i: number) => {
@@ -94,7 +95,11 @@ function side(
         h('th', { scope: 'row' }, sum),
         // The par of the holes behind the player, so that it can be held against the strokes.
         h('td', null, t.holes ? String(t.par) : ''),
-        h('td', { class: 'card-score' }, t.holes ? String(t.strokes) : ''),
+        h(
+          'td',
+          { class: 'card-score' },
+          t.holes ? `${t.strokes}${whole ? ` (${toParText(t.toPar)})` : ''}` : '',
+        ),
         cell('wide', t.holes ? String(t.putts) : ''),
         cell('wide', t.penalties ? String(t.penalties) : ''),
       ),
@@ -109,28 +114,21 @@ function side(
 export function cardTable(round: Round, cards: Map<string, HoleCard>): HTMLElement {
   const t = totals(round.scores);
   const rows = round.scores.map((s, i) => ({ s, now: i === round.index && !s.done }));
-  const all = t.holes === round.scores.length;
-  const total = h(
-    'dl',
-    { class: 'card-total' },
-    h('dt', null, all ? 'Total' : `After ${t.holes}`),
-    h('dd', { class: 'quiet' }, t.holes ? `Par ${t.par}` : ''),
-    h('dd', null, t.holes ? `${t.strokes} (${toParText(t.toPar)})` : ''),
-  );
+  const sum = t.holes === round.scores.length ? 'Total' : `After ${t.holes}`;
   const numbered = rows.map((r, i) => ({ ...r, number: cards.get(r.s.hole)?.number ?? i + 1 }));
   const both = rows.length > SIDE ? sides(numbered) : [];
-  if (both.length < 2)
-    return h(
-      'div',
-      { class: 'cards' },
-      side('Scorecard', rows, cards, all ? 'Total' : `After ${t.holes}`),
-      rows.length > 1 ? total : null,
-    );
+  if (both.length < 2) return h('div', { class: 'cards' }, side('Scorecard', rows, cards, sum, true));
   return h(
     'div',
     { class: 'cards is-two' },
     both.map((b) => side(`Scorecard, ${b.out ? 'out' : 'in'}`, b.holes, cards, b.out ? 'Out' : 'In')),
-    total,
+    h(
+      'dl',
+      { class: 'card-total' },
+      h('dt', null, sum),
+      h('dd', { class: 'quiet' }, t.holes ? `Par ${t.par}` : ''),
+      h('dd', null, t.holes ? `${t.strokes} (${toParText(t.toPar)})` : ''),
+    ),
   );
 }
 
