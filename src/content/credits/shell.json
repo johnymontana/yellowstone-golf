@@ -18,6 +18,18 @@
     "url": "https://github.com/zeux/meshoptimizer"
   },
   {
+    "what": "Film curve of the picture, fitted to AgX by Troy Sobotka",
+    "author": "Benjamin Wrensch",
+    "license": "MIT",
+    "url": "https://iolite-engine.com/blog_posts/minimal_agx_implementation"
+  },
+  {
+    "what": "Grain and noise: \"Hash without Sine\"",
+    "author": "David Hoskins",
+    "license": "MIT",
+    "url": "https://www.shadertoy.com/view/4djSRW"
+  },
+  {
     "what": "Blender, where the models were made",
     "author": "Blender Foundation",
     "license": "GNU GPL (the program, not the models)",

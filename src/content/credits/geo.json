@@ -36,9 +36,33 @@
     "url": "https://www.openstreetmap.org/copyright"
   },
   {
-    "what": "Close-up ground textures",
-    "author": "Poly Haven and ambientCG",
+    "what": "Close-up ground: turf (\"Grass 004\") and wild grass (\"Grass 001\")",
+    "author": "ambientCG",
     "license": "CC0 1.0",
-    "url": "https://polyhaven.com/textures"
+    "url": "https://ambientcg.com/view?id=Grass004"
+  },
+  {
+    "what": "Close-up ground: dry grass (\"Grass Path 3\"), white sinter (\"Coral Mud 01\") and gravel (\"Gravel Ground 01\")",
+    "author": "Rob Tuytel / Poly Haven",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/grass_path_3"
+  },
+  {
+    "what": "Close-up ground: forest litter (\"Forest Ground 04\")",
+    "author": "Rob Tuytel, Rico Cilliers / Poly Haven",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/forest_ground_04"
+  },
+  {
+    "what": "Close-up ground: rock (\"Lichen Rock\")",
+    "author": "Rico Cilliers / Poly Haven",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/lichen_rock"
+  },
+  {
+    "what": "Close-up ground: sand (\"Gravelly Sand\")",
+    "author": "Dario Barresi / Poly Haven",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/gravelly_sand"
   }
 ]
