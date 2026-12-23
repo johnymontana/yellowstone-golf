@@ -315,7 +315,7 @@ def paint(hole, v, H):
         rgb = lay(rgb, shore * 0.85, "#48b1dc")
     streams = [r["pts"] for r in hole["streams"] if len(r["pts"]) > 1 and r["kind"] != "river"]
     if streams:
-        rgb = lay(rgb, v.lines([curve(p) for p in streams], max(0.7, 1.0 / s)) * dry * (0.85 - 0.6 * basin) * (1 - edge(g, -3)) * (1 - 0.7 * edge(f, -1)), "#69bde0")
+        rgb = lay(rgb, v.lines([over(curve(p), hole.get("falls") or []) for p in streams], max(0.7, 1.0 / s)) * dry * (0.85 - 0.6 * basin) * (1 - edge(g, -3)) * (1 - 0.7 * edge(f, -1)), "#69bde0")
     # A river of many shallow arms may have left the survey no surface at all. The map still says where it runs.
     for r in hole["streams"]:
         p = curve(r["pts"]) if r["kind"] == "river" and len(r["pts"]) > 1 else []
@@ -599,15 +599,34 @@ def clip(p, c, n):
     return np.array(out)
 
 
+def over(line, all_falls):
+    """The mapped line of a creek passes a few metres beside the fall that the survey shows. Send it over the edge."""
+    for f in all_falls:
+        a, b = np.array(f["top"][:2], float), np.array(f["bottom"][:2], float)
+        off = np.minimum(np.hypot(*(line - a).T), np.hypot(*(line - b).T))
+        if len(line) < 4 or off.min() > 25:
+            continue
+        i = np.flatnonzero(off < max(12, off.min() + 6, 0.9 * np.hypot(*(b - a))))
+        ends = [a, b] if np.hypot(*(line[i[0]] - a)) <= np.hypot(*(line[i[0]] - b)) else [b, a]
+        line = np.vstack([line[: i[0]], ends, line[i[-1] + 1 :]])
+    return line
+
+
 def falls(rgb, hole, v):
-    for f in hole["falls"]:
+    for i, f in enumerate(hole["falls"]):
         a, b = np.array(f["top"][:2], float), np.array(f["bottom"][:2], float)
         u = (b - a) / max(np.hypot(*(b - a)), 1e-6)
         n = np.array([-u[1], u[0]])
         w = max(f["width"], 2.4) / 2
         foot = max(f.get("foot", 0) / 2, w * 1.1)
         foam = v.polys([[a - n * w, a + n * w, b + n * foot + u * 3, b - n * foot + u * 3]])
-        rgb = lay(rgb, ni.gaussian_filter(foam, 0.6 * v.s) * 0.9, "#ffffff")
+        rgb = lay(rgb, ni.gaussian_filter(foam, 0.6 * v.s) * 0.6, "#ffffff")
+        # Strands from the lip to the foot, no two of one length.
+        rng = np.random.default_rng(i)
+        t = np.linspace(-0.9, 0.9, max(4, round(foot * 1.6)))
+        k = rng.uniform(0.75, 1.15, len(t))
+        strands = [[a + n * w * q, a + n * w * q + (b + n * foot * q + u * 3 - a - n * w * q) * r] for q, r in zip(t, k)]
+        rgb = lay(rgb, v.lines(strands, max(0.5, 0.8 / v.s)) * 0.95, "#ffffff")
         rgb = lay(rgb, v.lines([[a - n * w, a + n * w]], max(1.0, 1.6 / v.s)), "#0096cc")
     return rgb
 
