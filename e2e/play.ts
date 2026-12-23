@@ -39,10 +39,11 @@ export async function open(page: Page, settings: Record<string, unknown> = {}): 
 export const step = (page: Page, ms: number): Promise<void> => page.evaluate((m) => window.__game.advance(m), ms);
 export const stage = (page: Page): Promise<string> => page.evaluate(() => window.__game.game.stage);
 
-/** From the title to the first tee. */
-export async function teeOff(page: Page): Promise<void> {
+/** From the title to the first tee, or to the tee of the hole with this name. */
+export async function teeOff(page: Page, hole?: string): Promise<void> {
   await page.getByRole('button', { name: /^One hole/ }).click();
-  await page.locator('.hole-index button').first().click();
+  const list = page.locator('.hole-index button');
+  await (hole ? list.filter({ hasText: hole }) : list.first()).click();
   await page.getByRole('button', { name: /^Play / }).click();
   await expect.poll(() => stage(page), { timeout: 40_000 }).toBe('intro');
   await page.getByRole('button', { name: 'Skip' }).click();
