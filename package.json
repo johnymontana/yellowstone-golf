@@ -2,10 +2,18 @@
   "name": "grand-loop",
   "private": true,
   "version": "0.1.0",
-  "description": "Golf in Yellowstone on real 1 m lidar terrain, with an embedded Relate graph as the game's memory",
+  "description": "Golf on the real ground of Yellowstone, in the browser: 1 m lidar terrain, maps in the park style, and an embedded Relate graph as the game's memory",
+  "homepage": "https://github.com/johnymontana/yellowstone-golf#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/johnymontana/yellowstone-golf.git"
+  },
+  "bugs": {
+    "url": "https://github.com/johnymontana/yellowstone-golf/issues"
+  },
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "dev": "vite",

@@ -56,7 +56,7 @@ Every file under `public/`, where it comes from, which tool writes it and on wha
 | What | Where | Terms |
 |---|---|---|
 | three.js | Dependency, in the build | MIT |
-| meshoptimizer decoder | Dependency of three.js, in the build | MIT |
+| meshoptimizer decoder | Comes with three.js, in the build | MIT |
 | Relate (`@relate/relate-wasm`) | Dependency, in the build, not changed | Apache License 2.0; Copyright 2026 Neo4j, Inc.; no NOTICE file upstream |
 | AgX film curve, fitted by Benjamin Wrensch | `src/render/post.ts` | MIT |
 | "Hash without Sine" by David Hoskins | Shaders in `src/render/` (terrain, flora, geysers) | MIT |
