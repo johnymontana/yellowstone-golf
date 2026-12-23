@@ -44,7 +44,7 @@ SAND = {"pale": "#f6efdb", "black": "#77736e", "ochre": "#e7c48d"}
 FAIRWAY, FIRST, ROUGH, GREEN, COLLAR = "#aecb86", "#bbcf97", "#c6d3a4", "#96cb8b", "#a4c983"
 SHADE, CONTOUR, PAGE = "#8fa9b5", "#8a6a48", "#ebeee6"
 #: What steep ground is made of (`rock` of a design), in the light key of the map: the walls of the canyon are yellow.
-ROCKS = dict(rhyolite="#e3d4b6", tuff="#d3cab8", andesite="#c0b8ae", basalt="#aeaaa6", calcite="#eeebe3")
+ROCKS = dict(rhyolite="#e3d4b6", tuff="#d3cab8", andesite="#c0b8ae", basalt="#aeaaa6", calcite="#eeebe3", breccia="#cdbfac", scree="#d8cdba")
 #: Full width of a drawn way in metres.
 WAYS = dict(motorway=8, trunk=8, primary=7.5, secondary=7.2, tertiary=6.6, unclassified=5.6, residential=5.6, service=4.4, track=3.0)
 
@@ -434,7 +434,7 @@ def built(rgb, hole, v, light):
     wall = [m["line"] for m in marks if m["model"] == "guardwall"]
     if wall:
         rgb = lay(rgb, v.lines(wall, max(0.8, 1.1 / v.s)), "#8b7f72")
-    rock = hex3(ROCKS["rhyolite"])
+    rock = hex3(ROCKS["breccia"])
     for i, m in enumerate(q for q in marks if q["model"].startswith("spire") or q["model"] == "pillar"):
         # Seen from above a needle is small. Its shadow, long and pointed, says how tall it is.
         rng = np.random.default_rng(31 * i + 7)
