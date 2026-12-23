@@ -322,7 +322,7 @@ class Wood:
 
     # ------------------------------------------------------------ dead wood on the ground
     def fallen(self):
-        """x, z, direction, length, thickness and kind of record of every trunk on the ground."""
+        """x, z, direction, length, radius at the root and kind of record of every trunk on the ground."""
         rng = np.random.default_rng(31)
         out = []
         photo = None
@@ -345,7 +345,7 @@ class Wood:
                 else:
                     a, long = rng.normal(rng.uniform(0, np.pi), 0.6, len(at)), rng.uniform(6, 16, len(at))
                 t = np.vstack([t, np.c_[at, a, long, np.zeros(len(at))]])
-            out.append(np.c_[t[:, :4], np.clip(t[:, 3] * 0.019, 0.14, 0.42) * rng.uniform(0.8, 1.25, len(t)), np.full(len(t), FALLEN)])
+            out.append(np.c_[t[:, :4], np.clip(t[:, 3] * 0.0105, 0.08, 0.24) * rng.uniform(0.8, 1.25, len(t)), np.full(len(t), FALLEN)])
         for w in self.d.get("driftwood", []):
             p = np.asarray(w["line"], float)
             leg = np.hypot(*np.diff(p, axis=0).T)
@@ -356,7 +356,7 @@ class Wood:
             side = rng.normal(0, 1.1, len(s))
             at = p[i] + (p[i + 1] - p[i]) * t[:, None] + np.c_[-np.sin(a), np.cos(a)] * side[:, None]
             long = rng.gamma(2.2, 1.5, len(s)).clip(0.8, 11)
-            out.append(np.c_[at, a + rng.normal(0, 0.45, len(s)), long, (0.05 + 0.032 * long).clip(0.07, 0.45) * rng.uniform(0.7, 1.4, len(s)), np.full(len(s), DRIFT)])
+            out.append(np.c_[at, a + rng.normal(0, 0.45, len(s)), long, (0.04 + 0.02 * long).clip(0.05, 0.25) * rng.uniform(0.7, 1.4, len(s)), np.full(len(s), DRIFT)])
         t = np.vstack(out) if out else np.zeros((0, 6))
         if len(t):
             # No end on the mown ground, on a road or in deep water.
@@ -394,7 +394,7 @@ def records(x, z, h, r, kind, tint):
 
 
 def lying(t):
-    """Fallen trunks as records of the same eight bytes: length for height, 4 mm steps of thickness for the crown, direction for the tint."""
+    """Fallen trunks as records of the same eight bytes: length for height, the radius in steps of 4 mm for the crown, direction for the tint."""
     rec = np.zeros(len(t), dtype=RECORD)
     if len(t):
         rec["x"], rec["z"] = np.round(t[:, 0] * 50), np.round(t[:, 1] * 50)

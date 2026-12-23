@@ -513,6 +513,9 @@ def main():
     rec = rec[np.lexsort((rec["x"], rec["z"] // 1600))]
     standing, down = len(rec), woods.lying(wood.fallen())
     rec = np.concatenate([rec, down, woods.handfuls(hands, rng)])
+    pools = wood.pools()  # standing water in wet meadow: the ball meets what the eye sees
+    water = np.maximum(water, pools)
+    surf[pools >= 0.5] = SURFACE["water"]
 
     if a.preview or a.plan_only:
         plan(c, d, g, z, q["ground"], masks, rec, water)
@@ -545,7 +548,7 @@ def main():
     rock = np.maximum(wt["rock"], smooth(0.6, 1.0, steep))
     (out / "masks.bin").write_bytes(pack8(*[enc(m) for m in masks]))
     (out / "cover.bin").write_bytes(pack8(q8(wt["forest"]), q8(wt["meadow"]), q8(np.clip(wt["sinter"] + 0.6 * wt["mat"], 0, 1)), q8(rock)))
-    (out / "light.bin").write_bytes(pack8(q8(sun), q8(sky), u8(np.maximum(water, wood.pools()))))
+    (out / "light.bin").write_bytes(pack8(q8(sun), q8(sky), u8(water)))
     (out / "surface.bin").write_bytes(pack8(surf))
     np.save(c / "far_trees.npy", rest)  # the game leaves these out, the map does not
     (out / "trees.bin").write_bytes(gzip.compress(rec.tobytes(), 9, mtime=0))
