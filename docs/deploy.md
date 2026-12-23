@@ -115,7 +115,7 @@ Vercel's free plan (Hobby) includes 100 GB of transfer and 1,000,000 requests a 
 
 - The game chooses the quality by the device. Phones get low or medium, computers mostly medium or high.
 - The title already brings the graph engine (4.6 MB), the program (0.4 MB), textures (4.4 or 12.3 MB) and the hole shown behind it (5.2 MB). Each further hole costs 4 to 9 MB with its models and sounds.
-- The first three rows were measured when the course had nine holes. The row for 18 adds the files of holes 10 to 18 and what only they load: painted cliffs, aspens and willows, needles of rock.
+- The first three rows were measured when the course had nine holes. The row for 18 adds the files of holes 10 to 18 and what only they load: textures of rock walls, aspens and willows, needles of rock.
 - Looking at the maps comes on top: up to 7 MB for all hole maps, up to 4 MB for the park map.
 - A return visit costs under a kilobyte. After a release it costs the program and the files that changed.
 - Requests are no concern: nine holes are about 220, so the transfer runs out first.
