@@ -12,6 +12,7 @@ import { TEE_DECK, airFor, fixtures, launchFor, perfect, simulate } from '../src
 import type { Env, Lie, V3 } from '../src/physics/types.ts';
 import { placeDecks } from '../src/render/course-decks.ts';
 import { Builder } from '../src/render/course-parts.ts';
+import { casts, viaduct } from '../src/render/course-viaduct.ts';
 import type { GroundTextures } from '../src/render/terrain.ts';
 
 /** A meadow that falls to the north, one metre in four, with a deck on it that looks down the slope. */
@@ -152,5 +153,37 @@ describe('things along a line', () => {
     const z = -53 - DECK_HALF - 14;
     const r = simulate(hole, env(hole), [5, hole.ground.height(5, z), z], low);
     expect(r.end[2]).toBeLessThan(-53 - DECK_HALF + 1);
+  });
+
+  it('turns the outside of every wall and pier to whoever looks at the viaduct', () => {
+    const b = casts(new THREE.Vector3());
+    viaduct(hole.json.landmarks![0]!, hole.ground, b);
+    const both = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    const all = [b.plain, b.boards, b.paint].map((k) => k.mesh(both));
+    const y = grade(line, hole.ground);
+    const p = stations(line, 1.5);
+    const long = p.at(-1)!.s;
+    let hits = 0;
+    for (const [i, q] of p.entries())
+      // From both ways along the road, from below, level with it and above.
+      for (const [along, high, aim] of [
+        [-14, -5, -4],
+        [14, -5, -4],
+        [-9, 0, -0.5],
+        [9, 6, 0],
+      ] as const) {
+        const eye = new THREE.Vector3(
+          q.x + q.dz * 16 + q.dx * along,
+          y(q.s / long) + high,
+          q.z - q.dx * 16 + q.dz * along,
+        );
+        const to = new THREE.Vector3(q.x, y(q.s / long) + aim, q.z).sub(eye).normalize();
+        const hit = new THREE.Raycaster(eye, to).intersectObjects(all)[0];
+        // What lies in the ground nobody sees.
+        if (!hit || hit.point.y < hole.ground.bare(hit.point.x, hit.point.z)[0]) continue;
+        hits++;
+        expect(hit.face!.normal.dot(to), `station ${i}, ${along} m along`).toBeLessThan(0);
+      }
+    expect(hits).toBeGreaterThan(100);
   });
 });

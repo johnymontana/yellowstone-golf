@@ -20,7 +20,7 @@ const RAIL = 0.74;
 const PALE: P3 = [0.4, 0.385, 0.35];
 const DARK: P3 = [0.27, 0.255, 0.23];
 /** Under the deck the light comes back from the sunny slope: warmer and stronger than the sky alone gives it. */
-const PIER: P3 = [0.62, 0.52, 0.39];
+const PIER: P3 = [0.52, 0.46, 0.37];
 const STEEL: P3 = [0.075, 0.062, 0.052];
 
 type UV = [number, number];
@@ -112,8 +112,8 @@ export function viaduct(k: Landmark, ground: Heightfield, to: Casts): void {
       [2 * H, DEEP],
       [0, DEEP],
     ];
-    if (turn * side > 0) to.plain.quad(f[1], f[0], f[3], f[2], uv, 0.8, PALE);
-    else to.plain.quad(f[0], f[1], f[2], f[3], uv, 0.8, PALE);
+    if (turn * side > 0) to.plain.quad(f[0], f[1], f[2], f[3], uv, 0.8, PALE);
+    else to.plain.quad(f[1], f[0], f[3], f[2], uv, 0.8, PALE);
   }
 
   // Abutments: walls set back under the outer face, longer at the upper end, where the first span is closed.
@@ -156,7 +156,7 @@ export function viaduct(k: Landmark, ground: Heightfield, to: Casts): void {
         [H + 2.6, 0],
         [0, 0],
       ];
-      if (turn * side > 0) to.plain.quad(f[0], f[1], f[2], f[3], uv, [0.3, 0.7, 0.55, 0.2], PIER);
+      if (turn * side < 0) to.plain.quad(f[0], f[1], f[2], f[3], uv, [0.3, 0.7, 0.55, 0.2], PIER);
       else to.plain.quad(f[1], f[0], f[3], f[2], uv, [0.7, 0.3, 0.2, 0.55], PIER);
     }
   };
@@ -195,7 +195,7 @@ export function viaduct(k: Landmark, ground: Heightfield, to: Casts): void {
           [u, 0],
         ];
         const s: [number, number, number, number] = [lit(q), lit(r), lit(r) * 0.6, lit(q) * 0.6];
-        if (side < 0) to.plain.quad(f[0], f[1], f[2], f[3], uv, s, PIER);
+        if (side > 0) to.plain.quad(f[0], f[1], f[2], f[3], uv, s, PIER);
         else
           to.plain.quad(
             f[1],
