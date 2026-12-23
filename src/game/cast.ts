@@ -85,7 +85,7 @@ export class Cast {
     const view = (async () => {
       await Promise.all(behind ? VIEW.map((p) => part(p, false)) : [...[...VIEW, ...REST].map((p) => part(p, false)), ground()]);
       if (!this.gone) await world.prepare();
-      if (!this.gone) attempt('the first picture', () => world.rehearse(), undefined);
+      if (!this.gone) attempt('the first picture', () => world.rehearse(undefined, this.parts.course), undefined);
     })();
     const whole = !behind
       ? view

@@ -142,15 +142,16 @@ export class World {
   /**
    * Draw everything once, seen or not, on a single pixel. What has never been drawn still has shadows to compile
    * and textures to send, and would hold up a frame in the middle of a stroke. With `only`, just these actors.
+   * `scenery` has large textures and may never come into view: what the camera does not see of it is left out.
    */
-  rehearse(only?: readonly Actor[]): void {
+  rehearse(only?: readonly Actor[], scenery?: Actor): void {
     const undo: (() => void)[] = [];
     const show = (o: THREE.Object3D) =>
       o.traverse((x) => {
         const { visible, frustumCulled } = x;
         if (visible && !frustumCulled) return;
         x.visible = true;
-        x.frustumCulled = false;
+        x.frustumCulled = frustumCulled && o === scenery?.object;
         undo.push(() => void ((x.visible = visible), (x.frustumCulled = frustumCulled)));
       });
     const cast = only ?? this.actors;
