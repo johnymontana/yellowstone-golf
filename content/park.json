@@ -773,7 +773,7 @@
     ["rustic-falls", "NEAR", "gate-rock", "It falls between the two.", "usgs", "rustic"],
     ["moran", "PAINTED", "gate-rock", "He painted the Golden Gate in 1893, more than twenty years after his first visit.", "nps", "science13"],
     ["imperial", "NEAR", "fairy-falls", "The same path goes on to it.", "usgs", "imperial"],
-    ["imperial", "NEAR", "twin-buttes", "It lies at their foot.", "usgs", "imperial"],
+    ["imperial", "NEAR", "twin-buttes", "It lies right below them.", "usgs", "imperial"],
     ["heritage-center", "NEAR", "old-faithful", "It is a short walk from the geyser.", "nps", "heritage"],
     ["heritage-center", "NEAR", "fear-story", "Here the Tribes speak for themselves.", "nps", "heritage"],
     ["fear-story", "NEAR", "lake-camps", "There were camps all over this country, by the lake as well.", "nps", "history"]
