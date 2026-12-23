@@ -789,7 +789,7 @@ export async function create(w: World): Promise<CourseActor> {
     group.add(disc.mesh(m));
   }
   if (!sod.empty) {
-    const m = own(attach(new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true, side: THREE.DoubleSide }), { key: 'sod' }));
+    const m = own(attach(new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true }), { key: 'sod' }));
     group.add(sod.mesh(m, true));
   }
 
@@ -1029,7 +1029,9 @@ function lip(hole: Hole, poly: XZ[], seed: number, sparse: number, sod: Builder)
       const lo: P3 = [p.x - p.nx * (0.02 - wob), g.height(p.x - p.nx * 0.02, p.z - p.nz * 0.02) - 0.05, p.z - p.nz * (0.02 - wob)];
       if (prev && green) {
         const u: [number, number][] = [[PATCH.grey[0], PATCH.grey[1]], [PATCH.grey[0], PATCH.grey[1]], [PATCH.grey[0], PATCH.grey[1]], [PATCH.grey[0], PATCH.grey[1]]];
-        sod.quad(prev[1], lo, top, prev[0], u, [prev[2], tone, tone * 0.42, prev[2] * 0.42], [0.105, 0.074, 0.045]);
+        // The front looks to the sand; from the turf the back would stand up as a black line.
+        const [m, n] = sg > 0 ? [prev, [top, lo, tone] as const] : [[top, lo, tone] as const, prev];
+        sod.quad(m[1], n[1], n[0], m[0], u, [m[2], n[2], n[2] * 0.7, m[2] * 0.7], [0.150, 0.112, 0.070]);
       }
       prev = green ? [top, lo, tone] : null;
     }
@@ -1062,8 +1064,8 @@ function lip(hole: Hole, poly: XZ[], seed: number, sparse: number, sod: Builder)
       const t = 0.7 + 0.5 * rand(k, 14);
       const dry = rand(k, 15) < (wild ? 0.6 : rows === 2 ? 0.28 : 0.08);
       if (dry) cols.push(0.185 * t, 0.158 * t, 0.085 * t);
-      else if (rows === 1) cols.push(0.118 * t, 0.185 * t, 0.040 * t);
-      else cols.push(0.125 * t, 0.155 * t, 0.045 * t);
+      else if (rows === 1) cols.push(0.132 * t, 0.178 * t, 0.071 * t);
+      else cols.push(0.132 * t, 0.156 * t, 0.070 * t);
     }
   });
   cx /= pts.length;

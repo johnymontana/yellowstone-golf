@@ -89,7 +89,7 @@ export interface PlantOptions {
   vertexHead: string;
   vertex: string;
   fragmentHead: string;
-  /** Sets diffuseColor (with alpha) or discards. May change \`vec3 plantNormal\`, \`float plantOpen\`, \`float plantSun\`, \`float plantLeaf\`. */
+  /** Sets diffuseColor (with alpha) or discards. May change \`vec3 plantNormal\`, \`float plantOpen\`, \`float plantSun\`, \`float plantLeaf\`, or \`float plantLit\`, the share of the live sun that reaches the slope. */
   fragment: string;
   /** Take part in the live shadow map; without it only baked light is used. */
   live?: boolean;
@@ -107,7 +107,7 @@ const LIVE = /* glsl */ `
   if (liveL > 0.0) {
     float sh = getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, directionalLightShadows[0].shadowIntensity,
       directionalLightShadows[0].shadowBias, directionalLightShadows[0].shadowRadius, vDirectionalShadowCoord[0]);
-    plantSun = mix(plantSun, sh, liveL);
+    plantSun = mix(plantSun, sh * plantLit, liveL);
   }
 #endif
 `;
@@ -137,7 +137,7 @@ export function plantMaterial(o: PlantOptions): THREE.MeshLambertMaterial {
         .replace(
           '#include <map_fragment>',
           `vec3 plantNormal = normalize(vPN);
-           float plantOpen = vPlant.x, plantSun = vPlant.y, plantLeaf = vPlant.w;
+           float plantOpen = vPlant.x, plantSun = vPlant.y, plantLeaf = vPlant.w, plantLit = 1.0;
            ${o.fragment}
            ${cut}`,
         )

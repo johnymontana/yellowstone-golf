@@ -114,6 +114,8 @@ uniform vec3 uGrade;   // widening, share of blades left at the far end, size of
 uniform vec4 uClear;   // blades lie low around this point: x, z, radius, strength
 uniform vec2 uMow;
 uniform float uFar;    // where all grass ends
+uniform vec3 uSunDir;
+varying float vLit;    // sun on the slope below, against level ground
 `;
 const VERTEX = /* glsl */ `
   vec2 cell = position.xy;
@@ -130,6 +132,8 @@ const VERTEX = /* glsl */ `
   vec4 lay = mix(mix(l00, l10, qf.x), mix(l01, l11, qf.x), qf.y);
   vec2 slope = vec2(mix(l10.x - l00.x, l11.x - l01.x, qf.y), mix(l01.x - l00.x, l11.x - l10.x, qf.x)) / uLaySize.y;
   vec3 up = normalize(vec3(-slope.x, 1.0, -slope.y));
+  // The live shadow map knows nothing of ground that turns away from the sun: straw would glow there.
+  vLit = smoothstep(-0.05, 0.6, dot(up, uSunDir) / max(uSunDir.y, 0.1));
   vec4 tone = textureLod(uTone, (q + 0.5) / N, 0.0);
   vec3 base = tone.rgb * tone.rgb;
 
@@ -142,7 +146,7 @@ const VERTEX = /* glsl */ `
   float live = lay.z * share;
   float grow = smoothstep(0.0, 0.10 * share, live - aOwn.w) * smoothstep(uReach.x, uReach.y, dist + 0.001) * (1.0 - smoothstep(uReach.z, uReach.w, dist));
   // Beyond a few steps a mown blade is smaller than a pixel.
-  grow *= 1.0 - smoothstep(180.0, 260.0, dist / max(lay.y, 0.001));
+  grow *= 1.0 - smoothstep(280.0, 430.0, dist / max(lay.y, 0.001));
   float len = lay.y * (0.62 + 0.62 * aOwn.y) * grow;
   // Some stems stand above the rest and carry seed.
   float seed = step(fract(aOwn.x * 97.3), 0.085) * (1.0 - turf) * step(0.3, lay.w);
@@ -233,7 +237,7 @@ class Patches {
     geo.setAttribute('aTile', this.attr);
     this.mesh = new THREE.Mesh(
       geo,
-      plantMaterial({ key: 'blades', uniforms: this.uniforms, vertexHead: VERTEX_HEAD, vertex: VERTEX, fragmentHead: '', fragment: 'diffuseColor = vec4(vTint, 1.0);', live: true, sheen: true }),
+      plantMaterial({ key: 'blades', uniforms: this.uniforms, vertexHead: VERTEX_HEAD, vertex: VERTEX, fragmentHead: 'varying float vLit;', fragment: 'diffuseColor = vec4(vTint, 1.0); plantLit = vLit;', live: true, sheen: true }),
     );
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
