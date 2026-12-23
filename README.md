@@ -1,12 +1,12 @@
 <!--
   For whoever keeps this page.
-  Pictures: docs/screenshots/, one file to a name. A hole's picture has the hole's id for a name.
+  Pictures: docs/screenshots/, taken by `node tools/shots.mjs`, one entry there to a file.
   When a hole is added, look at: the line under the title, "The holes" (a row; par and yards come from public/holes/index.json),
   "How the game uses Relate" (counts of strokes and entries), "Put it on the web" (traffic), and docs/holes.md.
 -->
 
 <p align="center">
-  <img src="docs/screenshots/hero.webp" alt="A golfer at the top of the swing on a fairway in the Upper Geyser Basin, with Old Faithful in eruption behind the green" width="100%">
+  <img src="docs/screenshots/hero.webp" alt="A golfer on the tee of hole 7 watches the ball fly toward the Lower Falls, with the green far below in the Grand Canyon of the Yellowstone" width="100%">
 </p>
 
 <h1 align="center">Grand Loop</h1>
@@ -52,25 +52,30 @@ There is no account and no key, no advertising and no server behind it. The game
 
 ### The land is the park
 
-| Hayden Valley, on an evening in October | From the fire lookout on Mount Washburn, at 3,120 m |
-|---|---|
-| ![Hayden Valley in low evening light, with the Yellowstone River winding between two fairways and hills behind](docs/screenshots/hayden.webp) | ![The ridge of Mount Washburn from the lookout, with a green on the next knob and range after range behind](docs/screenshots/washburn.webp) |
+![Porcelain Basin at Norris from above: white and orange crust, a pale blue pool, steam, a boardwalk, and one green with the forest behind it](docs/screenshots/porcelain-basin.webp)
 
-Each hole is a square of 1,024 metres, surveyed from the air to one metre, with aerial photographs over it. Around it the country goes on in coarser steps to 65 km, so the mountains on the skyline are the ones you would see. The forest has 24,000 trees at Norris and 56 in the Lamar Valley, each at its own place, height and width, and the ball can hit any of them.
+Each hole is a square of 1,024 metres, surveyed from the air to one metre, with aerial photographs over it. Around it the country goes on in coarser steps to 65 km, so the mountains on the skyline are the ones you would see. There are 24,000 trees on the square at Norris and 56 on the one in the Lamar Valley, each at its own place, height and width, and the ball can hit any of them.
 
 Every hole has one date and one hour. The sun stands where it really stands then, and the shadow of every ridge and tree has been worked out for it. Water, steam, cloud and grass are drawn by the game's own shaders.
 
 ### Geysers keep their own time
 
-![The map of a hole with one line of play struck out while a geyser erupts across it, and the lines that are still open](docs/screenshots/geyser-closes-line.webp)
+![Old Faithful in eruption beside the Old Faithful Inn, seen across the Firehole River and the fairway of hole 1](docs/screenshots/firehole-river.webp)
 
-Old Faithful runs about every 90 minutes and Grand about every six and a half hours, as the park says. Beehive follows its Indicator, the small vent beside it, some minutes later. Steamboat goes up on about one visit in six hundred. A geyser that can be predicted is due within half an hour of your arrival. While it stands in your way the line across it is closed. You may always wait: waiting moves the clock, not the score.
+Old Faithful runs about every 90 minutes and Grand about every six and a half hours, as the park says. Beehive follows its Indicator, the small vent beside it, some minutes later. Steamboat goes up on about one visit in six hundred. A geyser that can be predicted is due within half an hour of your arrival. While it stands in your way the line across it is closed. You may always wait: waiting moves the clock, not the score. The strip at the top says what is coming:
+
+![On the fairway of hole 1 a strip says "Beehive's Indicator is running. Beehive follows a few minutes later", with a link to wait for it, while Old Faithful goes up behind the trees](docs/screenshots/geyser-forecast.webp)
 
 ### Wildlife has the right of way
 
-| A herd on the line | A ball on hot ground |
-|---|---|
-| ![A herd of bison on the fairway in front of the golfer](docs/screenshots/herd-in-the-way.webp) | ![A ball on hot ground beside a spring, and the notice of a one-stroke penalty](docs/screenshots/thermal-drop.webp) |
+![Bison and their orange calves graze in long grass in the Lamar Valley, with wooded slopes behind](docs/screenshots/bison-calf.webp)
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/bison-ruling.webp" alt="A notice after a shot in the Lamar Valley: &quot;Among the animals. One penalty stroke. Nobody goes in after it: you drop well clear of them.&quot; The herd stands across the meadow in front of the golfer"><br>A ball among the animals</td>
+    <td width="50%" align="center"><img src="docs/screenshots/scalded.webp" alt="A notice at Grand Prismatic Spring: &quot;Scalded. Thermal ground is out of play.&quot; It costs a penalty stroke and a drop on safe ground, this side of the boardwalk"><br>A ball on hot ground</td>
+  </tr>
+</table>
 
 The park asks visitors to stay 25 yards from bison and elk. Here that is a rule of golf. A ball that comes to rest inside that distance is moved free. A ball that lands among the animals costs a stroke. Either way the herd moves off, and it is still away when the next round begins. Hot ground costs a stroke as well, and the next one is played from the nearest safe place.
 
@@ -88,29 +93,38 @@ Wind blows weaker near the ground and behind trees. Slopes tilt the shot, sand s
 
 ### Maps in the manner of the park
 
-| Pencil and paper, until you have been there | Colour, along the road you have played |
-|---|---|
-| ![The park map as a pencil survey on paper, with hachures for the mountains and nine numbered holes along the road](docs/screenshots/survey-map.webp) | ![The park map in natural colour round the places that have been played, along the Grand Loop Road](docs/screenshots/park-map.webp) |
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/map-survey.webp" alt="The park map before the first round: grey pencil relief on cream paper, the roads, and nine yellow numbers along them"><br>Pencil and paper, until you have been there</td>
+    <td width="50%" align="center"><img src="docs/screenshots/map-park.webp" alt="The same map after two rounds: green, blue and brown have soaked in round the nine holes and the finds, and the rest is still pencil"><br>Colour, along the road you have played</td>
+  </tr>
+</table>
 
 The park map follows the work of Tom Patterson for the National Park Service: quiet relief, cool shadows, one blue for all water, and type without outlines. It begins as a survey sheet drawn in about a million pencil strokes. Colour soaks in around the holes you have played and the things you have found.
 
-![The map of a hole with contours, trees, pools and lines of play from the tee](docs/screenshots/hole-map.webp)
+![The map of hole 8 beside the Yellowstone River, with a circle round the bison and another round the elk, three lines of play, and one of them struck out: "The Hayden bison are too close to it"](docs/screenshots/map-hole.webp)
 
 Each hole has a yardage map of its own, made from the same ground and the same trees. It shows up to four lines of play from the ball: safe, sensible, bold, and one you have never tried. Tap the map to aim.
 
 ### A caddie with a memory
 
-| The caddie quotes your own shots | After the last hole |
-|---|---|
-| ![The view from the ball, with the caddie quoting the last shots from here with the same club](docs/screenshots/caddie-memory.webp) | ![The scorecard after the round beside three sentences about what decided it](docs/screenshots/recap.webp) |
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/caddie-remembers.webp" alt="The tee of hole 3 at Norris, 174 yards from the flag. The caddie says: &quot;7-iron. 174 yards to the flag. Your last three from here flew 167&quot;"><br>The caddie quotes your own shots</td>
+    <td width="50%" align="center"><img src="docs/screenshots/why.webp" alt="A panel, &quot;Why this club&quot;, lists the three shots with the 7-iron on this hole: the day, the length and where each came to rest"><br>Ask why, and it names them</td>
+  </tr>
+</table>
 
-The caddie looks at what you did from here, from ground like this, with this club. With fewer than three shots to go by it says nothing about them. After the round the game tells you in three lines what decided it, what was new, and which thing led to which.
+The caddie looks at what you did from here, from ground like this, with this club. With fewer than three shots to go by it says nothing about them.
 
 ### A journal that leads you on
 
-| One find points at the next | Ask why |
-|---|---|
-| ![The field journal with an entry open, its links to other entries, and clues to what is not found yet](docs/screenshots/journal.webp) | ![The panel "Why?" with a chain of causes, one below the other](docs/screenshots/why.webp) |
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/journal.webp" alt="The journal at Grand Prismatic Spring: the finds on the left, and on the right what the spring leads to, some of it &quot;Something not found yet&quot; with a clue"><br>One find points at the next</td>
+    <td width="50%" align="center"><img src="docs/screenshots/recap.webp" alt="The card after a round of 35, level par. Beside it: it turned on the 7-iron on Braids, a drive moved the Lamar bison, and Mount Washburn led to the caldera"><br>After the last hole: what decided the round</td>
+  </tr>
+</table>
 
 What you pass near is written into a field journal: geysers, animals, plants, buildings, and the life that colours the hot water. Each entry gives its source, most often a page of the park. What you have not found shows as a clue: "Something hunts the cutthroat trout. Stay a hundred yards away." Beside an odd fact there is a small "Why?", and it answers back to the first cause.
 
@@ -135,15 +149,13 @@ The game chooses a quality for the device: low, medium or high. You can change i
 
 ### The swing
 
-| Pull back, then flick through the ball | Or three taps on a meter |
-|---|---|
-| ![A phone with the golfer in the backswing and the gauge beside the thumb](docs/screenshots/swing-phone.webp) | ![The meter of the three-tap swing](docs/screenshots/three-taps.webp) |
-
 1. **Aim.** Drag the scene sideways, or open the map and tap the spot. A chalk line shows the flight, and the ring at its end is where two shots in three come down.
 2. **Pull back** in the lower part of the screen, with a thumb or with the mouse. The longer the pull, the fuller the swing. A gauge like the scale bar of a map says what each length is worth and marks the power that was planned.
 3. **Flick up** through the ring where you began. A straight flick starts the ball straight, a crooked or hurried one curves it. The game learns the rhythm that is usual for you.
 
 A putt is the same movement without the rhythm: the pull sets the distance, the flick the line. A new player starts on the first hole from the red tees. Two other ways to swing are in **Settings**:
+
+![A backswing on the tee of hole 5, with a meter across the picture: a scale in yards, a needle on its way up and a mark at 297 yards](docs/screenshots/three-taps.webp)
 
 | Way | What you do |
 |---|---|
@@ -155,24 +167,20 @@ A putt is the same movement without the rhythm: the pull sets the distance, the 
 
 <table>
   <tr>
-    <td width="20%"><img src="docs/screenshots/phone-title.webp" alt="The title on a phone"></td>
-    <td width="20%"><img src="docs/screenshots/phone-tee.webp" alt="The first tee on a phone"></td>
-    <td width="20%"><img src="docs/screenshots/phone-map.webp" alt="The map of a hole on a phone"></td>
-    <td width="20%"><img src="docs/screenshots/phone-journal.webp" alt="The field journal on a phone"></td>
-    <td width="20%"><img src="docs/screenshots/phone-card.webp" alt="The scorecard on a phone"></td>
+    <td width="33%" align="center"><img src="docs/screenshots/phone-title.webp" alt="The title on a phone: a view of Midway Geyser Basin above Grand Loop, One hole and Expedition"><br>Title</td>
+    <td width="33%" align="center"><img src="docs/screenshots/phone-lesson.webp" alt="The tee of hole 3 on a phone, 174 yards from the flag, with a line that shows how to pull down and flick up"><br>On the tee</td>
+    <td width="33%" align="center"><img src="docs/screenshots/phone-swing.webp" alt="The tee of hole 7 on a phone above the Lower Falls, the pull at 143 yards on the gauge"><br>The pull</td>
   </tr>
   <tr>
-    <td align="center">Title</td>
-    <td align="center">First tee</td>
-    <td align="center">Map of the hole</td>
-    <td align="center">Journal</td>
-    <td align="center">Scorecard</td>
+    <td width="33%" align="center"><img src="docs/screenshots/phone-map.webp" alt="The map of hole 8 on a phone, with the lines of play listed under it"><br>Map of the hole</td>
+    <td width="33%" align="center"><img src="docs/screenshots/phone-journal.webp" alt="The entry for Beehive Geyser on a phone, with three links and its source"><br>Journal</td>
+    <td width="33%" align="center"><img src="docs/screenshots/phone-card.webp" alt="The scorecard of nine holes on a phone: 44 strokes, par 35"><br>Scorecard</td>
   </tr>
 </table>
 
 One thumb is enough. The game also plays with the phone on its side:
 
-![The game on a phone held sideways](docs/screenshots/landscape.webp)
+![The game on a phone held sideways: the tee of hole 6 high on Mount Washburn, with ridges far below](docs/screenshots/phone-landscape.webp)
 
 ### On a keyboard
 
@@ -240,19 +248,19 @@ Par 35, and 3,464 yards from the gold tees. The last column is the date and the 
 
 | 1 Firehole | 2 Prismatic |
 |---|---|
-| ![Hole 1 in the Upper Geyser Basin](docs/screenshots/upper-basin.webp) | ![Hole 2 at Midway Geyser Basin](docs/screenshots/midway.webp) |
+| ![Hole 1: a putt on the green by the Firehole River while Beehive Geyser goes up behind the flag](docs/screenshots/firehole-putt.webp) | ![Hole 2: Grand Prismatic Spring, blue with a yellow and orange rim, in front of the green on white ground](docs/screenshots/prismatic-approach.webp) |
 | Keep right in the meadow with Old Faithful behind the flag, or follow the river's two bends for a shorter second. When Beehive goes up, its steam drifts across the straight line. | From the bluff, 66 m down over the Firehole to turf on white sinter. Long of the green lies Grand Prismatic Spring. The red tees are across the river already. |
 | **3 Porcelain** | **4 Liberty Cap** |
-| ![Hole 3 at Porcelain Basin](docs/screenshots/norris.webp) | ![Hole 4 at Mammoth Hot Springs](docs/screenshots/mammoth.webp) |
+| ![Hole 3: the tee above Porcelain Basin, with a wooden sign, steam vents and a boardwalk on the way to the green](docs/screenshots/porcelain-tee.webp) | ![Hole 4: a putt on the green beside Liberty Cap, a cone of travertine, with the white and yellow terraces of Mammoth behind](docs/screenshots/liberty-cap-green.webp) |
 | Carry the milk-blue pools to the flag, or land short and left and chip. | The meadow across the road, or straight over a roof and a bunker to a green on travertine beside Liberty Cap. |
 | **5 Braids** | **6 Lookout** |
-| ![Hole 5 in the Lamar Valley](docs/screenshots/lamar.webp) | ![Hole 6 on Mount Washburn](docs/screenshots/washburn.webp) |
+| ![Hole 5: on the tee in the Lamar Valley beside a wooden sign, with the river on the right and mountains on both sides](docs/screenshots/braids-tee.webp) | ![Hole 6: on the tee at the top of Mount Washburn, with a bare ridge in front and blue country to the horizon](docs/screenshots/lookout-ridge.webp) |
 | The river has to be crossed once: from the tee, with the second, or with the third. | From the fire lookout to the next knob on the ridge, or over open air to the crest. |
 | **7 Red Rock** | **8 Slow Water** |
-| ![Hole 7 in the Grand Canyon of the Yellowstone](docs/screenshots/lower-falls.webp) | ![Hole 8 in Hayden Valley](docs/screenshots/hayden.webp) |
+| ![Hole 7: a putt on the terrace in the canyon, with the Lower Falls behind](docs/screenshots/red-rock-green.webp) | ![Hole 8: the low sun on the Yellowstone River in Hayden Valley, with the green on its bank](docs/screenshots/slow-water-evening.webp) |
 | 71 m down from Lookout Point to a terrace on the canyon wall, with the Lower Falls behind the flag. The sand on the right holds a careful shot. | Two crossings of the Yellowstone. The line over the cape gives a chance at the green in two. |
 
-![Hole 9 at West Thumb on Yellowstone Lake](docs/screenshots/west-thumb.webp)
+![Hole 9: the ball in the air over a blue-green pool at West Thumb, with the green at the edge of Yellowstone Lake](docs/screenshots/home-water-pools.webp)
 
 *9 Home Water: between Abyss Pool and Black Pool to a headland in the lake, or to the turf short and left.*
 
@@ -264,7 +272,7 @@ A round of golf is linked, and so is the park. A stroke follows the stroke befor
 
 [Relate](https://github.com/relatedb/relate) is one: a property graph with Cypher, made by Neo4j Labs, here compiled to WebAssembly. It runs in a worker of the page, on the player's device, with its store on the device's disk. There is no server to ask.
 
-![The live graph as circles and lines around one shot, with a box for Cypher and its result](docs/screenshots/look-underneath.webp)
+![The graph round Beehive Geyser as dots and arrows: its Indicator, Old Faithful, the player and the rounds. Beside it a Cypher query for the links between geysers, and its answer as a table](docs/screenshots/look-underneath.webp)
 
 *"Look underneath", or the <kbd>&#96;</kbd> key, shows the live graph around whatever you are looking at, and takes Cypher.*
 
@@ -343,6 +351,8 @@ The grizzly came first, with four leads: it hunts the cutthroat trout, the elk a
 
 To ask in the game, press <kbd>&#96;</kbd> and type. It takes no parameters, so put a value such as `'hayden-bison'` in place of `$id`. It only reads.
 
+![The view underneath at hole 3: the zones round the green as dots, and a Cypher query that counts which club sent the ball to which zone, with its answer as a table](docs/screenshots/cypher.webp)
+
 ### What is stored
 
 ![What the graph holds. The park's part: holes, zones, clubs, grounds, herds, journal entries and reasons. The player's part: player, rounds, cards, shots, events and eruptions. Shots lead from zone to zone, events are about herds and caused by shots, and the player has found journal entries.](docs/diagrams/graph-model.nifdi.svg)
@@ -376,6 +386,8 @@ The ball rolls on the same heights that you see. A tree that stops it is a tree 
 ## How the maps are made
 
 The style was measured, not guessed. [Patterson's cartography](docs/research/patterson-cartography.md) describes how the park maps of the National Park Service are made, with colours, light and type read from the published sheets. The game's maps are drawn anew from that:
+
+![The park map with all its colour: green relief with cool shadows, blue lakes, purple names for the thermal basins, and nine holes along the red road](docs/screenshots/map-painted.webp)
 
 - **The painted park map** has relief from the elevation survey, natural colours of the land cover, a light veil outside the park, and lakes with darker margins.
 - **The survey sheet** is the same relief in pencil hachures, with engraved water lines.

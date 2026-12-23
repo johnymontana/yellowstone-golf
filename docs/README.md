@@ -28,4 +28,4 @@ Written in December 2026, before and while the game was built. They hold measure
 | [research/rendering-and-assets.md](research/rendering-and-assets.md) | How is this landscape drawn on a phone, and which free models, textures and sounds are there? |
 | [research/yellowstone-sites.md](research/yellowstone-sites.md) | Which places suit a hole, what is true about them, and what is left alone? [yellowstone-sites.json](research/yellowstone-sites.json) holds the same as data |
 
-Pictures for the README are in [screenshots/](screenshots/).
+Pictures for the README are in [screenshots/](screenshots/). `tools/shots.mjs` takes them from the built game, and its first lines say how.
