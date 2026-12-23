@@ -504,7 +504,7 @@ float vapor(vec3 p, float lod, bool fine, out float h) {
   float pool = smoothstep(0.03, 0.55, textureLod(uHeat, uv - lean / uHoleSize, 3.0).r);
   s *= mix(min(1.0 + a * 0.8, 7.0), 1.0 + min(a, 14.0) * 0.05, pool);
   s = max(s, wide * 0.55 * textureLod(uHeat, uv - uWind.xz * 4.0 / uHoleSize, 3.0).r * exp(-a * 0.55));
-  s *= uCold * mix(1.5, 1.0, pool);
+  s *= uCold;
   if (s < 0.01) return 0.0;
   // Noise in the frame of the wind, drawn out along it.
   vec2 dir = normalize(uWind.xz + 1e-3);
@@ -592,7 +592,7 @@ export interface Breath {
 }
 /** Vents that visitors know by their steam, or by the lack of it. */
 const KNOWN: [RegExp, Breath][] = [
-  [/fishing cone/i, { rate: 0.45, tall: 0.45 }],
+  [/fishing cone/i, { rate: 0.3, tall: 0.45 }],
   [/old faithful|castle/i, { rate: 1.3, tall: 1.2 }],
   [/growler|hurricane|vents?$|steamer/i, { rate: 1.5, tall: 1.5 }],
 ];
@@ -610,6 +610,8 @@ export function breath(at: XZ, area: number, name = ''): Breath {
   if (area > 12) return { rate: 0.3 + 1.1 * u * u, tall: 0.55 + 0.8 * v };
   return u < 0.4 ? { rate: 0, tall: 1 } : { rate: 0.35 + 1.8 * ((u - 0.4) / 0.6) ** 2, tall: 0.4 + 1.4 * v * v };
 }
+/** A small vent is hotter than its area says; mist over wide water is not. `r`: its radius in metres. */
+export const lone = (r: number): number => 1.5 - 0.5 * THREE.MathUtils.smoothstep(r, 2, 12);
 /** 0-1, even and without a pattern. */
 function chance(x: number, z: number): number {
   let h = Math.imul(Math.round(x * 10) | 0, 0x9e3779b1) ^ Math.imul(Math.round(z * 10) | 0, 0x85ebca77);
@@ -632,7 +634,7 @@ export function sources(hole: Hole): { heat: Float32Array; tall: Float32Array } 
     const u = x / CELL + n / 2 - 0.5;
     const w = z / CELL + n / 2 - 0.5;
     const k = Math.ceil(r / CELL) + 1;
-    const total = Math.PI * r * r;
+    const total = Math.PI * r * r * lone(r);
     let sum = 0;
     const cells: [number, number][] = [];
     for (let j = Math.floor(w) - k; j <= w + k; j++) {
@@ -667,9 +669,10 @@ export function sources(hole: Hole): { heat: Float32Array; tall: Float32Array } 
       area += heat[o]! * CELL * CELL;
     }
     const at: XZ = [(x / cells.length) * CELL, (z / cells.length) * CELL];
+    const hotter = lone(Math.sqrt(area / Math.PI));
     const b = breath(at, area, hole.json.springs.find((p) => p.name && Math.hypot(p.at[0] - at[0], p.at[1] - at[1]) < 3)?.name ?? '');
     for (const o of cells) {
-      heat[o]! *= b.rate;
+      heat[o]! *= b.rate * hotter;
       tall[o] = b.tall;
     }
   });

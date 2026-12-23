@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Hole } from '../src/course/hole.ts';
 import { smoothShadows, snap } from '../src/render/atmosphere.ts';
 import { cloudRadius, jet } from '../src/render/geysers.ts';
-import { breath, clear, ORDER, sources } from '../src/render/steam.ts';
+import { breath, clear, lone, ORDER, sources } from '../src/render/steam.ts';
 import { diskFetcher, holeIds } from './helpers.ts';
 
 const CELL = 2;
@@ -35,6 +35,17 @@ describe('steam', () => {
     const near = around(heat, cone.at[0], cone.at[1], 15);
     expect(near).toBeGreaterThan(0.5);
     expect(near).toBeLessThan(8);
+  });
+
+  it('leaves the mist over a wide river as thin as the hole asks for', async () => {
+    const hole = await Hole.load('hayden', diskFetcher);
+    const { heat } = sources(hole);
+    for (const p of hole.json.steam!) {
+      const most = Math.PI * p.radius ** 2 * p.rate;
+      expect(around(heat, p.at[0], p.at[1], p.radius + 3)).toBeLessThan(most * 1.2);
+    }
+    expect(lone(1.6)).toBe(1.5);
+    expect(lone(26)).toBe(1);
   });
 
   it('keeps the maps of heat and height sound on every hole', async () => {
