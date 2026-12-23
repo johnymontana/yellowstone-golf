@@ -204,6 +204,16 @@ const HOIST = 0.36;
 const NEAR = 50;
 const FAR = 160;
 
+/**
+ * How fast the cloth has to move after `time` seconds of life: it is the dearest script of a frame. Far away one step in
+ * every four will do for a thing of a few pixels, and beyond FAR, or outside the picture, it can rest once it hangs right.
+ */
+export function flagPace(time: number, dist: number, seen: boolean): number {
+  if (time < 0.5) return 1;
+  if (!seen || dist > FAR) return 0;
+  return dist > NEAR ? 0.25 : 1;
+}
+
 /** A small cloth hung on the stick: position based, stepped at 120 Hz in world space. */
 class Flag {
   readonly mesh: THREE.Mesh;
@@ -212,7 +222,7 @@ class Flag {
   private readonly links: { a: number; b: number; l: number; k: number }[] = [];
   private readonly geo = new THREE.PlaneGeometry(1, 1, COLS, ROWS);
   private debt = 0;
-  private time = 0;
+  time = 0;
   private started = false;
 
   constructor(map: THREE.Texture) {
@@ -249,16 +259,6 @@ class Flag {
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
-  }
-
-  /**
-   * How fast the cloth has to move: it is the dearest script of a frame. Far away one step in every four will do for a
-   * thing of a few pixels, and beyond FAR, or outside the picture, it can rest once it hangs right.
-   */
-  pace(dist: number, seen: boolean): number {
-    if (this.time < 0.5) return 1;
-    if (!seen || dist > FAR) return 0;
-    return dist > NEAR ? 0.25 : 1;
   }
 
   /** `top` is the upper hoist corner, `down` the direction along the stick. World space relative to the pin. */
@@ -823,7 +823,7 @@ export async function create(w: World): Promise<CourseActor> {
       flag.mesh.scale.setScalar(big);
       flag.mesh.position.copy(topAt).multiplyScalar(1 - big);
       flag.mesh.visible = frustum.setFromProjectionMatrix(m4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)).intersectsSphere(sphere.set(v3.copy(pin.position).add(topAt), 1.6));
-      const pace = flag.pace(dist, flag.mesh.visible || (lift > 0 && lift < 1));
+      const pace = flagPace(flag.time, dist, flag.mesh.visible || (lift > 0 && lift < 1));
       if (pace) flag.step(dt * pace, topAt, down, floor);
     },
     dispose() {
