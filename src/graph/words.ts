@@ -104,9 +104,9 @@ export function when(iso: string, now: Date): string {
   if (!Number.isFinite(days)) return 'some time ago';
   if (days <= 0) return 'today';
   if (days === 1) return 'yesterday';
-  if (days < 7) return `on ${d.toLocaleDateString('en-US', { weekday: 'long' })}`;
+  if (days < 7) return `on ${d.toLocaleDateString('en-GB', { weekday: 'long' })}`;
   const year = d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' as const };
-  return `on ${d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', ...year })}`;
+  return `on ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...year })}`;
 }
 
 /** Mean miss to one side in words, or null when it is about straight. `m` metres right of the line, `over` metres of flight. */

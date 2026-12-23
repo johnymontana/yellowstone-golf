@@ -81,6 +81,6 @@ describe('numbers', () => {
   it('names days the way people do', () => {
     const now = new Date(2026, 5, 10, 9);
     const ago = (days: number) => when(new Date(2026, 5, 10 - days, 22).toISOString(), now);
-    expect([ago(0), ago(1), ago(3), ago(20)]).toEqual(['today', 'yesterday', 'on Sunday', 'on May 21']);
+    expect([ago(0), ago(1), ago(3), ago(20)]).toEqual(['today', 'yesterday', 'on Sunday', 'on 21 May']);
   });
 });
