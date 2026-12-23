@@ -145,6 +145,20 @@ describe.each(await holeIds())('plants of %s', async (id) => {
     expect(grown).toBeGreaterThanOrEqual(turf * 0.9);
   });
 
+  // The first nine were planted before the baker looked at the slope.
+  it.runIf(hole.json.number > 9)('hangs no wood on walls: trees stand there on a ledge or not at all', () => {
+    const { count, x, z } = hole.trees;
+    const y = (a: number, b: number) => hole.ground.height(a, b);
+    let hanging = 0;
+    for (let i = 0; i < count; i++) {
+      const [a, b] = [x[i]!, z[i]!];
+      if (!hole.ground.contains(a, b, 3)) continue;
+      const slope = Math.hypot(y(a + 1, b) - y(a - 1, b), y(a, b + 1) - y(a, b - 1)) / 2;
+      if (slope > 1.2) hanging++;
+    }
+    expect(hanging).toBeLessThan(count * 0.015);
+  });
+
   it('scatters bushes and stones the same way every time, on the ground and off the mown grass', () => {
     const a = new Scatter(ground, 'high');
     const b = new Scatter(ground, 'high');
