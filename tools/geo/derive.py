@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""Stage 2: turn the raw downloads of one hole into game-ready layers (still in the cache).
+
+  python tools/geo/derive.py --id grand-prismatic
+
+Writes CACHE/<id>/derived.npz:
+  chm     canopy height above ground, 0.5 m
+  ground  NAIP with trees and their cast shadows removed, 0.5 m RGB
+  cover   natural cover class per 0.5 m pixel (see COVER)
+  water   0/1 water mask at 0.5 m
+  trees   (n, 6): x, z, height, crown radius, NDVI, redness of the crown (dead or dying trees)
+and sheet.png, a gridded plan for whoever lays out the hole.
+"""
+from __future__ import annotations
+
+import argparse
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+from scipy import ndimage as nd
+
+from common import CACHE, load_json, save_json
+
+COVER = dict(meadow=0, dry=1, forest=2, sinter=3, mat=4, rock=5, water=6, paved=7, gravel=8, boardwalk=9)
+PAVED = {"motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "service"}
+
+
+def fill_nearest(a):
+    i = nd.distance_transform_edt(np.isnan(a), return_distances=False, return_indices=True)
+    return a[tuple(i)]
+
+
+def pull_push(img, mask, levels=9):
+    """Fill masked pixels from progressively coarser averages of the unmasked ones."""
+    w = (~mask).astype("f4")
+    pyr = [(img * w[..., None], w)]
+    for _ in range(levels):
+        c, k = pyr[-1]
+        h, l = (c.shape[0] + 1) // 2, (c.shape[1] + 1) // 2
+        c2 = np.pad(c, ((0, h * 2 - c.shape[0]), (0, l * 2 - c.shape[1]), (0, 0)), "edge")
+        k2 = np.pad(k, ((0, h * 2 - k.shape[0]), (0, l * 2 - k.shape[1])), "edge")
+        pyr.append((c2.reshape(h, 2, l, 2, 3).sum((1, 3)), k2.reshape(h, 2, l, 2).sum((1, 3))))
+    c, k = pyr[-1]
+    out = c / np.maximum(k, 1e-6)[..., None]
+    for c, k in pyr[-2::-1]:
+        up = np.stack([nd.zoom(out[..., b], 2, order=1)[: c.shape[0], : c.shape[1]] for b in range(3)], -1)
+        a = np.clip(k, 0, 1)[..., None]
+        out = (c / np.maximum(k, 1e-6)[..., None]) * a + up * (1 - a)
+    return out
+
+
+def rasterize(features, n, res, size, pick):
+    """Paint the features `pick` accepts; it returns None or a line width in metres (0 = fill)."""
+    im = Image.new("L", (n, n))
+    d = ImageDraw.Draw(im)
+    for f in features:
+        w = pick(f)
+        if w is None or f["geom"] == "point":
+            continue
+        p = [((x + size / 2) / res, (z + size / 2) / res) for x, z in f["pts"]]
+        if w == 0 and len(p) > 2:
+            d.polygon(p, fill=1)
+        elif w:
+            d.line(p, fill=1, width=max(1, round(w / res)), joint="curve")
+    return np.asarray(im).astype(bool)
+
+
+def detect_trees(chm, res=0.5):
+    hs = nd.gaussian_filter(chm, 0.8)
+    top = np.zeros(chm.shape, bool)
+    for lo, hi, w in ((2, 6, 3), (6, 12, 5), (12, 20, 7), (20, 60, 9)):
+        r = w // 2
+        fp = np.hypot(*np.mgrid[-r : r + 1, -r : r + 1]) <= w / 2
+        top |= (hs == nd.maximum_filter(hs, footprint=fp)) & (hs >= lo) & (hs < hi)
+    y, x = np.nonzero(top)
+    h = nd.maximum_filter(chm, 3)[y, x]
+    # Crown radius: walk out in 8 directions until the canopy drops below 40 % of the top or rises again.
+    rad = np.zeros(len(h))
+    n = chm.shape[0]
+    for a in np.arange(8) * np.pi / 4:
+        live, r, prev = np.ones(len(h), bool), np.full(len(h), 0.5), h.copy()
+        for s in range(1, 11):
+            yy = np.clip(np.round(y + np.sin(a) * s).astype(int), 0, n - 1)
+            xx = np.clip(np.round(x + np.cos(a) * s).astype(int), 0, n - 1)
+            c = hs[yy, xx]
+            live &= (c > 0.4 * h) & (c <= prev + 0.3)
+            r[live], prev = s * res, c
+        rad += r / 8
+    return x, y, h, np.clip(rad, 0.5, 5)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--id", required=True)
+    a = ap.parse_args()
+    d = CACHE / a.id
+    site = load_json(d / "site.json")
+    size, res = site["size"], 0.5
+    n = int(size / res)
+    osm = load_json(d / "osm.json")["features"]
+    dem = np.load(d / "dem1.npy")
+    dem = fill_nearest(dem) if np.isnan(dem).any() else dem
+    p = np.load(d / "points.npz")
+    naip = np.load(d / "naip.npy").astype("f4")
+    rgb, nir = np.moveaxis(naip[:3], 0, 2), naip[3]
+    lum = rgb @ np.array([0.299, 0.587, 0.114], "f4")
+    ndvi = (nir - rgb[..., 0]) / np.maximum(nir + rgb[..., 0], 1)
+
+    # Ground at 0.5 m from the DEM posts, canopy height from the highest vegetation return.
+    g = nd.map_coordinates(dem, np.mgrid[0:n, 0:n] * res + res / 2, order=1, mode="nearest").astype("f4")
+    chm = np.nan_to_num(p["veg"] - g).clip(0, 60)
+    single = chm - nd.median_filter(chm, 5) > 8  # birds, wires and steam: lone spikes
+    chm[single] = 0
+    chm = np.maximum(chm, nd.median_filter(chm, 3))
+    # Steam, crater rims and overhangs return points above the interpolated ground but are not green.
+    soft_nd, soft_l = nd.uniform_filter(ndvi, 7), nd.uniform_filter(lum, 7)
+    chm[((soft_nd < 0.03) & (soft_l > 125)) | (soft_nd < -0.12)] = 0
+    buildings = rasterize(osm, n, res, size, lambda f: 0 if "building" in f["tags"] else None)
+    bridges = rasterize(osm, n, res, size, lambda f: 6 if "bridge" in f["tags"] else None)
+    chm[nd.binary_dilation(buildings | bridges, iterations=3)] = 0
+
+    # Water: mapped polygons, plus lidar-flat ground that returns almost nothing.
+    is_water = lambda t: t.get("natural") in ("water", "hot_spring") or t.get("waterway") in ("riverbank",)
+    gy, gx = np.gradient(dem)
+    slope = np.hypot(gx, gy)
+    slope2 = nd.zoom(slope, n / slope.shape[0], order=1)[:n, :n]
+    # Some mapped "springs" are placeholder outlines around a whole basin: real pools are flat in the lidar.
+    for f in [f for f in osm if f["geom"] == "area" and is_water(f["tags"])]:
+        m = rasterize([f], n, res, size, lambda _: 0)
+        if f["tags"].get("natural") == "hot_spring" and m.sum() * res**2 > 400 and (slope2[m] < 0.02).mean() < 0.5:
+            f["tags"]["natural"] = "thermal_area"
+            f["tags"]["_edited"] = "yes"
+    if any("_edited" in f["tags"] for f in osm):
+        save_json(d / "osm.json", {"attribution": "OpenStreetMap contributors, ODbL 1.0", "features": osm})
+    mapped = rasterize(osm, n, res, size, lambda f: 0 if f["geom"] == "area" and is_water(f["tags"]) else None)
+    flat = nd.zoom((nd.maximum_filter(slope, 5) < 0.004).astype("f4"), n / slope.shape[0], order=0)[:n, :n] > 0.5
+    blob = nd.binary_opening(flat, iterations=4)
+    lab, k = nd.label(blob)
+    area = np.bincount(lab.ravel())
+    keep = area > 200 / res**2
+    keep[0] = False
+    ndwi = (rgb[..., 1] - nir) / np.maximum(rgb[..., 1] + nir, 1)
+    wet = np.asarray(nd.mean(ndwi, lab, np.arange(k + 1)))
+    lidar_water = (keep & (wet > -0.05))[lab]
+    water = nd.binary_closing(mapped | nd.binary_dilation(lidar_water, iterations=3), iterations=2)
+    chm[water] = 0
+
+    tx, ty, th, tr = detect_trees(chm)
+    red = rgb[..., 0] / np.maximum(rgb[..., 1], 1)
+    mean3 = lambda q: nd.uniform_filter(q, 5)[ty, tx]
+    trees = np.c_[(tx + 0.5) * res - size / 2, (ty + 0.5) * res - size / 2, th, tr, mean3(ndvi), mean3(red)].astype("f4")
+
+    # Remove trees from the photo. Shadows are dark pixels that reach out from a crown.
+    canopy = nd.binary_dilation(chm > 1.3, iterations=3)
+    bright = nd.gaussian_filter(np.where(canopy, 0, lum), 24) / np.maximum(nd.gaussian_filter((~canopy).astype("f4"), 24), 1e-3)
+    dark = lum < 0.72 * bright
+    near = nd.binary_dilation(canopy, iterations=int(9 / res))
+    # Whole slopes in shade read blue: skylight without sun. Treat those as shadow anywhere.
+    shade = (lum < 95) & (rgb[..., 2] > rgb[..., 0] * 1.02) & nd.binary_dilation(canopy, iterations=60)
+    shadow = nd.binary_dilation(((dark & near) | shade) & ~water, iterations=2)
+    hide = (canopy | shadow) & ~water
+    base = pull_push(rgb, hide)
+    rng = np.random.default_rng(7)
+    # Give the fill the grain of the ground around it, and forest floor its brown litter.
+    grain = sum(nd.gaussian_filter(rng.normal(size=(n, n)), s) * s * w for s, w in ((0.7, 5), (2, 7), (6, 9)))
+    litter = np.array([104, 94, 74], "f4")
+    dens = nd.gaussian_filter((chm > 1.3).astype("f4"), 8)
+    k = (hide * np.clip(dens * 1.5, 0, 0.75))[..., None]
+    fill = base * (1 - k) + litter * k + grain[..., None]
+    soft = nd.gaussian_filter(hide.astype("f4"), 1.2)[..., None]
+    ground = (rgb * (1 - soft) + fill * soft).clip(0, 255)
+
+    # Cover classes from colour, slope, canopy and the map.
+    G = nd.uniform_filter(ground, (3, 3, 1))
+    gl = G @ np.array([0.299, 0.587, 0.114], "f4")
+    sat = (G.max(-1) - G.min(-1)) / np.maximum(G.max(-1), 1)
+    nv = nd.uniform_filter(ndvi, 3)
+    s2 = slope2
+    cover = np.full((n, n), COVER["dry"], "u1")
+    cover[(nv > 0.12)] = COVER["meadow"]
+    sinter = (gl > 165) & (sat < 0.24)
+    cover[sinter] = COVER["sinter"]
+    hot = rasterize(osm, n, res, size, lambda f: 0 if f["tags"].get("natural") == "hot_spring" else None)
+    if hot.any() or sinter.mean() > 0.02:
+        near_hot = nd.binary_dilation(hot | nd.binary_opening(sinter, iterations=3), iterations=60)
+        cover[near_hot & (sat > 0.3) & (G[..., 0] > G[..., 2] * 1.35) & (gl > 95) & (nv < 0.1)] = COVER["mat"]
+    cover[dens > 0.3] = COVER["forest"]
+    cover[(s2 > 0.75) & (dens < 0.35)] = COVER["rock"]
+    way = lambda ks, w: rasterize(osm, n, res, size, lambda f: w if f["tags"].get("highway") in ks else None)
+    cover[way({"path", "track", "footway"}, 2.0)] = COVER["gravel"]
+    board = rasterize(osm, n, res, size, lambda f: 2.4 if f["tags"].get("surface") in ("wood", "boardwalk") or f["tags"].get("bridge") == "boardwalk" else None)
+    cover[board] = COVER["boardwalk"]
+    cover[way(PAVED, 7.0) | rasterize(osm, n, res, size, lambda f: 0 if f["tags"].get("amenity") == "parking" else None)] = COVER["paved"]
+    cover[water] = COVER["water"]
+
+    np.savez_compressed(d / "derived.npz", chm=chm.astype("f2"), ground=ground.astype("u1"), cover=cover, water=water, trees=trees)
+    sheet(d, size, dem, rgb, osm)
+    names = {v: k for k, v in COVER.items()}
+    share = {names[i]: round(float(c), 3) for i, c in enumerate(np.bincount(cover.ravel(), minlength=10) / n**2) if c > 0.001}
+    print(f"{a.id}: {len(trees)} trees, median {np.median(th) if len(th) else 0:.1f} m; cover {share}")
+
+
+def sheet(d, size, dem, rgb, osm):
+    """Imagery + 2 m contours + 100 m grid in local metres, for placing tees, greens and fairways."""
+    n = rgb.shape[0]
+    s = n / size
+    z = nd.zoom(nd.gaussian_filter(dem, 1.5), n / dem.shape[0], order=1)[:n, :n]
+    gy, gx = np.gradient(z, 1 / s)
+    shade = np.clip(0.85 + 0.9 * (-gx * -0.7 - gy * -0.7) / np.sqrt(1 + gx**2 + gy**2), 0.45, 1.25)
+    im = np.clip(rgb * shade[..., None], 0, 255)
+    for step, c, w in ((2, (255, 255, 255), 0.25), (10, (255, 240, 120), 0.8)):
+        q = np.floor(z / step)
+        e = (q != np.roll(q, 1, 0)) | (q != np.roll(q, 1, 1))
+        im[e] = im[e] * (1 - w) + np.array(c) * w
+    im = Image.fromarray(im.astype("u1"))
+    dr = ImageDraw.Draw(im, "RGBA")
+    f = ImageFont.load_default(20)
+    for v in range(-int(size // 200) * 100, int(size // 200) * 100 + 1, 100):
+        p = (v + size / 2) * s
+        dr.line([(p, 0), (p, n)], fill=(0, 255, 255, 110 if v else 220))
+        dr.line([(0, p), (n, p)], fill=(0, 255, 255, 110 if v else 220))
+        for xy in ((p + 3, 2), (2, p + 2)):
+            dr.text(xy, f"{v}", font=f, fill="white", stroke_width=2, stroke_fill="black")
+        for u in range(-int(size // 200) * 100, int(size // 200) * 100 + 1, 200):
+            i, j = min(int(p), n - 1), min(int((u + size / 2) * s), n - 1)
+            dr.text((i + 3, j - 20), f"{z[j, i]:.0f}m", font=ImageFont.load_default(15), fill=(255, 240, 120), stroke_width=2, stroke_fill="black")
+    for t in osm:
+        nm = t["tags"].get("name")
+        if nm and t["geom"] in ("point", "area") and t["tags"].get("natural"):
+            x, y = np.mean(t["pts"], 0)
+            x, y = (x + size / 2) * s, (y + size / 2) * s
+            if 0 < x < n and 0 < y < n:
+                dr.ellipse((x - 4, y - 4, x + 4, y + 4), fill="red")
+                dr.text((x + 7, y - 10), nm, font=ImageFont.load_default(18), fill="white", stroke_width=2, stroke_fill="black")
+    im.save(d / "sheet.png")
+
+
+if __name__ == "__main__":
+    main()

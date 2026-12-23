@@ -1,0 +1,326 @@
+import * as THREE from 'three';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import type { Quality } from './quality.ts';
+import { shared } from './shared.ts';
+
+/** Sky moods. `cover` 0-1 is cumulus cover, `cirrus` 0-1 high streaks, `haze` scales aerosols, `mist` ground mist per metre. */
+export interface Mood {
+  cover: number;
+  cirrus: number;
+  haze: number;
+  mist: number;
+  exposure: number;
+}
+export const MOODS: Record<string, Mood> = {
+  clear: { cover: 0.12, cirrus: 0.25, haze: 0.8, mist: 0, exposure: 1 },
+  fair: { cover: 0.38, cirrus: 0.3, haze: 1, mist: 0, exposure: 1 },
+  steamy: { cover: 0.25, cirrus: 0.45, haze: 1.3, mist: 0.0011, exposure: 1.05 },
+  dramatic: { cover: 0.62, cirrus: 0.35, haze: 1.2, mist: 0, exposure: 1.1 },
+  golden: { cover: 0.32, cirrus: 0.6, haze: 1.7, mist: 0.0003, exposure: 1.1 },
+  smoky: { cover: 0.1, cirrus: 0.2, haze: 4, mist: 0, exposure: 1.1 },
+};
+
+/** Solar irradiance above the air, in the renderer's arbitrary units. */
+const SUN = 20;
+const RE = 6360e3;
+const RA = 6420e3;
+const BR = [5.802e-6, 13.558e-6, 33.1e-6];
+const BM = 3.996e-6;
+const BO = [0.65e-6, 1.881e-6, 0.085e-6];
+
+/** Transmittance of sunlight reaching `alt` metres at solar elevation asin(sy). */
+export function sunTransmittance(alt: number, sy: number, haze: number): THREE.Color {
+  const r = RE + alt;
+  const b = r * sy;
+  const len = -b + Math.sqrt(Math.max(b * b - (r * r - RA * RA), 0));
+  const n = 40;
+  let odR = 0;
+  let odM = 0;
+  let odO = 0;
+  for (let i = 0; i < n; i++) {
+    const t = ((i + 0.5) / n) ** 2 * len;
+    const dt = ((2 * (i + 0.5)) / n / n) * len;
+    const h = Math.sqrt(r * r + t * t + 2 * t * b) - RE;
+    odR += Math.exp(-h / 8000) * dt;
+    odM += Math.exp(-h / 1200) * dt;
+    odO += Math.max(0, 1 - Math.abs(h - 25000) / 15000) * dt;
+  }
+  const f = (k: number) => Math.exp(-(BR[k]! * odR + BM * 1.11 * haze * odM + BO[k]! * odO));
+  return new THREE.Color(f(0), f(1), f(2));
+}
+
+const SKY_FRAG = /* glsl */ `
+precision highp float;
+precision highp sampler3D;
+in vec2 vUv;
+out vec4 color;
+uniform vec3 uSunDir;
+uniform float uAlt, uHazeAmt, uCover, uCirrus, uSeed;
+uniform vec3 uGround;
+uniform sampler3D uNoise;
+uniform int uSteps;
+const float PI = 3.14159265;
+const float RE = ${RE.toExponential()}, RA = ${RA.toExponential()};
+const vec3 BR = vec3(5.802e-6, 13.558e-6, 33.1e-6);
+const float BM = 3.996e-6;
+const vec3 BO = vec3(0.65e-6, 1.881e-6, 0.085e-6);
+
+float toShell(vec3 o, vec3 d, float r) {
+  float b = dot(o, d), c = dot(o, o) - r * r, q = b * b - c;
+  return q < 0.0 ? -1.0 : -b + sqrt(q);
+}
+vec3 dens(float h) { return vec3(exp(-h / 8000.0), exp(-h / 1200.0), max(0.0, 1.0 - abs(h - 25000.0) / 15000.0)); }
+vec3 ext(vec3 od) { return BR * od.x + BM * 1.11 * uHazeAmt * od.y + BO * od.z; }
+vec3 sunT(vec3 p) {
+  float l = toShell(p, uSunDir, RA);
+  vec3 od = vec3(0.0);
+  for (int i = 0; i < 10; i++) {
+    float u = (float(i) + 0.5) / 10.0;
+    od += dens(length(p + uSunDir * u * u * l) - RE) * 2.0 * u / 10.0 * l;
+  }
+  float b = dot(p, uSunDir);
+  float graze = smoothstep(-60e3, 40e3, b + sqrt(max(dot(p, p) - RE * RE, 0.0)));
+  return exp(-ext(od)) * graze;
+}
+float hg(float c, float g) { return (1.0 - g * g) / (4.0 * PI * pow(max(1.0 + g * g - 2.0 * g * c, 1e-4), 1.5)); }
+
+float noise(vec3 p) { return texture(uNoise, p).r; }
+float cloud(vec3 p, float h, bool fine) {
+  // h: 0 at the flat base, 1 at the top
+  vec3 q = p / 9000.0 + uSeed;
+  float w = noise(vec3(q.xz * 0.31, 0.37)) * 0.6 + noise(vec3(q.xz * 0.9, 0.71)) * 0.4;
+  float cov = smoothstep(1.0 - uCover * 1.05, 1.18 - uCover * 0.75, w);
+  if (cov <= 0.0) return 0.0;
+  float prof = smoothstep(0.0, 0.08, h) * smoothstep(1.0, 0.25, h / max(cov, 0.05));
+  float s = noise(q * vec3(2.1, 3.0, 2.1));
+  float d = clamp(cov * prof - (1.0 - s) * 0.85 * (0.4 + h), 0.0, 1.0);
+  if (fine && d > 0.0) d = clamp(d - (1.0 - noise(q * 8.7)) * 0.22 * (1.0 - d), 0.0, 1.0);
+  return d;
+}
+
+void main() {
+  float phi = (vUv.x - 0.5) * 2.0 * PI, th = (vUv.y - 0.5) * PI;
+  vec3 d = vec3(sin(phi) * cos(th), sin(th), -cos(phi) * cos(th));
+  bool below = d.y < 0.0;
+  vec3 v = d;
+  if (below) v = normalize(vec3(d.x, 0.002, d.z));
+  vec3 o = vec3(0.0, RE + uAlt, 0.0);
+  float l = toShell(o, v, RA), mu = dot(v, uSunDir);
+  float pR = 3.0 / (16.0 * PI) * (1.0 + mu * mu);
+  float pM = mix(hg(mu, 0.76), hg(mu, -0.2), 0.08);
+  vec3 od = vec3(0.0), L = vec3(0.0);
+  const int N = 32;
+  for (int i = 0; i < N; i++) {
+    float u = (float(i) + 0.5) / float(N);
+    float t = u * u * l, dt = 2.0 * u / float(N) * l;
+    vec3 p = o + v * t;
+    vec3 k = dens(length(p) - RE) * dt;
+    od += k * 0.5;
+    vec3 T = exp(-ext(od)), S = sunT(p);
+    od += k * 0.5;
+    vec3 sR = BR * k.x, sM = vec3(BM * uHazeAmt * k.y);
+    // Second and later bounces: near isotropic, brighter where the first bounce is strong.
+    vec3 ms = (sR + sM) * (0.35 * S + 0.05 * vec3(0.55, 0.75, 1.0)) / (4.0 * PI) * 1.6;
+    L += T * (S * (sR * pR + sM * pM) + ms);
+  }
+  vec3 sky = L * ${SUN.toFixed(1)};
+
+  float trans = 1.0;
+  if (!below && d.y > 0.004) {
+    // High thin streaks.
+    float hc = toShell(o, d, RE + 10500.0);
+    vec3 pc = d * hc;
+    vec2 cq = pc.xz / 60000.0 + uSeed;
+    cq = mat2(0.8, 0.6, -0.6, 0.8) * cq * vec2(1.0, 3.4);
+    float ci = noise(vec3(cq, 0.2)) * 0.5 + noise(vec3(cq * 2.7, 0.5)) * 0.3 + noise(vec3(cq * 7.1, 0.8)) * 0.2;
+    ci = smoothstep(0.62 - 0.25 * uCirrus, 0.95, ci) * uCirrus * smoothstep(0.02, 0.2, d.y);
+    vec3 sunHi = sunT(o + vec3(0.0, 9000.0, 0.0)) * ${SUN.toFixed(1)};
+    float cT = exp(-ci * 1.1);
+    sky = sky * cT + sunHi * (1.0 - cT) * (0.09 + 0.6 * hg(mu, 0.7));
+
+    float t0 = toShell(o, d, RE + uAlt + 1400.0), t1 = toShell(o, d, RE + uAlt + 3600.0);
+    if (t0 < 70000.0 && uCover > 0.0) {
+      t1 = min(t1, t0 + 26000.0);
+      float n = float(uSteps), dt = (t1 - t0) / n;
+      float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      vec3 sunC = sunT(o + vec3(0.0, 2500.0, 0.0)) * ${SUN.toFixed(1)};
+      vec3 amb = vec3(0.30, 0.38, 0.52) * dot(sunC, vec3(0.33)) * 0.16 + 0.02;
+      float phase = mix(hg(mu, 0.78), hg(mu, -0.25), 0.35) + 0.035;
+      vec3 acc = vec3(0.0);
+      float depth = 0.0, wsum = 0.0;
+      for (int i = 0; i < uSteps; i++) {
+        float t = t0 + (float(i) + j) * dt;
+        vec3 p = d * t;
+        float h = (length(o + p) - RE - uAlt - 1400.0) / 2200.0;
+        float c = cloud(p, h, true);
+        if (c <= 0.0) continue;
+        float sig = c * 0.011;
+        float ls = 0.0;
+        for (int k = 1; k <= 5; k++) {
+          float s = float(k * k) * 45.0;
+          vec3 q = p + uSunDir * s;
+          ls += cloud(q, h + uSunDir.y * s / 2200.0, false) * float(2 * k - 1) * 45.0 * 0.011;
+        }
+        float beer = exp(-ls) + 0.28 * exp(-ls * 0.24);
+        float a = exp(-sig * dt);
+        vec3 s = sunC * beer * phase * (1.0 - 0.55 * exp(-sig * 700.0)) + amb * (0.45 + 0.75 * h);
+        acc += trans * (1.0 - a) * s;
+        wsum += trans * (1.0 - a);
+        depth += trans * (1.0 - a) * t;
+        trans *= a;
+        if (trans < 0.01) break;
+      }
+      if (wsum > 0.0) {
+        // Distant cloud sinks into the haze.
+        float fade = exp(-(depth / wsum) * 2.2e-5 * (0.6 + 0.4 * uHazeAmt));
+        fade *= smoothstep(0.004, 0.05, d.y);
+        sky = mix(sky, sky * trans + acc, fade);
+        trans = mix(1.0, trans, fade);
+      }
+      trans *= cT;
+    }
+  }
+  if (below) {
+    // What the ground sends back up; hidden behind terrain, but it lights undersides.
+    sky = mix(sky, uGround, smoothstep(0.0, -0.12, d.y));
+    trans = 0.0;
+  }
+  color = vec4(min(sky, vec3(60.0)), trans);
+}`;
+
+const VERT = /* glsl */ `out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+/** Physically based sky with volumetric clouds, baked once per hole, plus the light it casts. */
+export class Atmosphere {
+  readonly sunLight = new THREE.DirectionalLight(0xffffff, 1);
+  readonly dome: THREE.Mesh;
+  private readonly target: THREE.WebGLRenderTarget;
+  private readonly bake: THREE.ShaderMaterial;
+  private readonly quad: FullScreenQuad;
+  private env: THREE.WebGLRenderTarget | null = null;
+  exposure = 1;
+
+  constructor(noise: Uint8Array<ArrayBuffer>, q: Quality) {
+    const n = new THREE.Data3DTexture(noise, 64, 64, 64);
+    n.format = THREE.RedFormat;
+    n.minFilter = n.magFilter = THREE.LinearFilter;
+    n.wrapS = n.wrapT = n.wrapR = THREE.RepeatWrapping;
+    n.unpackAlignment = 1;
+    n.needsUpdate = true;
+    this.target = new THREE.WebGLRenderTarget(q.skySize, q.skySize / 2, {
+      type: THREE.HalfFloatType,
+      depthBuffer: false,
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+      wrapS: THREE.RepeatWrapping,
+    });
+    this.target.texture.mapping = THREE.EquirectangularReflectionMapping;
+    this.bake = new THREE.ShaderMaterial({
+      glslVersion: THREE.GLSL3,
+      vertexShader: VERT,
+      fragmentShader: SKY_FRAG,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        uSunDir: shared.uSunDir,
+        uAlt: { value: 2200 },
+        uHazeAmt: { value: 1 },
+        uCover: { value: 0.4 },
+        uCirrus: { value: 0.3 },
+        uSeed: { value: 0 },
+        uGround: { value: new THREE.Color() },
+        uNoise: { value: n },
+        uSteps: { value: q.cloudSteps },
+      },
+    });
+    this.quad = new FullScreenQuad(this.bake);
+    this.dome = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      new THREE.ShaderMaterial({
+        depthWrite: false,
+        uniforms: { uMap: { value: this.target.texture }, uSunDir: shared.uSunDir, uSunColor: shared.uSunColor },
+        vertexShader: /* glsl */ `varying vec3 vDir; void main() {
+          vec4 v = inverse(projectionMatrix) * vec4(position.xy, 1.0, 1.0);
+          vDir = (v.xyz / v.w) * mat3(viewMatrix); gl_Position = vec4(position.xy, 1.0, 1.0); }`,
+        fragmentShader: /* glsl */ `varying vec3 vDir; uniform sampler2D uMap; uniform vec3 uSunDir, uSunColor;
+          void main() {
+            vec3 d = normalize(vDir);
+            vec2 uv = vec2(atan(d.x, -d.z) * 0.15915494 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5);
+            vec4 s = textureLod(uMap, uv, 0.0);
+            float c = dot(d, uSunDir);
+            // A limb-darkened disc a little larger than life, so bloom has something to hold on to.
+            float disc = smoothstep(0.99993, 0.99998, c);
+            gl_FragColor = vec4(s.rgb + uSunColor * disc * 45.0 * s.a * s.a, 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`,
+      }),
+    );
+    this.dome.frustumCulled = false;
+    this.dome.renderOrder = 10; // after opaque ground: only uncovered pixels are shaded
+    const s = this.sunLight.shadow;
+    s.mapSize.set(q.shadowMap, q.shadowMap);
+    s.bias = -0.0004;
+    s.normalBias = 0.04;
+    s.radius = 2.2;
+    this.sunLight.castShadow = true;
+  }
+
+  /** Bake the sky for a sun position and mood, light the scene with it. */
+  apply(r: THREE.WebGLRenderer, scene: THREE.Scene, sun: { azimuth: number; altitude: number }, elevation: number, mood: Mood, seed: number): void {
+    const az = THREE.MathUtils.degToRad(sun.azimuth);
+    const al = THREE.MathUtils.degToRad(sun.altitude);
+    shared.uSunDir.value.set(Math.sin(az) * Math.cos(al), Math.sin(al), -Math.cos(az) * Math.cos(al));
+    const T = sunTransmittance(elevation, Math.sin(al), mood.haze);
+    shared.uSunColor.value.copy(T).multiplyScalar(SUN);
+    this.sunLight.color.copy(T);
+    this.sunLight.intensity = SUN;
+    shared.uHaze.value.set(0.9e-5 + 0.5e-5 * mood.haze, 1.6e-5 + 0.55e-5 * mood.haze, 3.4e-5 + 0.65e-5 * mood.haze);
+    shared.uHazeBase.value = elevation;
+    shared.uMist.value = mood.mist;
+    this.exposure = mood.exposure;
+    const u = this.bake.uniforms;
+    u.uAlt!.value = elevation;
+    u.uHazeAmt!.value = mood.haze;
+    u.uCover!.value = mood.cover;
+    u.uCirrus!.value = mood.cirrus;
+    u.uSeed!.value = (seed * 0.137) % 1;
+    (u.uGround!.value as THREE.Color).copy(T).multiplyScalar((SUN * Math.sin(al) * 0.17) / Math.PI).addScalar(0.05);
+    const prev = r.getRenderTarget();
+    const tone = r.toneMapping;
+    r.toneMapping = THREE.NoToneMapping;
+    r.setRenderTarget(this.target);
+    this.quad.render(r);
+    r.setRenderTarget(prev);
+    shared.uSkyMap.value = this.target.texture;
+    const pm = new THREE.PMREMGenerator(r);
+    this.env?.dispose();
+    this.env = pm.fromEquirectangular(this.target.texture);
+    pm.dispose();
+    r.toneMapping = tone;
+    scene.environment = this.env.texture;
+  }
+
+  /** Aim the live shadow map at (x, y, z), snapped to texels so edges do not crawl. */
+  follow(x: number, y: number, z: number, radius: number): void {
+    const l = this.sunLight;
+    const c = l.shadow.camera;
+    if (c.right !== radius) {
+      c.left = c.bottom = -radius;
+      c.right = c.top = radius;
+      c.near = 1;
+      c.far = 700;
+      c.updateProjectionMatrix();
+    }
+    const d = shared.uSunDir.value;
+    const step = (2 * radius) / l.shadow.mapSize.x;
+    const q = (v: number) => Math.round(v / step) * step;
+    l.target.position.set(q(x), q(y), q(z));
+    l.position.copy(l.target.position).addScaledVector(d, 350);
+    l.target.updateMatrixWorld();
+    l.updateMatrixWorld();
+    // On low sun the square seen on the ground is longer than wide; the baked map covers the rest.
+    shared.uShadowArea.value.set(l.target.position.x, l.target.position.z, radius * 0.92);
+  }
+}

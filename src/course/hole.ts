@@ -1,0 +1,114 @@
+import { Heightfield } from './heightfield.ts';
+import { planes8 } from './planes.ts';
+import { Surface, type SurfaceId } from './surfaces.ts';
+import { TreeSet } from './trees.ts';
+import type { HoleJson, TeeId, XZ } from './types.ts';
+
+/** Returns the bytes of a file under public/, e.g. "holes/x/hole.json". Injected so Node tests can read from disk. */
+export type Fetcher = (path: string) => Promise<ArrayBuffer>;
+
+export const httpFetcher: Fetcher = async (path) => {
+  const r = await fetch(new URL(path, document.baseURI));
+  if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
+  return r.arrayBuffer();
+};
+
+export type MaskName = 'fairway' | 'green' | 'sand' | 'tee';
+const MASKS: MaskName[] = ['fairway', 'green', 'sand', 'tee'];
+/** Width of the collar around a green and of the first cut along a fairway, metres. */
+export const FRINGE = 1.2;
+export const FIRST_CUT = 3;
+
+/** Everything the simulation needs to know about one hole. No rendering types here. */
+export class Hole {
+  readonly json: HoleJson;
+  readonly ground: Heightfield;
+  readonly trees: TreeSet;
+  /** Cells per side of the 1 m rasters. */
+  readonly n: number;
+  /** Signed distance planes, see bake.py: 128 = edge, 16 steps per metre, inside > 128. */
+  readonly masks: Record<MaskName, Uint8Array>;
+  /** forest litter, living grass, thermal ground, bare rock */
+  readonly cover: Uint8Array[];
+  /** sun visibility, sky visibility, water */
+  readonly light: Uint8Array[];
+  readonly surface: Uint8Array;
+
+  constructor(json: HoleJson, ground: Heightfield, trees: TreeSet, masks: Uint8Array[], cover: Uint8Array[], light: Uint8Array[], surface: Uint8Array) {
+    this.json = json;
+    this.ground = ground;
+    this.trees = trees;
+    this.n = json.size;
+    this.masks = Object.fromEntries(MASKS.map((k, i) => [k, masks[i]!])) as Record<MaskName, Uint8Array>;
+    this.cover = cover;
+    this.light = light;
+    this.surface = surface;
+  }
+
+  static async load(id: string, get: Fetcher = httpFetcher): Promise<Hole> {
+    const at = (f: string) => get(`holes/${id}/${f}`);
+    const json = JSON.parse(new TextDecoder().decode(await at('hole.json'))) as HoleJson;
+    const n = json.size;
+    const [ground, trees, masks, cover, light, surface] = await Promise.all([
+      at('height.bin').then((b) => Heightfield.decode(b, json.height, n)),
+      at('trees.bin').then((b) => TreeSet.decode(b, n)),
+      at('masks.bin').then((b) => planes8(b, n, 4)),
+      at('cover.bin').then((b) => planes8(b, n, 4)),
+      at('light.bin').then((b) => planes8(b, n, 3)),
+      at('surface.bin').then((b) => planes8(b, n, 1)),
+    ]);
+    return new Hole(json, ground, trees, masks, cover, light, surface[0]!);
+  }
+
+  /** Bilinear sample of a 1 m plane (values sit at cell centres). */
+  plane(p: Uint8Array, x: number, z: number): number {
+    const n = this.n;
+    const u = Math.min(Math.max(x + n / 2 - 0.5, 0), n - 1.001);
+    const v = Math.min(Math.max(z + n / 2 - 0.5, 0), n - 1.001);
+    const i = Math.floor(u);
+    const j = Math.floor(v);
+    const a = u - i;
+    const b = v - j;
+    const o = j * n + i;
+    return (p[o]! * (1 - a) + p[o + 1]! * a) * (1 - b) + (p[o + n]! * (1 - a) + p[o + n + 1]! * a) * b;
+  }
+
+  /** Signed distance to the edge of a mown or built shape in metres, positive inside. Saturates near ±8 m. */
+  distance(m: MaskName, x: number, z: number): number {
+    return (this.plane(this.masks[m], x, z) - 128) / 16;
+  }
+
+  natural(x: number, z: number): SurfaceId {
+    const n = this.n;
+    const i = Math.min(Math.max(Math.floor(x + n / 2), 0), n - 1);
+    const j = Math.min(Math.max(Math.floor(z + n / 2), 0), n - 1);
+    return this.surface[j * n + i] as SurfaceId;
+  }
+
+  surfaceAt(x: number, z: number): SurfaceId {
+    const g = this.distance('green', x, z);
+    if (g > 0) return Surface.green;
+    if (this.distance('sand', x, z) > 0) return Surface.sand;
+    if (g > -FRINGE) return Surface.fringe;
+    if (this.distance('tee', x, z) > 0) return Surface.tee;
+    const f = this.distance('fairway', x, z);
+    if (f > 0) return Surface.fairway;
+    const s = this.natural(x, z);
+    if (f > -FIRST_CUT && s !== Surface.water && s !== Surface.hotwater) return Surface.firstCut;
+    // The mask saturates at -8 m, so rough is what surrounds mown turf up to there.
+    if ((f > -7.9 || g > -7.9) && (s === Surface.meadow || s === Surface.sage || s === Surface.forest)) return Surface.rough;
+    return s;
+  }
+
+  get teeIds(): TeeId[] {
+    return Object.keys(this.json.tees) as TeeId[];
+  }
+}
+
+/** Compass heading from a to b, degrees. */
+export const heading = (a: XZ, b: XZ) => ((Math.atan2(b[0] - a[0], -(b[1] - a[1])) * 180) / Math.PI + 360) % 360;
+/** Unit step (dx, dz) along a compass heading. */
+export const along = (deg: number): XZ => [Math.sin((deg * Math.PI) / 180), -Math.cos((deg * Math.PI) / 180)];
+
+export const YARD = 0.9144;
+export const FOOT = 0.3048;

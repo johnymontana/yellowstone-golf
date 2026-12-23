@@ -1,0 +1,127 @@
+import * as THREE from 'three';
+
+/**
+ * Uniforms shared by every material in the world, and the aerial perspective that ties them together.
+ * Call `attach(material)` on anything you add to the scene: terrain, trees, props, animals.
+ */
+export const shared = {
+  uTime: { value: 0 },
+  /** Unit vector toward the sun. */
+  uSunDir: { value: new THREE.Vector3(0.4, 0.5, 0.3).normalize() },
+  uSunColor: { value: new THREE.Color(1, 1, 1) },
+  /** Sky radiance as an equirectangular map with mips; haze takes its colour from it. */
+  uSkyMap: { value: null as THREE.Texture | null },
+  /** Extinction per metre at uHazeBase, per colour channel. */
+  uHaze: { value: new THREE.Vector3(1.2e-5, 2.2e-5, 4.6e-5) },
+  uHazeBase: { value: 2200 },
+  uHazeScale: { value: 2600 },
+  /** Extra white ground mist: density at uHazeBase, thinning over uMistScale metres. */
+  uMist: { value: 0 },
+  uMistScale: { value: 40 },
+  /** Wind at grass height: x, z in m/s, and gust strength 0-1. */
+  uWind: { value: new THREE.Vector3(1, 0, 0.3) },
+  /** r = sun visibility, g = sky visibility, b = water, over the hole's square. */
+  uLightMap: { value: null as THREE.Texture | null },
+  uHoleSize: { value: 1024 },
+  /** Centre (xz) and half width of the area the live shadow map covers. */
+  uShadowArea: { value: new THREE.Vector3(0, 0, 60) },
+};
+export type SharedUniforms = typeof shared;
+
+export const COMMON_GLSL = /* glsl */ `
+uniform float uTime;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform sampler2D uSkyMap;
+uniform vec3 uHaze;
+uniform float uHazeBase;
+uniform float uHazeScale;
+uniform float uMist;
+uniform float uMistScale;
+uniform sampler2D uLightMap;
+uniform float uHoleSize;
+uniform vec3 uShadowArea;
+
+vec2 skyUv(vec3 d) {
+  return vec2(atan(d.x, -d.z) * 0.15915494 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5);
+}
+float hazeDepth(float h0, float dy, float dist, float scale) {
+  float k = dy / scale;
+  float i = abs(k * dist) < 1e-4 ? dist : (1.0 - exp(-k * dist)) / k;
+  return exp(-max(h0, -scale) / scale) * i;
+}
+/** Colour seen from \`ray\` metres away: attenuated, plus the light scattered into the view. */
+vec3 aerial(vec3 c, vec3 ray) {
+  float d = length(ray);
+  vec3 dir = ray / max(d, 1e-3);
+  float h0 = cameraPosition.y - uHazeBase;
+  vec3 t = exp(-uHaze * hazeDepth(h0, dir.y, d, uHazeScale));
+  vec3 low = normalize(vec3(dir.x, max(dir.y, 0.0) * 0.6 + 0.035, dir.z));
+  vec3 air = textureLod(uSkyMap, skyUv(low), 3.0).rgb;
+  c = c * t + air * (1.0 - t);
+  if (uMist > 0.0) {
+    float m = exp(-uMist * hazeDepth(h0, dir.y, d, uMistScale));
+    c = c * m + textureLod(uSkyMap, skyUv(vec3(dir.x, 0.3, dir.z)), 5.0).rgb * 1.15 * (1.0 - m);
+  }
+  return c;
+}
+/** Baked light over the hole: sun, sky, water. Outside the square: fully lit. */
+vec3 bakedLight(vec2 xz) {
+  vec2 uv = xz / uHoleSize + 0.5;
+  vec2 e = step(vec2(0.0), uv) * step(uv, vec2(1.0));
+  return mix(vec3(1.0, 1.0, 0.0), texture2D(uLightMap, uv).rgb, e.x * e.y);
+}
+/** 1 where the live shadow map is trustworthy, 0 where the baked map takes over. */
+float liveShadow(vec2 xz) {
+  vec2 q = abs(xz - uShadowArea.xy) / uShadowArea.z;
+  return 1.0 - smoothstep(0.8, 0.97, max(q.x, q.y));
+}
+`;
+
+export interface AttachOptions {
+  /** Also take sun and sky visibility from the baked map at this height above ground (props and animals: true). */
+  baked?: boolean;
+  /** Further patching, run after the shared one. */
+  patch?: (s: THREE.WebGLProgramParametersWithUniforms) => void;
+  /** Distinguishes programs whose `patch` differs. */
+  key?: string;
+}
+
+/** Add haze, and optionally baked light, to any built-in three.js material. */
+export function attach<T extends THREE.Material>(m: T, o: AttachOptions = {}): T {
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, shared);
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vRay;`)
+      // View space back to world axes: multiply by the transpose of the rotation.
+      .replace('#include <fog_vertex>', `vRay = mvPosition.xyz * mat3(viewMatrix);`);
+    if (!s.vertexShader.includes('vRay = ')) {
+      s.vertexShader = s.vertexShader.replace(/}\s*$/, 'vRay = mvPosition.xyz * mat3(viewMatrix);\n}');
+    }
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vRay;\n${COMMON_GLSL}`)
+      .replace('#include <fog_fragment>', '')
+      // Before tone mapping, in linear light.
+      .replace('#include <tonemapping_fragment>', `gl_FragColor.rgb = aerial(gl_FragColor.rgb, vRay);\n#include <tonemapping_fragment>`);
+    if (o.baked !== false) {
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          '#include <lights_fragment_begin>',
+          `vec3 bakedL = bakedLight((cameraPosition + vRay).xz);
+           float liveL = liveShadow((cameraPosition + vRay).xz);
+           #include <lights_fragment_begin>
+           reflectedLight.directDiffuse *= mix(bakedL.r, 1.0, liveL);
+           reflectedLight.directSpecular *= mix(bakedL.r, 1.0, liveL);`,
+        )
+        .replace(
+          '#include <aomap_fragment>',
+          `#include <aomap_fragment>
+           reflectedLight.indirectDiffuse *= bakedL.g;
+           reflectedLight.indirectSpecular *= bakedL.g;`,
+        );
+    }
+    o.patch?.(s);
+  };
+  m.customProgramCacheKey = () => `gl:${o.baked !== false}:${o.key ?? ''}`;
+  return m;
+}

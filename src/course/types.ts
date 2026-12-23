@@ -1,0 +1,95 @@
+/**
+ * Hole data as the pipeline writes it (tools/geo/bake.py → public/holes/<id>/).
+ *
+ * World frame, used everywhere: metres, x = east, y = up (true elevation above sea level),
+ * z = south, origin at the centre of the hole's square. Headings are compass degrees:
+ * 0 = north (−z), 90 = east (+x).
+ */
+export type XZ = [x: number, z: number];
+
+export type TeeId = 'gold' | 'blue' | 'white' | 'red';
+
+export interface Tee {
+  at: XZ;
+  /** Elevation of the pad. */
+  y: number;
+  /** Compass heading of the line of play. */
+  yaw: number;
+  /** Length of the hole from this tee along `path`. */
+  yards: number;
+}
+
+export interface Spring {
+  name: string | null;
+  kind: 'hot_spring' | 'geyser';
+  at: XZ;
+  y: number;
+  poly: XZ[] | null;
+}
+
+export interface GridCoding {
+  /** elevation = base + value * scale */
+  base: number;
+  scale: number;
+  /** Posts per side. */
+  n: number;
+}
+
+export interface GeyserDef {
+  /** Key of the feature in the graph (Feature.id). */
+  id: string;
+  name: string;
+  at: XZ;
+  /** Typical eruption height in metres. */
+  height: number;
+}
+
+export interface WildlifeDef {
+  species: string;
+  at: XZ;
+  /** The herd grazes within this radius. */
+  radius: number;
+  count: number;
+}
+
+export interface HoleJson {
+  id: string;
+  number: number;
+  name: string;
+  /** Real place name shown under the hole's name. */
+  place: string;
+  par: number;
+  /** One or two sentences: how the hole plays. */
+  blurb: string;
+  lon: number;
+  lat: number;
+  /** UTM 12N (EPSG:26912) coordinates of the origin. */
+  e0: number;
+  n0: number;
+  /** Side of the square, metres. */
+  size: number;
+  height: GridCoding;
+  rings: Record<'ring4' | 'ring32', GridCoding & { size: number }>;
+  light: { date: string; time: string; mood?: string };
+  sun: { azimuth: number; altitude: number };
+  /** Prevailing wind: direction it blows FROM (compass) and typical range in m/s. */
+  wind: { from: number; min: number; max: number };
+  tees: Partial<Record<TeeId, Tee>>;
+  /** Hole positions: x, z, elevation. */
+  pins: [x: number, z: number, y: number][];
+  /** Line of play after the tee: landing areas, then the middle of the green. */
+  path: XZ[];
+  green: XZ[];
+  bunkers: XZ[][];
+  trees: number;
+  springs: Spring[];
+  geysers?: GeyserDef[];
+  /** Steam sources that are not springs on the map. */
+  steam?: { at: XZ; radius: number; rate: number }[];
+  wildlife?: WildlifeDef[];
+  boardwalks: XZ[][];
+  roads: { kind: string; pts: XZ[]; bridge: boolean }[];
+  streams: { kind: string; name: string | null; pts: XZ[] }[];
+  buildings: { name: string | null; poly: XZ[]; height?: number }[];
+  sources: Record<string, string[]>;
+}
