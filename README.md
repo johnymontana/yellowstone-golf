@@ -130,7 +130,7 @@ What you pass near is written into a field journal: geysers, animals, plants, bu
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 22.12 or later and a browser with WebGL 2. Everything else is in the repository.
+You need [Node.js](https://nodejs.org) 22.18 or later and a browser with WebGL 2. Everything else is in the repository.
 
 ```sh
 git clone https://github.com/johnymontana/yellowstone-golf.git
@@ -448,7 +448,7 @@ The diagrams on this page are made with [nifdi](https://nifdi.app/). Each file i
 | `npm run e2e` | Plays the built game in Chromium. Get the browser once with `npx playwright install --only-shell chromium` |
 | `node tools/shots.mjs` | Takes the pictures on this page again, from a build. `--only=hero` takes one |
 
-The two `graph:` commands need Node.js 22.18 or later. [CI](.github/workflows/ci.yml) runs format, types, unit tests, `graph:validate` and a build on every pull request, and plays the built game at the size of a phone and of a desktop.
+[CI](.github/workflows/ci.yml) runs format, types, unit tests, `graph:validate` and a build on every pull request, and plays the built game at the size of a phone and of a desktop.
 
 The results of the pipelines are in the repository. You need Python and Blender only to change a hole, a map, a model or a sound: see [Pipelines](CONTRIBUTING.md#pipelines).
 

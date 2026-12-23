@@ -6,7 +6,7 @@ For a fault in the game, open an [issue](https://github.com/johnymontana/yellows
 
 ## Set up
 
-You need Node.js 22.12 or later, npm, and about 1 GB of disk.
+You need Node.js 22.18 or later, npm, and about 1 GB of disk.
 
 ```sh
 npm ci

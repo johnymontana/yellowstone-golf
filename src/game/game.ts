@@ -950,7 +950,8 @@ export class Game {
     const real = out.filter(
       (l, i) => !out.some((x, k) => x.name === l.name && (k < i ? x.open || !l.open : x.open && !l.open)),
     );
-    return p.aside || (p.lie.surface === Surface.tee && this.hole!.json.par > 3)
+    // From far off the course none of the graph's lines may be left: then what the caddie says is one.
+    return p.aside || !real.some((l) => l.open) || (p.lie.surface === Surface.tee && this.hole!.json.par > 3)
       ? this.another(p, real, lines)
       : real;
   }
@@ -969,7 +970,8 @@ export class Game {
       const { idea } = p;
       const own = p.aside
         ? !i
-        : idea.type === 'full' && open.every((l) => flat(spot(l), idea.target) > APART);
+        : (idea.type === 'full' || (idea.type !== 'putt' && !open.length)) &&
+          open.every((l) => flat(spot(l), idea.target) > APART);
       const alone = open.every((l) => flat(spot(l), spot(open[0]!)) < APART);
       const far = open.map((l) => flat(p.ball, spot(l)));
       const wild =

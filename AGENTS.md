@@ -4,7 +4,7 @@ This guide applies throughout [johnymontana/yellowstone-golf](https://github.com
 
 ## Set up and verify
 
-Use Node.js 22.12 or later and npm. Run `npm ci`, then `npm run dev`. No API key, Python, map tool or database is needed to run, change, test or build the game: what the pipelines wrote is in the repository.
+Use Node.js 22.18 or later and npm. Run `npm ci`, then `npm run dev`. No API key, Python, map tool or database is needed to run, change, test or build the game: what the pipelines wrote is in the repository.
 
 - Run `npm run typecheck`, `npm test`, `npm run graph:validate` and `npm run build` before handing off a change. While working, run single files, such as `npx vitest run tests/physics.test.ts`.
 - CI also plays the built game: `npm run e2e`, or half of it with `npm run e2e -- --project=phone`. It needs Chromium once: `npx playwright install --only-shell chromium`. It is slow, because it draws without a graphics card. Run it locally when a change touches start-up, the loop, input or saving. One test runs with `npm run e2e -- --project=desktop --grep "part of its name"`.
