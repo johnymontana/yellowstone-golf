@@ -1,9 +1,92 @@
+# Dependencies and JS tooling
 node_modules/
-dist/
-dist-packed/
+.npm/
+.vite/
+.vite-temp/
 .cache/
-test-results/
+*.tsbuildinfo
+*.log
+*.log.*
+*.pid
+*.cpuprofile
+*.heapsnapshot
+
+# Builds
+/dist/
+/dist-packed/
+/.vercel/
+
+# Test and browser output
+coverage/
+.nyc_output/
+.playwright/
 playwright-report/
-__pycache__/
-*.blend1
+test-results/
+blob-report/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.local
+*.key
+*.pem
+*.p12
+*.pfx
+.npmrc
+.netrc
+.direnv/
+
+# Editors and OS metadata
 .DS_Store
+._*
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+
+# Blender scenes and motion capture. The scripts and the packed models are in Git
+*.blend
+*.blend[0-9]*
+*.bvh
+
+# Raw survey data. tools/geo and tools/maps keep it in .cache/ or in $YGOLF_CACHE
+*.laz
+*.las
+*.tif
+*.tiff
+*.tif.ovr
+*.jp2
+*.vrt
+*.aux.xml
+*.npy
+*.npz
+*.part
+
+# Relate stores
+*.rl
+
+# Relate vault runtime files and generated views
+/docs/adr/.relate/
+/docs/adr/.relate.lock
+/docs/adr/.relate.writer
+/docs/adr/index.md
+/docs/adr/log.md
+/docs/adr/ADR/index.md
+/docs/adr/.obsidian/
+
+# nifdi workspace
+.nifdi/

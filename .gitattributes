@@ -1,0 +1,15 @@
+* text=auto eol=lf
+*.bin binary
+*.glb binary
+*.jpg binary
+*.png binary
+*.webp binary
+*.mp3 binary
+*.woff2 binary
+
+# Written by tools/geo, tools/maps, tools/graph and tools/audio
+public/graph/content.json -diff linguist-generated=true
+public/holes/**/*.json linguist-generated=true
+public/maps/park.json -diff linguist-generated=true
+public/fonts/fonts.css linguist-generated=true
+src/audio/bank.ts linguist-generated=true
