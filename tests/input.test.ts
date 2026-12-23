@@ -174,6 +174,28 @@ describe('the hands on the game', () => {
     expect(localStorage.getItem('grand-loop/swung')).toBe('1');
   });
 
+  it('stops a swing in three presses on Escape or when the menu opens, before the power is set and after', () => {
+    const press = (key: string, timeStamp: number) => wide['keydown']!({ key, timeStamp, preventDefault: () => {} });
+    const menu = vi.fn(() => true);
+    input.onKey = menu;
+    for (const stop of [() => press('Escape', 730), () => (input.enabled = false)])
+      for (const presses of [[0], [0, 700]]) {
+        input.enabled = true;
+        for (const t of presses) press(' ', t);
+        input.frame(720, 0.02);
+        expect(game.stage).toBe('swing');
+        stop();
+        for (let t = 740; t < 4000; t += 20) input.frame(t, 0.02);
+        expect(game.stage).toBe('aim');
+      }
+    expect(calls).toEqual([]);
+    expect(menu).not.toHaveBeenCalled();
+    press('Escape', 5000);
+    input.enabled = true;
+    press('Escape', 5100);
+    expect(menu).toHaveBeenCalledOnce();
+  });
+
   it('gives Space back to the swing after a click on a button, but not after a key', () => {
     const b = new Button();
     const space = { key: ' ', timeStamp: 0, preventDefault: () => {} };

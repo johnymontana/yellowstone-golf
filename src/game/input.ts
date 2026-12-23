@@ -315,6 +315,12 @@ export class Input {
     }
   }
 
+  private dropMeter(): void {
+    this.meter = null;
+    this.view.end(null);
+    this.game.cancelSwing();
+  }
+
   /** Every frame: the needle, and keys held down. */
   frame(t: number, dt: number): void {
     const m = this.meter;
@@ -322,12 +328,10 @@ export class Input {
       const n = m.needle(t);
       this.view.needle(n);
       this.game.backswing(m.phase === 'rise' ? Math.max(0.01, n) : m.power);
-      const over = m.expired(t);
-      if (over === 'cancel') {
-        this.meter = null;
-        this.view.end(null);
-        this.game.cancelSwing();
-      } else if (over === 'late') this.strikeMeter(320);
+      // The menu, opened in the middle of a swing, stops it.
+      const over = this.enabled ? m.expired(t) : 'cancel';
+      if (over === 'cancel') this.dropMeter();
+      else if (over === 'late') this.strikeMeter(320);
     }
     if (!this.keys.size || this.game.stage !== 'aim' || !this.enabled) return;
     const k = (a: string, b: string) => (this.keys.has(a) || this.keys.has(b) ? 1 : 0);
@@ -368,6 +372,8 @@ export class Input {
       if (g.stage === 'aim' && k !== 'shift') e.preventDefault();
       return;
     }
+    // Escape goes one step back: out of the swing first, and only then to the menu.
+    if (k === 'escape' && this.meter) return this.dropMeter();
     if (this.onKey(k)) {
       e.preventDefault();
       return;
