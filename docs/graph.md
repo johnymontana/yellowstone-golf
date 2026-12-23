@@ -120,7 +120,7 @@ These tables were measured with nine holes. With eighteen the questions about a 
 | Roads to all other holes | 1.8 | 3.0 |
 | "Why?" | 2.7 | 2.5 |
 | Worst: the first arrival at a hole, which loads its zones and strokes | 977 | 1,119 |
-| `content.json`, and packed | 378 KB, 115 KB | 775 KB, 238 KB |
+| `content.json`, and packed | 378 KB, 115 KB | 782 KB, 238 KB |
 | WebAssembly memory after the first round and after 950 strokes | 50, 74 MB | 90, 117 MB |
 
 The last two rows were taken with rough versions of holes 10 to 18. The answers come from a worker, so none of this holds up a picture.
