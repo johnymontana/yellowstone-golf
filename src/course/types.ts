@@ -109,7 +109,7 @@ export interface SightDef {
   hold?: number;
 }
 
-export type RockKind = 'basalt' | 'rhyolite' | 'tuff' | 'calcite' | 'andesite';
+export type RockKind = 'basalt' | 'rhyolite' | 'tuff' | 'calcite' | 'andesite' | 'breccia' | 'scree';
 
 /** What steep ground is made of, in the square and in the near ring. Later entries lie over earlier ones. */
 export interface RockDef {

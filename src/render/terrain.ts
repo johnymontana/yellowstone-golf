@@ -6,8 +6,18 @@ import { interleave } from '../course/planes.ts';
 import type { XZ } from '../course/types.ts';
 import { CURED } from './meadow.ts';
 import type { Quality, Tier } from './quality.ts';
-import { RING_WOOD, ROCK_HEAD, ROCK_HOLE, ROCK_RING, ROCK_TYPE, SNOW_RING, rockUniforms } from './rock.ts';
+import {
+  RING_WOOD,
+  ROCK_HEAD,
+  ROCK_HOLE,
+  ROCK_OVER,
+  ROCK_RING,
+  ROCK_TYPE,
+  SNOW_RING,
+  rockUniforms,
+} from './rock.ts';
 import type { RockSheets } from './rock-sheets.ts';
+import { Talus } from './talus.ts';
 import { covered, type Sector } from './sector.ts';
 import { attach, shared } from './shared.ts';
 import { WATER_HEAD, WATER_OUT, waterLook, type WaterLook } from './water.ts';
@@ -392,7 +402,11 @@ const HOLE_COLOR = /* glsl */ `
   else if (rough > 0.5) { la = 1.0; lb = 1.0; }
   else if (soil > 0.1) { la = 0.0; lb = 0.0; }
   if (sandM > 0.5) { la = 6.0; lb = 6.0; }
-  float near = uGrade.w * exp(-dist / 55.0);
+  vec3 wp = cameraPosition + vRay, wx = dFdx(wp), wy = dFdy(wp);
+${ROCK_HOLE}
+  // Where a wall hides the ground, the ground is not worked out.
+  float open_ = smoothstep(1.0, 0.94, stone.share);
+  float near = uGrade.w * exp(-dist / 55.0) * open_;
   const float CLOSE = 0.015; // from about 230 m on, detail a hand wide is lost
   float bl = 0.0;
   vec4 da = vec4(0.5), na = vec4(0.5, 0.5, 0.9, 1.0);
@@ -443,8 +457,7 @@ const HOLE_COLOR = /* glsl */ `
   }
   // Steep faces: the same rock seen from the side, so that it does not smear down the slope.
   vec3 cliffN = vec3(0.0);
-  float cliff = smoothstep(0.26, 0.44, 1.0 - groundN.y) * (1.0 - max(max(mown, sandM), rough));
-  vec3 wp = cameraPosition + vRay;
+  float cliff = smoothstep(0.26, 0.44, 1.0 - groundN.y) * (1.0 - max(max(mown, sandM), rough)) * open_;
   float kx = smoothstep(0.35, 0.65, abs(groundN.x) / (abs(groundN.x) + abs(groundN.z) + 1e-4));
   if (cliff > 0.0 && near >= CLOSE) {
     vec4 side, ox, oz;
@@ -455,7 +468,7 @@ const HOLE_COLOR = /* glsl */ `
     na = mix(na, vec4(0.5, 0.5, on.b, on.a), cliff);
   }
   // Ribs and ledges tens of metres high, from the side as well: a photo from above has none on a wall.
-  float steep = smoothstep(0.20, 0.30, 1.0 - groundN.y) * (1.0 - max(max(mown, sandM), max(rough, smoothstep(0.2, 0.6, cov.g)))), crag = 1.0;
+  float steep = smoothstep(0.20, 0.30, 1.0 - groundN.y) * (1.0 - max(max(mown, sandM), max(rough, smoothstep(0.2, 0.6, cov.g)))) * open_, crag = 1.0;
   if (steep > 0.0) {
     // Only on walls that are steep over tens of metres: the bank of a green or a bunker is turf, not rock.
     vec2 wide = textureLod(uNormals, fuv, 4.0).rg;
@@ -480,7 +493,6 @@ const HOLE_COLOR = /* glsl */ `
   bool wall = steep > 0.5;
   // The meadow's own picture is flat at this size, from the air it was one smooth smear: take the dry grass's, without its colour.
   float wild = la == 1.0 && rough < 0.5 && !wall ? 1.0 : 0.0;
-  vec3 wx = dFdx(wp), wy = dFdy(wp);
   vec2 bu = vXZ, bx = dFdx(vXZ), by = dFdy(vXZ);
   if (wall) { bool e = kx > 0.5; bu = e ? wp.yz : wp.yx; bx = e ? wx.yz : wx.yx; by = e ? wy.yz : wy.yx; }
   vec4 dm = textureGrad(uDetail, vec3(bu / broad, wall ? 5.0 : la + wild), bx / broad, by / broad);
@@ -549,8 +561,7 @@ const HOLE_COLOR = /* glsl */ `
   if (steep > 0.0) diffuseColor.rgb *= mix(1.0, crag, steep);
   vec3 bed = poolBed(photo, vRay, hand, waterM);
   if (bed != photo) diffuseColor.rgb = photo = bed;
-${ROCK_HOLE}
-  float wetM = wetness(wp, vnoise(vec2(wp.x + wp.z, wp.y * 0.22) * 1.4) * 0.65 + hand * 0.35) * (1.0 - waterM);
+${ROCK_OVER}  float wetM = wetness(wp, vnoise(vec2(wp.x + wp.z, wp.y * 0.22) * 1.4) * 0.65 + hand * 0.35) * (1.0 - waterM);
   diffuseColor.rgb *= mix(vec3(1.0), vec3(0.34, 0.33, 0.32), wetM);
 `;
 
@@ -702,12 +713,14 @@ export class Terrain {
   readonly group = new THREE.Group();
   private readonly layers: TerrainLayer[];
   private readonly textures: THREE.Texture[] = [];
+  private readonly talus: Talus | null;
   private readonly frustum = new THREE.Frustum();
   private readonly m = new THREE.Matrix4();
 
   constructor(hole: Hole, a: GroundAssets, q: Quality) {
     const n = hole.n;
     const keep = <T extends THREE.Texture>(t: T) => (this.textures.push(t), t);
+    if (a.rock) this.textures.push(a.rock.tone, a.rock.form);
     const light = keep(planesTexture(hole.light, n));
     shared.uLightMap.value = light;
     shared.uHoleSize.value = n;
@@ -894,6 +907,8 @@ export class Terrain {
       this.group.add(l.group);
       l.group.children.forEach((m) => (m.renderOrder = i));
     });
+    this.talus = a.rock ? new Talus(hole, a.detail, q) : null;
+    if (this.talus) this.group.add(this.talus.group);
   }
 
   update(cam: THREE.PerspectiveCamera, q: Quality): void {
@@ -905,6 +920,7 @@ export class Terrain {
 
   dispose(): void {
     this.layers.forEach((l) => l.dispose());
+    this.talus?.dispose();
     this.textures.forEach((t) => t.dispose());
   }
 }
