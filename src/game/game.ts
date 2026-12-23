@@ -7,7 +7,7 @@ import { Vector3 } from 'three';
 import { Hole, heading, httpFetcher, type Fetcher } from '../course/hole.ts';
 import { Surface, SURFACE_LABEL, surfaceName } from '../course/surfaces.ts';
 import type { GeyserDef, TeeId, XZ } from '../course/types.ts';
-import type { Forecast, GraphApi, HerdState, JournalEntry, PastTrace, PlayLine, Ref, RoundSetup, ShotRecord } from '../graph/types.ts';
+import type { Advice, Forecast, GraphApi, HerdState, JournalEntry, PastTrace, PlayLine, Ref, RoundSetup, ShotRecord } from '../graph/types.ts';
 import type { ClubId, Lie, ShotPlan, ShotResult, ShotType, Swing, V3 } from '../physics/types.ts';
 import type { Quality, Tier } from '../render/quality.ts';
 import { guessTier } from '../render/quality.ts';
@@ -43,6 +43,12 @@ const BIRDS = new Set(['osprey', 'raven', 'eagle', 'crane', 'swan', 'pelican']);
 const HERD_NAME: Record<string, string> = { bison: 'the bison', elk: 'the elk', wolf: 'the wolves', bear: 'the bear', pronghorn: 'the pronghorn' };
 
 const nameOf = (id: ClubId): string => club(id).name;
+/** A sentence with one club put in the place of another. */
+const named = (line: string, id: ClubId, by: ClubId): string => line.replace(new RegExp(nameOf(id), 'i'), (m) => (m[0] === m[0]!.toUpperCase() ? nameOf(by) : nameOf(by).toLowerCase()));
+/** "The 5-wood to the fairway is closed: the bison are standing there." */
+const closedWords = (line: string, by: string): string => `The ${line.replace(/^\D/, (c) => c.toLowerCase()).replace(',', '')} is closed: ${by.replace(/^The /, 'the ')}.`;
+/** Time for a frame between two pieces of work. */
+const breathe = (): Promise<void> => sleep(0);
 
 export class Game {
   settings: Settings = loadSettings();
@@ -86,6 +92,8 @@ export class Game {
   private restT = 0;
   private replaying = false;
   private lastSwing: Swing | null = null;
+  /** Metres right of the aim at which the last shot would have finished without the player's error. */
+  private drift = 0;
   private fade = { from: 1, to: 1, t: 1, time: 0.3, then: null as (() => void) | null };
   private isFree = false;
   private dirty = true;
@@ -464,97 +472,163 @@ export class Game {
     const p = this.planner;
     const r = this.round;
     if (!p || !r) return;
-    this.advice = this.plainAdvice(p);
-    this.dirty = true;
+    const me = ++this.thought;
+    const late = () => this.planner !== p || this.thought !== me;
+    if (this.thinker !== p || !this.graph.ready) {
+      this.thinker = p;
+      this.advice = this.plainAdvice(p);
+      this.lines = [];
+      this.dirty = true;
+    }
     if (!this.graph.ready) return;
     try {
       const hole = this.hole!.json.id;
       const [a, lines] = await Promise.all([
-        p.putting ? null : this.graph.advise({ hole, at: p.ball, surface: p.lie.surface, toPin: p.toPin, wind: { speed: this.wind.speed, from: this.wind.from }, lie: p.lie }),
+        p.putting && !p.onGreen ? null : this.graph.advise({ hole, at: p.ball, surface: p.lie.surface, toPin: p.toPin, wind: { speed: this.wind.speed, from: this.wind.from }, lie: p.lie }),
         this.graph.lines(hole, [p.ball[0], p.ball[2]], { geysers: this.erupting().map((g) => g.id), herds: this.herds }),
       ]);
-      if (this.planner !== p) return;
-      const said = a && this.checked(p, { line: a.line, ref: a.ref, club: a.club, type: a.type, target: a.target });
-      if (said) this.advice = said;
-      this.tellClosed(lines);
-      this.lines = lines;
+      if (late()) return;
+      const said = a && (p.onGreen ? this.recalled(p, a) : await this.checked(p, a, late));
+      if (late()) return;
+      this.advice = said ?? this.plainAdvice(p);
+      this.dirty = true;
+      const real = p.onGreen ? lines : await this.playable(p, lines);
+      if (late()) return;
+      if (!p.onGreen) this.tellClosed(real);
+      this.lines = real;
       this.dirty = true;
     } catch (e) {
       report('the caddie', e);
     }
   }
+  private thought = 0;
+  private thinker: Planner | null = null;
 
   /**
-   * The caddie remembers; the simulation measures. If the club it names cannot get there today, it names
-   * the one that can, and both speak of the same distance. Null when no club can: then the plan speaks.
+   * The caddie remembers; the simulation measures. If the club it names cannot get there today, it names the one that
+   * can. Then its idea and the planner's are both played out, and one of them wins: it goes into the hand, if the player
+   * has not chosen yet, and into the words. Null: the planner's idea, and nothing to remember about it.
    */
-  private checked(p: Planner, a: NonNullable<HudState['advice']>): HudState['advice'] {
-    if (!a.club || !a.target) return a;
-    const plan = { ...p.plan, club: a.club, type: a.type ?? p.plan.type, power: 1 };
+  private async checked(p: Planner, a: Advice, late: () => boolean): Promise<HudState['advice']> {
     const want = Math.hypot(a.target[0] - p.ball[0], a.target[1] - p.ball[2]);
     let { club: id, type, line } = a;
-    if (plan.type === 'full' && this.sim!.solve(plan, p.ball, p.lie, want, 0).reach < want * 0.98) {
-      const best = this.sim!.best(p.ball, a.target, p.lie);
-      if (this.sim!.solve({ ...best, power: 1 }, p.ball, p.lie, want, 0).reach < want * 0.95) return null;
-      line = line.replace(new RegExp(nameOf(a.club), 'i'), (m) => (m[0] === m[0]!.toUpperCase() ? nameOf(best.club) : nameOf(best.club).toLowerCase()));
-      // What it remembers is about the other club.
-      if (id !== best.club) line = line.replace(/ Your last [^.]*\./, '');
-      id = best.club;
-      type = best.type;
+    if (type === 'full') {
+      const fit = await p.fit(id, a.target, breathe);
+      if (fit.share < 0.95 || late()) return null;
+      if (fit.id !== id) {
+        line = named(line, id, fit.id);
+        // What it remembers is about the other club.
+        line = line.replace(/ Your last [^.]*\./, '');
+      }
+      id = fit.id;
     }
+    // Never into the room of the animals, unless there is no way round.
+    const mine = this.sim!.crowded(p.idea.target) ? Infinity : await p.value(p.own, p.idea.target, breathe);
+    if (late() || (mine < Infinity && this.sim!.crowded(a.target))) return null;
+    const idea = await p.appraise(id, type, a.target, breathe);
+    if (late()) return null;
+    if (idea.value > mine + 0.1) return this.recalled(p, a);
+    if (!p.touched && p === this.planner && this.stage === 'aim') {
+      const moved = p.plan.club !== id || p.plan.type !== type || flat(p.target, a.target) > 1;
+      p.take(idea);
+      if (moved) this.changed();
+    } else p.idea = idea;
     if (Math.hypot(a.target[0] - this.pin[0], a.target[1] - this.pin[2]) < 6) line = line.replace(/playing \d+/, `playing ${long(p.plays, this.settings.units).n}`);
-    line += this.lead(p, want);
-    if (a.ref && line !== a.line) this.graph.amend?.(a.ref, line, id !== a.club);
-    return { ...a, line, club: id, type };
+    line += this.lead(idea.lead, want);
+    if (line !== a.line) this.graph.amend?.(a.ref, line, id !== a.club);
+    return { ref: a.ref, line, club: id, type, target: a.target };
   }
 
-  /** "Start it 12 yd left." where slope or wind asks for it, unless the aim is already on that line. */
-  private lead(p: Planner, d: number): string {
-    const off = Math.tan((p.lead * Math.PI) / 180) * d;
+  /** The planner's words, with what the caddie remembers where it is about the same stroke. */
+  private recalled(p: Planner, a: Advice): HudState['advice'] {
+    const plain = this.plainAdvice(p);
+    const memory = / ((?:From here your|Your?) .*)$/.exec(a.line)?.[1];
+    if (!plain || !memory || !a.evidence.length || a.club !== p.idea.club) return plain;
+    let line = `${plain.line} ${memory}`;
+    // Two lines of a phone: the pace can be seen on the grid, the memory cannot.
+    if (p.onGreen && line.length > 84) line = `${plain.line.replace(/, and it is [^.]*/, '')} ${memory}`;
+    this.graph.amend?.(a.ref, line, false);
+    return { ...plain, line, ref: a.ref };
+  }
+
+  /**
+   * The lines of play with clubs that get there today. Where the longest falls short of the spot but still finds the same
+   * ground, the spot moves; a line that no club gets along is left out.
+   */
+  private async playable(p: Planner, lines: PlayLine[]): Promise<PlayLine[]> {
+    const out: PlayLine[] = [];
+    const ground = (at: XZ) => surfaceName(this.hole!.surfaceAt(...at));
+    for (const l of lines) {
+      const id = l.clubs[0];
+      const at = l.points[1];
+      if (!id || !at) {
+        out.push(l);
+        continue;
+      }
+      const f = await p.fit(id, at, breathe);
+      const points = [...l.points];
+      if (f.share < 0.95) {
+        const near: XZ = [p.ball[0] + (at[0] - p.ball[0]) * f.share, p.ball[2] + (at[1] - p.ball[2]) * f.share];
+        if (f.share < 0.8 || ground(near) !== ground(at)) continue;
+        points[1] = near;
+      }
+      out.push(f.id === id ? { ...l, points } : { ...l, points, name: named(l.name, id, f.id), clubs: [f.id, ...l.clubs.slice(1)] });
+    }
+    // With the longer club two lines can turn out to be one; the open one is the one to talk about.
+    return out.filter((l, i) => !out.some((x, k) => x.name === l.name && (k < i ? x.open || !l.open : x.open && !l.open)));
+  }
+
+  /** "Start it 12 yd left." where slope or wind asks for it. On Casual the aim is on that line already. */
+  private lead(deg: number, d: number): string {
+    const off = Math.tan((deg * Math.PI) / 180) * d;
     return this.settings.difficulty === 'casual' || Math.abs(off) < Math.max(3.5, d * 0.03) ? '' : ` Start it ${text(long(Math.abs(off), this.settings.units))} ${off > 0 ? 'right' : 'left'}.`;
   }
 
+  /** One sentence about a line that has been shut since the player last heard of it. */
   private tellClosed(lines: PlayLine[]): void {
+    let news: PlayLine | null = null;
     for (const l of lines) {
       if (l.open) this.closedNow.delete(l.id);
       else if (!this.closedNow.has(l.id)) {
         this.closedNow.add(l.id);
-        if (l.closedBy && this.lines.length) this.emit({ type: 'say', text: `${l.name} is closed. ${l.closedBy.text}`, ref: l.closedBy.ref });
+        if (l.closedBy) news ??= l;
       }
     }
+    if (news) this.emit({ type: 'say', text: closedWords(news.name, news.closedBy!.text), ref: news.closedBy!.ref });
   }
 
   /** The yardage book speaks when the caddie has nothing to remember. */
   private plainAdvice(p: Planner): HudState['advice'] {
     const u = this.settings.units;
-    const target: XZ = [...p.target];
-    const base = { ref: null, club: p.plan.club, type: p.plan.type, target };
-    if (p.putting) {
+    const { club: id, type, target } = p.idea;
+    const base = { ref: null, club: id, type, target };
+    if (p.onGreen) {
       const hard = this.settings.difficulty === 'pro' || this.settings.difficulty === 'sim';
       if (hard || !p.read) return null;
       const off = Math.tan(((p.read.aimDeg - heading([p.ball[0], p.ball[2]], [this.pin[0], this.pin[2]])) * Math.PI) / 180) * p.toPin;
       const cups = Math.abs(off) / 0.108;
-      const where = cups < 0.5 ? 'Straight in' : `Aim ${cups < 1.25 ? 'a cup' : cups < 6 ? `${Math.round(cups)} cups` : text(short(Math.abs(off), u))} ${off > 0 ? 'right' : 'left'}`;
+      const where = cups < 0.5 ? 'Straight in' : `Aim ${cups < 1.5 ? 'a cup' : cups < 6 ? `${Math.round(cups)} cups` : text(short(Math.abs(off), u))} ${off > 0 ? 'right' : 'left'}`;
       const slope = this.pin[1] - p.ball[1];
       const pace = Math.abs(slope) < 0.012 * p.toPin ? '' : slope > 0 ? ', and it is uphill' : ', and it is downhill';
       return { ...base, line: `${where}${pace}.` };
     }
-    const name = club(p.plan.club).name;
+    if (type === 'putt') return { ...base, line: `Putter. ${text(short(p.toPin, u))} to the flag over short grass.` };
+    const name = club(id).name;
     const d = flat(p.ball, target);
     const pinShot = flat(target, this.pin) < 4;
-    const shot = p.plan.type === 'full' ? name : `${name}, ${SHOT_LABEL[p.plan.type].toLowerCase()}`;
-    const plays = pinShot ? p.plays : this.sim!.playsLike(p.ball, [target[0], this.hole!.ground.height(...target), target[1]]);
+    const shot = type === 'full' ? name : `${name}, ${SHOT_LABEL[type].toLowerCase()}`;
+    const plays = pinShot ? p.plays : p.playsTo(target);
     const diff = Math.round((plays - d) / 0.9144);
     const reason = this.reason(p, target);
     const why = Math.abs(diff) < 4 ? '' : ` It plays ${text(long(plays, u))}${reason && `, ${reason}`}.`;
-    return { ...base, line: (pinShot ? `${shot}. ${text(long(d, u))} to the flag.${why}` : `${shot} to the ${SURFACE_LABEL[surfaceName(this.hole!.surfaceAt(...target))].toLowerCase()}, ${text(long(d, u))}. ${text(long(flat(target, this.pin), u))} will be left.`) + this.lead(p, d) };
+    return { ...base, line: (pinShot ? `${shot}. ${text(long(d, u))} to the flag.${why}` : `${shot} to the ${SURFACE_LABEL[surfaceName(this.hole!.surfaceAt(...target))].toLowerCase()}, ${text(long(d, u))}. ${text(long(flat(target, this.pin), u))} will be left.`) + this.lead(p.lead, d) };
   }
 
   private reason(p: Planner, target: XZ): string {
     const rise = this.hole!.ground.height(...target) - p.ball[1];
     const parts: string[] = [];
     if (Math.abs(rise) > 3) parts.push(rise > 0 ? 'uphill' : 'downhill');
-    const a = Math.cos(((this.wind.from - p.plan.aimDeg) * Math.PI) / 180) * this.wind.speed;
+    const a = Math.cos(((this.wind.from - heading([p.ball[0], p.ball[2]], target)) * Math.PI) / 180) * this.wind.speed;
     if (Math.abs(a) > 1.2) parts.push(a > 0 ? 'into the wind' : 'wind behind');
     return parts.join(' and ');
   }
@@ -721,11 +795,10 @@ export class Game {
   }
 
   takeAdvice(): void {
-    const a = this.advice;
     const p = this.canPlan;
-    if (!a || !p) return;
-    p.setClub(a.club, a.type);
-    if (!p.putting) p.aimAt(a.target);
+    if (!this.advice || !p || p.onGreen) return;
+    p.touched = true;
+    p.take(p.idea);
     this.changed();
   }
 
@@ -774,6 +847,8 @@ export class Game {
     this.result = this.sim.shoot(p.plan, s, p.ball, p.lie, seed);
     this.lastSwing = s;
     this.lastShot = { r: this.result, aim: p.plan.aimDeg, putt, plan: { ...p.plan } };
+    // What this swing does when it is struck straight: slope and wind are not the player's miss.
+    this.drift = putt ? 0 : this.sim.preview({ ...p.plan, power: s.power }, p.ball, p.lie).side;
     this.struck = false;
     this.playT = 0;
     this.event = 0;
@@ -881,14 +956,14 @@ export class Game {
   private happen(e: ShotResult['events'][number], r: ShotResult): void {
     this.cast.burst(e, r);
     this.ears.event(e);
-    if (e.kind === 'herd' || e.kind === 'bounce' || e.kind === 'sand') this.disturb(e.at, e.kind === 'herd');
+    if (e.kind === 'herd' || e.kind === 'bounce' || e.kind === 'sand') this.disturb(e.at, e.kind === 'herd' ? e.ref : undefined);
   }
 
-  /** A ball among animals: they look up, then walk away from it. */
-  private disturb(at: V3, sure: boolean): void {
+  /** A ball among animals: they look up, then walk away from it. `hit`: the herd it struck. */
+  private disturb(at: V3, hit?: string): void {
     if (this.replaying) return;
     this.herds = this.herds.map((h) => {
-      if (!sure && herdGap(h, at[0], at[2]) > 6) return h;
+      if (h.id !== hit && herdGap(h, at[0], at[2]) > 6) return h;
       const away = Math.atan2(h.at[0] - at[0], h.at[1] - at[2]);
       const to: XZ = [clamp(h.at[0] + Math.sin(away) * 60, -480, 480), clamp(h.at[1] + Math.cos(away) * 60, -480, 480)];
       this.cast.ask('wildlife', (w) => w.startle(h.id, [at[0], at[2]], to));
@@ -986,7 +1061,7 @@ export class Game {
     if (!p || !this.graph.ready) return;
     const rec: ShotRecord = {
       hole: this.hole!.json.id, stroke, club: p.plan.club, type: p.plan.type, lie: p.lie, from: p.ball, target: p.target, toPin: p.toPin,
-      swing: this.lastSwing!, wind: { speed: this.wind.speed, from: this.wind.from }, result: r, clock,
+      swing: this.lastSwing!, wind: { speed: this.wind.speed, from: this.wind.from }, result: { ...r, side: r.side - this.drift }, clock,
     };
     const me = this.entered;
     this.graph.shot(rec).then(

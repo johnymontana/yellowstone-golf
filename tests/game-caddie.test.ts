@@ -1,0 +1,108 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import type { HerdState, PlayLine } from '../src/graph/types.ts';
+import { club } from '../src/game/sim.ts';
+import type { HudState } from '../src/game/view.ts';
+import type { ClubId } from '../src/physics/types.ts';
+import { newPark, Stand } from './stand.ts';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
+const apart = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!);
+const heading = (from: readonly number[], to: readonly number[]) => (Math.atan2(to[0]! - from[0]!, from[1]! - to[1]!) * 180) / Math.PI;
+/** Metres of a full swing with this club toward a spot. */
+const full = (s: Stand, id: ClubId, at: readonly number[]) => {
+  const p = s.planner;
+  return s.inside.sim.reachOf({ club: id, type: 'full', aimDeg: heading([p.ball[0], p.ball[2]], at), power: 1, shape: 0, height: 0 }, p.ball, p.lie);
+};
+const advice = (s: Stand): HudState['advice'] => (s.game as unknown as { advice: HudState['advice'] }).advice;
+const herdAt = (hole: string, at: [number, number]): HerdState => ({ id: `${hole}/bison-0`, species: 'bison', name: 'The bison', count: 9, hole, at, radius: 14, keep: 23, moved: null });
+
+describe('the caddie', () => {
+  let s: Stand;
+  beforeAll(async () => {
+    s = new Stand(await newPark());
+  });
+
+  it('puts the club it names into the hand, and aims there', async () => {
+    for (const hole of ['midway', 'hayden', 'washburn', 'upper-basin'])
+      for (const tee of ['red', 'white', 'blue', 'gold'] as const) {
+        await s.tee(hole, { tee, seed: 2424 });
+        const a = advice(s)!;
+        const at = `${hole} ${tee}: ${a.line}`;
+        expect(s.planner.plan.club, at).toBe(a.club);
+        expect(s.planner.plan.type, at).toBe(a.type);
+        expect(apart(s.planner.target, a.target), at).toBeLessThan(1);
+        expect(a.line.toLowerCase(), at).toContain(club(a.club).name.toLowerCase());
+      }
+  });
+
+  it('names no line of play with a club that does not get there', async () => {
+    const short: string[] = [];
+    let seen = 0;
+    for (const hole of ['midway', 'hayden', 'mammoth', 'lamar'])
+      for (const tee of ['white', 'gold'] as const) {
+        await s.tee(hole, { tee, seed: 1 });
+        for (const l of s.game.lines) {
+          const at = l.points[1]!;
+          const share = full(s, l.clubs[0]!, at) / apart([s.planner.ball[0], s.planner.ball[2]], at);
+          seen++;
+          if (share < 0.945) short.push(`${hole} ${tee} ${l.name}: ${share.toFixed(2)}`);
+          expect(l.name.toLowerCase()).toContain(club(l.clubs[0]!).name.toLowerCase());
+        }
+      }
+    expect(seen).toBeGreaterThan(8);
+    expect(short).toEqual([]);
+  });
+
+  it('leaves alone what the player has chosen, and gives it back when asked', async () => {
+    await s.tee('hayden', { seed: 3 });
+    const g = s.game;
+    g.setClub('7i');
+    void (g as unknown as { think(): void }).think();
+    await s.settled();
+    expect(s.planner.plan.club).toBe('7i');
+    expect(advice(s)!.club).not.toBe('7i');
+    g.takeAdvice();
+    expect(s.planner.plan.club).toBe(advice(s)!.club);
+    expect(apart(s.planner.target, advice(s)!.target)).toBeLessThan(1);
+  });
+
+  it('plays round animals, and says once that a line is closed', async () => {
+    let told = 0;
+    for (const hole of ['norris', 'lamar', 'hayden', 'mammoth']) {
+      await s.tee(hole, { seed: 1 });
+      const at = s.planner.target;
+      // Where the graph has a herd of its own, that one walks into the line.
+      s.game.herds = [{ ...(s.game.herds[0] ?? herdAt(hole, at)), at: [...at], radius: 14 }];
+      s.said.length = 0;
+      await s.at([s.planner.ball[0], s.planner.ball[2]]);
+      expect(s.inside.sim.crowded(at)).toBe(true);
+      expect(s.inside.sim.crowded(s.planner.target), hole).toBe(false);
+      expect(s.inside.sim.crowded(advice(s)!.target), hole).toBe(false);
+      const closed = s.words.filter((w) => / is closed: /.test(w));
+      expect(closed.length).toBeLessThan(2);
+      told += closed.length;
+      for (const w of closed) expect(w).toMatch(/^The \S.* is closed: the .*\.$/);
+      await s.at([s.planner.ball[0], s.planner.ball[2]]);
+      expect(s.words.filter((w) => / is closed: /.test(w))).toHaveLength(closed.length);
+    }
+    expect(told).toBeGreaterThan(1);
+  });
+
+  it('tells nobody to aim at a spot that is out of reach', async () => {
+    const alone = new Stand();
+    for (const hole of ['hayden', 'lamar', 'washburn']) {
+      await alone.tee(hole, { tee: 'gold', seed: 5 });
+      const a = advice(alone)!;
+      expect(full(alone, a.club, a.target) / apart([alone.planner.ball[0], alone.planner.ball[2]], a.target), `${hole} ${a.line}`).toBeGreaterThan(0.97);
+    }
+  });
+
+  it('keeps one of two lines that turn out to be the same', async () => {
+    await s.tee('lamar', { seed: 1 });
+    const g = s.game as unknown as { playable(p: unknown, l: PlayLine[]): Promise<PlayLine[]> };
+    const l = s.game.lines[0]!;
+    const twin: PlayLine = { ...l, id: 'twin', name: l.name.replace(/^\S+/, 'Lob wedge'), clubs: ['lw'] };
+    expect(await g.playable(s.planner, [l, twin])).toHaveLength(1);
+  });
+});
