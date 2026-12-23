@@ -2054,7 +2054,7 @@ export class Game {
     // Rare geysers with nothing to say stay out of the way.
     if (!on && !splashing && !f && !g.forecast(n.id, t)) return null;
     return {
-      text: notice(g, n.id, n.name, t, f, this.aside(n.id)),
+      text: notice(g, n.id, n.name, t, f, this.aside(n.vent)),
       state: on ? 'erupting' : splashing ? 'preplay' : 'quiet',
       ref: f?.ref ?? { label: 'Feature', id: n.id },
       wait: this.busy ? null : (this.waiting()?.label ?? null),
@@ -2062,8 +2062,7 @@ export class Game {
   }
 
   /** Where to turn to see a geyser that is not in the picture. */
-  private aside(id: string): string {
-    const at = this.hole!.json.geysers!.find((g) => g.id === id)!.at;
+  private aside(at: XZ): string {
     const { position: eye, fov, aspect } = this.world.camera;
     const [dx, dz] = [at[0] - eye.x, at[1] - eye.z];
     const off = Math.atan2(this.facing.x * dz - this.facing.z * dx, this.facing.x * dx + this.facing.z * dz);

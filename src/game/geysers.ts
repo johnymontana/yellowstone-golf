@@ -3,7 +3,7 @@
  * duration, seeded by the round, in trail-clock seconds. The game steps it; the scene and the lines
  * of play follow.
  */
-import type { GeyserDef } from '../course/types.ts';
+import type { GeyserDef, XZ } from '../course/types.ts';
 import type { Forecast } from '../graph/types.ts';
 import { clamp, gauss, hash, rng, smooth, type Rng } from './random.ts';
 
@@ -136,6 +136,8 @@ export interface Turn {
   name: string;
   kind: 'start' | 'end';
   at: number;
+  /** Where the vent is, x and z. */
+  vent: XZ;
 }
 
 interface Vent {
@@ -315,7 +317,7 @@ export class GeyserClock {
       const kind = e.start > t ? 'start' : 'end';
       if (kind === 'start' && v.habit.every >= SELDOM) continue;
       const at = kind === 'start' ? e.start : e.end;
-      if (!best || at < best.at) best = { id: v.def.id, name: v.def.name, kind, at };
+      if (!best || at < best.at) best = { id: v.def.id, name: v.def.name, kind, at, vent: v.def.at };
     }
     return best;
   }
@@ -336,7 +338,7 @@ export class GeyserClock {
     const turn = (v: Vent): Turn => {
       const e = this.at(v, t);
       const kind = e.start > t ? 'start' : 'end';
-      return { id: v.def.id, name: v.def.name, kind, at: kind === 'start' ? e.start : e.end };
+      return { id: v.def.id, name: v.def.name, kind, at: kind === 'start' ? e.start : e.end, vent: v.def.at };
     };
     const big = this.vents.find((v) => this.sign(v.def.id, t));
     if (big) return turn(big);
