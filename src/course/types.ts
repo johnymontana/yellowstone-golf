@@ -58,6 +58,8 @@ export interface CurrentDef {
   speed?: number;
   /** 0-1: a clear shallow stream over stones and long weed. */
   weed?: number;
+  /** How much of it breaks white where its bed is steep: 1 as the slope says, 0 none. */
+  white?: number;
 }
 
 /** A hot pool seen from close up, see hot-pools.ts. */

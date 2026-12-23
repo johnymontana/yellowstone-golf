@@ -5,6 +5,7 @@ import type { Heightfield } from '../course/heightfield.ts';
 import { interleave } from '../course/planes.ts';
 import type { Quality, Tier } from './quality.ts';
 import { attach, shared } from './shared.ts';
+import { WATER_HEAD, WATER_OUT, waterLook, type WaterLook } from './water.ts';
 
 /** Grid with a skirt: position.xz in 0-1, position.y = 1 on the skirt's lower edge. */
 function chunkGeometry(cells: number): THREE.BufferGeometry {
@@ -528,6 +529,10 @@ const HOLE_COLOR = /* glsl */ `
   // Sand is darker and cooler just under the lip.
   diffuseColor.rgb *= 1.0 - 0.25 * sandM * smoothstep(0.8, 0.0, sd.b);
   if (steep > 0.0) diffuseColor.rgb *= mix(1.0, crag, steep);
+  vec3 bed = poolBed(photo, vRay, hand, waterM);
+  if (bed != photo) diffuseColor.rgb = photo = bed;
+  float wetM = wetness(wp, vnoise(vec2(wp.x + wp.z, wp.y * 0.22) * 1.4) * 0.65 + hand * 0.35) * (1.0 - waterM);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.34, 0.33, 0.32), wetM);
 `;
 
 const RING_COLOR = /* glsl */ `
@@ -552,44 +557,16 @@ const RING_COLOR = /* glsl */ `
   float waterM = smoothstep(0.35, 0.65, dot(rw.rgb, uRing)), thermalNear = 0.0;
 `;
 
-const WATER_OUT = /* glsl */ `
-  if (waterM > 0.01) {
-    float hot = smoothstep(0.35, 0.75, thermalNear);
-    vec2 wv = vXZ;
-    // Waves smaller than a pixel turn into roughness instead of sparkle.
-    float foot = max(length(dFdx(vXZ)), length(dFdy(vXZ)));
-    float wA = 1.0 - smoothstep(0.25, 1.6, foot), wB = 1.0 - smoothstep(0.06, 0.4, foot);
-    float amp = mix(0.10, 0.014, hot);
-    float rough2 = amp * (1.0 - 0.5 * wA - 0.5 * wB);
-    vec2 e = vec2(max(0.12, foot), 0.0);
-    vec2 f1 = uWind.xz * 0.12 * uTime, f2 = vec2(-uWind.z, uWind.x) * 0.07 * uTime;
-    #define WAVE(q) (fbm((q) * 0.55 - f1) * 0.7 * wA + fbm((q) * 1.9 + f2) * 0.3 * wB)
-    float h0 = WAVE(wv);
-    vec2 g = vec2(WAVE(wv + e.xy) - h0, WAVE(wv + e.yx) - h0) / e.x;
-    vec3 wn = normalize(vec3(-g.x * amp, 1.0, -g.y * amp) + vec3(groundN.x, 0.0, groundN.z));
-    vec3 vd = normalize(vRay);
-    // Rough water never reaches full grazing reflection: wave faces tilt toward the viewer.
-    float fres = 0.02 + 0.98 * pow(1.0 - max(dot(-vd, wn), rough2 * 1.6), 5.0);
-    vec3 rd = reflect(vd, wn); rd.y = abs(rd.y) + rough2 * 0.8;
-    vec3 sky = textureLod(uSkyMap, skyUv(normalize(rd)), 1.0 + rough2 * 28.0).rgb;
-    // The far bank: where the sky is hemmed in, low reflections see trees and slope instead.
-    float bank = smoothstep(0.09, -0.05, rd.y - (1.0 - bakedL.g) * 0.9 - 0.04);
-    sky = mix(sky, vec3(0.030, 0.042, 0.022) * uSunColor * 0.16, bank * 0.85);
-    vec3 hv = normalize(uSunDir - vd);
-    float nh = max(dot(wn, hv), 0.0);
-    float gp = mix(900.0, 2400.0, hot) / (1.0 + rough2 * 160.0);
-    float glint = pow(nh, gp) * gp * 0.042 * mix(bakedL.r, 1.0, liveL) * cloudL * step(0.0, uSunDir.y);
-    vec3 body = photo * mix(vec3(0.62, 0.78, 0.80), vec3(1.0, 1.06, 1.08), hot);
-    vec3 lit = body * (uSunColor * max(uSunDir.y, 0.0) * bakedL.r * cloudL + 3.14159 * textureLod(uSkyMap, vec2(0.5, 0.9), 6.0).rgb * bakedL.g) * 0.318;
-    vec3 wc = mix(lit, sky, fres) + uSunColor * glint * fres;
-    outgoingLight = mix(outgoingLight, wc, waterM);
-  }
-`;
-
 /** Cuts through the blades of mown turf near the eye, and what brings their mean brightness back to one. */
 const SLICES = { low: [2, 1.2], medium: [3, 1.12], high: [5, 1.02] } as const;
 
-function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean, distant: boolean, tier: Tier) {
+function patchTerrain(
+  uniforms: Record<string, THREE.IUniform>,
+  hole: boolean,
+  distant: boolean,
+  tier: Tier,
+  water: WaterLook,
+) {
   return (s: THREE.WebGLProgramParametersWithUniforms) => {
     Object.assign(s.uniforms, uniforms);
     const def = hole
@@ -614,8 +591,10 @@ function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean, d
     }
     s.fragmentShader =
       def +
+      water.defines +
       s.fragmentShader
         .replace('#include <common>', FRAGMENT_HEAD)
+        .replace('void main() {', `${WATER_HEAD}\n${water.head}\nvoid main() {`)
         .replace('#include <map_fragment>', hole ? HOLE_COLOR : RING_COLOR)
         .replace(
           '#include <roughnessmap_fragment>',
@@ -714,9 +693,11 @@ export class Terrain {
       skirt: number,
       extra: Record<string, THREE.IUniform>,
       kind: 'hole' | 'ring' | 'far',
-    ) =>
-      attach(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), {
-        key: `${kind}:${q.tier}`,
+    ) => {
+      const water = waterLook(kind === 'hole' ? hole : null, q);
+      this.textures.push(...water.textures);
+      return attach(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), {
+        key: `${kind}:${q.tier}:${water.defines}${water.head}`,
         patch: patchTerrain(
           {
             uHeight: { value: keep(heightTexture(field)) },
@@ -724,13 +705,16 @@ export class Terrain {
             uField: { value: new THREE.Vector3(field.n, field.size, skirt) },
             uPhoto: { value: photo },
             uWind: shared.uWind,
+            ...water.uniforms,
             ...extra,
           },
           kind === 'hole',
           kind === 'far',
           q.tier,
+          water,
         ),
       });
+    };
     const cover = keep(planesTexture(hole.cover, n));
     const masks = keep(
       planesTexture(
