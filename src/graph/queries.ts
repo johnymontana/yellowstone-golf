@@ -274,7 +274,7 @@ RETURN expected, [n IN tail(ns) | n.id] AS zones, [x IN rs | x.club] AS clubs, r
 
   roads: `MATCH (a:Hole {id: $from}), (b:Hole) WHERE b.id <> $from
 CALL apoc.algo.dijkstra(a, b, 'ROAD', 'miles') YIELD path, weight
-RETURN b.id AS hole, weight AS miles, [n IN nodes(path) WHERE n:Place | n.name] AS via ORDER BY miles`,
+RETURN b.id AS hole, weight AS miles, [n IN nodes(path) WHERE n:Place | n.name] AS via, [r IN relationships(path) | r.foot] AS feet ORDER BY miles`,
 
   best: `MATCH (r:Round)-[:HAS_CARD]->(c:Card)-[:CARD_OF]->(:Hole {id: $hole}) WHERE r.left IS NULL
 RETURN c.strokes AS strokes, r.id AS round ORDER BY c.strokes, r.seq LIMIT 1`,

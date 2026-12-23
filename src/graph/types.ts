@@ -209,6 +209,16 @@ export interface QueryTiming {
   cypher: string;
 }
 
+/** From one hole to another. */
+export interface Way {
+  hole: string;
+  miles: number;
+  /** Junctions and villages it goes through. */
+  via: string[];
+  /** Leg by leg: whether it is a path that nobody can drive. */
+  feet: boolean[];
+}
+
 export interface GraphApi {
   readonly ready: boolean;
   readonly storage: Storage | null;
@@ -250,7 +260,7 @@ export interface GraphApi {
   /** Rejects when it could not be read. */
   journal(): Promise<JournalEntry[]>;
   /** Next holes by road from here, nearest first, and the way there. */
-  roads(from: string): Promise<{ hole: string; miles: number; via: string[] }[]>;
+  roads(from: string): Promise<Way[]>;
   best(hole: string): Promise<{ strokes: number; round: string } | null>;
 
   neighbourhood(ref: Ref, hops?: number): Promise<GraphSlice>;

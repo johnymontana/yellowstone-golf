@@ -18,6 +18,7 @@ import type {
   Ref,
   RoundSetup,
   ShotRecord,
+  Way,
 } from '../graph/types.ts';
 import type { ClubId, Lie, ShotPlan, ShotResult, ShotType, Swing, V3 } from '../physics/types.ts';
 import { landOf, type Land } from '../render/assets.ts';
@@ -1713,7 +1714,7 @@ export class Game {
   }
 
   /** Where the road leads from the hole just played: hole ids, nearest first. */
-  async ways(): Promise<{ hole: string; miles: number | null; via: string[] }[]> {
+  async ways(): Promise<(Omit<Way, 'miles'> & { miles: number | null })[]> {
     const r = this.round!;
     const left = r.setup.holes.slice(r.index + 1);
     if (!left.length) return [];
@@ -1732,7 +1733,7 @@ export class Game {
         report('the road map', e);
       }
     }
-    return left.map((hole) => ({ hole, miles: null, via: [] }));
+    return left.map((hole) => ({ hole, miles: null, via: [], feet: [] }));
   }
 
   pickUp(): void {

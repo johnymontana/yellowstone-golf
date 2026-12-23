@@ -20,8 +20,22 @@ export const length = (m: number, u: Units, word = false): string =>
 export const holeLength = (yards: number, u: Units, word = false): string => length(yards * YARD, u, word);
 /** A way by road, from miles. */
 export function byRoad(miles: number, u: Units): string {
-  const n = Math.round(u === 'yards' ? miles : miles * 1.609344);
-  return `${n} ${u === 'metres' ? 'km' : n === 1 ? 'mile' : 'miles'}`;
+  const far = u === 'yards' ? miles : miles * 1.609344;
+  const n = far < 0.95 ? far.toFixed(1) : String(Math.round(far));
+  return `${n} ${u === 'metres' ? 'km' : n === '1' ? 'mile' : 'miles'}`;
+}
+/** Nobody can drive any of it. */
+export const onFoot = (feet: readonly boolean[]): boolean => feet.length > 0 && feet.every(Boolean);
+/** How to get there: "By Tower Junction and Mammoth", "On foot". Empty when there is nothing to say. */
+export function wayWords(via: readonly string[], feet: readonly boolean[]): string {
+  if (onFoot(feet)) return 'On foot';
+  const by = via.length ? `by ${via.slice(0, 2).join(' and ')}` : '';
+  const all = feet.at(-1)
+    ? `${by || 'by road'}, then on foot`
+    : feet[0]
+      ? `on foot, then ${by || 'by road'}`
+      : by;
+  return all.charAt(0).toUpperCase() + all.slice(1);
 }
 /** Feet and yards inside a written sentence. */
 export const prose = (s: string, u: Units): string =>

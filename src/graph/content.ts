@@ -189,8 +189,8 @@ export interface Content {
   habits: HabitRow[];
   /** Road junctions and villages. */
   places: { id: string; name: string }[];
-  /** [from, to, miles]; ends are hole ids or place ids. */
-  roads: [string, string, number][];
+  /** [from, to, miles]; ends are hole ids or place ids. With 'foot': a path that nobody can drive. */
+  roads: ([string, string, number] | [string, string, number, 'foot'])[];
 }
 
 export interface Zone {

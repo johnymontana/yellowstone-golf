@@ -203,7 +203,9 @@ export async function build(ids) {
       let at = onMap(hole, f);
       if (!at && f.at) {
         const p = local(hole, f.at);
-        if (Math.max(Math.abs(p[0]), Math.abs(p[1])) < hole.json.size / 2 + 150) at = p;
+        // A mountain is met from as far away as its entry says.
+        if (Math.max(Math.abs(p[0]), Math.abs(p[1])) < hole.json.size / 2 + 150 || hyp(...p) < (f.r ?? 0))
+          at = p;
       }
       const wild = (hole.json.wildlife ?? []).find((w) => species(w.species) === f.id && !HERDS.has(f.id));
       if (wild) at = wild.at;
@@ -225,9 +227,9 @@ export async function build(ids) {
       kind: f.kind,
       hint: f.hint,
       text: f.text,
+      metric: f.metric,
       source: park.sources[f.source],
       seen,
-      metric: f.metric,
       on: f.on?.map((n) => Surface[n]),
       lonlat: f.at,
       starter: f.starter,
@@ -425,10 +427,10 @@ export async function build(ids) {
   const isPlace = new Map(park.places);
   const places = park.places.map(([id, name]) => ({ id, name }));
   for (const [s, { name }] of Object.entries(park.sites)) if (!siteOf.has(s)) places.push({ id: s, name });
-  const roads = park.roads.map(([a, b, miles]) => {
+  const roads = park.roads.map(([a, b, miles, ...foot]) => {
     for (const e of [a, b])
       if (!isPlace.has(e) && !park.sites[e]) throw new Error(`road to an unknown place: ${e}`);
-    return [node(a), node(b), miles];
+    return [node(a), node(b), miles, ...foot];
   });
   for (const h of holes)
     if (![...siteOf.values()].includes(h.json.id)) {

@@ -171,7 +171,7 @@ export function parkSteps(atlas: Atlas): Step[] {
         to,
         c.roads
           .filter(([a, b]) => isHole(a) === (from === 'Hole') && isHole(b) === (to === 'Hole'))
-          .map(([a, b, miles]) => ({ a, b, p: { miles } })),
+          .map(([a, b, miles, foot]) => ({ a, b, p: { miles, foot: foot === 'foot' } })),
       ),
     ),
   ].filter((s) => (s.params as { rows: unknown[] }).rows.length);

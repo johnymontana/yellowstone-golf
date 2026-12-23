@@ -30,7 +30,7 @@ test('a round closed on the card is carried on with its card and its choice of r
   expect(await page.locator('.sheet-holed').innerText()).toBe(text);
   await page.getByRole('button', { name: 'On to the next hole' }).click();
   await expect.poll(() => page.locator('.ways button').count()).toBeGreaterThan(1);
-  await page.getByRole('button', { name: /^Drive to/ }).click();
+  await page.getByRole('button', { name: /^(Drive|Walk) to/ }).click();
   // The page's own loop is asleep here, and the way there is a fade.
   await expect.poll(async () => (await step(page, 100), stage(page)), { timeout: 40_000 }).toBe('intro');
   expect(await page.evaluate(() => window.__game.game.hole!.json.name)).not.toBe(name);

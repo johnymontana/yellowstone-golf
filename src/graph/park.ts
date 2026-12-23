@@ -30,6 +30,7 @@ import type {
   ShotRecord,
   Sight,
   Storage,
+  Way,
 } from './types.ts';
 import { placeHerds } from './herds.ts';
 import {
@@ -41,8 +42,8 @@ import {
   ended,
   far,
   farWords,
-  goal,
   inMetres,
+  goal,
   groundKind,
   leaning,
   minutes,
@@ -1053,12 +1054,12 @@ export class Park implements GraphApi {
     });
   }
 
-  /** A link as the journal words it, seen from the end that is known. */
   /** A text about the park as this player reads it: with metres for those who have chosen them. */
   private said(text: string): string {
     return (inMetres() && this.atlas.metric.get(text)) || text;
   }
 
+  /** A link as the journal words it, seen from the end that is known. */
   private linkText(l: LinkRow, known: string): { rel: string; clue: string } {
     const k = this.atlas.content.kinds[l.type]!;
     const out = l.from === known;
@@ -1567,8 +1568,8 @@ export class Park implements GraphApi {
       .slice(0, 2)
       .map((r) => {
         const k = this.atlas.content.kinds[r.type]!;
-        const title = this.atlas.content.links.find((l) => l.url === r.url)?.title;
         const said = this.said(r.text);
+        const title = this.atlas.content.links.find((l) => l.url === r.url)?.title;
         return {
           how: r.out ? k.rel : k.back,
           step: {
@@ -1784,9 +1785,9 @@ export class Park implements GraphApi {
       ]);
   }
 
-  roads(from: string): Promise<{ hole: string; miles: number; via: string[] }[]> {
+  roads(from: string): Promise<Way[]> {
     return this.ask([], async () =>
-      (await this.rows<{ hole: string; miles: number; via: string[] }>('roads', { from })).map((r) => ({
+      (await this.rows<Way>('roads', { from })).map((r) => ({
         ...r,
         miles: Math.round(r.miles * 10) / 10,
       })),
