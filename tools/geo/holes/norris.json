@@ -1,0 +1,49 @@
+{
+ "id": "norris",
+ "number": 3,
+ "name": "Porcelain",
+ "place": "Porcelain Basin, Norris",
+ "par": 3,
+ "blurb": "The green lies out in the basin, well below the tee, with milk-blue pools in between. Carry them to the flag, or land on the turf short and left and chip from there.",
+ "tees": {
+  "gold": { "at": [164.5, -13], "yaw": 269, "w": 8, "l": 8, "lift": 0.5, "blend": 5 },
+  "blue": { "at": [144, 5], "yaw": 265, "w": 7, "l": 7.5, "lift": 0.5, "blend": 5 },
+  "white": { "at": [119, 7], "yaw": 264, "w": 7, "l": 7.5, "lift": 0.4, "blend": 5 },
+  "red": { "at": [97, 25], "yaw": 255, "w": 7, "l": 7, "lift": 0.4, "blend": 5 }
+ },
+ "path": [ [-31, -9] ],
+ "fairways": [
+  { "line": [ [17, 1, 8], [6, 1, 11], [-8, -1, 13], [-21, 0, 10.5], [-35, 2.5, 8], [-46, -4, 6] ] },
+  { "line": [ [-47, -13, 5], [-37, -19.5, 4.5], [-26, -18.5, 4.5] ] }
+ ],
+ "green": {
+  "poly": [ [-19, -12], [-25, -19], [-35, -21], [-44, -16], [-46, -7], [-41, 2], [-31, 4.5], [-22, 0], [-18, -6] ],
+  "tilt": [85, 1.7],
+  "lift": 0.1,
+  "bumps": [ [-40, -12, 16, 0.12] ],
+  "pins": [ [-31, -8], [-25, -12], [-39, -13], [-33, -1] ],
+  "blend": 9
+ },
+ "bunkers": [
+  { "poly": [ [-9, -12], [-6, -17], [-10, -22], [-16, -22], [-17.5, -17], [-14, -12] ], "depth": 1.0 },
+  { "poly": [ [-49.5, -8], [-53.5, -10], [-54, -17], [-50, -22], [-46.5, -21], [-48.5, -15] ], "depth": 0.9 }
+ ],
+ "sand": "ochre",
+ "clear": [
+  { "line": [ [164, -13, 9], [146, -12, 19], [124, -12, 26], [100, -10, 28] ] },
+  { "line": [ [144, 5, 9], [124, 2, 18], [100, 2, 22] ] },
+  { "line": [ [97, 25, 9], [82, 20, 17], [66, 14, 18] ] }
+ ],
+ "geysers": [
+  { "id": "constant", "name": "Constant", "at": [40.3, -78.4], "height": 9, "style": "fountain" },
+  { "id": "whirligig", "name": "Whirligig", "at": [25.2, -80.8], "height": 5, "style": "fountain" },
+  { "id": "steamboat", "name": "Steamboat", "at": [39.5, 499.8], "height": 91, "style": "cone" }
+ ],
+ "steam": [
+  { "at": [90.8, -2], "radius": 4, "rate": 1.4 },
+  { "at": [16.6, 52.8], "radius": 5, "rate": 1.6 }
+ ],
+ "light": { "date": "10-08", "time": "15:00", "mood": "steamy" },
+ "wind": { "from": 235, "min": 1, "max": 4 },
+ "max_trees": 24000
+}

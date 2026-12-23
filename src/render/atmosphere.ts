@@ -257,7 +257,7 @@ export class Atmosphere {
         depthWrite: false,
         uniforms: { uMap: { value: this.target.texture }, uHigh: { value: this.high.texture }, uSunDir: shared.uSunDir, uSunColor: shared.uSunColor },
         vertexShader: /* glsl */ `varying vec3 vDir; void main() {
-          vec4 v = inverse(projectionMatrix) * vec4(position.xy, 1.0, 1.0);
+          vec4 v = inverse(projectionMatrix) * vec4(position.xy, -1.0, 1.0);
           vDir = (v.xyz / v.w) * mat3(viewMatrix); gl_Position = vec4(position.xy, 1.0, 1.0); }`,
         fragmentShader: /* glsl */ `varying vec3 vDir; uniform sampler2D uMap, uHigh; uniform vec3 uSunDir, uSunColor;
           void main() {

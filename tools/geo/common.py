@@ -91,6 +91,17 @@ def mosaic(urls: list[str], e0: float, n0: float, size: float, res: float, bands
     return out
 
 
+def survey(hole: str) -> dict:
+    """How to read the surveys at one hole: the "survey" part of its design, if there is one yet.
+
+    photo  year of the aerial photo, where the newest no longer matches the lidar (a river that has moved)
+    gain   brightness factor for that photo
+    river  "photo" finds unmapped water in the photo, "snap" moves a mapped river onto its bed
+    """
+    p = ROOT / "tools" / "geo" / "holes" / f"{hole}.json"
+    return load_json(p).get("survey", {}) if p.exists() else {}
+
+
 def local(lon: float, lat: float, site: dict) -> tuple[float, float]:
     e, n = TO_UTM.transform(lon, lat)
     return e - site["e0"], site["n0"] - n

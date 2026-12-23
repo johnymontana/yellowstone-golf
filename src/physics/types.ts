@@ -26,14 +26,17 @@ export interface Club {
 
 /** The ball leaving the club. */
 export interface Launch {
+  /** m/s. For putts: right for a green of stimp 10; simulate() converts it to the green at hand. */
   speed: number;
-  /** Degrees above horizontal. */
+  /** Degrees above horizontal; for putts above the ground at the ball. */
   launchDeg: number;
   /** Compass heading of the start direction. */
   azDeg: number;
   spinRpm: number;
   /** Tilt of the spin axis; positive curves right. */
   axisDeg: number;
+  /** Where the player aimed. ShotResult.side is measured from it; azDeg if missing. */
+  aimDeg?: number;
 }
 
 /** What the player intends. The preview and the shot share it. */
@@ -83,9 +86,11 @@ export interface Lie {
 export interface Air {
   rho: number;
   mu: number;
+  /** Ball speed factor: cold balls are slower. 1 if missing. */
+  ball?: number;
 }
 
-/** Wind velocity in m/s at a point and time after the strike. */
+/** Wind velocity in m/s at a point and time after the strike. The tuple is reused: read it at once. */
 export type WindField = (x: number, y: number, z: number, t: number) => V3;
 
 /** Something solid or living that is not terrain or a lidar tree. */
@@ -97,6 +102,8 @@ export interface Obstacle {
   radius: number;
   height: number;
   poly?: [number, number][];
+  /** Herds: the distance the rules ask for, metres. 23 if missing. */
+  keep?: number;
 }
 
 export interface Env {

@@ -2,6 +2,7 @@
 """Stage 1: download everything one hole needs into the cache (nothing is written to the repo).
 
   python tools/geo/fetch.py --id grand-prismatic --lon -110.8382 --lat 44.5251 [--size 1024]
+  python tools/geo/fetch.py --far        (once: 200 km around the park for the ranges on the skyline)
 
 Writes CACHE/<id>/: dem1.npy (1 m lidar DEM), naip.npy (RGBN, 0.5 m), points.npz (lidar
 returns above ground reduced to 0.5 m grids: dsm, intensity), ring{4,32}_dem.npy + _rgb.npy
@@ -18,7 +19,7 @@ import laspy
 import numpy as np
 from pyproj import Transformer
 
-from common import CACHE, TO_LL, TO_UTM, UTM, get, load_json, mosaic, pmap, post, save_json
+from common import CACHE, TO_LL, TO_UTM, UTM, get, load_json, mosaic, pmap, post, save_json, survey
 
 TNM = "https://tnmaccess.nationalmap.gov/api/v1/products"
 STAC = "https://planetarycomputer.microsoft.com/api/stac/v1/search"
@@ -76,6 +77,53 @@ def sentinel(e0, n0, size, res):
     tok = get(SAS + "sentinel-2-l2a").json()["token"]
     a = mosaic([i["assets"]["visual"]["href"] + "?" + tok for i in f[:12]], e0, n0, size, res, [1, 2, 3])
     return a, [i["id"] for i in f[:12]]
+
+
+def sentinel_far(e0, n0, size, res):
+    """The clearest late summer scene of every Sentinel-2 tile, each read from its 160 m overview."""
+    import rasterio
+    from rasterio.enums import Resampling
+    from rasterio.transform import from_origin
+    from rasterio.warp import reproject
+
+    best = {}
+    for month in ("2022-08", "2023-08", "2024-08", "2023-09"):
+        q = {"collections": ["sentinel-2-l2a"], "bbox": bbox_ll(e0, n0, size), "limit": 200,
+             "datetime": f"{month}-01T00:00:00Z/{month}-{'15' if month.endswith('09') else '31'}T00:00:00Z", "query": {"eo:cloud_cover": {"lt": 3}}}
+        for i in post(STAC, json=q).json()["features"]:
+            p = i["properties"]
+            # Tiles cut by the swath have empty corners: a full tile beats a slightly clearer part of one.
+            best.setdefault(p["s2:mgrs_tile"], {})[p["datetime"]] = (p["eo:cloud_cover"] + 0.3 * p.get("s2:nodata_pixel_percentage", 0), i)
+    f = sorted((v for t in best.values() for v in sorted(t.values(), key=lambda k: k[0])[:2]), key=lambda k: k[0])
+    tok = get(SAS + "sentinel-2-l2a").json()["token"]
+
+    def small(i):
+        with rasterio.open("/vsicurl/" + i["assets"]["visual"]["href"] + "?" + tok) as s:
+            k = 16
+            return s.read([1, 2, 3], out_shape=(3, s.height // k, s.width // k)), s.transform * s.transform.scale(s.width / (s.width // k), s.height / (s.height // k)), s.crs
+
+    n = int(round(size / res))
+    tr = from_origin(e0 - size / 2, n0 + size / 2, res, res)
+    out = np.full((3, n, n), np.nan, "f4")
+    for a, t, crs in pmap(small, [i for _, i in f], 6):
+        b = np.zeros((3, n, n), "f4")
+        reproject(a.astype("f4"), b, src_transform=t, src_crs=crs, src_nodata=0, dst_transform=tr, dst_crs=UTM, dst_nodata=0, resampling=Resampling.bilinear)
+        take = np.isnan(out[0]) & (b.min(0) > 0)
+        out[:, take] = b[:, take]
+    return out, [i["id"] for _, i in f]
+
+
+def far():
+    """200 km around the middle of the nine holes at 128 m: bake.py cuts each hole's far country from it."""
+    d = CACHE / "_far"
+    d.mkdir(parents=True, exist_ok=True)
+    e0, n0, size = 537000, 4949000, 204800
+    if not (d / "dem.npy").exists():
+        np.save(d / "dem.npy", dem10(e0, n0, size, 128))
+    z, src = sentinel_far(e0, n0, size, 128)
+    np.save(d / "rgb.npy", np.nan_to_num(z).clip(0, 255).astype("u1"))
+    save_json(d / "site.json", dict(e0=e0, n0=n0, size=size, res=128, sentinel=src))
+    print(f"far country: {int(np.isnan(z[0]).sum())} empty pixels, {len(src)} scenes")
 
 
 def lidar(e0, n0, size, res=0.5, depth=11):
@@ -210,12 +258,17 @@ def osm(e0, n0, size):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--id", required=True)
-    ap.add_argument("--lon", type=float, required=True)
-    ap.add_argument("--lat", type=float, required=True)
+    ap.add_argument("--far", action="store_true", help="fetch the shared far country and stop")
+    ap.add_argument("--id")
+    ap.add_argument("--lon", type=float)
+    ap.add_argument("--lat", type=float)
     ap.add_argument("--size", type=int, default=1024)
     ap.add_argument("--only", nargs="*", help="subset of: dem1 naip lidar ring4 ring32 osm")
     a = ap.parse_args()
+    if a.far:
+        return far()
+    if not a.id or a.lon is None or a.lat is None:
+        ap.error("--id, --lon and --lat are needed (or --far)")
     d = CACHE / a.id
     d.mkdir(parents=True, exist_ok=True)
     e0, n0 = (round(v) for v in TO_UTM.transform(a.lon, a.lat))
@@ -224,6 +277,10 @@ def main():
         raise SystemExit(f"{d} was fetched for another square; remove it first")
     site.update(id=a.id, lon=a.lon, lat=a.lat, e0=e0, n0=n0, size=a.size, epsg=UTM)
     src = site.setdefault("sources", {})
+
+    # Trees are always counted on the newest photo; the picture itself may have to be an older one.
+    year = survey(a.id).get("photo")
+    years = (year,) if year else (2024, 2022, 2019)
 
     def put(name, z):
         np.save(d / name, z)
@@ -234,7 +291,7 @@ def main():
         return f"{z.shape} {np.nanmin(z):.1f}..{np.nanmax(z):.1f} m, {int(np.isnan(z).sum())} empty"
 
     def job_naip():
-        z, src["naip"] = naip(e0, n0, a.size, 0.5)
+        z, src["naip"] = naip(e0, n0, a.size, 0.5, years)
         put("naip.npy", np.nan_to_num(z).clip(0, 255).astype("u1"))
         return f"{z.shape}, {int(np.isnan(z[0]).sum())} empty"
 
@@ -245,7 +302,10 @@ def main():
 
     def job_ring4():
         put("ring4_dem.npy", dem10(e0, n0, 4096, 8))
-        z, src["ring4"] = naip(e0, n0, 4096, 2)
+        z, src["ring4"] = naip(e0, n0, 4096, 2, years)
+        if year:
+            t, src["ring4_trees"] = naip(e0, n0, 4096, 2)
+            put("ring4_trees.npy", np.nan_to_num(t).clip(0, 255).astype("u1"))
         put("ring4_rgb.npy", np.nan_to_num(z).clip(0, 255).astype("u1"))
         return f"{int(np.isnan(z[0]).sum())} empty"
 

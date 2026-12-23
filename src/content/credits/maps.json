@@ -1,0 +1,62 @@
+[
+  {
+    "what": "Park map: roads, rivers, boundaries, caldera outline, and the places of its names, from the official Yellowstone park map",
+    "author": "National Park Service, Harpers Ferry Center",
+    "license": "Public domain (US government work)",
+    "url": "https://www.nps.gov/npgallery/AssetDetail/dc30085e-3713-4a8f-856b-19ac1c566066"
+  },
+  {
+    "what": "Park map: relief, from the 3D Elevation Program, 1 arc-second",
+    "author": "U.S. Geological Survey",
+    "license": "Public domain (US government work)",
+    "url": "https://www.usgs.gov/3d-elevation-program"
+  },
+  {
+    "what": "Park map: forest and open country, from the Annual National Land Cover Database",
+    "author": "U.S. Geological Survey",
+    "license": "Public domain (US government work)",
+    "url": "https://www.usgs.gov/centers/eros/science/annual-national-land-cover-database"
+  },
+  {
+    "what": "Park map: open country before the fires of 1988, from the Yellowstone land use and land cover layer",
+    "author": "U.S. Geological Survey, National Park Service",
+    "license": "Public domain (US government work)",
+    "url": "https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/YELL_VEG_LAND_COVER/FeatureServer"
+  },
+  {
+    "what": "Park map: highways outside the park, from The National Map",
+    "author": "U.S. Geological Survey",
+    "license": "Public domain (US government work)",
+    "url": "https://carto.nationalmap.gov/arcgis/rest/services/transportation/MapServer"
+  },
+  {
+    "what": "Hole maps: names of springs, trails, roads and buildings",
+    "author": "OpenStreetMap contributors",
+    "license": "ODbL 1.0",
+    "url": "https://www.openstreetmap.org/copyright"
+  },
+  {
+    "what": "Relief shading: the aerial perspective formula",
+    "author": "Bernhard Jenny and Tom Patterson",
+    "license": "MIT",
+    "url": "https://doi.org/10.5281/zenodo.3947033"
+  },
+  {
+    "what": "Noto Sans, cut down to Latin letters",
+    "author": "The Noto Project Authors",
+    "license": "SIL OFL 1.1",
+    "url": "https://github.com/notofonts/latin-greek-cyrillic"
+  },
+  {
+    "what": "National Park, cut down to Latin letters",
+    "author": "The National Park Project Authors",
+    "license": "SIL OFL 1.1",
+    "url": "https://github.com/benhoepner/National-Park"
+  },
+  {
+    "what": "Source Serif 4, cut down to Latin letters",
+    "author": "The Source Serif Project Authors",
+    "license": "SIL OFL 1.1",
+    "url": "https://github.com/adobe-fonts/source-serif"
+  }
+]

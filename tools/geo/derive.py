@@ -19,7 +19,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage as nd
 
-from common import CACHE, load_json, save_json
+from common import CACHE, load_json, save_json, survey
 
 COVER = dict(meadow=0, dry=1, forest=2, sinter=3, mat=4, rock=5, water=6, paved=7, gravel=8, boardwalk=9)
 PAVED = {"motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "service"}
@@ -112,6 +112,45 @@ def clear_cars(img, paved, tol=17):
     return out
 
 
+def river_from_photo(rgb, nir, dem, count, n, res=0.5):
+    """Water where nobody mapped the river: green over infrared, low and level ground, and laser pulses that never came back."""
+    lum = rgb @ np.array([0.299, 0.587, 0.114], "f4")
+    ndwi = (rgb[..., 1] - nir) / np.maximum(rgb[..., 1] + nir, 1)
+    mean = lambda v, w=5: nd.uniform_filter(v.astype("f4"), w)
+    up = lambda v: nd.zoom(v, n / dem.shape[0], order=1)[:n, :n]
+    low = nd.gaussian_filter(nd.minimum_filter(nd.gaussian_filter(dem, 2), 61), 20)
+    above = up(nd.gaussian_filter(dem, 1) - low)
+    gy, gx = np.gradient(nd.gaussian_filter(dem, 1))
+    void = mean(count == 0, 9) > 0.8
+    w = (above < 0.55) & (up(np.hypot(gx, gy)) < 0.12) & (((mean(ndwi) > 0.12) & (mean(lum) < 140)) | (void & (mean(ndwi) > 0.10)))
+    w = nd.binary_opening(nd.binary_closing(w, iterations=5), iterations=3)
+    lab, k = nd.label(w)
+    area = np.bincount(lab.ravel()) * res**2
+    ok = (area > 500) & (nd.sum(void, lab, np.arange(k + 1)) * res**2 > 200)
+    ok[0] = False
+    w = ok[lab]
+    hole, _ = nd.label(~w)
+    w |= (np.bincount(hole.ravel()) * res**2 < 40)[hole]
+    return nd.gaussian_filter(w.astype("f4"), 2) > 0.5
+
+
+def snap_river(mapped, dem, n, res=0.5):
+    """A mapped river drawn some metres off its bed: keep the ground that lies at the level of its middle."""
+    z = nd.map_coordinates(dem, np.mgrid[0:n, 0:n] * res + res / 2, order=1, mode="nearest").astype("f4")
+    gy, gx = np.gradient(nd.gaussian_filter(dem, 1))
+    slope = nd.zoom(np.hypot(gx, gy), n / dem.shape[0], order=1)[:n, :n]
+    core = nd.binary_erosion(mapped, iterations=40) & (slope < 0.03)
+    k = nd.gaussian_filter(core.astype("f4"), 60)
+    level = nd.gaussian_filter(np.where(core, z, 0).astype("f4"), 60) / np.maximum(k, 1e-9)
+    level = level[tuple(nd.distance_transform_edt(k < 1e-4, return_distances=False, return_indices=True))]
+    lab, _ = nd.label((z < level + 0.35) & nd.binary_dilation(mapped, iterations=24))
+    keep = np.unique(lab[core])
+    w = np.isin(lab, keep[keep > 0])
+    w = nd.binary_opening(nd.binary_closing(w, iterations=4), iterations=3)
+    hole, _ = nd.label(~w)
+    return w | (np.bincount(hole.ravel()) * res**2 < 60)[hole]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--id", required=True)
@@ -124,8 +163,12 @@ def main():
     dem = np.load(d / "dem1.npy")
     dem = fill_nearest(dem) if np.isnan(dem).any() else dem
     p = np.load(d / "points.npz")
+    how = survey(a.id)
     naip = np.load(d / "naip.npy").astype("f4")
     rgb, nir = np.moveaxis(naip[:3], 0, 2), naip[3]
+    if how.get("river") == "photo":
+        found = river_from_photo(rgb, nir, dem, p["count"], n)
+    rgb = np.minimum(rgb * how.get("gain", 1), 250) if "gain" in how else rgb
     lum = rgb @ np.array([0.299, 0.587, 0.114], "f4")
     ndvi = (nir - rgb[..., 0]) / np.maximum(nir + rgb[..., 0], 1)
 
@@ -166,6 +209,10 @@ def main():
     wet = np.asarray(nd.mean(ndwi, lab, np.arange(k + 1)))
     lidar_water = (keep & (wet > -0.05))[lab]
     water = nd.binary_closing(mapped | nd.binary_dilation(lidar_water, iterations=3), iterations=2)
+    if how.get("river") == "photo":
+        water |= found
+    elif how.get("river") == "snap":
+        water = snap_river(water, dem, n)
     chm[water] = 0
 
     tx, ty, th, tr = detect_trees(chm)

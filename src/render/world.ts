@@ -17,11 +17,25 @@ export interface Actor {
 /** Sunlight on level ground, 13 degrees up in clear air, for which 0.62 is the right exposure. */
 const DAY_REF = 2.6;
 
+/**
+ * The near world gets the first nine tenths of the depth buffer, with no far limit. The rest belongs to the
+ * distant rings (FAR_NEAR in terrain.ts), which use their own projection: 24 bits cannot tell a flag stick at
+ * 2 m and a ridge at 60 km apart in one.
+ */
+class Eye extends THREE.PerspectiveCamera {
+  override updateProjectionMatrix(): void {
+    super.updateProjectionMatrix();
+    const e = this.projectionMatrix.elements;
+    for (let c = 2; c < 16; c += 4) e[c] = e[c]! * 0.9 - e[c + 1]! * 0.1;
+    this.projectionMatrixInverse.copy(this.projectionMatrix).invert();
+  }
+}
+
 /** Owns the renderer, the light and the land. Everything else joins as an Actor. */
 export class World {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(46, 1, 0.08, 40000);
+  readonly camera: THREE.PerspectiveCamera = new Eye(46, 1, 0.08, 40000);
   readonly quality: Quality;
   readonly sky: Atmosphere;
   readonly post: Post;

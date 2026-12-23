@@ -53,16 +53,18 @@ export async function groundTextures(q: Quality): Promise<GroundTextures> {
 
 export async function groundAssets(hole: HoleJson, detail: GroundTextures, q: Quality, get: Fetcher = httpFetcher): Promise<GroundAssets> {
   const at = `holes/${hole.id}/`;
-  const ring = async (k: 'ring4' | 'ring32') => {
+  const ring = async (k: 'ring4' | 'ring32' | 'ring128') => {
     const c = hole.rings[k];
     const [field, p] = await Promise.all([get(`${at}${k}.bin`).then((b) => Heightfield.decode(b, c, c.size)), photo(`${at}${k}.webp`, q.anisotropy)]);
     return { field, photo: p };
   };
-  const [p, ring4, ring32, ringLight] = await Promise.all([
+  const [p, ring4, ring32, ring128, ringLight, ringWater] = await Promise.all([
     photo(`${at}albedo.webp`, q.anisotropy),
     ring('ring4'),
     ring('ring32'),
+    hole.rings.ring128 ? ring('ring128') : null,
     get(`${at}ringlight.bin`).then((b) => planes8(b, 512, 4)),
+    hole.rings.ring128 ? get(`${at}ringwater.bin`).then((b) => planes8(b, 512, 4)) : [0, 0, 0, 255].map((v) => new Uint8Array(512 * 512).fill(v)),
   ]);
-  return { photo: p, ring4, ring32, ringLight, detail };
+  return { photo: p, ring4, ring32, ring128, ringLight, ringWater, detail };
 }

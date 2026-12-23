@@ -178,10 +178,14 @@ export const TURF = {
   green: [0.082, 0.142, 0.036],
   fairway: [0.066, 0.115, 0.027],
   firstCut: [0.052, 0.088, 0.022],
-  rough: [0.056, 0.074, 0.022],
+  rough: [0.052, 0.079, 0.021],
   roughDry: [0.098, 0.092, 0.038],
 } as const;
 const glsl = (c: readonly number[]) => `vec3(${c.join(', ')})`;
+
+/** Near and far plane of the projection the distant rings use, see Eye in world.ts. */
+const FAR_NEAR = 700;
+const FAR_FAR = 130000;
 
 const VERTEX_HEAD = /* glsl */ `
 #include <common>
@@ -227,9 +231,10 @@ uniform vec3 uMow; // direction of play (x, z), stripe width
 uniform float uTurfTone;
 uniform vec3 uSand;
 #else
-uniform sampler2D uRingLight;
-uniform vec2 uRingSel;
+uniform sampler2D uRingLight, uRingWater;
+uniform vec3 uRing; // which ring this is: one of 4 km, 32 km, 131 km
 #endif
+uniform vec3 uWind;
 float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -262,11 +267,16 @@ const HOLE_COLOR = /* glsl */ `
   float teeM = smoothstep(-0.05 - wide, 0.05 + wide, sd.a);
   float thermal = cov.b;
   float rough = max(smoothstep(-7.6, -3.2, sd.r + jit * 3.0), smoothstep(-7.6, -2.5, sd.g + jit * 3.0));
-  rough *= 1.0 - smoothstep(0.3, 0.6, thermal) ;
+  // Tees sit in rough too, not on bare ground.
+  rough = max(rough, smoothstep(-6.5, -2.5, sd.a + jit * 5.0) * 0.9);
+  rough *= 1.0 - smoothstep(0.3, 0.6, thermal);
   float mown = max(max(fair, green), max(max(teeM, fringe), cut1));
 
   // Turf colour: each cut has its own tone, all of them tied to the light of the photo around them.
   vec3 roughC = mix(${glsl(TURF.rough)}, ${glsl(TURF.roughDry)}, fbm(vXZ * 0.21));
+  // Water from the sprinklers reaches a little past the mown edge.
+  float moist = max(smoothstep(-5.5, -2.9, sd.r + jit * 3.0), max(smoothstep(-3.6, -1.2, sd.g + jit * 3.0), smoothstep(-2.6, -0.3, sd.a + jit * 3.0)));
+  roughC = mix(roughC, ${glsl(TURF.rough)} * 0.92, moist);
   vec3 cutC = ${glsl(TURF.firstCut)};
   vec3 fairC = ${glsl(TURF.fairway)};
   vec3 greenC = ${glsl(TURF.green)};
@@ -338,11 +348,12 @@ const HOLE_COLOR = /* glsl */ `
   vec3 det = mix(vec3(1.0), da.rgb * 2.0, near) * mix(vec3(1.0), dm.rgb * 2.0, mid);
 
   vec3 base = photo;
-  base = mix(base, roughC * uTurfTone, rough * 0.8);
-  base = mix(base, cutC * uTurfTone, cut1);
+  base = mix(base, roughC * uTurfTone, rough * mix(0.8, 0.98, moist));
+  // Colour turns where the texture does, or straw-coloured turf shows as a pale line.
+  base = mix(base, cutC * uTurfTone, smoothstep(0.22, 0.48, cut1));
   base = mix(base, fairC * uTurfTone, fair);
-  base = mix(base, fairC * 1.03 * uTurfTone, fringe);
-  base = mix(base, fairC * 1.06 * uTurfTone, teeM);
+  base = mix(base, fairC * 1.03 * uTurfTone, smoothstep(0.22, 0.48, fringe));
+  base = mix(base, fairC * 1.06 * uTurfTone, smoothstep(0.22, 0.48, teeM));
   base = mix(base, greenC * uTurfTone, green);
   base = mix(base, uSand, sandM);
   float turf = max(mown, rough * 0.7) * (1.0 - sandM);
@@ -362,12 +373,12 @@ const RING_COLOR = /* glsl */ `
   photo = max(mix(vec3(dot(photo, vec3(0.2126, 0.7152, 0.0722))), photo, uGrade.y), 0.0);
   float grain = fbm(vXZ / (uField.y / 700.0));
   diffuseColor.rgb = photo * (0.82 + 0.36 * grain);
-  vec4 rl = texture2D(uRingLight, fuv);
-  vec2 ringL = vec2(dot(rl.rb, uRingSel), dot(rl.ga, uRingSel));
+  vec4 rl = texture2D(uRingLight, fuv), rw = texture2D(uRingWater, fuv);
+  vec2 ringL = vec2(dot(vec3(rl.rb, rw.a), uRing), dot(vec3(rl.ga, 0.95), uRing));
+  float waterM = smoothstep(0.35, 0.65, dot(rw.rgb, uRing)), thermalNear = 0.0;
 `;
 
 const WATER_OUT = /* glsl */ `
-#ifdef HOLE
   if (waterM > 0.01) {
     float hot = smoothstep(0.35, 0.75, thermalNear);
     vec2 wv = vXZ;
@@ -399,10 +410,9 @@ const WATER_OUT = /* glsl */ `
     vec3 wc = mix(lit, sky, fres) + uSunColor * glint * fres;
     outgoingLight = mix(outgoingLight, wc, waterM);
   }
-#endif
 `;
 
-function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean) {
+function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean, distant: boolean) {
   return (s: THREE.WebGLProgramParametersWithUniforms) => {
     Object.assign(s.uniforms, uniforms);
     const def = hole ? '#define HOLE\n' : '';
@@ -412,18 +422,27 @@ function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean) {
       .replace(
         '#include <begin_vertex>',
         `vXZ = aChunk.xy + position.xz * aChunk.z;
-         vec3 transformed = vec3(vXZ.x, groundAt(vXZ, aChunk.w) - position.y * uField.z, vXZ.y);`,
+         vec3 transformed = vec3(vXZ.x, groundAt(vXZ, aChunk.w) - position.y * uField.z, vXZ.y);
+         ${hole ? '' : '// The Earth falls away, a little less than it should because air bends light.\n transformed.y -= dot(vXZ, vXZ) * 6.83e-8;'}`,
       );
+    if (distant) {
+      const [n, f] = [FAR_NEAR, FAR_FAR];
+      s.vertexShader = s.vertexShader.replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+         gl_Position.z = 0.9 * gl_Position.w + 0.1 * (${((f + n) / (f - n)).toFixed(8)} * gl_Position.w - ${((2 * f * n) / (f - n)).toFixed(4)});`,
+      );
+    }
     s.fragmentShader =
       def +
       s.fragmentShader
-        .replace('#include <common>', FRAGMENT_HEAD + (hole ? 'uniform vec3 uWind;\n' : ''))
+        .replace('#include <common>', FRAGMENT_HEAD)
         .replace('#include <map_fragment>', hole ? HOLE_COLOR : RING_COLOR)
         .replace(
           '#include <roughnessmap_fragment>',
           hole
             ? `float roughnessFactor = mix(0.95, clamp(na.b * 1.1, 0.35, 1.0), near);
-               roughnessFactor = mix(roughnessFactor, 0.78, turf * 0.8);`
+               roughnessFactor = mix(roughnessFactor, 0.9, min(turf * 1.7, 1.0));`
             : 'float roughnessFactor = 0.97;',
         )
         .replace(
@@ -449,13 +468,21 @@ function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean) {
         'bakedL = vec3(ringL, 0.0); liveL = 0.0; reflectedLight.directDiffuse *= bakedL.r * cloudL;',
       );
     }
+    // Rough ground hides its own grazing highlights: blades and crumbs stand in each other's way.
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <aomap_fragment>',
+      `#include <aomap_fragment>
+       float gloss = ${hole ? 'mix(0.3, 0.07, turf)' : '0.15'};
+       reflectedLight.directSpecular *= gloss;
+       reflectedLight.indirectSpecular *= gloss;`,
+    );
     if (hole) {
       // Detail occlusion, and light through grass blades seen against the sun.
       s.fragmentShader = s.fragmentShader.replace(
         '#include <aomap_fragment>',
         `#include <aomap_fragment>
          float back = pow(max(dot(normalize(vRay), uSunDir), 0.0), 3.0) * turf * (1.0 - waterM);
-         reflectedLight.directDiffuse *= 1.0 + 0.55 * back;
+         reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.42, 1.46, 1.1), back);
          reflectedLight.indirectDiffuse *= mix(1.0, na.a, near);`,
       );
     }
@@ -468,12 +495,15 @@ export interface GroundAssets {
   photo: THREE.Texture;
   ring4: { field: Heightfield; photo: THREE.Texture };
   ring32: { field: Heightfield; photo: THREE.Texture };
+  ring128: { field: Heightfield; photo: THREE.Texture } | null;
   /** ring4 sun, ring4 sky, ring32 sun, ring32 sky */
   ringLight: Uint8Array[];
+  /** Water in ring4, ring32 and ring128, then ring128 sun. */
+  ringWater: Uint8Array[];
   detail: GroundTextures;
 }
 
-/** The hole at 1 m, 4 km around it at 8 m, and 32 km at 64 m: near rough to far ranges in one surface. */
+/** The hole at 1 m, then 4 km around it at 8 m, 33 km at 64 m and 131 km at 256 m: near rough to far ranges in one surface. */
 export class Terrain {
   readonly group = new THREE.Group();
   private readonly layers: TerrainLayer[];
@@ -490,25 +520,31 @@ export class Terrain {
     const pins = hole.json.pins[0]!;
     const tee = Object.values(hole.json.tees)[0]!;
     const play = ((heading(tee.at, [pins[0], pins[1]]) + 0) * Math.PI) / 180;
-    const make = (field: Heightfield, photo: THREE.Texture, skirt: number, extra: Record<string, THREE.IUniform>, isHole: boolean) =>
+    const make = (field: Heightfield, photo: THREE.Texture, skirt: number, extra: Record<string, THREE.IUniform>, kind: 'hole' | 'ring' | 'far') =>
       attach(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), {
-        key: isHole ? 'hole' : 'ring',
+        key: kind,
         patch: patchTerrain(
           {
             uHeight: { value: keep(heightTexture(field)) },
             uNormals: { value: keep(normalTexture(field, q.anisotropy)) },
             uField: { value: new THREE.Vector3(field.n, field.size, skirt) },
             uPhoto: { value: photo },
+            uWind: shared.uWind,
             ...extra,
           },
-          isHole,
+          kind === 'hole',
+          kind === 'far',
         ),
       });
     const cover = keep(planesTexture(hole.cover, n));
     const masks = keep(planesTexture(['fairway', 'green', 'sand', 'tee'].map((k) => hole.masks[k as 'fairway']), n));
     masks.anisotropy = q.anisotropy;
     const ringLight = keep(planesTexture(a.ringLight, Math.sqrt(a.ringLight[0]!.length)));
+    const ringWater = keep(planesTexture(a.ringWater, Math.sqrt(a.ringWater[0]!.length)));
     const grade = { value: new THREE.Vector4(0.92, 1.18, 1.12, 1) };
+    // Satellite pixels are darker and flatter than the aerial photo: lift them to match.
+    const space = { value: new THREE.Vector4(1.0, 1.12, 1.0, 1) };
+    const which = (x: number, y: number, z: number) => ({ uRingLight: { value: ringLight }, uRingWater: { value: ringWater }, uRing: { value: new THREE.Vector3(x, y, z) } });
     this.layers = [
       new TerrainLayer({
         field: hole.ground,
@@ -530,7 +566,7 @@ export class Terrain {
           uMow: { value: new THREE.Vector3(Math.sin(play), -Math.cos(play), 5.5) },
           uTurfTone: { value: 1 },
           uSand: { value: new THREE.Color(...SAND[hole.json.sand ?? 'pale']) },
-        }, true),
+        }, 'hole'),
       }),
       new TerrainLayer({
         field: a.ring4.field,
@@ -542,7 +578,7 @@ export class Terrain {
           { cells: 32, reach: 1500 },
           { cells: 16, reach: 9e9 },
         ],
-        material: make(a.ring4.field, a.ring4.photo, 40, { uGrade: grade, uRingLight: { value: ringLight }, uRingSel: { value: new THREE.Vector2(1, 0) } }, false),
+        material: make(a.ring4.field, a.ring4.photo, 40, { uGrade: grade, ...which(1, 0, 0) }, 'ring'),
       }),
       new TerrainLayer({
         field: a.ring32.field,
@@ -553,12 +589,31 @@ export class Terrain {
           { cells: 32, reach: 9000 },
           { cells: 16, reach: 9e9 },
         ],
-        // Satellite pixels are darker and flatter than the aerial photo: lift them to match.
-        material: make(a.ring32.field, a.ring32.photo, 200, { uGrade: { value: new THREE.Vector4(1.0, 1.12, 1.0, 1) }, uRingLight: { value: ringLight }, uRingSel: { value: new THREE.Vector2(0, 1) } }, false),
+        material: make(a.ring32.field, a.ring32.photo, 200, { uGrade: space, ...which(0, 1, 0) }, 'far'),
       }),
     ];
     this.textures.push(a.photo, a.ring4.photo, a.ring32.photo);
-    this.layers.forEach((l) => this.group.add(l.group));
+    if (a.ring128) {
+      this.textures.push(a.ring128.photo);
+      this.layers.push(
+        new TerrainLayer({
+          field: a.ring128.field,
+          chunk: 8192,
+          hole: a.ring32.field.size / 2,
+          skirt: 500,
+          lods: [
+            { cells: 32, reach: 40000 },
+            { cells: 16, reach: 9e9 },
+          ],
+          material: make(a.ring128.field, a.ring128.photo, 500, { uGrade: space, ...which(0, 0, 1) }, 'far'),
+        }),
+      );
+    }
+    // Nearest first, so that hidden country costs nothing.
+    this.layers.forEach((l, i) => {
+      this.group.add(l.group);
+      l.group.children.forEach((m) => (m.renderOrder = i));
+    });
   }
 
   update(cam: THREE.PerspectiveCamera, q: Quality): void {

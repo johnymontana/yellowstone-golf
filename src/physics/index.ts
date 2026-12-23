@@ -1,0 +1,58 @@
+/**
+ * Ball simulation. A shot is worked out in full when it is struck and then played back:
+ *
+ *   const env = { air: airFor(hole.ground.height(x, z), 16), wind: makeWind({ from, speed, seed }), obstacles: [...], stimp: 10, wet: 0.4 };
+ *   const lie = lieAt(hole, x, z, aim, rnd);
+ *   const plan = planTo(hole, env, ball, target, lie);
+ *   const preview = simulate(hole, steady(env), ball, launchFor(plan, lie, perfect(plan)), { pin });
+ *   const result = simulate(hole, env, ball, launchFor(plan, lie, swing), { pin, seed, putt: plan.type === 'putt' });
+ */
+import type { Hole } from '../course/hole.ts';
+import { relief } from './relief.ts';
+import { play, type SimOptions } from './sim.ts';
+import type { Env, Launch, Obstacle, ShotResult, V3 } from './types.ts';
+import type { Wind } from './wind.ts';
+
+export type * from './types.ts';
+export type { Relief } from './relief.ts';
+export type { Sample, SwingResult, SwingWindow } from './swing.ts';
+export type { SimOptions } from './sim.ts';
+export type { Wind, WindSpec } from './wind.ts';
+export type { Rnd } from './rng.ts';
+export { CLUBS, club } from './clubs.ts';
+export { airFor, RADIUS } from './flight.ts';
+export { launchFor, perfect } from './launch.ts';
+export { lieAt } from './lie.ts';
+export { keepAway, pinOf, playable, relief, unplayable } from './relief.ts';
+export { gauss, seeded } from './rng.ts';
+export { HOLE_R, MARGIN, RATE } from './sim.ts';
+export { carryOf, planTo, playsLike, puttLine, puttPace, PUTT_RANGES, puttRangeFor, spread, usable } from './solve.ts';
+export { expectedStrokes } from './strokes.ts';
+export { evaluateMeter, evaluatePutt, evaluateSwing, oneTap, pullLength, WINDOWS } from './swing.ts';
+export { makeWind } from './wind.ts';
+export { trunkRadius } from './woods.ts';
+
+/** Play a shot and apply the local rules to it. `from` is the ball's centre; it is lifted onto the ground if below it. */
+export function simulate(hole: Hole, env: Env, from: V3, launch: Launch, opts: SimOptions = {}): ShotResult {
+  const r = play(hole, hole, env, from, launch, opts);
+  const { penalty, next } = relief(hole, env, r);
+  return { ...r, penalty, next };
+}
+
+/** The same conditions without gusts, for previews. */
+export const steady = (env: Env): Env => ({ ...env, wind: (env.wind as Partial<Wind>).steady ?? env.wind });
+
+/** Flagstick and buildings of a hole; add herds and erupting geysers as they come. */
+export function fixtures(hole: Hole, pin: V3 | null): Obstacle[] {
+  const list: Obstacle[] = hole.json.buildings.map((b, i) => {
+    const xs = b.poly.map((p) => p[0]);
+    const zs = b.poly.map((p) => p[1]);
+    const x = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const z = (Math.min(...zs) + Math.max(...zs)) / 2;
+    const y = Math.min(...b.poly.map((p) => hole.ground.height(p[0], p[1])));
+    const radius = Math.max(...b.poly.map((p) => Math.hypot(p[0] - x, p[1] - z)));
+    return { id: b.name ?? `building-${i}`, kind: 'building', at: [x, y, z], radius, height: b.height ?? 5, poly: b.poly };
+  });
+  if (pin) list.push({ id: 'flagstick', kind: 'flagstick', at: [pin[0], hole.ground.height(pin[0], pin[2]), pin[2]], radius: 0.0095, height: 2.13 });
+  return list;
+}

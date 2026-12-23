@@ -13,9 +13,10 @@ cache. Writes public/holes/<id>/:
   surface.bin  1 plane, 1 m: physics surface ids (SURFACE below), for everything the masks do not cover
   albedo.webp  ground photo without trees or their shadows, 0.5 m
   trees.bin    gzip; 8 bytes a tree: i16 x*50, i16 z*50, u8 height*5, u8 crown radius*50, u8 kind, u8 tint
-  ring4.*, ring32.*  the country around the hole: height.bin-coded DEM + webp photo
+  ring4.*, ring32.*, ring128.*  the country around the hole (4, 33, 131 km): height.bin-coded DEM + webp photo
   canopy4.bin  1 plane, 8 m: share of ring4 under trees
   ringlight.bin  4 planes, 512^2: ring4 sun, ring4 sky, ring32 sun, ring32 sky
+  ringwater.bin  4 planes, 512^2: water in ring4, ring32 and ring128, then ring128 sun
   hole.json    everything else (tees, pins, springs, boardwalks, buildings, wildlife, light, ...)
 
 Every .bin of 8-bit planes is gzip(plane after plane, each row delta coded from its left neighbour).
@@ -34,7 +35,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 from scipy.interpolate import splev, splprep
 
-from common import CACHE, ROOT, load_json, save_json
+from common import CACHE, ROOT, load_json, save_json, survey
 from derive import COVER, fill_nearest
 
 HOLES = ROOT / "tools" / "geo" / "holes"
@@ -63,6 +64,13 @@ def open_spline(pts, step=1.0):
     tck, _ = splprep(p.T, s=0, k=min(3, len(p) - 1))
     n = max(8, int(np.hypot(*np.diff(p[:, :2], axis=0).T).sum() / step))
     return np.array(splev(np.linspace(0, 1, n), tck)).T
+
+
+def draw(poly, n, k, half):
+    """A polygon in local metres as an n^2 mask with k cells per metre."""
+    im = Image.new("L", (n, n))
+    ImageDraw.Draw(im).polygon([((x + half) * k, (z + half) * k) for x, z in poly], fill=1)
+    return np.asarray(im)
 
 
 class Grid:
@@ -144,7 +152,9 @@ def march(z, az, far, cell=1.0):
 
 # ---------------------------------------------------------------- sculpt
 def sculpt(dem, d, g, masks):
-    """Shape the raw ground. Order: fairway smoothing, green complex, sand, tee pads."""
+    """Shape the raw ground. Order: fairway smoothing, green complex, sand, tee pads.
+
+    Tees take `lift` (above the smoothed ground) or `elev` (absolute), greens the same."""
     fw, gr, sand, tee = masks
     size = g.size
     z = dem.copy()
@@ -178,7 +188,7 @@ def sculpt(dem, d, g, masks):
         s = (X - ax) * ux + (Z - az_) * uz
         top += t["h"] * smooth(-t.get("w", 4) / 2, t.get("w", 4) / 2, s)
     blend = G.get("blend", 11)
-    w = smooth(-blend, 1.5, m)
+    w = smooth(-blend, -0.3, m)  # the whole green lies on the plane; the bank starts at the collar
     z = z * (1 - w) + top * w
 
     b = post(sand)
@@ -202,7 +212,7 @@ def sculpt(dem, d, g, masks):
         u = (X - x) * math.sin(a) - (Z - y) * math.cos(a)  # along the line of play
         v = (X - x) * math.cos(a) + (Z - y) * math.sin(a)
         dist = np.hypot(np.maximum(np.abs(u) - long, 0), np.maximum(np.abs(v) - half, 0))
-        h0 = np.mean(soft[(np.abs(u) < long) & (np.abs(v) < half)]) + t.get("lift", 0.35)
+        h0 = t["elev"] if "elev" in t else np.mean(soft[(np.abs(u) < long) & (np.abs(v) < half)]) + t.get("lift", 0.35)
         w = 1 - smooth(0.6, t.get("blend", 6), dist)
         z = z * (1 - w) + h0 * w
     return z.astype("f4")
@@ -249,12 +259,83 @@ def pack8(*planes):
     return gzip.compress(d.tobytes(), 9, mtime=0)
 
 
+def steps(z, built):
+    """Centimetre steps are fine for wild ground but show, and roll, on a green: finer steps on the mown parts only."""
+    span = float(z.max()) - math.floor(float(z.min()))
+    scale = next(k for k in (0.002, 0.005, 0.01) if span / k < 65500)
+    n = z.shape[0]
+    b = np.pad(built, ((0, n - built.shape[0]),) * 2, "edge")
+    base = math.floor(float(z.min()))
+    return np.where(b > -4, z, np.round((z - base) / 0.01) * 0.01 + base), scale
+
+
 def write_height(path, z, scale):
     base = math.floor(float(z.min()))
     v = np.round((z - base) / scale)
     assert v.max() < 65536
     path.write_bytes(pack16(v.astype("u2")))
     return dict(base=base, scale=scale, n=z.shape[0])
+
+
+def far_country(site, n=513, cell=256):
+    """The hole's 131 km square out of the shared 200 km mosaic: (dem posts, rgb at half the post spacing)."""
+    c = CACHE / "_far"
+    s = load_json(c / "site.json")
+    dem, rgb = np.load(c / "dem.npy"), np.load(c / "rgb.npy")
+    dem = fill_nearest(dem) if np.isnan(dem).any() else dem
+    px = lambda v, o: (v + o + s["size"] / 2) / s["res"]  # elevation sits on posts, the photo on cells
+    dx, dz = site["e0"] - s["e0"], s["n0"] - site["n0"]
+    a = (np.arange(n) - (n - 1) / 2) * cell
+    rows, cols = np.meshgrid(px(a, dz), px(a, dx), indexing="ij")
+    # Peaks carry the skyline: lean toward the highest ground around each post, not the mean.
+    top = 0.5 * nd.uniform_filter(dem, 3) + 0.5 * nd.maximum_filter(dem, 3)
+    z = nd.map_coordinates(top, [rows, cols], order=1, mode="nearest")
+    flat = nd.map_coordinates(dem, [rows, cols], order=0, mode="nearest")
+    b = (np.arange((n - 1) * 2) + 0.5) * cell / 2 - (n - 1) * cell / 2
+    rows, cols = np.meshgrid(px(b, dz) - 0.5, px(b, dx) - 0.5, indexing="ij")
+    im = np.stack([nd.map_coordinates(k.astype("f4"), [rows, cols], order=1, mode="nearest") for k in rgb[:3]])
+    lake = level(flat)
+    z = np.where(nd.maximum_filter(lake, 3) & (z - flat < 60), np.minimum(z, flat + 60 * ~lake), z)
+    return z.astype("f4"), im.clip(0, 255).astype("u1"), flat
+
+
+def level(z, tol=0.02, cells=12):
+    """Lakes: the national survey flattens them to one elevation, and nothing else is that flat."""
+    f = nd.maximum_filter(z, 3) - nd.minimum_filter(z, 3) < tol
+    f = nd.binary_dilation(f, np.ones((3, 3)))
+    lab, k = nd.label(f)
+    size = np.bincount(lab.ravel())
+    return f & (size >= cells)[lab] if k else f
+
+
+def outside(pts, built, half, gap=1.0):
+    """The parts of a line that stay clear of the mown and built ground."""
+    p = np.asarray(pts, float)
+    q = np.concatenate([a + np.linspace(0, 1, max(2, int(math.dist(a, b)) + 1), endpoint=False)[:, None] * (b - a) for a, b in zip(p, p[1:])] + [p[-1:]])
+    n = built.shape[0]
+    i, j = np.floor(q[:, 1] + half).astype(int), np.floor(q[:, 0] + half).astype(int)
+    on = np.where((i >= 0) & (i < n) & (j >= 0) & (j < n), built[i.clip(0, n - 1), j.clip(0, n - 1)] > -gap, False)
+    if not on.any():
+        return [pts]
+    runs = np.split(q, np.nonzero(np.diff(on.astype(int)))[0] + 1)
+    keep = runs[1::2] if on[0] else runs[::2]
+    return [simplify(r, 0.3) for r in keep if len(r) > 5]
+
+
+def ring_water(ring, r4, lake4, lake32, lake128):
+    """Share of water in every ring cell, 512^2 each: flat lakes everywhere, and rivers where the photo has infrared."""
+    cell = lambda f: (f[:-1, :-1].astype("f4") + f[1:, :-1] + f[:-1, 1:] + f[1:, 1:]) / 4
+    n = r4.shape[1] // 512
+    pool = lambda a: a.reshape(512, n, 512, n).mean((1, 3))
+    ndwi, lum = (r4[1] - r4[3]) / np.maximum(r4[1] + r4[3], 1), r4[:3].mean(0)
+    gy, gx = np.gradient(ring["ring4"], 8.0)
+    slope = np.hypot(gx, gy)[:-1, :-1]
+    river = pool(((ndwi > 0.12) & (lum > 22) & (lum < 175)).astype("f4")) * smooth(0.10, 0.04, slope)
+    lab, k = nd.label(river > 0.5)
+    size = np.bincount(lab.ravel())
+    lake = cell(lake4)
+    river *= nd.binary_dilation((size >= 40)[lab] & (lab > 0), iterations=1)
+    return {"ring4": np.maximum(lake, river), "ring32": cell(lake32), "ring128": cell(lake128)}
 
 
 def simplify(pts, tol):
@@ -277,7 +358,22 @@ def main():
     g = Grid(size)
     dem = np.load(c / "dem1.npy")
     dem = fill_nearest(dem) if np.isnan(dem).any() else dem
-    q = np.load(c / "derived.npz")
+    q = dict(np.load(c / "derived.npz"))
+    fine = lambda poly: draw(poly, 2 * size, 2, size / 2)
+    for k in d.get("fill", []):  # water the survey cut short: [{poly, y}]
+        m = fine(k["poly"]) > 0
+        q["water"] = np.maximum(q["water"], m)
+        q["cover"] = np.where(m, COVER["water"], q["cover"])
+        p = nd.maximum_filter(m, 3)[::2, ::2]
+        dem[:-1, :-1][p] = k["y"]
+    hotground = np.isin(q["cover"], [COVER["sinter"], COVER["mat"]])
+    if d.get("thermal") in ("none", False):  # pale silt, gravel and canyon rock are no hot crust
+        gy, gx = np.gradient(dem)
+        steep = nd.zoom(np.hypot(gx, gy), 2 * size / dem.shape[0], order=1)[: 2 * size, : 2 * size] > 0.5
+        q["cover"] = np.where(hotground, np.where(steep, COVER["rock"], np.where(q["cover"] == COVER["mat"], COVER["dry"], COVER["gravel"])), q["cover"])
+    elif d.get("thermal"):  # inside a geyser basin dry patches are crust too
+        m = np.maximum.reduce([fine(k) for k in d["thermal"]]) > 0
+        q["cover"] = np.where(m & np.isin(q["cover"], [COVER["dry"], COVER["meadow"]]), COVER["sinter"], q["cover"])
 
     fw = g.ribbons([f["line"] for f in d.get("fairways", [])]) if d.get("fairways") else np.full((size,) * 2, -99.0, "f4")
     gr = g.polys([d["green"]["poly"]])
@@ -301,8 +397,15 @@ def main():
     z0 = nd.uniform_filter(z, 9)[::8, ::8]
     mid = ring["ring4"][192:321, 192:321]
     ring["ring4"] = ring["ring4"] + np.float32(np.median(z0 - mid))
+    lake4, lake32 = level(ring["ring4"]), level(ring["ring32"])
+    beyond = (CACHE / "_far" / "rgb.npy").exists()
+    if not beyond:
+        print("no far country yet: run fetch.py --far, then bake again")
+    ring["ring128"], far_rgb, flat = far_country(site) if beyond else (np.zeros((513, 513), "f4"), np.zeros((3, 1024, 1024), "u1"), np.zeros((513, 513), "f4"))
     z, ring["ring4"] = stitch(z, 1.0, ring["ring4"], 8.0, 40)
     ring["ring4"], ring["ring32"] = stitch(ring["ring4"], 8.0, ring["ring32"], 64.0, 320)
+    if beyond:
+        ring["ring32"], ring["ring128"] = stitch(ring["ring32"], 64.0, ring["ring128"], 256.0, 2560)
 
     # 1 m natural layers from the 0.5 m ones.
     cov = q["cover"]
@@ -313,6 +416,12 @@ def main():
     water = water * (1 - smooth(0.18, 0.5, dem[:-1, :-1] - low))
     built = np.maximum.reduce([fw, gr + 1.5, sand, tee + 0.5])
     water = water * (built < 0)
+    # Where the hole's trees are cleared the ground becomes grass instead of bare litter.
+    open_ = np.maximum.reduce([fw + d.get("tree_margin", 5), gr + 9, sand + 4, tee + 5])
+    if d.get("clear"):
+        open_ = np.maximum(open_, g.ribbons([k["line"] for k in d["clear"]]))
+    sown = smooth(-1.5, 2.5, open_) * wt["forest"] * 0.9
+    wt["forest"], wt["meadow"] = wt["forest"] - sown, wt["meadow"] + sown
     ids = np.stack([wt[k] for k in COVER]).argmax(0)
     surf = np.array([SURFACE["meadow"], SURFACE["sage"], SURFACE["forest"], SURFACE["sinter"], SURFACE["mat"], SURFACE["rock"],
                      SURFACE["water"], SURFACE["paved"], SURFACE["gravel"], SURFACE["boardwalk"]], "u1")[ids]
@@ -324,6 +433,7 @@ def main():
     inside = lambda p: abs(p[0]) < half and abs(p[1]) < half
     springs, walks, roads, houses, streams = [], [], [], [], []
     hot = Image.new("L", (size, size))
+    roofs = np.load(c / "points.npz")["top"]
     zat = lambda x, y: float(nd.map_coordinates(z, [[y + half], [x + half]], order=1, mode="nearest")[0])
     for f in d_osm(c):
         t, p = f["tags"], f["pts"]
@@ -338,11 +448,16 @@ def main():
             if f["geom"] == "line":
                 walks.append(simplify(p, 0.3))
         elif t.get("highway") and f["geom"] == "line" and any(inside(k) for k in p):
-            roads.append(dict(kind=t["highway"], pts=simplify(p, 0.5), bridge="bridge" in t))
+            for run in outside(simplify(p, 0.5), np.maximum.reduce([fw, gr, sand, tee]), half):
+                roads.append(dict(kind=t["highway"], pts=run, bridge="bridge" in t))
         elif t.get("waterway") in ("river", "stream") and f["geom"] == "line" and any(inside(k) for k in p):
             streams.append(dict(kind=t["waterway"], name=t.get("name"), pts=[k for k in simplify(p, 1.0) if max(map(abs, k)) < half + 60]))
         elif "building" in t and f["geom"] == "area" and inside(np.mean(p, 0)):
-            houses.append(dict(name=t.get("name"), poly=simplify(p, 0.3)))
+            m = fine(p) > 0
+            up = (roofs - nd.zoom(dem, 2 * size / dem.shape[0], order=1)[: 2 * size, : 2 * size])[m]
+            up = up[np.isfinite(up) & (up > 1.5) & (up < 45)]
+            tall = round(float(np.percentile(up, 97)), 1) if len(up) > 20 else 4.5
+            houses.append(dict(name=t.get("name"), poly=simplify(p, 0.3), height=tall))
     surf[(np.asarray(hot) > 0) & (surf == SURFACE["water"])] = SURFACE["hotwater"]
     gy, gx = np.gradient(z)
     steep = np.hypot(gx, gy)[:-1, :-1]
@@ -351,9 +466,7 @@ def main():
     # Trees: keep lidar positions, drop those on the hole, name a kind.
     T = q["trees"]
     ix, iy = np.clip((T[:, 0] + half).astype(int), 0, size - 1), np.clip((T[:, 1] + half).astype(int), 0, size - 1)
-    clear = np.maximum.reduce([fw + d.get("tree_margin", 5), gr + 9, sand + 4, tee + 5])
-    if d.get("clear"):
-        clear = np.maximum(clear, g.ribbons([k["line"] for k in d["clear"]]))
+    clear = open_
     keep = (clear[iy, ix] < 0) & (water[iy, ix] < 0.5)
     T = T[keep]
     ix, iy = ix[keep], iy[keep]
@@ -408,16 +521,41 @@ def main():
     (out / "surface.bin").write_bytes(pack8(surf))
     (out / "trees.bin").write_bytes(gzip.compress(rec.tobytes(), 9, mtime=0))
     ground = q["ground"].astype("f4")
+    litter = nd.zoom(sown, 2, order=1)[..., None]  # the same for the photo: keep its light and dark, change its hue
+    grass = (nd.zoom(wt["meadow"] - sown, 2, order=1) > 0.8) & (q["cover"] == COVER["meadow"])
+    if grass.sum() > 2000 and litter.max() > 0.2:
+        lum = ground.mean(-1, keepdims=True)
+        tone = ground[grass].mean(0)
+        ground = ground * (1 - litter) + litter * tone * (0.55 + 0.45 * lum / max(float(lum[litter > 0.5].mean()), 1))
     Image.fromarray(ground.astype("u1")).save(out / "albedo.webp", quality=90, method=6)
-    rings = {}
-    for k, s in (("ring4", 4096), ("ring32", 32768)):
-        r = ring[k]
-        rings[k] = dict(size=s, **write_height(out / f"{k}.bin", r, 0.05))
-        im = np.moveaxis(np.load(c / f"{k}_rgb.npy")[:3], 0, 2)
-        Image.fromarray(im).save(out / f"{k}.webp", quality=80, method=6)
-
     r4 = np.load(c / "ring4_rgb.npy").astype("f4")
-    ndvi4, lum4 = (r4[3] - r4[0]) / np.maximum(r4[3] + r4[0], 1), r4[:3].mean(0)
+    r4[:3] = np.minimum(r4[:3] * survey(a.id).get("gain", 1), 250)
+    pictures = {"ring4": np.moveaxis(r4[:3], 0, 2), "ring32": np.moveaxis(np.load(c / "ring32_rgb.npy")[:3], 0, 2).astype("f4"),
+                "ring128": np.moveaxis(far_rgb, 0, 2).astype("f4")}
+    wet = ring_water(ring, r4, lake4, lake32, level(flat))
+    # One lake, four photos: carry the colour of the nearest water outwards until it meets the deep blue.
+    edge = np.zeros((2 * size, 2 * size), bool)
+    edge[:60], edge[-60:], edge[:, :60], edge[:, -60:] = True, True, True, True
+    shore = edge & (nd.zoom(water, 2, order=1) > 0.9)
+    if shore.sum() > 4000:
+        near = np.median(ground[shore], 0)
+        for k, cell, reach in (("ring4", 2.0, 1500), ("ring32", 16.0, 9000)):
+            im = pictures[k]
+            m = nd.zoom(wet[k].astype("f4"), im.shape[0] / wet[k].shape[0], order=1) > 0.5
+            if not m.any():
+                continue
+            line = (np.arange(im.shape[0]) + 0.5) * cell - im.shape[0] * cell / 2
+            r = np.hypot(*np.meshgrid(line, line)) - half
+            w = (smooth(reach, 0, r) * m)[..., None]
+            pictures[k] = im * (1 - w) + near * w
+            near = np.median(pictures[k][m & (r > reach * 0.4)], 0) if (m & (r > reach * 0.4)).any() else near
+    rings = {}
+    for k, s, step in (("ring4", 4096, 0.05), ("ring32", 32768, 0.1), ("ring128", 131072, 0.5))[: 3 if beyond else 2]:
+        rings[k] = dict(size=s, **write_height(out / f"{k}.bin", ring[k], step))
+        Image.fromarray(pictures[k].clip(0, 255).astype("u1")).save(out / f"{k}.webp", quality=80 if k != "ring128" else 72, method=6)
+
+    t4 = np.load(c / "ring4_trees.npy").astype("f4") if (c / "ring4_trees.npy").exists() else r4
+    ndvi4, lum4 = (t4[3] - t4[0]) / np.maximum(t4[3] + t4[0], 1), t4[:3].mean(0)
     tree4 = nd.uniform_filter(((lum4 < 92) & (ndvi4 > -0.05)).astype("f4"), 4)[2::4, 2::4]
     (out / "canopy4.bin").write_bytes(pack8(q8(tree4)))
 
@@ -430,6 +568,8 @@ def main():
         rv = np.mean([1 - np.sin(np.arctan(np.maximum(march(r, j, 40, cell), 0))) for j in range(0, 360, 45)], 0)
         lights += [q8(rs[:-1, :-1]), q8(rv[:-1, :-1])]
     (out / "ringlight.bin").write_bytes(pack8(*lights))
+    far_sun = smooth(-0.02, 0.02, ta - np.maximum(march(ring["ring128"], az, 80, 256.0), 0))[:-1, :-1]
+    (out / "ringwater.bin").write_bytes(pack8(*[u8(wet[k]) for k in ("ring4", "ring32", "ring128")], q8(far_sun)))
 
     pins = [[*p, round(zat(*p), 3)] for p in d["green"]["pins"]]
     tees = {k: dict(at=t["at"], yaw=t["yaw"], y=round(zat(*t["at"]), 3)) for k, t in d["tees"].items()}
@@ -437,11 +577,11 @@ def main():
     length = lambda t: sum(math.dist(p, q_) for p, q_ in zip([t["at"], *path], path))
     for t in tees.values():
         t["yards"] = round(length(t) * 1.09361)
-    skip = {"green", "tees", "fairways", "bunkers", "clear", "path", "raise", "max_trees", "tree_margin", "fairway_smooth"}
+    skip = {"green", "tees", "fairways", "bunkers", "clear", "path", "raise", "max_trees", "tree_margin", "fairway_smooth", "fill", "thermal", "survey"}
     save_json(out / "hole.json", {
         **{k: v for k, v in d.items() if k not in skip},
         "lon": site["lon"], "lat": site["lat"], "e0": site["e0"], "n0": site["n0"], "size": size,
-        "height": write_height(out / "height.bin", z, 0.01), "rings": rings,
+        "height": write_height(out / "height.bin", *steps(z, np.maximum.reduce([fw, gr, sand, tee]))), "rings": rings,
         "sun": dict(azimuth=round(az, 2), altitude=round(alt, 2)),
         "tees": tees, "pins": pins, "path": path,
         "green": [[round(float(x), 2), round(float(y), 2)] for x, y in closed_spline(d["green"]["poly"], 2.0)],

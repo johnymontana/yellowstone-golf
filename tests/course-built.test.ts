@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { Hole } from '../src/course/hole.ts';
+import type { XZ } from '../src/course/types.ts';
+import { dimples, sample } from '../src/render/ball.ts';
+import { flight, travel } from '../src/render/effects.ts';
+import { plan, polyArea } from '../src/render/course-lodges.ts';
+import { fit, lineWidth } from '../src/render/course-sign.ts';
+import { clip, layDecks, resample } from '../src/render/course-walks.ts';
+import { diskFetcher, holeIds } from './helpers.ts';
+
+describe('ball', () => {
+  it('has 332 dimples, evenly spread', () => {
+    const d = dimples();
+    expect(d).toHaveLength(332);
+    for (let i = 0; i < d.length; i++) {
+      let near = Infinity;
+      for (let j = 0; j < d.length; j++) if (i !== j) near = Math.min(near, Math.hypot(d[i]![0] - d[j]![0], d[i]![1] - d[j]![1], d[i]![2] - d[j]![2]));
+      expect(near).toBeGreaterThan(0.16);
+      expect(near).toBeLessThan(0.24);
+    }
+  });
+
+  it('moves in a straight line between two samples and stops at the ends', () => {
+    const track = new Float32Array([0, 1, 2, 3, 1 / 120, 2, 4, 6]);
+    const v = new THREE.Vector3();
+    expect(sample(track, 0.5 / 120, v).toArray()).toEqual([1.5, 3, 4.5]);
+    expect(sample(track, -1, v).toArray()).toEqual([1, 2, 3]);
+    expect(sample(track, 9, v).toArray()).toEqual([2, 4, 6]);
+  });
+});
+
+describe('spray', () => {
+  it('falls at the pull of gravity when the air is thin, and slows down when it is not', () => {
+    expect(flight(0, 5, 1e-4, 1)).toBeCloseTo(5 - 9.81 / 2, 2);
+    // After a long fall the speed is the settling speed.
+    expect(flight(0, 5, 4, 10) - flight(0, 5, 4, 11)).toBeCloseTo(9.81 / 4, 3);
+    expect(travel(8, 2, 100)).toBeCloseTo(4, 5);
+  });
+});
+
+describe('sign', () => {
+  it('fits any hole name on the board', () => {
+    for (const s of ['Midway', 'Grand Canyon of the Yellowstone', 'Par 5   612 yards', '1']) {
+      const h = fit(s, 400, 90);
+      expect(h).toBeLessThanOrEqual(90);
+      expect((lineWidth(s) * h) / 10).toBeLessThanOrEqual(400.001);
+    }
+  });
+});
+
+describe('footprints', () => {
+  it('covers an L with two blocks and nothing outside it, whichever way it is turned', () => {
+    const l: XZ[] = [[0, 0], [20, 0], [20, 8], [8, 8], [8, 18], [0, 18], [0, 0]];
+    for (const a of [0, 0.4, 1.3]) {
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      const p = l.map(([x, z]): XZ => [x * c - z * s, x * s + z * c]);
+      const q = plan(p);
+      expect(q.blocks).toHaveLength(2);
+      expect(q.area).toBeCloseTo(polyArea(l), 3);
+      for (let x = 0.5; x < 20; x++) {
+        for (let z = 0.5; z < 18; z++) {
+          const w: XZ = [x * c - z * s, x * s + z * c];
+          const u = w[0] * q.ax[0] + w[1] * q.ax[1];
+          const v = -w[0] * q.ax[1] + w[1] * q.ax[0];
+          const covered = q.blocks.some((b) => u > b.u0 && u < b.u1 && v > b.v0 && v < b.v1);
+          expect(covered, `${x}, ${z}`).toBe(z < 8 || x < 8);
+        }
+      }
+    }
+  });
+});
+
+describe('walks', () => {
+  it('steps evenly along a line and clips it to the square', () => {
+    const r = resample([[0, 0], [10, 0], [10, 10]], 0.5);
+    for (let i = 1; i < r.length; i++) expect(Math.hypot(r[i]!.x - r[i - 1]!.x, r[i]!.z - r[i - 1]!.z)).toBeLessThan(0.51);
+    const c = clip([[-20, 0], [20, 0], [20, 5], [0, 5]], 10);
+    expect(c).toHaveLength(2);
+    for (const l of c) for (const [x, z] of l) expect(Math.max(Math.abs(x), Math.abs(z))).toBeLessThanOrEqual(10.001);
+  });
+
+  it('keeps every deck above the ground and within reach of it, on every hole', async () => {
+    for (const id of await holeIds()) {
+      const hole = await Hole.load(id, diskFetcher);
+      const { decks, roads, find } = layDecks(hole);
+      for (const d of decks) {
+        let steep = 0;
+        for (let i = 0; i < d.n; i++) {
+          expect(d.y[i]! - d.ground[i]!, `${id} deck at ${d.x[i]}, ${d.z[i]}`).toBeGreaterThan(0);
+          if (i) steep = Math.max(steep, Math.abs(d.y[i]! - d.y[i - 1]!));
+          if (d.use[i] && i % 50 === 25) expect(find(d.x[i]!, d.z[i]!)).toBeGreaterThan(d.ground[i]!);
+        }
+        // Planks are 15 cm apart; on a cliff the walk is a stair, and its risers must be climbable.
+        expect(steep, `${id} step`).toBeLessThan(0.24);
+      }
+      for (const r of roads) for (const p of r.pts) expect(p.y, `${id} road bridge`).toBeGreaterThan(p.bed);
+    }
+  });
+});

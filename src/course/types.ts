@@ -79,7 +79,7 @@ export interface HoleJson {
   /** Side of the square, metres. */
   size: number;
   height: GridCoding;
-  rings: Record<'ring4' | 'ring32', GridCoding & { size: number }>;
+  rings: Record<'ring4' | 'ring32' | 'ring128', GridCoding & { size: number }>;
   light: { date: string; time: string; mood?: string };
   sun: { azimuth: number; altitude: number };
   /** Prevailing wind: direction it blows FROM (compass) and typical range in m/s. */
@@ -99,6 +99,8 @@ export interface HoleJson {
   falls?: FallsDef[];
   /** Steam sources that are not springs on the map. */
   steam?: { at: XZ; radius: number; rate: number }[];
+  /** A drop too deep to play out of: a ball that ends below `below` costs a stroke and is dropped at `drop`. */
+  canyon?: { below: number; drop: XZ; text: string };
   wildlife?: WildlifeDef[];
   boardwalks: XZ[][];
   roads: { kind: string; pts: XZ[]; bridge: boolean }[];
