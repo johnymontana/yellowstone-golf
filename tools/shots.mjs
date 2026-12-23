@@ -426,6 +426,7 @@ async function fit(page, { width, height }) {
   // Lists lay out what can be seen, so it has to be seen first.
   await page.setViewportSize({ width, height: height + 80 });
   await page.waitForTimeout(500);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const h = await page.evaluate((base) => {
     const lines = [];
     const walk = document.createTreeWalker(
