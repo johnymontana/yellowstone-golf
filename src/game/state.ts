@@ -5,7 +5,7 @@
 import { Surface, type SurfaceId } from '../course/surfaces.ts';
 import type { TeeId } from '../course/types.ts';
 import type { RoundSetup } from '../graph/types.ts';
-import type { V3 } from '../physics/types.ts';
+import type { Difficulty, V3 } from '../physics/types.ts';
 import { hash, pick, rng } from './random.ts';
 import type { Ruling } from './rules.ts';
 
@@ -34,6 +34,10 @@ export interface HoleScore {
   green: boolean;
   done: boolean;
   pickedUp: boolean;
+  /** The best score here before this one, from the same tees at the same difficulty. Set when the hole is done. */
+  before?: number | null;
+  /** The easiest setting used on this hole, when the difficulty was changed while playing it. */
+  eased?: Difficulty;
 }
 
 /**
@@ -61,6 +65,8 @@ export interface Round {
   /** Trail clock, seconds since the round began. */
   clock: number;
   ruling: Ruling | null;
+  /** When it was put aside, ms. */
+  at?: number;
 }
 
 /** Strokes over par at which the hole ends, so that no hole can trap a player. */
@@ -165,6 +171,18 @@ export function nextHole(r: Round): Round {
   need(r, 'holed');
   if (r.index + 1 >= r.setup.holes.length) return { ...r, phase: 'finished' };
   return { ...r, index: r.index + 1, phase: 'arrive', ruling: null, putting: false };
+}
+
+/** The hole is over: note what the best score here was until now, so that the card says the same after a break. */
+export const remember = (r: Round, before: number | null): Round => ({ ...r, scores: score(r, { before }) });
+
+const EASY: Difficulty[] = ['casual', 'standard', 'pro', 'sim'];
+/** The difficulty was changed. A hole counts for the easiest setting that a stroke on it was played with. */
+export function eased(r: Round, was: Difficulty, now: Difficulty): Round {
+  if (was === now) return r;
+  const s = current(r);
+  const used = [s.eased ?? was, now].sort((a, b) => EASY.indexOf(a) - EASY.indexOf(b));
+  return { ...r, setup: { ...r.setup, difficulty: now }, scores: s.done || !s.strokes ? r.scores : score(r, { eased: used[0]! }) };
 }
 
 /** On the Grand Loop the player chooses where the road goes next. */
@@ -281,12 +299,15 @@ export function loopOrder(holes: Pick<HoleCard, 'id' | 'number'>[], start: strin
   return ring.map((_, k) => ring[(((i + dir * k) % ring.length) + ring.length) % ring.length]!);
 }
 
+/** Phases a round can be put aside in. On `holed` the card is still to be answered. */
+const SAVED = new Set<Phase>(['arrive', 'address', 'flight', 'holed']);
+
 /** A saved round is only trusted if it has the right shape. */
 export function parseRound(json: string | null, known: Set<string>): Round | null {
   if (!json) return null;
   try {
     const r = JSON.parse(json) as Round;
-    const ok = r.v === 1 && r.phase !== 'finished' && Array.isArray(r.scores) && r.scores.length === r.setup.holes.length && r.scores[r.index] && r.setup.holes.every((h) => known.has(h)) && r.ball.length === 3 && r.ball.every(Number.isFinite);
+    const ok = r.v === 1 && SAVED.has(r.phase) && Array.isArray(r.scores) && r.scores.length === r.setup.holes.length && r.scores[r.index] && r.setup.holes.every((h) => known.has(h)) && r.ball.length === 3 && r.ball.every(Number.isFinite);
     if (!ok) return null;
     // A ball in the air when the tab closed: play that stroke again.
     if (r.phase === 'flight') return { ...r, phase: 'address', scores: score(r, { strokes: Math.max(0, current(r).strokes - 1), putts: Math.max(0, current(r).putts - (r.putting ? 1 : 0)) }) };
