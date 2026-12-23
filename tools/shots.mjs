@@ -153,7 +153,7 @@ const SHOTS = [
     file: 'slow-water-evening',
     size: 'wide',
     hole: 'hayden',
-    camera: [[250, 60, 14], [-8, 66, 0], 46],
+    camera: [[250, 60, 14], [-8, 85, -25], 42],
     ui: false,
     player: false,
   },
