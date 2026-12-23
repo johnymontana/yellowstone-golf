@@ -577,7 +577,8 @@
     ]
    ],
    "standing": 70,
-   "down": 130
+   "down": 130,
+   "young": 80
   },
   {
    "poly": [
@@ -627,7 +628,8 @@
     ]
    ],
    "standing": 14,
-   "down": 170
+   "down": 170,
+   "young": 55
   },
   {
    "poly": [
@@ -657,7 +659,8 @@
     ]
    ],
    "standing": 30,
-   "down": 120
+   "down": 120,
+   "young": 110
   }
  ],
  "driftwood": [
