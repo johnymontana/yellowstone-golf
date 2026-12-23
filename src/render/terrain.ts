@@ -423,7 +423,12 @@ const HOLE_COLOR = /* glsl */ `
     na = mix(na, vec4(0.5, 0.5, on.b, on.a), cliff);
   }
   // Ribs and ledges tens of metres high, from the side as well: a photo from above has none on a wall.
-  float steep = smoothstep(0.20, 0.30, 1.0 - groundN.y) * (1.0 - max(mown, sandM)), crag = 1.0;
+  float steep = smoothstep(0.20, 0.30, 1.0 - groundN.y) * (1.0 - max(max(mown, sandM), max(rough, smoothstep(0.2, 0.6, cov.g)))), crag = 1.0;
+  if (steep > 0.0) {
+    // Only on walls that are steep over tens of metres: the bank of a green or a bunker is turf, not rock.
+    vec2 wide = textureLod(uNormals, fuv, 4.0).rg;
+    steep *= smoothstep(0.09, 0.18, 1.0 - sqrt(max(1.0 - dot(wide, wide), 0.0)));
+  }
   vec3 cragN = vec3(0.0);
   if (steep > 0.0) {
     vec4 side, ox, oz;
