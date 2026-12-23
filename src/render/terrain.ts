@@ -3,7 +3,7 @@ import type { Hole } from '../course/hole.ts';
 import { heading } from '../course/hole.ts';
 import type { Heightfield } from '../course/heightfield.ts';
 import { interleave } from '../course/planes.ts';
-import type { Quality } from './quality.ts';
+import type { Quality, Tier } from './quality.ts';
 import { attach, shared } from './shared.ts';
 
 /** Grid with a skirt: position.xz in 0-1, position.y = 1 on the skirt's lower edge. */
@@ -173,13 +173,15 @@ export interface GroundTextures {
   normal: THREE.DataArrayTexture;
 }
 
-/** Linear albedo of each cut. Grass blades take the same tones. */
+/** Linear albedo of each cut, for turf at 2,000 m in September: olive, not emerald. Grass blades take the same tones. */
 export const TURF = {
-  green: [0.082, 0.142, 0.036],
-  fairway: [0.066, 0.115, 0.027],
-  firstCut: [0.052, 0.088, 0.022],
-  rough: [0.052, 0.079, 0.021],
-  roughDry: [0.098, 0.092, 0.038],
+  green: [0.102, 0.140, 0.056],
+  fairway: [0.088, 0.120, 0.048],
+  /** What fairway and tee turn to where they are thirsty. */
+  fairwayDry: [0.128, 0.124, 0.067],
+  firstCut: [0.072, 0.092, 0.041],
+  rough: [0.068, 0.083, 0.037],
+  roughDry: [0.108, 0.100, 0.054],
 } as const;
 const glsl = (c: readonly number[]) => `vec3(${c.join(', ')})`;
 
@@ -241,6 +243,30 @@ float vnoise(vec2 p) {
   return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y);
 }
 float fbm(vec2 p) { return vnoise(p) * 0.55 + vnoise(p * 2.13 + 7.1) * 0.28 + vnoise(p * 4.7 + 3.3) * 0.17; }
+/** The photo gains colour in the grade, but not where it is green already: meadows turn to emerald. */
+float chroma(vec3 c) { return mix(uGrade.y, uGrade.y * 0.72, smoothstep(0.10, 0.36, 1.0 - max(c.r, c.b) / max(c.g, 1e-3))); }
+#ifdef HOLE
+/**
+ * Mown turf close by: SLICES cuts through the height of the blades, met one after the other along the line of sight,
+ * so that blades stand up, hide each other and show their dark feet. RGB: brightness around 1; A: how high up the eye stops.
+ */
+vec4 bladesAt(vec2 p, vec2 run, vec2 across, float tall, float tile) {
+  vec3 c = vec3(0.0);
+  float left = 1.0, stop = 0.0;
+  // Each cut stands for its share of the height: smeared along the line of sight by as much, blades become strokes.
+  vec2 along = run * tall * 0.75 / float(SLICES) / tile;
+  for (int k = 0; k < SLICES; k++) {
+    float t = 1.0 - (float(k) + 0.5) / float(SLICES), h = 0.75 * t;
+    vec4 d = textureGrad(uDetail, vec3((p - run * tall * h) / tile, 0.0), across / tile, along);
+    float a = k == SLICES - 1 ? 1.0 : smoothstep(h - 0.1, h + 0.1, (d.a - 0.13) * 2.0);
+    c += left * a * d.rgb * (0.8 + 1.8 * t);
+    stop += left * a * t;
+    left *= 1.0 - a;
+    if (left < 0.04) break;
+  }
+  return vec4(c * SLICE_GAIN, stop);
+}
+#endif
 `;
 
 const HOLE_COLOR = /* glsl */ `
@@ -251,13 +277,14 @@ const HOLE_COLOR = /* glsl */ `
   vec3 groundN = vec3(nt.x, sqrt(max(1.0 - dot(nt, nt), 0.0)), nt.y);
   vec3 photo = texture2D(uPhoto, vec2(fuv.x, 1.0 - fuv.y)).rgb;
   photo = pow(photo, vec3(uGrade.z)) * uGrade.x;
-  photo = max(mix(vec3(dot(photo, vec3(0.2126, 0.7152, 0.0722))), photo, uGrade.y), 0.0);
+  photo = max(mix(vec3(dot(photo, vec3(0.2126, 0.7152, 0.0722))), photo, chroma(photo)), 0.0);
   vec4 sd = (texture2D(uMasks, fuv) * 255.0 - 128.0) / 16.0;
   vec4 cov = texture2D(uCover, fuv);
   float waterM = smoothstep(0.35, 0.65, texture2D(uLightMap, fuv).b);
 
   // Jitter mask edges by a hand's width so mown lines are crisp but not vector-perfect.
-  float jit = (fbm(vXZ * 2.7) - 0.5) * 0.35;
+  float hand = fbm(vXZ * 2.7);
+  float jit = (hand - 0.5) * 0.35;
   float wide = max(fwidth(sd.r), 0.02);
   float fair = smoothstep(-0.12 - wide, 0.12 + wide, sd.r + jit * 0.5);
   float cut1 = smoothstep(-3.1, -2.7, sd.r + jit) ;
@@ -269,7 +296,8 @@ const HOLE_COLOR = /* glsl */ `
   float rough = max(smoothstep(-7.6, -3.2, sd.r + jit * 3.0), smoothstep(-7.6, -2.5, sd.g + jit * 3.0));
   // Tees sit in rough too, not on bare ground.
   rough = max(rough, smoothstep(-6.5, -2.5, sd.a + jit * 5.0) * 0.9);
-  rough *= 1.0 - smoothstep(0.3, 0.6, thermal);
+  float crust = smoothstep(0.3, 0.6, thermal);
+  rough *= 1.0 - crust;
   float mown = max(max(fair, green), max(max(teeM, fringe), cut1));
 
   // Turf colour: each cut has its own tone, all of them tied to the light of the photo around them.
@@ -280,20 +308,31 @@ const HOLE_COLOR = /* glsl */ `
   vec3 cutC = ${glsl(TURF.firstCut)};
   vec3 fairC = ${glsl(TURF.fairway)};
   vec3 greenC = ${glsl(TURF.green)};
+  float place = vnoise(vXZ * 0.55);
   // Mowing stripes: blades lean away from or toward the viewer.
   vec2 view2 = normalize(ray0.xz + 1e-4);
   vec2 md = uMow.xy, mx = vec2(-md.y, md.x);
-  float s1 = smoothstep(-0.12, 0.12, sin(dot(vXZ, mx) * 3.14159 / uMow.z));
+  // The man on the mower does not steer to the inch.
+  float s1 = smoothstep(-0.12, 0.12, sin((dot(vXZ, mx) + (place - 0.5) * 0.4) * 3.14159 / uMow.z));
   float lean = dot(view2, md) * (s1 * 2.0 - 1.0);
   float flatV = smoothstep(0.9, 0.25, abs(normalize(ray0).y));
   float g1 = smoothstep(-0.2, 0.2, sin(dot(vXZ, normalize(md + mx)) * 3.14159 / 1.1));
   float gLean = dot(view2, normalize(md - mx)) * (g1 * 2.0 - 1.0);
-  fairC *= 1.0 + 0.17 * lean * flatV;
-  greenC *= 1.0 + 0.10 * gLean * flatV;
+  // Thirsty and lush places, a few metres across and frayed at the rim.
+  float dry = smoothstep(0.42, 0.92, place * 0.55 + hand * 0.65);
   float patchy = fbm(vXZ * 0.09) - 0.5;
-  fairC *= 1.0 + 0.22 * patchy; greenC *= 1.0 + 0.07 * patchy;
+  fairC = mix(fairC, ${glsl(TURF.fairwayDry)}, dry * 0.42 + max(patchy, 0.0) * 0.5) * (1.0 + 0.22 * patchy + 0.2 * (hand - 0.5) + 0.1 * (place - 0.5));
+  greenC *= 1.0 + 0.10 * patchy + 0.07 * (hand - 0.5) + 0.05 * dry;
+  // Seen along the blades their pale sides show, seen against them their tips and the shade between.
+  fairC *= 1.0 + lean * flatV * vec3(0.18, 0.16, 0.20);
+  greenC *= 1.0 + gLean * flatV * vec3(0.11, 0.10, 0.12);
 
   // Two strongest natural materials, blended by height.
+  // Sinter takes no turf: round the mown shapes lie a metre or so of carried soil and dry bunches, thinning outward.
+  float inside = max(sd.r + 3.0, max(sd.g + 1.2, sd.a));
+  float fray = hand * 0.6 + place * 0.4 - 0.5;
+  float vivid = max(photo.r, max(photo.g, photo.b)) - min(photo.r, min(photo.g, photo.b));
+  float soil = crust * (1.0 - sandM) * smoothstep(-1.5, 0.0, inside + fray * 1.4) * (1.0 - smoothstep(0.2, 0.35, vivid)); // not over coloured mats
   float dryW = max(0.0, 1.0 - cov.r - cov.g - cov.b - cov.a);
   float w[5]; w[0] = cov.g; w[1] = dryW; w[2] = cov.r; w[3] = cov.b; w[4] = cov.a;
   int a = 0; int b = 1; float wa = -1.0; float wb = -1.0;
@@ -304,32 +343,54 @@ const HOLE_COLOR = /* glsl */ `
   float la = float(a + 1), lb = float(b + 1);
   if (mown > 0.5) { la = 0.0; lb = 0.0; }
   else if (rough > 0.5) { la = 1.0; lb = 1.0; }
+  else if (soil > 0.1) { la = 0.0; lb = 0.0; }
   if (sandM > 0.5) { la = 6.0; lb = 6.0; }
   float near = uGrade.w * exp(-dist / 55.0);
-  float scaleA = la < 0.5 ? mix(0.42, 0.2, green) : 2.6;
+  float bl = 0.0;
+  vec4 da, na = vec4(0.5, 0.5, 0.9, 1.0);
+  vec2 dx = dFdx(vXZ), dy = dFdy(vXZ);
+  float stop = 1.0;
+  if (la < 0.5) {
+    float tall = mix(fair > 0.5 ? 0.018 : fringe > 0.5 || teeM > 0.5 ? 0.013 : mown > 0.5 ? 0.042 : 0.075, 0.004, green);
+    float tile = mix(fair > 0.5 || fringe > 0.5 || teeM > 0.5 ? 0.5 : 0.85, 0.2, green);
+    float fine = length(dx);
+    float seen = uGrade.w * (1.0 - smoothstep(0.35, 1.0, fine / mix(0.017, 0.012, green)));
+    da = vec4(0.5, 0.5, 0.5, 0.5);
+    if (seen > 0.0) {
+      vec3 eye = normalize(ray0);
+      vec2 run = eye.xz / max(-eye.y, 0.16);
+      // The mower combs the blades: the eye looks into them on one stripe and over them on the next.
+      run += fair > 0.5 ? md * (s1 - 0.5) : green > 0.5 ? normalize(md - mx) * (g1 - 0.5) : vec2(0.0);
+      vec4 bd = bladesAt(vXZ, run, dx, tall, tile);
+      da.rgb = mix(da.rgb, bd.rgb * 0.5, seen * mix(1.0, 0.75, green));
+      stop = mix(1.0, bd.a, seen);
+    }
+    near = 1.0;
+  } else {
+  float scaleA = 2.6;
+  dx /= scaleA; dy /= scaleA;
   // Patches of the same sheet, each shifted by its own amount and joined where they match best: no tiles in sight.
-  float patchN = vnoise(vXZ * 0.55) * 7.0;
+  float patchN = place * 7.0;
   float patchI = floor(patchN), patchF = patchN - patchI;
   vec2 offA = sin(vec2(3.0, 7.0) * patchI) * 5.3, offB = sin(vec2(3.0, 7.0) * (patchI + 1.0)) * 5.3;
   vec2 tu = vXZ / scaleA + offA, tv = vXZ / scaleA + offB;
-  vec2 dx = dFdx(vXZ) / scaleA, dy = dFdy(vXZ) / scaleA;
   bool two = near > 0.04 && patchF > 0.3 && patchF < 0.7;
   if (patchF >= 0.7) tu = tv;
-  vec4 da = textureGrad(uDetail, vec3(tu, la), dx, dy);
-  vec4 na = textureGrad(uDetailN, vec3(tu, la), dx, dy);
+  da = textureGrad(uDetail, vec3(tu, la), dx, dy);
+  na = textureGrad(uDetailN, vec3(tu, la), dx, dy);
   if (two) {
     vec4 d2 = textureGrad(uDetail, vec3(tv, la), dx, dy);
     float k = smoothstep(0.3, 0.7, patchF + 0.6 * (d2.a - da.a) * (0.2 - abs(patchF - 0.5)) * 5.0);
     da = mix(da, d2, k);
     na = mix(na, textureGrad(uDetailN, vec3(tv, la), dx, dy), k);
   }
-  float bl = 0.0;
   if (la != lb) {
     vec4 db = textureGrad(uDetail, vec3(tu, lb), dx, dy);
     float k = wb / max(wa + wb, 1e-3);
     bl = smoothstep(-0.12, 0.12, (k - 0.5) * 1.4 + (db.a - da.a) * 0.5);
     da = mix(da, db, bl);
     na = mix(na, textureGrad(uDetailN, vec3(tu, lb), dx, dy), bl);
+  }
   }
   // Steep faces: the same rock seen from the side, so that it does not smear down the slope.
   vec3 cliffN = vec3(0.0);
@@ -347,33 +408,84 @@ const HOLE_COLOR = /* glsl */ `
     cliffN = mix(vec3(oz.r * 2.0 - 1.0, oz.g * 2.0 - 1.0, 0.0), vec3(0.0, ox.g * 2.0 - 1.0, ox.r * 2.0 - 1.0), kx) * cliff;
     na = mix(na, vec4(0.5, 0.5, on.b, on.a), cliff);
   }
+  // Ribs and ledges tens of metres high, from the side as well: a photo from above has none on a wall.
+  float steep = smoothstep(0.234, 0.33, 1.0 - groundN.y) * (1.0 - max(mown, sandM)), crag = 1.0;
+  vec3 cragN = vec3(0.0);
+  if (steep > 0.0) {
+    vec3 wp = cameraPosition + vRay;
+    float kx = smoothstep(0.35, 0.65, abs(groundN.x) / (abs(groundN.x) + abs(groundN.z) + 1e-4));
+    const float WALL = 46.0;
+    vec4 cx = textureGrad(uDetail, vec3(wp.yz / WALL, 5.0), dFdx(wp.yz) / WALL, dFdy(wp.yz) / WALL);
+    vec4 cz = textureGrad(uDetail, vec3(wp.yx / WALL, 5.0), dFdx(wp.yx) / WALL, dFdy(wp.yx) / WALL);
+    vec4 ox = textureGrad(uDetailN, vec3(wp.yz / WALL, 5.0), dFdx(wp.yz) / WALL, dFdy(wp.yz) / WALL);
+    vec4 oz = textureGrad(uDetailN, vec3(wp.yx / WALL, 5.0), dFdx(wp.yx) / WALL, dFdy(wp.yx) / WALL);
+    crag = (0.55 + 0.9 * mix(cz.a, cx.a, kx)) * mix(oz.a, ox.a, kx);
+    cragN = mix(vec3(oz.g * 2.0 - 1.0, oz.r * 2.0 - 1.0, 0.0), vec3(0.0, ox.r * 2.0 - 1.0, ox.g * 2.0 - 1.0), kx) * steep;
+  }
   // Sinter is a fine pale crust; the source photo is far more broken than the real terrace.
   float soft = (a == 3 ? 1.0 - bl : 0.0) + (b == 3 && la != lb ? bl : 0.0);
-  soft *= (1.0 - max(max(mown, rough), sandM)) * (1.0 - cliff);
+  soft *= (1.0 - max(max(mown, max(rough, soil)), sandM)) * (1.0 - cliff);
   da.rgb = mix(da.rgb, vec3(0.5), soft * 0.62);
   na.rg = mix(na.rg, vec2(0.5), soft * 0.55);
-  // A second, much larger sample keeps texture alive at mid distance.
-  vec4 dm = textureGrad(uDetail, vec3(vXZ / 17.0, la), dFdx(vXZ) / 17.0, dFdy(vXZ) / 17.0);
-  // Mown turf seen from further off is a soft, uneven nap, without the shape of a blade.
-  dm.rgb = mix(dm.rgb, vec3(0.5) + (fbm(vXZ * vec2(2.6, 2.1)) - 0.5) * 0.34 + (fbm(vXZ * vec2(11.0, 9.0)) - 0.5) * mix(0.55, 0.3, green) * exp(-dist / 24.0), mown);
+  // A second, much larger sample keeps texture alive at mid distance: on mown turf, tufts a hand wide.
+  float broad = la < 0.5 ? mix(3.1, 1.3, green) : 17.0;
+  vec4 dm = textureGrad(uDetail, vec3(vXZ / broad, la), dFdx(vXZ) / broad, dFdy(vXZ) / broad);
+  dm.rgb = mix(dm.rgb, mix(vec3(0.5), dm.rgb, mix(0.8, 0.5, green)), mown);
   float mid = uGrade.w * exp(-dist / 260.0) * 0.6;
   vec3 det = mix(vec3(1.0), da.rgb * 2.0, near) * mix(vec3(1.0), dm.rgb * 2.0, mid);
 
   vec3 base = photo;
   base = mix(base, roughC * uTurfTone, rough * mix(0.8, 0.98, moist));
+  // Bunches stand where the slices met blades; between them the soil thins out over the crust.
+  float bunch = smoothstep(0.45, 0.75, vnoise(vXZ * 7.0) * 0.6 + stop * 0.5);
+  base = mix(base, mix(vec3(0.215, 0.165, 0.108), vec3(0.165, 0.142, 0.076), bunch), smoothstep(0.08, 0.45, soil - 0.3 * (1.0 - bunch)) * 0.92);
+  // Near its rim turf on sinter goes thin and dry, and the soil looks through.
+  cutC = mix(cutC, ${glsl(TURF.fairwayDry)} * 0.9, crust * smoothstep(1.3, 0.0, inside + fray * 1.6) * 0.75);
+  cutC = mix(vec3(0.190, 0.150, 0.095), cutC, 1.0 - crust * (1.0 - bunch) * smoothstep(0.6, 0.0, inside + fray) * 0.7);
   // Colour turns where the texture does, or straw-coloured turf shows as a pale line.
   base = mix(base, cutC * uTurfTone, smoothstep(0.22, 0.48, cut1));
   base = mix(base, fairC * uTurfTone, fair);
   base = mix(base, fairC * 1.03 * uTurfTone, smoothstep(0.22, 0.48, fringe));
   base = mix(base, fairC * 1.06 * uTurfTone, smoothstep(0.22, 0.48, teeM));
   base = mix(base, greenC * uTurfTone, green);
+  // Old divots, filled with sand and seed: many on a tee, now and then one on the fairway.
+  if (max(fair, teeM) > 0.5 && la < 0.5 && dist < 40.0) {
+    float cell = teeM > 0.5 ? 0.7 : 1.7;
+    vec2 dq = vXZ / cell, di = floor(dq);
+    vec3 dh = vec3(hash12(di + 3.7), hash12(di + 41.3), hash12(di + 97.1));
+    if (dh.x < 0.17) {
+      vec2 e = (dq - di - 0.25 - 0.5 * dh.yz) * cell;
+      vec2 ax = normalize(md + mx * (dh.y - 0.5));
+      float r = length(vec2(dot(e, vec2(-ax.y, ax.x)) / 0.042, dot(e, ax) / mix(0.06, 0.12, dh.z)));
+      float gone = 1.0 - smoothstep(0.55, 1.2, r + (da.g - 0.5) * 0.9 + (stop - 0.5) * 0.5);
+      base = mix(base, vec3(0.150, 0.118, 0.074), gone * mix(0.35, 0.85, dh.y));
+    }
+  }
   base = mix(base, uSand, sandM);
+  // The lip: a cut edge a hand high round the sand, which throws a shade when the sun stands behind it.
+  float lip = 0.0, lipSun = 1.0;
+  vec2 inward = vec2(0.0);
+  float ruts = dot(vXZ, vec2(0.84, 0.54)) * 74.0 + place * 11.0 + hand * 3.0;
+  float rake = sandM * smoothstep(0.03, 0.008, max(length(dFdx(vXZ)), length(dFdy(vXZ))));
+  if (sandM > 0.0 && sd.b < 2.0) {
+    vec2 e = vec2(1.3 / uField.y, 0.0);
+    inward = normalize(vec2(
+      textureLod(uMasks, fuv + e.xy, 0.0).b - textureLod(uMasks, fuv - e.xy, 0.0).b,
+      textureLod(uMasks, fuv + e.yx, 0.0).b - textureLod(uMasks, fuv - e.yx, 0.0).b) + 1e-5);
+    float rim = sd.b + jit * 0.3;
+    lip = 1.0 - smoothstep(0.14, 0.22, rim);
+    float reach = 0.17 * -dot(inward, uSunDir.xz) / max(uSunDir.y, 0.12);
+    lipSun = 1.0 - (1.0 - smoothstep(reach - 0.04, reach + 0.10, rim - 0.12)) * step(0.0, reach) * (1.0 - lip);
+    base = mix(base, mix(vec3(0.085, 0.066, 0.042), photo * 0.6, crust), lip * sandM);
+    rake *= 1.0 - lip;
+  }
+  rake *= smoothstep(0.25, 0.6, vnoise(vXZ * 1.3) * 0.6 + hand * 0.4) * 0.8 + 0.2;
+  base *= 1.0 + 0.09 * rake * sin(ruts);
   float turf = max(mown, rough * 0.7) * (1.0 - sandM);
-  det = mix(det, mix(vec3(1.0), det, 0.62), max(fair, cut1));
-  det = mix(det, mix(vec3(1.0), det, 0.55), max(green, teeM));
   diffuseColor.rgb = base * mix(det, vec3(1.0), waterM);
   // Sand is darker and cooler just under the lip.
   diffuseColor.rgb *= 1.0 - 0.25 * sandM * smoothstep(0.8, 0.0, sd.b);
+  if (steep > 0.0) diffuseColor.rgb *= mix(1.0, crag, steep);
 `;
 
 const RING_COLOR = /* glsl */ `
@@ -382,7 +494,7 @@ const RING_COLOR = /* glsl */ `
   vec3 groundN = vec3(nt.x, sqrt(max(1.0 - dot(nt, nt), 0.0)), nt.y);
   vec3 photo = texture2D(uPhoto, vec2(fuv.x, 1.0 - fuv.y)).rgb;
   photo = pow(photo, vec3(uGrade.z)) * uGrade.x;
-  photo = max(mix(vec3(dot(photo, vec3(0.2126, 0.7152, 0.0722))), photo, uGrade.y), 0.0);
+  photo = max(mix(vec3(dot(photo, vec3(0.2126, 0.7152, 0.0722))), photo, chroma(photo)), 0.0);
   float grain = fbm(vXZ / (uField.y / 700.0));
   diffuseColor.rgb = photo * (0.82 + 0.36 * grain);
   vec4 rl = texture2D(uRingLight, fuv), rw = texture2D(uRingWater, fuv);
@@ -424,10 +536,13 @@ const WATER_OUT = /* glsl */ `
   }
 `;
 
-function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean, distant: boolean) {
+/** Cuts through the blades of mown turf near the eye, and what brings their mean brightness back to one. */
+const SLICES = { low: [2, 1.2], medium: [3, 1.12], high: [5, 1.02] } as const;
+
+function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean, distant: boolean, tier: Tier) {
   return (s: THREE.WebGLProgramParametersWithUniforms) => {
     Object.assign(s.uniforms, uniforms);
-    const def = hole ? '#define HOLE\n' : '';
+    const def = hole ? `#define HOLE\n#define SLICES ${SLICES[tier][0]}\n#define SLICE_GAIN ${SLICES[tier][1].toFixed(3)}\n` : '';
     s.vertexShader = s.vertexShader
       .replace('#include <common>', VERTEX_HEAD)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
@@ -463,8 +578,9 @@ function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean, d
              hole
                ? `vec2 dn = (na.rg * 2.0 - 1.0) * near * mix(1.0, 0.35, max(green, teeM)) * (1.0 - waterM);
                   // Raked sand.
-                  dn += sandM * smoothstep(0.03, 0.008, max(length(dFdx(vXZ)), length(dFdy(vXZ)))) * 0.3 * vec2(cos(length(vXZ - floor(vXZ / 40.0) * 40.0) * 42.0), 0.0);
-                  vec3 wnrm = normalize(groundN + vec3(dn.x, 0.0, dn.y) + cliffN * near * 1.2);
+                  dn += rake * 0.24 * cos(ruts) * vec2(0.84, 0.54);
+                  vec3 wnrm = normalize(groundN + vec3(dn.x, 0.0, dn.y) + cliffN * near * 1.2 + cragN);
+                  wnrm = normalize(mix(wnrm, vec3(inward.x, 0.45, inward.y), lip * sandM * 0.8));
                   float thermalNear = max(thermal, texture2D(uCover, fuv, 4.0).b);`
                : `// The photo is sharper than the 10 m survey: read small relief from its brightness.
                   float lum = dot(photo, vec3(0.333));
@@ -494,14 +610,14 @@ function patchTerrain(uniforms: Record<string, THREE.IUniform>, hole: boolean, d
         '#include <aomap_fragment>',
         `#include <aomap_fragment>
          float back = pow(max(dot(normalize(vRay), uSunDir), 0.0), 3.0) * turf * (1.0 - waterM);
-         reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.42, 1.46, 1.1), back);
+         reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.42, 1.46, 1.1), back) * mix(1.0, lipSun, sandM);
          reflectedLight.indirectDiffuse *= mix(1.0, na.a, near);`,
       );
     }
   };
 }
 
-const SAND = { pale: [0.56, 0.47, 0.33], black: [0.052, 0.05, 0.052], ochre: [0.44, 0.29, 0.15] } as const;
+const SAND = { pale: [0.56, 0.47, 0.33], black: [0.104, 0.099, 0.097], ochre: [0.44, 0.29, 0.15] } as const;
 
 export interface GroundAssets {
   photo: THREE.Texture;
@@ -534,7 +650,7 @@ export class Terrain {
     const play = ((heading(tee.at, [pins[0], pins[1]]) + 0) * Math.PI) / 180;
     const make = (field: Heightfield, photo: THREE.Texture, skirt: number, extra: Record<string, THREE.IUniform>, kind: 'hole' | 'ring' | 'far') =>
       attach(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), {
-        key: kind,
+        key: `${kind}:${q.tier}`,
         patch: patchTerrain(
           {
             uHeight: { value: keep(heightTexture(field)) },
@@ -546,6 +662,7 @@ export class Terrain {
           },
           kind === 'hole',
           kind === 'far',
+          q.tier,
         ),
       });
     const cover = keep(planesTexture(hole.cover, n));

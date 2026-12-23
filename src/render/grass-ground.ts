@@ -72,7 +72,8 @@ export class Photo {
       out[c] = mix(mix(L[px[o + c]!]!, L[px[o + 4 + c]!]!, a), mix(L[px[o + n * 4 + c]!]!, L[px[o + n * 4 + 4 + c]!]!, a), b);
     }
     const l = 0.2126 * out[0]! + 0.7152 * out[1]! + 0.0722 * out[2]!;
-    for (let c = 0; c < 3; c++) out[c] = Math.max(l + (out[c]! - l) * 1.18, 0);
+    const chroma = 1.18 * (1 - 0.28 * step(0.1, 0.36, 1 - Math.max(out[0]!, out[2]!) / Math.max(out[1]!, 1e-3)));
+    for (let c = 0; c < 3; c++) out[c] = Math.max(l + (out[c]! - l) * chroma, 0);
   }
 }
 
@@ -91,6 +92,8 @@ export interface Growth {
   stripe: number;
 }
 
+/** Dry bunches in the soil round turf on sinter, as terrain.ts paints them. */
+const STRAW = [0.15, 0.128, 0.066] as const;
 const BARE = new Set<number>([Surface.sinter, Surface.mat, Surface.water, Surface.hotwater, Surface.paved, Surface.boardwalk, Surface.gravel]);
 
 export class Ground {
@@ -125,23 +128,39 @@ export class Ground {
     const rock = plane(3);
     const bare = Math.max(0, 1 - litter - lush - thermal - rock);
     const water = h.plane(h.light[2]!, x, z) / 255;
-    const jit = (fbm(x * 2.7, z * 2.7) - 0.5) * 0.35;
-    const rough = Math.max(step(-7.6, -3.2, fair + jit * 3), step(-7.6, -2.5, green + jit * 3), step(-6.5, -2.5, tee + jit * 5) * 0.9) * (1 - step(0.3, 0.6, thermal));
+    const hand = fbm(x * 2.7, z * 2.7);
+    const place = vnoise(x * 0.55, z * 0.55);
+    const jit = (hand - 0.5) * 0.35;
+    const crust = step(0.3, 0.6, thermal);
+    const rough = Math.max(step(-7.6, -3.2, fair + jit * 3), step(-7.6, -2.5, green + jit * 3), step(-6.5, -2.5, tee + jit * 5) * 0.9) * (1 - crust);
     const moist = Math.max(step(-5.5, -2.9, fair + jit * 3), step(-3.6, -1.2, green + jit * 3), step(-2.6, -0.3, tee + jit * 3));
     const cut = step(-3.1, -2.7, fair + jit);
     const mown = Math.max(step(-0.14, 0.14, fair), step(-1.3, -1.1, green), step(-0.07, 0.07, tee));
 
     // The same layers of colour, in the same order, as HOLE_COLOR in terrain.ts.
     const f = fbm(x * 0.21, z * 0.21);
-    const patchy = 1 + 0.22 * (fbm(x * 0.09, z * 0.09) - 0.5);
+    const patchy = fbm(x * 0.09, z * 0.09) - 0.5;
+    const thirst = step(0.42, 0.92, place * 0.55 + hand * 0.65) * 0.42 + Math.max(patchy, 0) * 0.5;
+    const inside = Math.max(fair + 3, green + 1.2, tee);
+    const fray = hand * 0.6 + place * 0.4 - 0.5;
+    const soil = crust * step(-1.5, 0, inside + fray * 1.4);
+    const rim = crust * step(1.3, 0, inside + fray * 1.6) * 0.75;
     for (let k = 0; k < 3; k++) {
       let v = mix(c[k]!, mix(mix(TURF.rough[k]!, TURF.roughDry[k]!, f), TURF.rough[k]! * 0.92, moist), rough * mix(0.8, 0.98, moist));
-      v = mix(v, TURF.firstCut[k]!, cut);
-      c[k] = mix(v, TURF.fairway[k]! * patchy, mown);
+      v = mix(v, STRAW[k]!, soil * 0.9);
+      v = mix(v, mix(TURF.firstCut[k]!, TURF.fairwayDry[k]! * 0.9, rim), cut);
+      c[k] = mix(v, mix(TURF.fairway[k]!, TURF.fairwayDry[k]!, thirst) * (1 + 0.22 * patchy + 0.2 * (hand - 0.5) + 0.1 * (place - 0.5)), mown);
     }
     if (green > -0.12 || sand > -0.08 || water > 0.35) return;
-    // Mown turf is laid over anything, even sinter; nothing else grows there.
-    if (mown < 0.5 && cut < 0.5 && (thermal > 0.45 || BARE.has(h.natural(x, z)))) return;
+    const under = h.natural(x, z);
+    if (mown < 0.5 && cut < 0.5 && (thermal > 0.45 || BARE.has(under))) {
+      // Mown turf is laid over anything, even sinter; nothing else grows there but dry bunches in the soil round it.
+      if (soil < 0.3 || under !== Surface.sinter) return;
+      g.density = soil * step(0.3, 0.6, hand);
+      g.length = 0.05 + 0.08 * hand;
+      g.dry = 1;
+      return;
+    }
 
     // Wild grass: thick and tall where the photo is green, thin bunches on dry ground, a few blades among litter and stones.
     const tall = fbm(x * 0.33 + 40, z * 0.33);
@@ -151,7 +170,7 @@ export class Ground {
     g.length = mix(mix(mix(high, 0.060 + 0.022 * tall, rough), 0.033, cut), 0.015, mown);
     g.dry = Math.max(0, Math.min(1, 0.42 + 0.7 * bare - 0.35 * lush + 0.7 * (f - 0.5))) * (1 - 0.65 * rough) * (1 - 0.8 * moist * rough) * (1 - cut) * (1 - mown);
     if (fair > 0) {
-      const s = Math.sin(((x * -this.mow[1] + z * this.mow[0]) * Math.PI) / 5.5);
+      const s = Math.sin(((x * -this.mow[1] + z * this.mow[0] + (place - 0.5) * 0.4) * Math.PI) / 5.5);
       g.stripe = step(-0.12, 0.12, s) * 2 - 1;
     }
   }
