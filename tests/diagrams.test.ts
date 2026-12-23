@@ -23,10 +23,15 @@ describe.each(names)('%s', (name) => {
   });
 
   it('asks for nothing outside itself', () => {
-    const asked = [...drawing.matchAll(/(?:href=|url\()\s*["']?([^"')]+)/g)].map((m) => m[1]!).filter((u) => !/^(#|data:)/.test(u));
+    const asked = [...drawing.matchAll(/(?:href=|url\()\s*["']?([^"')]+)/g)]
+      .map((m) => m[1]!)
+      .filter((u) => !/^(#|data:)/.test(u));
     expect(asked).toEqual([]);
     expect(svg).not.toMatch(/<script|<foreignObject|\/(?:tmp|home|Users|root)\//);
-    for (const family of new Set([...drawing.matchAll(/font-family="([^",]+)/g)].map((m) => m[1]!.replace(/['"]/g, '')))) expect(drawing).toContain(`font-family: ${family};`);
+    for (const family of new Set(
+      [...drawing.matchAll(/font-family="([^",]+)/g)].map((m) => m[1]!.replace(/['"]/g, '')),
+    ))
+      expect(drawing).toContain(`font-family: ${family};`);
   });
 
   it('can be read in a README', () => {
@@ -38,10 +43,13 @@ describe.each(names)('%s', (name) => {
 
   it('is described in the guide, with words for those who cannot see it', () => {
     expect(guide).toContain(`](${name})`);
-    expect(new RegExp(`!\\[([^\\]]{80,})\\]\\(${DIR}${name.replaceAll('.', '\\.')}\\)`).test(guide)).toBe(true);
+    expect(new RegExp(`!\\[([^\\]]{80,})\\]\\(${DIR}${name.replaceAll('.', '\\.')}\\)`).test(guide)).toBe(
+      true,
+    );
   });
 });
 
 it('the guide names no diagram that is not there', () => {
-  for (const m of guide.matchAll(/([a-z-]+\.nifdi\.svg)/g)) if (m[1] !== '.nifdi.svg') expect(existsSync(DIR + m[1]!), m[1]).toBe(true);
+  for (const m of guide.matchAll(/([a-z-]+\.nifdi\.svg)/g))
+    if (m[1] !== '.nifdi.svg') expect(existsSync(DIR + m[1]!), m[1]).toBe(true);
 });
