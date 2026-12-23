@@ -296,8 +296,6 @@ export class Game {
       this.elsewhere = away;
       this.emit({ type: 'tab', away });
     }
-    if (api.full && !this.full) this.emit({ type: 'say', text: 'This device has no room left. What you do from now on is remembered for this visit only.' });
-    this.full = api.full === true;
     if (!api.ready && !away) {
       // The engine is gone for good. The diary goes on where it stopped, and a new one is sent for.
       this.graphFailed(api as GraphApi & { close?(): Promise<void> });
@@ -307,7 +305,6 @@ export class Game {
     this.emit({ type: 'graph', ready: api.ready });
   }
   private elsewhere = false;
-  private full = false;
 
   /**
    * For the journal and the settings: whether the player's record can be read, is still coming, or could not be fetched.

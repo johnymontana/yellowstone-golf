@@ -159,6 +159,7 @@ export class App {
           break;
         case 'graph':
           if (game.stage === 'title') this.title.render();
+          this.noRoom();
           break;
         case 'tab':
           this.elsewhere = e.away;
@@ -175,6 +176,20 @@ export class App {
     this.hud.say('This game is open in another tab. Strokes here are not remembered.', 12_000, { label: 'Play here', run: () => void this.game.bringHere() });
   }
   private elsewhere = false;
+
+  /** The device is full. That comes out at the end of a hole, under the card: said once, before a stroke, when nothing else is being said. */
+  private noRoom(): void {
+    clearTimeout(this.roomTimer);
+    if (!this.game.graph.full || this.game.stage !== 'aim' || this.toldFull) return;
+    this.roomTimer = setTimeout(() => {
+      if (this.hud.saying) return this.noRoom();
+      if (this.game.stage !== 'aim') return;
+      this.toldFull = true;
+      this.hud.say('This device has no room left. What you do from now on is remembered for this visit only.', 9000);
+    }, 1500);
+  }
+  private roomTimer: ReturnType<typeof setTimeout> | undefined;
+  private toldFull = false;
 
   /** Run something that loads, once at a time. */
   private async go(f: () => Promise<void>): Promise<void> {
@@ -208,6 +223,7 @@ export class App {
     if (s === 'flight') this.ruling.hidden = true;
     // Until the player decides, it is said again before every stroke.
     if (s === 'intro' || s === 'aim') this.away();
+    this.noRoom();
     // The card is up: there is nothing to choose from the menu.
     const menu = this.hud.el.querySelector<HTMLElement>('.hud-band .icon-button');
     if (menu) show(menu, s !== 'holed');

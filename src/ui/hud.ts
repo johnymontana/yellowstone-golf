@@ -155,6 +155,10 @@ export class Hud {
     this.noteTimer = window.setTimeout(() => show(e, false), ms);
   }
 
+  get saying(): boolean {
+    return !this.refs.say!.hidden;
+  }
+
   hush(): void {
     show(this.refs.say!, false);
   }
