@@ -291,9 +291,9 @@ export class Scatter {
   /** Aspens drop their leaves around themselves. */
   private leaves(x0: number, z0: number, out: number[][]): void {
     const { trees } = this.hole;
-    for (const [x, z] of this.grid(x0, z0, 16)) {
+    for (const [x, z] of this.grid(x0, z0, 30)) {
       const p = this.next();
-      const size = 0.9 + 0.7 * this.next();
+      const size = 0.8 + 0.5 * this.next();
       let near = 9;
       trees.near(x, z, 5, (i) => {
         if (trees.kind[i] === TreeKind.aspen)
@@ -327,7 +327,7 @@ export class Scatter {
     if (meadow) this.places(meadow, x0, z0, out);
     if (this.fall) this.leaves(x0, z0, out);
     // Where the grass has turned to straw, the flowers of July are over.
-    const live = Math.max(1 - 1.5 * (meadow?.cured ?? 0), 0);
+    const live = Math.max(1 - 2 * (meadow?.cured ?? 0), 0);
     for (const [x, z] of this.grid(x0, z0, 18)) {
       const s = h.natural(x, z);
       if (s !== Surface.meadow && s !== Surface.sage && s !== Surface.forest) continue;
@@ -441,6 +441,9 @@ varying float vFade;
 uniform sampler2D uPlants;
 uniform float uPlantSize;
 uniform float uFill; // keeps thin sprigs from fading out with distance
+#ifdef SEDGE
+uniform float uCured;
+#endif
 `;
 const LEAF = /* glsl */ `
   if (vFade < 1.0 && dithered(vFade)) discard;
@@ -448,6 +451,13 @@ const LEAF = /* glsl */ `
   vec2 dx = dFdx(vUvT), dy = dFdy(vUvT);
   float lod = max(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) * uPlantSize * uPlantSize), 0.0);
   diffuseColor = vec4(tx.rgb * tx.rgb * vTint, tx.a * (1.0 + uFill * lod));
+#ifdef SEDGE
+  // The first picture of the atlas turns with the grass around it.
+  if (vUvT.x < 0.25) {
+    vec3 c = diffuseColor.rgb;
+    diffuseColor.rgb = mix(c * vec3(0.92, 0.80, 0.95), dot(c, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.75, 1.2, 0.56), uCured);
+  }
+#endif
 `;
 
 const STONE_HEAD = /* glsl */ `
@@ -475,9 +485,9 @@ const STONE = /* glsl */ `
 #endif
 `;
 
-/** A picture that lies on the ground, twice as long as wide. */
+/** A picture that lies on the ground, four times as long as wide. */
 function litterGeometry(): THREE.BufferGeometry {
-  const g = new THREE.PlaneGeometry(1.2, 0.6).rotateX(-Math.PI / 2).translate(0, 0.012, 0);
+  const g = new THREE.PlaneGeometry(2.4, 0.6).rotateX(-Math.PI / 2).translate(0, 0.012, 0);
   const n = g.getAttribute('position').count;
   const open = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) open[i * 4] = 1;
@@ -562,7 +572,7 @@ export class Items {
         uniforms: { ...leaf, uFill: { value: fill }, ...own },
         vertexHead: define + VERTEX_HEAD,
         vertex: lie(VERTEX) + LIGHT,
-        fragmentHead: LEAF_HEAD,
+        fragmentHead: define + LEAF_HEAD,
         fragment: LEAF,
         alphaTest: 0.42,
         msaa,
@@ -572,7 +582,7 @@ export class Items {
     const herb = plant('herb', `#define HERB ${HERB_LIST.length}\n`, upright, 0.05);
     const lying = plant('litter', '', flat, 0.15);
     const place = places
-      ? plant('place', `#define HERB ${PLACE_LIST.length}\n`, upright, 0.05, {
+      ? plant('place', `#define SEDGE\n#define HERB ${PLACE_LIST.length}\n`, upright, 0.05, {
           uPlants: { value: places.texture },
           uPlantSize: { value: places.width },
           uCell: {
@@ -581,6 +591,7 @@ export class Items {
               ...PLACE_ATLAS,
             ),
           },
+          uCured: { value: w.hole!.json.plants?.cured ?? 0 },
         })
       : herb;
     const fallen = places

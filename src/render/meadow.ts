@@ -36,7 +36,7 @@ export function cure(c: number[], k: number): void {
 /** Pictures: x, y, width and height in the atlas of 1024 x 512 px, and height and width in metres. */
 export const PLACE_HERBS = {
   sedge: [0, 0, 256, 384, 0.686, 0.457],
-  elephant: [256, 0, 128, 384, 0.427, 0.142],
+  elephant: [256, 0, 128, 384, 0.36, 0.12],
   rye: [384, 0, 256, 384, 1.1, 0.731],
   rabbit: [640, 0, 256, 256, 0.61, 0.61],
   aster: [896, 0, 128, 256, 0.376, 0.188],
@@ -45,8 +45,8 @@ export const PLACE_HERBS = {
 } as const;
 export type PlaceHerb = keyof typeof PLACE_HERBS;
 export const PLACE_ATLAS = [1024, 512] as const;
-/** Fallen aspen leaves from above, twice as long as wide. */
-export const LEAF_LITTER = [0, 384, 256, 128] as const;
+/** Fallen aspen leaves from above, four times as long as wide. */
+export const LEAF_LITTER = [0, 384, 512, 128] as const;
 
 const BARE = new Set<number>([Surface.mat, Surface.hotwater, Surface.paved, Surface.boardwalk]);
 
@@ -56,6 +56,7 @@ export class Meadow {
   private readonly hole: Hole;
   private readonly wetland: Areas;
   private readonly sand: Areas;
+  private readonly groves: Areas;
   /** Month and part of it: 7.5 is the middle of July. */
   private readonly month: number;
 
@@ -71,12 +72,21 @@ export class Meadow {
       (def.dunes ?? []).map((w) => w.poly),
       4,
     );
+    this.groves = new Areas(
+      (hole.json.aspens ?? []).map((a) => a.poly),
+      8,
+    );
     const { date } = hole.json.light;
     this.month = Number(date.slice(0, 2)) + Number(date.slice(3)) / 31;
   }
 
   static of(hole: Hole): Meadow | null {
     return hole.json.plants ? new Meadow(hole, hole.json.plants) : null;
+  }
+
+  /** Light falls through aspens, so grass grows under them: 0-1. */
+  grove(x: number, z: number): number {
+    return this.groves.at(x, z);
   }
 
   /** How wet the ground is, 0-1. `patch`: a noise around 0.5 that frays the border. */
@@ -103,9 +113,9 @@ export class Meadow {
     if (water < 0.75) {
       const wet = this.wet(x, z, 0.35 + 0.3 * at(11, 0.12, 0.42));
       if (wet > 0.3) {
-        if (p < 0.34 * wet * (0.35 + 0.65 * at(12, 0.16, 0.42)) * (water > 0.35 ? 0.5 : 1)) return 'sedge';
+        if (p < 0.6 * wet * (0.35 + 0.65 * at(12, 0.16, 0.42)) * (water > 0.35 ? 0.5 : 1)) return 'sedge';
         if (water > 0.35) return null;
-        if (this.month > 6 && this.month < 8.1 && p > 1 - 0.16 * wet * at(13, 0.13, 0.5)) return 'elephant';
+        if (this.month > 6 && this.month < 8.1 && p > 1 - 0.11 * wet * at(13, 0.13, 0.5)) return 'elephant';
         if (flowers && water > 0.06 && p > 0.5 && p < 0.72) return 'monkey';
         return null;
       }
@@ -124,7 +134,7 @@ export class Meadow {
       return p < 0.22 * dune * at(15, 0.14, 0.46) ? 'rye' : null;
     }
     // What is still in flower when the grass is straw.
-    if (this.cured && (s === Surface.sage || s === Surface.meadow) && heat < 0.06) {
+    if (this.cured && (s === Surface.sage || s === Surface.meadow) && heat < 0.06 && water < 0.01) {
       if (p < 0.05 * this.cured * at(16, 0.05, 0.46)) return 'rabbit';
       if (this.month < 9.9 && p > 1 - 0.07 * this.cured * at(17, 0.11, 0.54)) return 'aster';
     }

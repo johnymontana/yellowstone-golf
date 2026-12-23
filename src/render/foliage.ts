@@ -53,6 +53,23 @@ float glitter(vec2 at) {
 }
 `;
 
+/** For stems that are close enough to be models. `vFoot`: height above the foot of an aspen, metres. */
+export const OLD_BARK = /* glsl */ `
+varying float vFoot;
+float patches(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f *= f * (3.0 - 2.0 * f);
+  return mix(mix(ign(i), ign(i + vec2(1, 0)), f.x), mix(ign(i + vec2(0, 1)), ign(i + vec2(1, 1)), f.x), f.y);
+}
+/** Near the ground old aspen bark is grey and furrowed, in tongues that run up into the white. at: place in the picture. */
+vec3 oldBark(vec3 c, vec2 at) {
+  float top = 0.1 + 1.5 * patches(at * vec2(34, 6)) * patches(at * vec2(90, 14) + 40.0);
+  float furrow = patches(at * vec2(190, 34) + 7.0);
+  float k = smoothstep(top + 0.12, top - 0.28, vFoot + 0.25 * (furrow - 0.5));
+  return c * mix(vec3(1.0), vec3(0.30, 0.275, 0.235) * (0.45 + 1.1 * furrow), 0.9 * k);
+}
+`;
+
 const smooth = THREE.MathUtils.smoothstep;
 /** Reflectance of the leaves, linear. */
 const COLOURS = {

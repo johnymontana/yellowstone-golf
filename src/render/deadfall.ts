@@ -88,7 +88,7 @@ export class Deadfall {
       const [x, z] = mid(i);
       const rnd = Math.abs(Math.sin(x * 91.7 + z * 37.3) * 4373.1) % 1;
       // Most were rotten where they broke, the others came out of the ground with their roots. Waves carry small wood without.
-      const model = drift ? (girth > 0.15 && rnd < 0.6 ? 3 : 1) : rnd < 0.4 ? 0 : rnd < 0.84 ? 1 : 2;
+      const model = drift ? (girth > 0.085 && rnd < 0.6 ? 3 : 1) : rnd < 0.4 ? 0 : rnd < 0.84 ? 1 : 2;
       const light = (p: number) => hole.plane(hole.light[p]!, x, z) / 255;
       const turned = (rnd * 7.7) % 1;
       this.data.set([...root, girth, ...tip, 1, turned, light(0), light(1), model], k * STRIDE);

@@ -16,7 +16,7 @@ import {
   Swarm,
   textureTarget,
 } from './flora.ts';
-import { LEAVES, LEAVES_FRAGMENT, TREE_TINT } from './foliage.ts';
+import { LEAVES, LEAVES_FRAGMENT, OLD_BARK, TREE_TINT } from './foliage.ts';
 import { clumpGeometry, FAR, farMaterial, Impostors, type Model } from './impostors.ts';
 import { loadModel } from './models.ts';
 import type { Quality } from './quality.ts';
@@ -61,6 +61,7 @@ const MESH_LIGHT = /* glsl */ `
 #ifdef LEAVES
   vTint = mix(leafColour(aB.w, aC.w), vec3(0.85 + 0.3 * fract(aB.w * 13.7)), aFlora.w);
   vQuake *= 0.4 + 0.6 * gust;
+  vFoot = aC.w < 3.5 ? q.y : 9.0;
 #else
   vTint = mix(treeTint(aB.w), vec3(0.85 + 0.3 * fract(aB.w * 13.7)), aFlora.w);
 #endif
@@ -98,6 +99,7 @@ const MESH_FRAGMENT = /* glsl */ `
 #else
   blade *= glitter(vUvT * 170.0);
 #endif
+  if (vFoot < 2.0) wood = oldBark(wood, vUvT);
   diffuseColor.rgb = mix(wood, blade, leaf);
   plantLeaf = leaf;
 #endif
@@ -236,11 +238,14 @@ export class Stand {
         plantMaterial({
           key: `tree${lod}${leaves ? ':leaves' : ''}`,
           uniforms,
-          vertexHead: (leaves ? `#define LEAVES\n${LEAVES}` : '') + MESH_HEAD + TREE_TINT,
+          vertexHead:
+            (leaves ? `#define LEAVES\nvarying float vFoot;\n${LEAVES}` : '') + MESH_HEAD + TREE_TINT,
           vertex: MESH_VERTEX + MESH_LIGHT,
           fragmentHead:
             (q.tier !== 'low' && lod === 0 ? '#define PLANT_NORMALS\n' : '') +
-            (leaves ? `#define LEAVES\n${lod === 0 ? '#define TREMBLE\n' : ''}${LEAVES_FRAGMENT}` : '') +
+            (leaves
+              ? `#define LEAVES\n${lod === 0 ? '#define TREMBLE\n' : ''}${LEAVES_FRAGMENT}${OLD_BARK}`
+              : '') +
             MESH_FRAGMENT_HEAD,
           fragment: MESH_FRAGMENT,
           alphaTest: 0.42,

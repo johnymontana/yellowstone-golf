@@ -236,6 +236,9 @@ export class Ground {
       g.length = mix(g.length, 0.24 + 0.24 * tall, wet);
       g.dry *= 1 - 0.8 * wet;
     }
+    const grove = m.grove(x, z) * step(0.3, 0.55, tall) * (1 - rough);
+    g.density = Math.max(g.density, 0.75 * grove);
+    g.length = Math.max(g.length, (0.14 + 0.16 * tall) * grove);
     g.dry = Math.max(g.dry, m.cured * (1 - 0.3 * wet) * (1 - 0.75 * rough));
   }
 }

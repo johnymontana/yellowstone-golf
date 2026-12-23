@@ -102,6 +102,8 @@ export interface HoleJson {
   /** Steam sources that are not springs on the map. */
   steam?: { at: XZ; radius: number; rate: number }[];
   plants?: PlantsDef;
+  /** Groves of aspen that tools/geo/woods.py planted. */
+  aspens?: { poly: XZ[]; share: number }[];
   wildlife?: WildlifeDef[];
   boardwalks: XZ[][];
   roads: { kind: string; pts: XZ[]; bridge: boolean }[];

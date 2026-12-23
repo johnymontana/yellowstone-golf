@@ -31,7 +31,7 @@ export const isGrove = (kind: number): boolean =>
 type Row = [upTo: number, ...choice: [model: number, share: number][]];
 const BURNT: Row[] = [
   [4, [10, 1]],
-  [9, [7, 0.6], [9, 0.4]],
+  [9, [7, 0.86], [9, 0.14]],
   [13, [7, 0.34], [9, 0.08], [6, 0.28], [8, 0.3]],
   [Infinity, [6, 0.5], [8, 0.4], [7, 0.1]],
 ];
