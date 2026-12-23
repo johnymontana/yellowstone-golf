@@ -8,7 +8,10 @@ import { holeLength, type Units } from '../game/units.ts';
 import { lodge, type LodgeKit } from './course-lodges.ts';
 import { tower } from './course-tower.ts';
 import { Builder, material, part, rand, untile, type P3 } from './course-parts.ts';
+import { benches } from './course-benches.ts';
+import { placeDecks } from './course-decks.ts';
 import { placeInn } from './course-inn.ts';
+import { placeLandmarks } from './course-landmarks.ts';
 import { fit, stroke } from './course-sign.ts';
 import { Walks, layDecks } from './course-walks.ts';
 import { loadModel } from './models.ts';
@@ -568,7 +571,7 @@ export async function create(w: World): Promise<CourseActor> {
     loadModel('course-kit'),
     j.buildings.length || laid.roads.length ? loadModel('course-lodge') : null,
     inn >= 0 ? loadModel('course-inn') : null,
-    j.landmarks?.length ? loadModel('landmarks') : null,
+    placeLandmarks(hole, w),
   ]);
   const ground = hole.ground;
   const group = new THREE.Group();
@@ -776,6 +779,14 @@ export async function create(w: World): Promise<CourseActor> {
     }
   }
 
+  if (j.benches)
+    benches(props, j.benches, (x, z) => {
+      const y = deck.find(x, z);
+      return Number.isNaN(y) ? ground.height(x, z) : y;
+    });
+  const stage = placeDecks(hole, props, shades, w.detail);
+  if (stage) group.add(own(stage).mesh);
+
   // ---------------------------------------------------------------- bunkers
   const lips: { mesh: THREE.InstancedMesh; at: XZ; r: number }[] = [];
   const sod = new Builder(props.origin);
@@ -796,19 +807,7 @@ export async function create(w: World): Promise<CourseActor> {
     if (l.rake) props.add(part(kit, 'rake'), l.rake);
   });
 
-  // ---------------------------------------------------------------- landmarks
-  if (landmarks)
-    for (const k of j.landmarks!) {
-      const m = own(attach(material(landmarks, k.model), { key: 'sheet' }));
-      for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = w.quality.anisotropy;
-      const src = landmarks.scene.getObjectByName(k.model) as THREE.Mesh;
-      const mesh = new THREE.Mesh(src.geometry.clone(), m);
-      mesh.applyMatrix4(src.matrixWorld);
-      mesh.position.add(new THREE.Vector3(k.at[0], hole.ground.height(...k.at), k.at[1]));
-      mesh.rotation.y = (-(k.yaw ?? 0) * Math.PI) / 180;
-      mesh.castShadow = mesh.receiveShadow = true;
-      group.add(mesh);
-    }
+  if (landmarks) group.add(own(landmarks).group);
 
   // ---------------------------------------------------------------- buildings
   const shadeMat = own(
@@ -848,7 +847,7 @@ export async function create(w: World): Promise<CourseActor> {
       for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = w.quality.anisotropy;
       if (n === 'window') m.envMapIntensity = 1.1;
       // A century of sun and creosote: the sheets are new wood.
-      else if (n === 'shingle') m.color.setRGB(0.5, 0.4, 0.33);
+      else if (n === 'shingle') m.color.setRGB(0.86, 0.9, 0.97);
       else if (n === 'logs') m.color.setRGB(0.68, 0.54, 0.43);
       mats[n] = m;
     }

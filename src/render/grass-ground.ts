@@ -3,6 +3,7 @@
  * below it. A square window of these answers follows the camera as a texture, so that blades are placed on the GPU.
  */
 import * as THREE from 'three';
+import { deckAt } from '../course/decks.ts';
 import type { Hole } from '../course/hole.ts';
 import { Surface } from '../course/surfaces.ts';
 import { TURF, season } from './terrain.ts';
@@ -133,6 +134,9 @@ export class Ground {
     const green = h.distance('green', x, z);
     const sand = h.distance('sand', x, z);
     const tee = h.distance('tee', x, z);
+    // Boards round the turf of a deck: what lies between two points of the window must not grow in the air.
+    const boards = tee <= 0 && deckAt(h.ground.decks, x, z);
+    if (boards) g.y = h.ground.bare(x, z)[0];
     const c = g.rgb;
     this.photo.at(x, z, c);
     const plane = (k: number) => h.plane(h.cover[k]!, x, z) / 255;
@@ -187,7 +191,7 @@ export class Ground {
         mown,
       );
     }
-    if (green > -0.12 || sand > -0.08 || water > 0.35) return;
+    if (green > -0.12 || sand > -0.08 || water > 0.35 || boards) return;
     const under = h.natural(x, z);
     if (mown < 0.5 && cut < 0.5 && (thermal > 0.45 || BARE.has(under))) {
       // Mown turf is laid over anything, even sinter; nothing else grows there but dry bunches in the soil round it.

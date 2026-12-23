@@ -1,3 +1,4 @@
+import { deckAt, type Deck } from './decks.ts';
 import { height16 } from './planes.ts';
 import type { GridCoding } from './types.ts';
 
@@ -13,6 +14,8 @@ export class Heightfield {
   readonly min: number;
   readonly max: number;
   readonly data: Float32Array;
+  /** Timber platforms over the ground: who stands or plays there stands on them. The terrain is drawn without. */
+  decks: readonly Deck[] = [];
 
   constructor(data: Float32Array, n: number, size: number) {
     this.data = data;
@@ -56,6 +59,15 @@ export class Heightfield {
    * [elevation, dy/dx, dy/dz]. The returned tuple is reused by the next call: read it at once.
    */
   sample(x: number, z: number): readonly [number, number, number] {
+    const d = this.decks.length ? deckAt(this.decks, x, z) : null;
+    if (!d) return this.bare(x, z);
+    OUT[0] = d.y;
+    OUT[1] = OUT[2] = 0;
+    return OUT;
+  }
+
+  /** The same for the ground itself, below any deck. */
+  bare(x: number, z: number): readonly [number, number, number] {
     const half = this.size / 2;
     const m = this.n - 1;
     const u = Math.min(Math.max((x + half) / this.cell, 0), m - 1e-6);

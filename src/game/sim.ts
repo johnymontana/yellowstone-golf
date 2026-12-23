@@ -285,6 +285,7 @@ export class Sim {
       .map((o) => ({ o, d: Math.hypot(x - o.at[0], z - o.at[2]) - o.radius }))
       .sort((a, b) => a.d - b.d)[0];
     if (!near || near.d > 3) return undefined;
+    if (near.o.id === P.TEE_DECK) return P.TEE_DECK;
     return this.hole.json.landmarks?.find((k) => k.name === near.o.id)?.name ?? 'a building';
   }
 

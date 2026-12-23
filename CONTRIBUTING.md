@@ -118,6 +118,8 @@ Models are written as scripts under [tools/blender/](tools/blender/). The first 
 ```sh
 python tools/blender/landmarks.py .cache/landmarks
 node tools/models/pack.mjs .cache/landmarks/landmarks.glb public/models/landmarks.glb --tex=1024 --keep-names
+python tools/blender/stone.py .cache/stone
+node tools/models/pack.mjs .cache/stone/stone.glb public/models/stone.glb --keep-names
 ```
 
 The golfers also need the MPFB add-on with its packs of clothes and one file of motion capture. [golfer.py](tools/blender/golfer.py) says which. Commit script and GLB together, and keep `.blend` files to yourself.

@@ -277,9 +277,10 @@ export function layDecks(hole: Hole): {
   const half = j.size / 2 - 3;
   const decks: Deck[] = [];
   const roads: RoadBridge[] = [];
-  for (const w of j.boardwalks) {
-    for (const l of clip(w, half)) {
-      const d = layDeck(hole, l, HALF, false);
+  const walks = [...(j.platforms ?? []), ...j.boardwalks.map((line) => ({ line, half: HALF, rail: false }))];
+  for (const w of walks) {
+    for (const l of clip(w.line, half)) {
+      const d = layDeck(hole, l, w.half, !!w.rail);
       if (d) decks.push(d);
     }
   }
@@ -291,7 +292,7 @@ export function layDecks(hole: Hole): {
       for (const [a0, b0] of runs) {
         const a = Math.max(a0 - 3, 0);
         const b = Math.min(b0 + 3, p.length - 1);
-        if (FOOT_KINDS.has(r.kind)) {
+        if (FOOT_KINDS.has(r.kind) && !r.width) {
           const d = layDeck(
             hole,
             p.slice(a, b + 1).map((q): XZ => [q.x, q.z]),
@@ -316,7 +317,7 @@ export function layDecks(hole: Hole): {
               ),
             };
           });
-          roads.push({ pts, width: ROAD_WIDTH[r.kind] ?? 6 });
+          roads.push({ pts, width: r.width ?? ROAD_WIDTH[r.kind] ?? 6 });
         }
       }
     }

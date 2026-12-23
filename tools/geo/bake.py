@@ -36,6 +36,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 from scipy.interpolate import splev, splprep
 
+import structures
 from common import CACHE, ROOT, load_json, proper, save_json, survey
 from derive import COVER, fill_nearest
 
@@ -214,7 +215,11 @@ def sculpt(dem, d, g, masks):
         ridge = 0.22 * np.exp(-((one + 1.2) ** 2) / 1.1)
         z = np.where(near, (z + ridge) * (1 - w) + np.minimum(bowl, z) * w, z)
 
+    decked = [t for t in d["tees"].values() if t.get("deck")]
+    z = structures.decks(z, z, decked, X, Z)
     for t in d["tees"].values():
+        if t in decked:
+            continue
         x, y = t["at"]
         half, long, a = t.get("w", 7) / 2, t.get("l", 10) / 2, math.radians(t["yaw"])
         u = (X - x) * math.sin(a) - (Z - y) * math.cos(a)  # along the line of play
@@ -388,6 +393,7 @@ def main():
         q["cover"] = np.where(m, COVER["water"], q["cover"])
         p = nd.maximum_filter(m, 3)[::2, ::2]
         dem[:-1, :-1][p] = k["y"]
+    structures.mend(q, d.get("landmarks", []))
     hotground = np.isin(q["cover"], [COVER["sinter"], COVER["mat"]])
     if d.get("thermal") in ("none", False):  # pale silt, gravel and canyon rock are no hot crust
         gy, gx = np.gradient(dem)
@@ -400,17 +406,18 @@ def main():
     fw = g.ribbons([f["line"] for f in d.get("fairways", [])]) if d.get("fairways") else np.full((size,) * 2, -99.0, "f4")
     gr = g.polys([d["green"]["poly"]])
     sand = g.polys([b["poly"] for b in d.get("bunkers", [])])
-    boxes = []
-    for t in d["tees"].values():
-        x, y = t["at"]
-        h, l, r = t.get("w", 7) / 2, t.get("l", 10) / 2, math.radians(t["yaw"])
-        boxes.append([(x + u * math.sin(r) + v * math.cos(r), y - u * math.cos(r) + v * math.sin(r)) for u, v in ((-l, -h), (l, -h), (l, h), (-l, h))])
-    im = g.blank()
-    for b in boxes:
-        ImageDraw.Draw(im).polygon(g.px(b), fill=255)
-    tee = g.sdf(im)
-    masks = fw, gr, sand, tee
+    def tees_of(some):
+        im = g.blank()
+        for t in some:
+            ImageDraw.Draw(im).polygon(g.px(structures.outline(t)), fill=255)
+        return g.sdf(im)
+    tee = tees_of(d["tees"].values())
+    # Turf on a deck is no turf on the ground: what the renderer paints leaves it out.
+    masks = fw, gr, sand, tees_of(t for t in d["tees"].values() if not t.get("deck"))
     z = sculpt(dem, d, g, masks)
+    roofs = np.load(c / "points.npz")["top"]
+    post = np.arange(size + 1) - size / 2
+    z = structures.stumps(z, d.get("landmarks", []), roofs, *np.meshgrid(post, post)).astype("f4")
     ring = {}
     for k in ("ring4", "ring32"):
         r = np.load(c / f"{k}_dem.npy")
@@ -457,7 +464,6 @@ def main():
     inside = lambda p: abs(p[0]) < half and abs(p[1]) < half
     springs, walks, roads, houses, streams = [], [], [], [], []
     hot = Image.new("L", (size, size))
-    roofs = np.load(c / "points.npz")["top"]
     zat = lambda x, y: float(nd.map_coordinates(z, [[y + half], [x + half]], order=1, mode="nearest")[0])
     vents = [f["pts"][0] for f in d_osm(c) if f["geom"] == "point" and f["tags"].get("natural") in ("geyser", "hot_spring", "spring")]
     for f in d_osm(c):
@@ -472,11 +478,14 @@ def main():
             if f["geom"] == "area":
                 ImageDraw.Draw(hot).polygon([(k[0] + half, k[1] + half) for k in p], fill=1)
         elif t.get("surface") in ("wood", "boardwalk") or t.get("bridge") == "boardwalk":
-            if f["geom"] == "line":
+            if f["geom"] == "line" and not structures.is_platform(f):
                 walks.append(simplify(p, 0.3))
         elif t.get("highway") and f["geom"] == "line" and any(inside(k) for k in p):
             for run in outside(simplify(p, 0.5), np.maximum.reduce([fw, gr, sand, tee]), half):
                 roads.append(dict(kind=t["highway"], pts=run, bridge="bridge" in t))
+                for k in d.get("bridges", []):  # an old road that only walkers use now keeps the bridge of a road
+                    if "bridge" in t and structures.near_line(k["at"], [run])[0] < 8:
+                        roads[-1]["width"] = k["width"]
         elif t.get("waterway") in ("river", "stream") and f["geom"] == "line" and any(inside(k) for k in p):
             streams.append(dict(kind=t["waterway"], name=proper(t.get("name")), pts=[k for k in simplify(p, 1.0) if max(map(abs, k)) < half + 60]))
         elif "building" in t and f["geom"] == "area" and inside(np.mean(p, 0)):
@@ -484,7 +493,11 @@ def main():
             up = (roofs - nd.zoom(dem, 2 * size / dem.shape[0], order=1)[: 2 * size, : 2 * size])[m]
             up = up[np.isfinite(up) & (up > 1.5) & (up < 45)]
             tall = round(float(np.percentile(up, 97)), 1) if len(up) > 20 else 4.5
+            if not t.get("name") and m.sum() < 1600:  # a cabin under trees: the highest echoes are theirs
+                tall = min(tall, round(3 + 0.35 * math.sqrt(m.sum() / 4), 1))
             houses.append(dict(name=proper(t.get("name")), poly=simplify(p, 0.3), height=tall))
+    wide = structures.platforms(d_osm(c), walks, d.get("walks", []))
+    benches = structures.seats(d_osm(c), half) + d.get("benches", [])
     surf[(np.asarray(hot) > 0) & (surf == SURFACE["water"])] = SURFACE["hotwater"]
     # The outline on the map is rarely the shore: a pool that is mostly hot is hot to its edge.
     lab, k = nd.label((surf == SURFACE["water"]) | (surf == SURFACE["hotwater"]))
@@ -499,6 +512,7 @@ def main():
     ix, iy = np.clip((T[:, 0] + half).astype(int), 0, size - 1), np.clip((T[:, 1] + half).astype(int), 0, size - 1)
     clear = open_
     keep = (clear[iy, ix] < 0) & (water[iy, ix] < 0.5) & ~np.isin(surf[iy, ix], [SURFACE["paved"], SURFACE["boardwalk"]])
+    keep &= ~structures.taken(d.get("landmarks", []), T[:, 0], T[:, 1])
     T = T[keep]
     ix, iy = ix[keep], iy[keep]
     rng = np.random.default_rng(11)
@@ -608,11 +622,14 @@ def main():
 
     pins = [[*p, round(zat(*p), 3)] for p in d["green"]["pins"]]
     tees = {k: dict(at=t["at"], yaw=t["yaw"], y=round(zat(*t["at"]), 3)) for k, t in d["tees"].items()}
+    for k, t in d["tees"].items():
+        if t.get("deck"):
+            tees[k] |= dict(y=t["level"], deck=list(structures.size(t)))
     path = [list(p) for p in d["path"]]
     length = lambda t: sum(math.dist(p, q_) for p, q_ in zip([t["at"], *path], path))
     for t in tees.values():
         t["yards"] = round(length(t) * 1.09361)
-    skip = {"green", "tees", "fairways", "bunkers", "clear", "path", "raise", "max_trees", "tree_margin", "fairway_smooth", "rim", "fill", "thermal", "survey"}
+    skip = {"green", "tees", "fairways", "bunkers", "clear", "path", "raise", "max_trees", "tree_margin", "fairway_smooth", "rim", "fill", "thermal", "survey", "walks", "bridges"}
     save_json(out / "hole.json", {
         **{k: v for k, v in d.items() if k not in skip},
         "lon": site["lon"], "lat": site["lat"], "e0": site["e0"], "n0": site["n0"], "size": size,
@@ -621,7 +638,7 @@ def main():
         "tees": tees, "pins": pins, "path": path,
         "green": [[round(float(x), 2), round(float(y), 2)] for x, y in closed_spline(d["green"]["poly"], 2.0)],
         "bunkers": [[[round(float(x), 2), round(float(y), 2)] for x, y in closed_spline(b["poly"], 1.5)] for b in d.get("bunkers", [])],
-        "trees": len(rec), "springs": springs, "boardwalks": walks, "roads": roads, "streams": streams, "buildings": houses,
+        "trees": len(rec), "springs": springs, "boardwalks": walks, **({"platforms": wide} if wide else {}), **({"benches": benches} if benches else {}), "roads": roads, "streams": streams, "buildings": houses,
         "sources": {k: v for k, v in site.get("sources", {}).items()},
     })
     write_index()
