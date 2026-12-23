@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Surface } from '../src/course/surfaces.ts';
 import { Atlas, type Content } from '../src/graph/content.ts';
 import { canHit, fallGain, windCarry } from '../src/graph/model.ts';
-import { farWords, puttWords, speak, standing, strokeWords, when } from '../src/graph/words.ts';
+import { farWords, goal, puttWords, speak, standing, strokeWords, when } from '../src/graph/words.ts';
 import { askEngine, check } from '../tools/graph/check.ts';
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -74,6 +74,9 @@ describe('numbers', () => {
   it('counts strokes the way people do, and puts animals on, in or at a place', () => {
     expect([0.42, 0.97, 1.04, 1.26].map(strokeWords)).toEqual(['0.4 of a stroke', 'one stroke', 'one stroke', '1.3 strokes']);
     expect(['the left side of the fairway', 'the middle of the fairway', 'the meadow on the right', 'the sagebrush east of the green'].map(standing)).toEqual(['on the left side of the fairway', 'in the middle of the fairway', 'in the meadow on the right', 'in the sagebrush east of the green']);
+  });
+  it('says where a stroke goes, also when the place has no name of its own', () => {
+    expect(['the left side of the fairway', 'a fairway bunker', 'well short of the green'].map(goal)).toEqual(['the left side of the fairway', 'a fairway bunker', 'a spot well short of the green']);
   });
   it('names days the way people do', () => {
     const now = new Date(2026, 5, 10, 9);

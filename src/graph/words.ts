@@ -83,6 +83,9 @@ const ENDED: Record<SurfaceName, string> = {
 };
 export const ended = (s: SurfaceId): string => ENDED[surfaceName(s)];
 
+/** Where a stroke is headed: "the fairway", or "a spot short of the green", since not every place on the map has a name of its own. */
+export const goal = (place: string): string => (/^(the|a) /.test(place) ? place : `a spot ${place}`);
+
 /** How much something was worth: "0.4 of a stroke", "one stroke", "1.3 strokes". */
 export const strokeWords = (n: number): string => (n.toFixed(1) === '1.0' ? 'one stroke' : n < 1 ? `${n.toFixed(1)} of a stroke` : `${n.toFixed(1)} strokes`);
 
