@@ -694,7 +694,7 @@
    ]
   ]
  ],
- "trees": 23188,
+ "trees": 23195,
  "springs": [
   {
    "name": "Excelsior Geyser",
@@ -707,7 +707,7 @@
    "poly": null
   },
   {
-   "name": "Turquoise Spring",
+   "name": "Turquoise Pool",
    "kind": "hot_spring",
    "at": [
     -198.0,
