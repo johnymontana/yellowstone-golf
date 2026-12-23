@@ -53,7 +53,7 @@ let carrying = false;
 function carry(): void {
   try {
     // A step back leads to an entry with an older copy.
-    if (!carrying) addEventListener('popstate', carry);
+    if (!carrying) globalThis.addEventListener?.('popstate', carry);
     carrying = true;
     history.replaceState({ ...(history.state as object | null), kept: kept() }, '');
   } catch {

@@ -72,8 +72,13 @@ describe('the caddie', () => {
   it('plays round animals, and says once that a line is closed', async () => {
     let told = 0;
     for (const hole of ['norris', 'lamar', 'hayden', 'mammoth']) {
+      s.said.length = 0;
       await s.tee(hole, { seed: 1 });
       const at = s.planner.target;
+      // A herd may stand in the way on arrival already.
+      const before = s.words.filter((w) => / is closed: /.test(w));
+      expect(before.length).toBeLessThan(2);
+      told += before.length;
       // Where the graph has a herd of its own, that one walks into the line.
       s.game.herds = [{ ...(s.game.herds[0] ?? herdAt(hole, at)), at: [...at], radius: 14 }];
       s.said.length = 0;
@@ -84,7 +89,7 @@ describe('the caddie', () => {
       const closed = s.words.filter((w) => / is closed: /.test(w));
       expect(closed.length).toBeLessThan(2);
       told += closed.length;
-      for (const w of closed) expect(w).toMatch(/^The \S.* is closed: the .*\.$/);
+      for (const w of [...before, ...closed]) expect(w).toMatch(/^The \S.* is closed: the .*\.$/);
       await s.at([s.planner.ball[0], s.planner.ball[2]]);
       expect(s.words.filter((w) => / is closed: /.test(w))).toHaveLength(closed.length);
     }

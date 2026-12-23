@@ -51,6 +51,7 @@ export async function visit(first = 'norris', get: Fetcher = diskFetcher): Promi
   const world = {
     hole: null as unknown, time: 0, camera: new THREE.PerspectiveCamera(46, 0.5), focus: new THREE.Vector3(), post: { fade: 1 }, quality: { tier: 'low' },
     setHole: async (h: unknown) => void (world.hole = h), update: () => {}, render: () => {}, setScale: () => {}, add: () => {}, remove: () => {},
+    sharpen: async () => {}, prepare: async () => {}, rehearse: () => {},
   };
   game.world = world as unknown as Game['world'];
   await (game as unknown as { loadHole(id: string): Promise<void> }).loadHole(first);
