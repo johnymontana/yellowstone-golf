@@ -67,6 +67,11 @@
     "fairy": ["NPS, Fairy Falls Trail", "https://www.nps.gov/thingstodo/yell-trail-fairy-falls.htm"],
     "gloryroad": ["USGS, What's the story, Morning Glory?", "https://www.usgs.gov/observatories/yvo/news/whats-story-morning-glory"],
     "observation": ["NPS, Observation Point Trail", "https://www.nps.gov/thingstodo/yell-trail-observation-point.htm"],
+    "rustic": ["USGS, Rustic Falls", "https://www.usgs.gov/media/videos/rustic-falls-yellowstone-national-park"],
+    "imperial": ["USGS, The fascinating history of Imperial Geyser", "https://www.usgs.gov/observatories/yvo/news/fascinating-history-imperial-geyser"],
+    "heritage": ["NPS, Yellowstone Tribal Heritage Center", "https://www.nps.gov/places/000/yellowstone-tribal-heritage-center.htm"],
+    "fear": ["NPS, Debunking the Myth: Fear of Yellowstone", "https://www.nps.gov/articles/archeology-debunkingthemyth-fear-of-yellowstone.htm"],
+    "science13": ["NPS, Yellowstone Science 13(3)", "https://www.nps.gov/yell/learn/upload/YS_13_3_sm.pdf"],
     "game": ["Made up for this game", ""]
   },
 
@@ -237,7 +242,7 @@
     { "id": "fort", "name": "Fort Yellowstone", "kind": "building", "sites": ["mammoth"], "at": [-110.699, 44.976], "r": 420, "source": "fort",
       "hint": "The cavalry lived here.",
       "text": "Poachers and souvenir hunters had the run of the park until the cavalry came in 1886. The Army stayed for more than thirty years, and 35 of its buildings are still here." },
-    { "id": "elk", "name": "Elk", "as": "the elk", "kind": "animal", "sites": ["mammoth", "lamar", "thunderer", "golden-gate"], "source": "elk",
+    { "id": "elk", "name": "Elk", "as": "the elk", "kind": "animal", "sites": ["mammoth", "lamar", "thunderer", "golden-gate", "fairy-falls"], "source": "elk",
       "hint": "Listen for it in September.",
       "text": "Ten to twenty thousand elk spend the summer in the park. In September and October the bulls bugle, to call the cows and to warn each other off." },
     { "id": "aspen", "name": "Quaking aspen", "as": "the aspen", "kind": "plant", "sites": ["lamar", "mammoth"], "source": "beaver",
@@ -342,7 +347,7 @@
       "hint": "No reservoir holds it back.",
       "text": "The longest river in the lower 48 states without a large dam. It runs more than 600 miles before it meets the Missouri.",
       "metric": "The longest river in the lower 48 states without a large dam. It runs more than 960 kilometres before it meets the Missouri." },
-    { "id": "moran", "name": "Thomas Moran", "kind": "person", "sites": ["canyon", "south-rim", "tower-fall"], "source": "history",
+    { "id": "moran", "name": "Thomas Moran", "kind": "person", "sites": ["canyon", "south-rim", "tower-fall", "golden-gate"], "source": "history",
       "hint": "He came in 1871.",
       "text": "He came with the Hayden Expedition in 1871 and painted the canyon the next year. Pictures like his helped to persuade a Congress that had never seen Yellowstone." },
     { "id": "osprey", "name": "Osprey", "as": "the osprey", "kind": "bird", "sites": ["canyon", "west-thumb", "hayden", "south-rim", "tower-fall", "narrows"], "source": "osprey",
@@ -443,6 +448,9 @@
     { "id": "old-ford", "name": "The ford of the old trail", "as": "the old ford", "kind": "road", "sites": ["tower-fall"], "at": [-110.3821, 44.8944], "r": 200, "source": "history",
       "hint": "A way that is much older than the road.",
       "text": "A trail went through the river here. Every year the Shoshone, the Bannock and other Tribes from west of the mountains crossed the park to hunt on the plains in the east. Where all of their way ran is still being discussed." },
+    { "id": "old-trail", "name": "The old trail to the plains", "as": "the old trail", "kind": "road", "sites": ["thunderer", "lamar"], "on": ["meadow", "sage", "rough"], "source": "tower",
+      "hint": "Traces of it are still in the grass.",
+      "text": "One branch of the trail that forded the Yellowstone near Tower Fall came up Soda Butte Creek and left the park for the plains. Where this creek meets the Lamar you can still see traces of it." },
 
     { "id": "basalt-columns", "name": "The basalt of the Narrows", "as": "the stone columns", "kind": "rock", "starter": "Two rows of stone posts run along the far wall, as straight as a fence.", "sites": ["narrows"], "on": ["rock", "scree"], "source": "excursion",
       "hint": "It looks like a fence, and it was a river of fire.",
@@ -465,6 +473,9 @@
       "hint": "It was sick for a long time.",
       "text": "Heaps of old mine waste stood on its bank five miles outside the park, and rain washed the metals down into it. The clean-up took years and ended in 2014. It was done for the cutthroat trout, too.",
       "metric": "Heaps of old mine waste stood on its bank eight kilometres outside the park, and rain washed the metals down into it. The clean-up took years and ended in 2014. It was done for the cutthroat trout, too." },
+    { "id": "brook-trout", "name": "Brook trout", "as": "the brook trout", "kind": "fish", "sites": ["thunderer"], "source": "wildlife",
+      "hint": "It has been thrown out of here twice.",
+      "text": "A fish that does not belong here, and takes over from the cutthroat trout. Poison cleared it from this creek in 2015 and 2016. After the great flood of 2022 it was back, and in 2023 it all had to be done again." },
     { "id": "moose", "name": "Moose", "as": "the moose", "kind": "animal", "sites": ["thunderer"], "source": "wildlife",
       "hint": "It stands in the water and eats.",
       "text": "The largest deer in the park, with legs for deep snow and deep water. Fewer than 200 live here now, and the valley of Soda Butte Creek is one of the places where people are most likely to meet one." },
@@ -486,6 +497,12 @@
     { "id": "swan-lake-flat", "name": "Swan Lake Flat", "kind": "lake", "sites": ["golden-gate"], "on": ["meadow", "sage", "rough"], "source": "facts",
       "hint": "Bring something to look through.",
       "text": "The open plain above the gate. People often see elk and bison here, and sometimes a grizzly or wolves. It is a very good place to watch cranes and ducks." },
+    { "id": "rustic-falls", "name": "Rustic Falls", "kind": "waterfall", "sites": ["golden-gate"], "source": "rustic",
+      "hint": "You hear it before the plain opens.",
+      "text": "Glen Creek crosses the high plain without hurry. Then it comes to the Golden Gate and drops into the canyon beside the road." },
+    { "id": "gate-rock", "name": "The two sides of the gate", "kind": "rock", "sites": ["golden-gate"], "source": "rustic",
+      "hint": "One side is much older than the other.",
+      "text": "The pale cliffs in the west are ash from a huge eruption 2.1 million years ago. The mountain in the east is magma that never came out, tens of millions of years older. The road goes between the two." },
     { "id": "bunsen-peak", "name": "Bunsen Peak", "kind": "mountain", "sites": ["golden-gate", "mammoth"], "at": [-110.7049, 44.9317], "r": 2200, "source": "facts",
       "hint": "It never became a volcano.",
       "text": "Magma that rose about 50 million years ago and stayed in the ground. It is named for Robert Bunsen, who went to Iceland to find out how geysers run. His answer still holds, and so does his burner." },
@@ -497,9 +514,13 @@
       "hint": "You have to walk to it.",
       "text": "It falls 200 feet. No road goes there: people walk 1.6 miles through a forest of young lodgepole pines.",
       "metric": "It falls 61 metres. No road goes there: people walk 2.6 kilometres through a forest of young lodgepole pines." },
-    { "id": "twin-buttes", "name": "Twin Buttes", "kind": "mountain", "sites": ["fairy-falls"], "at": [-110.8819, 44.5355], "r": 1700, "source": "geology",
+    { "id": "twin-buttes", "name": "Twin Buttes", "kind": "mountain", "sites": ["fairy-falls"], "at": [-110.8819, 44.5355], "r": 1700, "source": "imperial",
       "hint": "They look like two small volcanoes, and are nothing of the kind.",
-      "text": "Two steep hills of sand and gravel. The ice sheet left them here when it melted." },
+      "text": "Two steep hills of sand and gravel. The ice sheet left them here, and hot water has glued them together with silica since." },
+    { "id": "imperial", "name": "Imperial Geyser", "kind": "geyser", "sites": ["fairy-falls"], "source": "imperial",
+      "hint": "It had one great year.",
+      "text": "A short walk beyond the falls. It opened in 1927, and in 1928 it played for hours at a time, almost 100 feet high. In September 1929 it stopped. Since 1966 it has been splashing again.",
+      "metric": "A short walk beyond the falls. It opened in 1927, and in 1928 it played for hours at a time, almost 30 metres high. In September 1929 it stopped. Since 1966 it has been splashing again." },
 
     { "id": "fan-mortar", "name": "Fan and Mortar", "kind": "geyser", "sites": ["riverside"], "at": [-110.8428, 44.4743], "r": 170, "source": "activity",
       "hint": "Two of them, and they go together.",
@@ -516,7 +537,13 @@
       "metric": "Eight hundred metres of bends up the hill, and then the whole basin lies below you. The path begins just past the bridge over the Firehole." },
     { "id": "reamer", "name": "Robert Reamer", "kind": "person", "sites": ["old-faithful-inn"], "source": "preserve",
       "hint": "He hid the electric light.",
-      "text": "The Inn's architect. The house had electric light from the start, and he drew the lamps to look like candlesticks. The east wing of 1913 and the west wing of 1927 are his, too." }
+      "text": "The Inn's architect. The house had electric light from the start, and he drew the lamps to look like candlesticks. The east wing of 1913 and the west wing of 1927 are his, too." },
+    { "id": "heritage-center", "name": "Yellowstone Tribal Heritage Center", "as": "the Tribal Heritage Center", "kind": "building", "sites": ["old-faithful-inn", "upper-basin"], "source": "heritage",
+      "hint": "Ask the people who know this country best.",
+      "text": "Between the Lodge and the visitor center. From late May to the middle of October, artists and scholars of the Tribes associated with the park, 27 of them today, meet visitors here and speak for themselves." },
+    { "id": "fear-story", "name": "The story about fear", "kind": "event", "sites": ["old-faithful-inn", "riverside", "upper-basin"], "source": "fear",
+      "hint": "It was told for a long time, and it was not true.",
+      "text": "Visitors used to be told that Native people were afraid of the geysers. They were not. More than 1,900 old sites are known in the park, and many Tribes have their own accounts of what this place is to them." }
   ],
 
   "kinds": {
@@ -735,7 +762,21 @@
 
     ["observation-point", "NEAR", "old-faithful", "From up there you look down on it.", "nps", "observation"],
     ["fires-1988", "SPARED", "old-faithful-inn", "Firefighters saved it, and the sprinklers put on its roof the year before.", "nps", "preserve"],
-    ["old-faithful-inn", "MADE_BY", "reamer", "He was the architect.", "nps", "inn"]
+    ["old-faithful-inn", "MADE_BY", "reamer", "He was the architect.", "nps", "inn"],
+
+    ["old-ford", "INSIDE", "old-trail", "This is where it went through the Yellowstone.", "nps", "tower"],
+    ["old-trail", "NEAR", "soda-butte-creek", "One branch followed the creek.", "nps", "tower"],
+    ["cutthroat", "COMPETES_WITH", "brook-trout", "Where brook trout come in, the cutthroat goes.", "nps", "wildlife"],
+    ["brook-trout", "HARMED", "soda-butte-creek", "It got into the creek outside the park and came down with the water.", "nps", "wildlife"],
+    ["gate-rock", "NEAR", "bunsen-peak", "The mountain is the east side of the gate.", "usgs", "rustic"],
+    ["gate-rock", "NEAR", "viaduct", "The road is hung on the west side.", "nps", "preserve"],
+    ["rustic-falls", "NEAR", "gate-rock", "It falls between the two.", "usgs", "rustic"],
+    ["moran", "PAINTED", "gate-rock", "He painted the Golden Gate in 1893, more than twenty years after his first visit.", "nps", "science13"],
+    ["imperial", "NEAR", "fairy-falls", "The same path goes on to it.", "usgs", "imperial"],
+    ["imperial", "NEAR", "twin-buttes", "It lies at their foot.", "usgs", "imperial"],
+    ["heritage-center", "NEAR", "old-faithful", "It is a short walk from the geyser.", "nps", "heritage"],
+    ["heritage-center", "NEAR", "fear-story", "Here the Tribes speak for themselves.", "nps", "heritage"],
+    ["fear-story", "NEAR", "lake-camps", "There were camps all over this country, by the lake as well.", "nps", "history"]
   ],
 
   "herds": [
@@ -749,8 +790,9 @@
     { "id": "riverside-bison", "name": "the Riverside bison", "species": "bison", "count": 8, "keep": 23, "source": "facts", "range": [["riverside", ["spring", "summer", "autumn", "winter"]], ["old-faithful-inn", ["spring", "summer", "autumn", "winter"]], ["upper-basin", ["spring", "summer", "autumn", "winter"]]] },
     { "id": "narrows-bighorn", "name": "the Narrows bighorn", "species": "bighorn", "count": 7, "keep": 23, "source": "bighorn", "range": [["narrows", ["spring", "summer", "autumn", "winter"]], ["washburn", ["summer"]]] },
     { "id": "tower-pronghorn", "name": "the Tower pronghorn", "species": "pronghorn", "count": 6, "keep": 23, "source": "facts", "range": [["narrows", ["spring", "summer", "autumn"]], ["lamar", ["summer"]]] },
-    { "id": "soda-butte-elk", "name": "the Soda Butte elk", "species": "elk", "count": 14, "keep": 23, "source": "elk", "range": [["thunderer", ["spring", "summer", "autumn", "winter"]], ["lamar", ["summer", "winter"]]] },
-    { "id": "swan-lake-elk", "name": "the Swan Lake elk", "species": "elk", "count": 12, "keep": 23, "source": "facts", "range": [["golden-gate", ["spring", "summer", "autumn"]], ["mammoth", ["autumn", "winter"]]] }
+    { "id": "soda-butte-elk", "name": "the Soda Butte elk", "species": "elk", "count": 14, "keep": 23, "source": "elk", "range": [["thunderer", ["spring", "summer", "autumn"]], ["lamar", ["summer", "winter"]]] },
+    { "id": "swan-lake-elk", "name": "the Swan Lake elk", "species": "elk", "count": 12, "keep": 23, "source": "facts", "range": [["golden-gate", ["spring", "summer", "autumn"]], ["mammoth", ["autumn", "winter"]]] },
+    { "id": "firehole-elk", "name": "the Firehole elk", "species": "elk", "count": 4, "keep": 23, "source": "elk", "range": [["fairy-falls", ["spring", "summer", "autumn", "winter"]]] }
   ],
 
   "reasons_about": "What a Why? is answered with: what the park says about how things are, one step a line. The last field is the reason behind the reason.",
@@ -777,6 +819,7 @@
     ["elk-autumn", "In autumn elk come to the north of the park, and to Mammoth Hot Springs", "elk", "elk-young"],
     ["elk-summer", "Thousands of elk spend the summer on the high grassland of the park", "elk", "elk-young"],
     ["elk-swan-lake", "People often see elk on Swan Lake Flat, on the open ground above the gate", "facts", "elk-young"],
+    ["elk-firehole", "The elk of the Madison and Firehole valleys are the only herd that stays in the park in summer and in winter", "elk", "elk-young"],
     ["elk-young", "They look for young plants, which feed them best", "elk"],
     ["pronghorn-open", "Pronghorn live in open grassland", "pronghorn", "pronghorn-run"],
     ["pronghorn-tower", "Pronghorn do well on the grassland round Tower Junction", "facts", "pronghorn-run"],
@@ -793,6 +836,7 @@
     { "species": "elk", "reason": "elk-rut", "rut": true },
     { "species": "elk", "reason": "elk-autumn", "sites": ["mammoth", "thunderer"], "seasons": ["autumn"] },
     { "species": "elk", "reason": "elk-swan-lake", "sites": ["golden-gate"] },
+    { "species": "elk", "reason": "elk-firehole", "sites": ["fairy-falls"] },
     { "species": "elk", "reason": "elk-summer", "seasons": ["summer"] },
     { "species": "elk", "reason": "elk-young" },
     { "species": "bison", "reason": "bison-valley", "sites": ["hayden", "lamar"] },
