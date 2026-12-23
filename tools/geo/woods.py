@@ -20,7 +20,7 @@ import numpy as np
 from scipy import ndimage as nd
 from scipy.fft import irfft2, rfft2
 
-from derive import straighten
+from derive import COVER, straighten
 
 # Keep in step with src/course/trees.ts.
 KIND = dict(lodgepole=0, spruce=1, snag=2, young=3, aspen=4, willow=5, burnt=6)
@@ -28,6 +28,7 @@ FALLEN, CLUMP, DRIFT = 8, 9, 10
 RECORD = [("x", "<i2"), ("z", "<i2"), ("h", "u1"), ("r", "u1"), ("k", "u1"), ("t", "u1")]
 SURE, FAINT = 3.4, 1.7  # strength of a line in the photo: where a trunk starts to be one, and where it ends
 TURNS = 24
+STEEP, LEDGE = 1.2, 0.9  # rise over run: a wall of 50 degrees carries no tree, a step in it of 42 degrees does
 
 smooth = lambda e0, e1, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - e0) / (e1 - e0), 0, 1))
 
@@ -83,9 +84,8 @@ def lines(naip):
     return best, turn
 
 
-def trunks(naip, allow, size):
+def trunks(best, turn, allow, size):
     """Fallen trunks as (x, z, direction, length, strength), the clearest first. Direction: radians from east toward south."""
-    best, turn = lines(naip)
     n = best.shape[0]
     left = np.where(allow, best, 0)
     ys, xs = np.nonzero((left == nd.maximum_filter(left, 3)) & (left > SURE))
@@ -134,7 +134,9 @@ class Wood:
         self.d, self.cache, self.size, self.q, self.half = d, cache, size, q, size / 2
         self.ground, self.clear, self.natural, self.fine, self.warp = ground, clear, natural, fine, warp
         self.more = np.zeros((0, 5))  # planted: x, z, height, crown, kind
-        self._naip = None
+        self._naip = self._lines = None
+        # The first nine holes were finished with a few trees on their walls and stay as they are.
+        self.slope = np.hypot(*np.gradient(ground[:-1, :-1])) if d["number"] > 9 else np.zeros((size,) * 2)
 
     def cell(self, x, z, k=1):
         n = self.size * k
@@ -146,6 +148,12 @@ class Wood:
             p = np.load(self.cache / "naip.npy").astype("f4")
             self._naip = straighten(p, self.warp) if self.warp else p
         return self._naip
+
+    @property
+    def lines(self):
+        if self._lines is None:
+            self._lines = lines(self.naip)
+        return self._lines
 
     def free(self, x, z, gap=0.0):
         c = self.cell(x, z)
@@ -285,19 +293,43 @@ class Wood:
             score += weight * (0.3 + 0.7 * smooth(0.3, 0.8, ahead)) * show * h * np.maximum(r, 0.8) / np.maximum(dist, 15) ** 2
         return score
 
+    def ledges(self, x, z):
+        """The survey is a hand's breadth out, and on a wall that is the difference between a ledge and the air: a tree on
+        ground too steep for it moves to the flattest spot within two metres, if there is a ledge."""
+        x, z = x.copy(), z.copy()
+        i = np.nonzero(self.slope[self.cell(x, z)] > STEEP)[0]
+        if len(i):
+            steps = np.array([(0, 0)] + [(a, b) for a in (-2, -1, 0, 1, 2) for b in (-2, -1, 0, 1, 2) if a or b])
+            px, pz = x[i, None] + steps[:, 0], z[i, None] + steps[:, 1]
+            lie = self.slope[self.cell(px, pz)] + 0.02 * np.hypot(*steps.T)
+            k = lie.argmin(1)
+            on = lie[np.arange(len(i)), k] < LEDGE
+            x[i[on]], z[i[on]] = px[on, k[on]], pz[on, k[on]]
+        return x, z
+
     def walls(self, x, z, h, kind):
-        """At the lip of a cliff the lidar measures the wall as a bare trunk 20 to 50 m tall. The first nine holes were
-        finished with a few of them and stay as they are."""
-        if self.d["number"] < 10:
-            return np.zeros(len(x), bool)
-        steep = nd.maximum_filter(np.hypot(*np.gradient(self.ground[:-1, :-1])), 5)[self.cell(x, z)]
-        return np.isin(kind, [KIND["snag"], KIND["burnt"]]) & ((steep > 1.2) & (h > 9) | (h > 34))
+        """What no tree can stand on. At the lip of a cliff the lidar also measures the wall as a bare trunk 20 to 50 m tall."""
+        c = self.cell(x, z)
+        near = nd.maximum_filter(self.slope, 5)[c]
+        bare = np.isin(kind, [KIND["snag"], KIND["burnt"]]) & (self.d["number"] > 9)
+        return (self.slope[c] > STEEP) | bare & ((near > STEEP) & (h > 9) | (h > 34))
+
+    def lift(self, chm, x, z, r):
+        """Take the shade of trees that are none: across a sunlit slope the shadow of a wall's edge lies as a long dark dash."""
+        if not len(x):
+            return
+        chm[np.repeat(np.repeat(self.slope > STEEP, 2, 0), 2, 1)] = 0
+        for x, z, r in zip(x, z, r):
+            j, i = self.cell(x, z, 2)
+            m = int(r * 2) + 2
+            chm[max(j - m, 0) : j + m + 1, max(i - m, 0) : i + m + 1] = 0
 
     def choose(self, x, z, h, r, kind, chm, most):
         """Indices of the trees to keep one by one, and handfuls that stand for the others: nobody sees them singly, but
         the wood has to stay closed."""
         n = len(x)
         real = ~self.walls(x, z, h, kind)
+        self.lift(chm, x[~real], z[~real], r[~real])
         if real.sum() <= most:
             return np.nonzero(real)[0], np.zeros((0, 5))
         score = np.where(real, self.seen(x, z, h, r, chm), -1e9)
@@ -308,7 +340,8 @@ class Wood:
         # Leaves are few and catch the eye; so do bare trunks.
         score *= np.where(np.isin(kind, [KIND["aspen"], KIND["willow"], KIND["burnt"]]), 3, 1)
         keep = np.sort(np.argsort(-score, kind="stable")[:most])
-        rest = real.copy()
+        # A handful is drawn on one plane, ten metres across: at the edge of a cliff half of it would stand in the air.
+        rest = real & (nd.maximum_filter(self.slope, 11)[self.cell(x, z)] < STEEP)
         rest[keep] = False
         i = np.nonzero(rest)[0]
         box = np.floor((z[i] + self.half) / 9).astype(int) * 4096 + np.floor((x[i] + self.half) / 9).astype(int)
@@ -334,7 +367,7 @@ class Wood:
             if photo is None:
                 k = self.naip.shape[1] // self.size
                 allow = nd.binary_erosion(self.natural, iterations=2)
-                photo = trunks(self.naip, np.repeat(np.repeat(allow, k, 0), k, 1), self.size)
+                photo = trunks(*self.lines, np.repeat(np.repeat(allow, k, 0), k, 1), self.size)
             t = photo[here[self.cell(photo[:, 0], photo[:, 1], 2)]][:want]
             real = len(t)
             if want > real:  # more of the same: beside the others, in the directions they fell
@@ -363,8 +396,36 @@ class Wood:
             ends = np.stack([t[:, :2] + np.c_[np.cos(t[:, 2]), np.sin(t[:, 2])] * t[:, 3:4] * k for k in (-0.5, -0.25, 0, 0.25, 0.5)])
             in_square = np.abs(ends).max((0, 2)) < self.half - 2
             on = np.all([self.free(*e.T, 1.5) for e in ends], 0) | ((t[:, 5] == DRIFT) & np.all([self.clear[self.cell(*e.T)] < -1.5 for e in ends], 0))
-            t = t[in_square & on]
+            t = t[in_square & on & (self.slope[self.cell(*t[:, :2].T)] < LEDGE)]
         return t
+
+    def swept(self, ground):
+        """The photo of a burnt slope without its fallen trunks. fallen() lays them where they lie; painted on the ground as
+        well, each would be there twice, and once across the green."""
+        burnt = self.d.get("burnt")
+        if not burnt:
+            return ground
+        n = ground.shape[0]
+        here = np.maximum.reduce([self.fine(b["poly"]) for b in burnt]) > 0
+        here = smooth(70, 30, nd.distance_transform_edt(~here) * self.size / n)  # they fell beyond its edge too
+        way = np.isin(self.q["cover"], [COVER["gravel"], COVER["paved"], COVER["boardwalk"]])  # a trail is pale and narrow as well
+        here = here * (1 - nd.gaussian_filter(nd.binary_dilation(way, iterations=4).astype("f4"), 1.5))
+        best = self.lines[0]
+        k = best.shape[0] // n
+        best = best.reshape(n, k, n, k).max((1, 3)) if k > 1 else best
+        lum = ground.mean(-1)
+        # Also what is pale and narrow without being straight enough for a trunk: root plates, splinters, two that cross.
+        pale = lum - nd.grey_opening(lum, footprint=np.hypot(*np.mgrid[-3:4, -3:4]) < 3.3)
+        line = np.maximum(smooth(FAINT * 0.6, FAINT * 1.2, best), smooth(9, 22, pale))
+        line = nd.maximum_filter(line, footprint=np.hypot(*np.mgrid[-1:2, -1:2]) < 1.5)
+        # Filled from what lies beside them, with the grain of a ground that is never one colour.
+        w = (1 - line)[..., None] + 1e-3
+        blur = lambda v, s: nd.gaussian_filter(v, (s, s, 0))
+        near, far = blur(w, 2.2), blur(w, 9)
+        fill = np.where(near > 0.12, blur(ground * w, 2.2) / near, blur(ground * w, 9) / far)
+        grain = np.random.default_rng(17).normal(size=lum.shape)
+        fill = fill * (1 + 0.1 * (nd.gaussian_filter(grain, 0.8) + nd.gaussian_filter(grain, 2.5) * 2))[..., None]
+        return ground + (fill - ground) * (line * here * 0.92)[..., None]
 
     # ------------------------------------------------------------ standing water
     def pools(self):

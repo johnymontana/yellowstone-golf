@@ -408,6 +408,12 @@ def main():
     fw = g.ribbons([f["line"] for f in d.get("fairways", [])]) if d.get("fairways") else np.full((size,) * 2, -99.0, "f4")
     gr = g.polys([d["green"]["poly"]])
     sand = g.polys([b["poly"] for b in d.get("bunkers", [])])
+    # A mower follows the ground, not an ellipse: the edge wanders by up to 40 cm. The first nine holes keep their edges.
+    ragged = d["number"] > 9
+    if ragged:
+        cz, cx = np.mgrid[0:size, 0:size] - size / 2
+        wander = 0.5 * (woods.noise(cx, cz, 8, 41) - 0.5) + 0.3 * (woods.noise(cx, cz, 2.6, 42) - 0.5)
+        fw, sand = fw + wander, sand + 0.6 * wander
     def tees_of(some):
         im = g.blank()
         for t in some:
@@ -525,6 +531,7 @@ def main():
     wood = woods.Wood(d, c, size, q, z, clear, (water < 0.5) & ~np.isin(surf, [SURFACE["paved"], SURFACE["boardwalk"]]), fine, survey(a.id).get("warp"))
     kind = wood.kinds(T, rng)
     x, y, h, r, kind = np.vstack([np.c_[T[:, :4], kind], wood.more]).astype("f4").T
+    x, y = wood.ledges(x, y)
     q["chm"] = wood.shade(q["chm"])
     s, hands = wood.choose(x, y, h, r, kind, q["chm"], d.get("max_trees", 24000))
     rest = np.delete(np.c_[x, y, h, r, kind, np.arange(len(x)) * 97 % 256], s, 0).astype("f4")
@@ -571,7 +578,7 @@ def main():
     (out / "surface.bin").write_bytes(pack8(surf))
     np.save(c / "far_trees.npy", rest)  # the game leaves these out, the map does not
     (out / "trees.bin").write_bytes(gzip.compress(rec.tobytes(), 9, mtime=0))
-    ground = q["ground"].astype("f4")
+    ground = wood.swept(q["ground"].astype("f4"))
     litter = nd.zoom(sown, 2, order=1)[..., None]  # the same for the photo: keep its light and dark, change its hue
     grass = (nd.zoom(wt["meadow"] - sown, 2, order=1) > 0.8) & (q["cover"] == COVER["meadow"])
     if grass.sum() > 2000 and litter.max() > 0.2:
@@ -638,7 +645,7 @@ def main():
     skip = {"green", "tees", "fairways", "bunkers", "clear", "path", "raise", "max_trees", "tree_margin", "fairway_smooth", "rim", "fill", "thermal", "survey", "walks", "bridges", "driftwood", "trees_first"}
     save_json(out / "hole.json", {
         **{k: v for k, v in d.items() if k not in skip},
-        **({"sector": near} if near else {}),
+        **({"sector": near} if near else {}), **({"ragged": True} if ragged else {}),
         "lon": site["lon"], "lat": site["lat"], "e0": site["e0"], "n0": site["n0"], "size": size,
         "height": write_height(out / "height.bin", *steps(z, np.maximum.reduce([fw, gr, sand, tee]))), "rings": rings,
         "sun": dict(azimuth=round(az, 2), altitude=round(alt, 2)),
