@@ -3,9 +3,11 @@
  * not stand in the picture anyway, and each time the geyser of the hole goes up. Never while the hand is busy.
  */
 
-/** Seconds without a touch before the lens looks away by itself, and seconds it stays with a view and with an eruption. */
+/** Seconds without a touch before the lens looks away by itself. */
 const REST = 1;
+/** Seconds it stays: with a view, with a geyser that was at work already, and with one that goes up before his eyes. */
 const STAY = 1.8;
+const AT_WORK = 3.5;
 const ERUPTION = 6.5;
 /** Share of its full height from which a jet is worth turning round for. */
 const RISEN = 0.3;
@@ -49,7 +51,8 @@ export class Glances {
     if (jet !== null && jet >= RISEN && !this.met) {
       this.met = true;
       // One that was at work when he came and stands in the picture beside the line is no news.
-      if (this.rose || !lens.shown) lens.lookOver(ERUPTION, true);
+      if (this.rose) lens.lookOver(ERUPTION, true);
+      else if (!lens.shown) lens.lookOver(AT_WORK, true);
       return;
     }
     // A view that stands still is no reason to move the picture of somebody who asked for less motion. A geyser at rest is

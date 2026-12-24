@@ -45,7 +45,7 @@ The design is one file, `tools/geo/holes/<id>.json` (`midway.json` is the model)
 | Field | Meaning |
 |---|---|
 | `tees` | gold (back), blue, white, red: `at` [x,z], `yaw` compass heading of play, `w`, `l` size in metres, `lift` above the ground, `blend` metres of shoulder. `deck: true` builds a timber deck on posts there instead, for ground over 12 % or wet ground: turf in a frame of boards, steps to the ground, a rail behind the player and over a drop of more than half a metre, and a low log along the other edges over a drop, so that no post stands before the ball, the line or the sight from any tee; 6 x 4.6 m look right, 4 x 4.4 m is the least; `lift` 0.35 to 0.8, or `elev` for the height of its boards |
-| `path` | after the tee: landing spot(s), then the middle of the green. A par 3 has only the green |
+| `path` | after the tee: landing spot(s), then the middle of the green. A par 3 has only the green. The caddie looks for places to aim at along this line first |
 | `fairways` | list of `{line: [[x, z, halfWidth], ...]}`, a smooth ribbon; several are allowed (islands, split fairways) |
 | `green` | `poly` 6-9 points (a closed smooth curve, 450-700 m2), `tilt` [compass direction it falls toward, percent], `lift`, optional `elev`, `bumps` [[x,z,radius,height]], `tiers` [{at,az,h,w}], `pins` 4 positions at least 4 m from the edge, `blend` |
 | `bunkers` | `{poly, depth, waste?}` 0.6-1.8 m. With `waste: true` the sand lies `depth` below the ground as it is, up its banks and over its humps, for a dry channel or a dune; without, it is a bowl with a level floor |
