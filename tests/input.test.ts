@@ -145,6 +145,7 @@ describe('the hands on the game', () => {
       },
       planner: { plan: { power: 1 }, scale: () => ({ marks: [], target: null, targetLabel: '' }), types: [] },
       touched: () => {},
+      attend: () => {},
       learn: () => {},
       backswing: () => {
         game.stage = 'swing';

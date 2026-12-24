@@ -32,6 +32,7 @@ import { loadCards } from './course.ts';
 import { GeyserClock, notice, splashRadius } from './geysers.ts';
 import { countLoss, liftCeiling, lower, told, tooMuch, under, untold } from './ceiling.ts';
 import { Governor, idleFrame } from './governor.ts';
+import { Glances } from './glances.ts';
 import { Diary, nearby, type Entry } from './diary.ts';
 import { graphModule, report } from './modules.ts';
 import { watchPicture } from './picture.ts';
@@ -585,6 +586,7 @@ export class Game {
     this.clean();
     this.setPin(hash(`${r.setup.seed}/${j.id}`) % j.pins.length);
     this.rig.setHole(this.hole!, this.pinIndex);
+    this.glances.reset();
     this.lefty();
     this.weather();
     this.geysers = new GeyserClock(j.geysers ?? [], (r.setup.seed ^ hash(j.id)) >>> 0, r.clock);
@@ -876,7 +878,7 @@ export class Game {
     if (!p.touched && p === this.planner && this.stage === 'aim') {
       const moved = p.plan.club !== id || p.plan.type !== type || flat(p.target, a.target) > 1;
       p.take(idea);
-      if (moved) this.changed();
+      if (moved) this.changed(false);
     } else p.idea = idea;
     if (Math.hypot(a.target[0] - this.pin[0], a.target[1] - this.pin[2]) < 6)
       line = line.replace(/playing \d+/, `playing ${long(p.plays, this.settings.units).n}`);
@@ -1149,6 +1151,7 @@ export class Game {
     this.rig.address(r.ball, this.planner.plan.aimDeg, this.planner.putting);
     this.planner.update(true);
     this.save();
+    this.glances.touch();
     this.setStage('aim');
     this.draw();
     void this.think();
@@ -1172,6 +1175,7 @@ export class Game {
     }
   }
   private readonly seen = new Set<string>();
+  private readonly glances = new Glances();
 
   private async note(
     feature: string,
@@ -1251,9 +1255,10 @@ export class Game {
     return [p.ball, [p.ball[0] + Math.sin(a) * l, p.ball[1], p.ball[2] - Math.cos(a) * l]];
   }
 
-  private changed(): void {
+  private changed(byHand = true): void {
     const p = this.planner;
     if (!p) return;
+    if (byHand) this.attend();
     this.lastTouch = performance.now();
     if (!this.isFree) this.rig.address(p.ball, p.plan.aimDeg, p.plan.type === 'putt');
     this.cast.ask('golfer', (g) => g.address(p.ball, p.plan.aimDeg, p.plan.club, p.plan.type));
@@ -1276,7 +1281,8 @@ export class Game {
 
   /** Aim at what is under a point of the screen. */
   aimAtScreen(nx: number, ny: number): void {
-    const at = this.stage === 'aim' && !this.isFree ? this.rig.pick(nx, ny) : null;
+    // A tap while the lens looks elsewhere only calls it back.
+    const at = this.stage === 'aim' && !this.isFree && !this.rig.away ? this.rig.pick(nx, ny) : null;
     if (at && this.hole!.ground.contains(at[0], at[1], 8)) this.aimAt(at);
   }
 
@@ -1329,6 +1335,7 @@ export class Game {
     if (this.busy) return;
     if (this.stage === 'aim') this.setStage('swing');
     if (this.stage !== 'swing') return;
+    this.attend();
     this.rig.lean = k;
     this.cast.ask('golfer', (g) => g.backswing(Math.min(1, k)));
   }
@@ -1895,6 +1902,7 @@ export class Game {
   freeLook(on: boolean): void {
     if (this.stage !== 'aim' || !this.planner || on === this.isFree) return;
     this.isFree = on;
+    this.attend();
     if (on) {
       this.rig.free(this.planner.ball, this.planner.plan.aimDeg);
       if (this.planner.putting) this.walked = true;
@@ -1974,6 +1982,7 @@ export class Game {
       geyser: null,
       result: null,
       free: this.isFree,
+      away: this.rig?.away ?? false,
       canReplay: this.lastShot !== null,
       teach: read('swung') === null && this.settings.swing === 'flick',
     };
@@ -2059,6 +2068,16 @@ export class Game {
     };
   }
 
+  /** A look up from the ball at the sight of the hole, when there is a moment for it. */
+  private glance(dt: number): void {
+    const p = this.planner;
+    const { vent, still } = this.rig;
+    if (!p) return;
+    const jet = vent ? (this.geysers?.power(vent, this.round!.clock) ?? 0) : null;
+    const place = p.putting ? 'green' : S.current(this.round!).strokes === 0 ? 'tee' : null;
+    this.glances.step(dt, place, jet, still, this.rig);
+  }
+
   /* Loop */
 
   private fadeTo(to: number, time: number, then: (() => void) | null = null): void {
@@ -2107,7 +2126,10 @@ export class Game {
     } else if (this.stage === 'flight') this.fly(dt);
     else if (this.stage === 'rest') this.rest(dt);
     if (this.stage === 'aim' && this.planner?.update(performance.now() - this.lastTouch > 160)) this.draw();
+    if (this.stage === 'aim' && !this.paused && !this.isFree && !this.busy && this.fade.t >= 1)
+      this.glance(dt);
     this.rig.update(dt);
+    if (this.rig.away !== this.hud.away) this.dirty = true;
     this.clearing();
     this.world.update(dt);
     const c = this.world.camera;
@@ -2152,6 +2174,7 @@ export class Game {
       const idle =
         (this.stage === 'aim' || this.stage === 'title') &&
         now - this.lastTouch > 1500 &&
+        !this.rig.away &&
         this.world.quality.tier !== 'high';
       this.acc += Math.min(0.1, ms / 1000);
       if (idle && !idleFrame(this.acc)) return;
@@ -2213,5 +2236,12 @@ export class Game {
 
   touched(): void {
     this.lastTouch = performance.now();
+    this.attend();
+  }
+
+  /** The hand is at work: the lens stays with the ball, or comes back to it. */
+  attend(): void {
+    this.glances.touch();
+    this.rig.lookBack();
   }
 }

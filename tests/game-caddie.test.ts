@@ -2,10 +2,11 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { HerdState, PlayLine, ShotRecord } from '../src/graph/types.ts';
 import { leaning } from '../src/graph/words.ts';
 import { APART } from '../src/game/plan.ts';
+import { gauss, rng } from '../src/game/random.ts';
 import { club } from '../src/game/sim.ts';
 import { noGraph } from '../src/game/graph-null.ts';
 import type { HudState } from '../src/game/view.ts';
-import type { ClubId } from '../src/physics/types.ts';
+import type { ClubId, ShotPlan } from '../src/physics/types.ts';
 import { newPark, PERFECT, Stand } from './stand.ts';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -146,6 +147,40 @@ describe('the caddie', () => {
       // Of 33.
       expect(lost, advice(s)!.line).toBeLessThan(6);
     }
+  });
+
+  it('weighs what a miss costs: an ordinary player seldom loses the ball with the stroke it names', async () => {
+    for (const hole of ['mammoth', 'washburn', 'midway', 'narrows', 'golden-gate', 'lake-butte'])
+      for (const tee of ['red', 'white', 'blue', 'gold'] as const) {
+        await s.tee(hole, { tee, seed: 7, difficulty: 'standard' });
+        const { ball, lie, idea, own } = s.planner;
+        const { sim } = s.inside;
+        // The planner's own stroke, or the one the graph remembered and the planner has weighed.
+        const taken = idea as typeof idea & { power?: number };
+        const plan: ShotPlan =
+          taken.power === undefined
+            ? own
+            : {
+                ...own,
+                club: idea.club,
+                type: idea.type,
+                power: taken.power,
+                aimDeg: heading([ball[0], ball[2]], idea.target) + idea.lead,
+              };
+        const r = rng(77);
+        let lost = 0;
+        for (let i = 0; i < 120; i++) {
+          const swing = {
+            power: plan.power * (1 + 0.015 * gauss(r)),
+            faceDeg: 1.2 * gauss(r),
+            pathDeg: 0.8 * gauss(r),
+            strikeQ: 0.98,
+            tempo: 0,
+          };
+          if (sim.relief(sim.shoot(plan, swing, ball, lie, 1000 + i)).strokes) lost++;
+        }
+        expect(lost / 120, `${hole} ${tee}: ${advice(s)!.line}`).toBeLessThan(0.23);
+      }
   });
 
   it('stays on the safe side of a flag at the edge of the canyon', async () => {

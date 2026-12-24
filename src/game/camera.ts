@@ -16,6 +16,9 @@ import {
   drawNear,
   fromRest,
   glance,
+  lean,
+  lookOver,
+  offLine,
   opening,
   parting,
   sightOf,
@@ -34,8 +37,10 @@ export const CLEAR = 0.5;
 /** Most the lens rises over the player to look past the edge of a tee, and how far it moves back for each metre. */
 const CRANE = 7;
 const BACK = 0.5;
-/** Metres from the line of play to the back of the player. */
-const PLAYER = 1.15;
+/** Seconds the lens takes back to the ball when the player calls it, and at most and least for a turn of its own; degrees a second it turns. */
+const CALLED = 0.5;
+const TURNING = [1, 2.3] as const;
+const PACE = 52;
 /** Seconds the lens takes from the hole up to the view of green and sight. */
 const PART = 6;
 
@@ -110,6 +115,8 @@ export class CameraRig {
   /** The fly-over set out from the opening view, so it starts from rest. */
   private led = false;
   private lift = 0;
+  /** How far trees and ground push the lens from where it would like to be. */
+  private readonly aside = new THREE.Vector3();
   private wasLanded = false;
   /** Middle of the part of the screen no paper covers, 0 (top) to 1. The picture is composed around it. */
   middle = 0.5;
@@ -127,6 +134,8 @@ export class CameraRig {
   private pose: Pose | null = null;
   /** The view from which `parting` set out. */
   private left: Pose | null = null;
+  /** The look over at the sight from the ball: where to, for how long, how far it has come, and whether it is on its way back. */
+  private over: { pose: Pose; way: number; stay: number; u: number; back: number } | null = null;
   /** The way over a long drop, and the clock on it, which goes on when the ball is at rest. */
   private glide: Glide | null = null;
   private glideT = 0;
@@ -145,6 +154,7 @@ export class CameraRig {
     this.pin.set(p[0], hole.ground.height(p[0], p[1]), p[1]);
     this.route = this.routeLook = null;
     this.scene = null;
+    this.over = null;
     this.cut();
   }
 
@@ -189,7 +199,8 @@ export class CameraRig {
   farewell(): void {
     const s = this.behindGreen();
     if (!s) return;
-    this.pose = parting(this.room, [this.pin.x, this.pin.y, this.pin.z], s, this.camera.aspect);
+    const pin: V3 = [this.pin.x, this.pin.y, this.pin.z];
+    this.pose = parting(this.room, pin, s, this.camera.aspect, this.lodge(pin, s));
     this.left = { eye: this.camera.position.toArray(), look: this.at.x.toArray(), fov: this.camera.fov };
     this.mode = 'parting';
     this.t = 0;
@@ -306,8 +317,92 @@ export class CameraRig {
     this.shot = null;
   }
 
+  /** The fall that is the sight of this hole. */
+  private get fall(): Sight | null {
+    const s = this.sight;
+    return s && s.top > s.low && !s.vent ? s : null;
+  }
+
+  /** The geyser that is the sight of this hole. */
+  get vent(): string | null {
+    return this.sight?.vent ?? null;
+  }
+
+  /** The lens looks over at the sight, or is on its way there or back. */
+  get away(): boolean {
+    return this.over !== null;
+  }
+
+  /** The whole sight stands in the picture of the player at the ball, and nothing before it. */
+  get shown(): boolean {
+    const s = this.sight;
+    if (!s) return false;
+    const [t, c] = [Math.tan((this.camera.fov * DEG) / 2), this.camera.position];
+    const free = this.room.between(c, { x: s.at[0], y: (s.top + s.low) / 2, z: s.at[2] }) < 3;
+    this.camera.updateMatrixWorld();
+    return (
+      free &&
+      [s.top, s.low].every((y) => {
+        const p = _v.set(s.at[0], y, s.at[2]).project(this.camera);
+        // A tall jet is worth nothing at the very edge, and as wide as a fifth of its height.
+        const wide = (s.top - s.low) / 5 / c.distanceTo(tmp.set(...s.at)) / t / this.camera.aspect;
+        return p.z < 1 && Math.abs(p.x) + wide < 0.9 && p.y < 0.9 && p.y > -0.9;
+      })
+    );
+  }
+
+  /**
+   * Look over at the sight for `stay` seconds, and back to the ball. False: nothing of it is seen from here, or it is too
+   * far round and too far off for a look that nobody asked for. An eruption is worth every turn.
+   */
+  lookOver(stay: number, eruption = false): boolean {
+    if (!this.sight || (this.mode !== 'address' && this.mode !== 'putt')) return false;
+    const from: Pose = { eye: this.pos.x.toArray(), look: this.at.x.toArray(), fov: this.camera.fov };
+    const { x, y, z } = this.ball;
+    const pose = lookOver(this.room, from, this.sight, this.camera.aspect, {
+      ball: [x, y, z],
+      aimDeg: this.aim,
+      side: this.lefty ? 1 : -1,
+    });
+    if (!pose) return false;
+    const yaw = (p: Pose) => Math.atan2(p.look[0] - p.eye[0], p.look[2] - p.eye[2]);
+    const turn = Math.abs(Math.atan2(Math.sin(yaw(pose) - yaw(from)), Math.cos(yaw(pose) - yaw(from)))) / DEG;
+    const far = Math.hypot(this.sight.at[0] - x, this.sight.at[2] - z);
+    const up = Math.abs(pose.eye[1] - from.eye[1]);
+    if (!eruption && (turn > 110 || (this.mode === 'putt' && far > 400))) return false;
+    this.over = { pose, stay, way: clamp(Math.max(turn / PACE, up / 6), ...TURNING), u: 0, back: 0 };
+    if (this.still) this.cut();
+    return true;
+  }
+
+  /** Back to the ball at once: the player has touched something. */
+  lookBack(): void {
+    const o = this.over;
+    if (!o || o.back) return;
+    if (this.still) this.cut();
+    o.back = CALLED;
+  }
+
+  /** The step of the look over, laid over the goal of the lens at the ball. */
+  private lookAside(dt: number): void {
+    const o = this.over!;
+    if (o.back) o.u -= dt / o.back;
+    else if (o.u < 1) o.u = Math.min(1, o.u + dt / o.way);
+    else if ((o.stay -= dt) <= 0) {
+      if (this.still) this.cut();
+      o.back = o.way;
+    }
+    if (o.u <= 0 || (this.still && o.back)) {
+      this.over = null;
+      return;
+    }
+    const from: Pose = { eye: goal.toArray(), look: look.toArray(), fov: this.fov };
+    this.take(turnAway(from, o.pose, this.still ? 1 : o.u));
+  }
+
   /** Follow a shot that has just been struck. */
   follow(r: ShotResult, aimDeg: number, putt: boolean): void {
+    this.over = null;
     this.shot = r;
     this.shotT = 0;
     this.aim = aimDeg;
@@ -365,8 +460,9 @@ export class CameraRig {
         const g = this.ground(T.x[i]!, T.z[i]!);
         const up = (p.y - g) / T.height[i]!;
         if (up > 1.05) return;
-        // Crowns taper to the top; under the first branches only the trunk is in the way.
-        const crown = up < 0.18 ? 0.45 : T.radius[i]! * (1.15 - up * 0.8);
+        // Crowns taper to the top; under the first branches only the trunk is in the way. No step between the two, or a lens
+        // that rises beside a tree would hop aside.
+        const crown = lerp(0.45, T.radius[i]! * (1.15 - up * 0.8), smooth(0.1, 0.26, up));
         const d = crown + 0.35 - Math.hypot(T.x[i]! - p.x, T.z[i]! - p.z);
         if (d > deep) {
           deep = d;
@@ -459,9 +555,9 @@ export class CameraRig {
     let s: Stance = { dist, up, fov, sit };
     this.turn = 0;
     if (this.sight && this.seen) {
-      const player = (Math.atan2(PLAYER, dist) / DEG) * (this.lefty ? 1 : -1);
       const { x, y, z } = this.ball;
-      const g = glance([x, y, z], this.aim, this.sight, this.camera.aspect, player, s);
+      const most = this.hole.json.sight!.turn;
+      const g = glance([x, y, z], this.aim, this.sight, this.camera.aspect, this.lefty ? 1 : -1, s, most);
       s = g;
       this.turn = g.turn;
     }
@@ -497,6 +593,18 @@ export class CameraRig {
         (s) => s.name && FAMOUS.test(s.name) && Math.hypot(s.at[0] - this.pin.x, s.at[1] - this.pin.z) < 90,
       );
     return pool ? { at: [pool.at[0], pool.y, pool.at[1]], low: pool.y, top: pool.y } : this.sight;
+  }
+
+  /** An inn that stands near the sight, seen from the green: the last picture of the hole has both. */
+  private lodge(pin: V3, s: Sight): Sight | null {
+    const inn = this.hole.json.buildings.find((b) => /\bInn$/.test(b.name ?? ''));
+    if (!inn) return null;
+    const mid = (i: 0 | 1) => inn.poly.reduce((n, p) => n + p[i], 0) / inn.poly.length;
+    const at: V3 = [mid(0), 0, mid(1)];
+    at[1] = this.ground(at[0], at[2]);
+    const turn = Math.abs(offLine(pin, at, heading([pin[0], pin[2]], [s.at[0], s.at[2]])));
+    const near = Math.hypot(at[0] - pin[0], at[2] - pin[2]) < 600;
+    return near && turn < 40 ? { at, low: at[1], top: at[1] + (inn.height ?? 8) } : null;
   }
 
   /** What a picture of this hole should have behind the green: the falls, the largest spring, a geyser. */
@@ -636,6 +744,9 @@ export class CameraRig {
       look.lerp(b, down);
     }
     this.fov = lerp(this.portrait ? 60 : 46, this.portrait ? 54 : 40, down);
+    // `hold` sees to it that the ball stays in the picture all the same.
+    if (this.fall)
+      look.fromArray(lean(goal.toArray(), look.toArray(), this.fov, this.camera.aspect, this.fall));
     const k = this.leave(b);
     const top = this.canopyTop(goal.x, goal.z, 2.5);
     this.lift += ((top > goal.y ? top + 2 - goal.y : 0) - this.lift) * 0.08;
@@ -756,6 +867,8 @@ export class CameraRig {
       this.wasLanded = this.landed;
       if (!this.landed) goal.copy(this.from);
     } else this.wasLanded = false;
+    if (this.over && (this.mode === 'address' || this.mode === 'putt')) this.lookAside(dt);
+    else this.over = null;
 
     // Aiming turns the lens at once; only its height and distance settle.
     this.constrain(goal, this.mode === 'putt' || this.mode === 'cup' ? 0.3 : CLEAR);
@@ -771,17 +884,23 @@ export class CameraRig {
       this.at.step(look, tau * 0.8, dt);
       this.camera.fov += (this.fov - this.camera.fov) * (1 - Math.exp(-dt / 0.4));
     }
-    this.camera.position.copy(this.constrain(tmp.copy(this.pos.x), 0.3));
+    // In flight the way past crowns is eased: from one tree to the next it would jerk.
+    const ease = this.mode === 'flight' && !this.cutNow && !this.still ? 1 - Math.exp(-dt / 0.15) : 1;
+    this.aside.lerp(this.constrain(tmp.copy(this.pos.x), 0.3).sub(this.pos.x), ease);
+    const eye = this.camera.position.copy(this.pos.x).add(this.aside);
+    eye.y = Math.max(eye.y, this.ground(eye.x, eye.z) + 0.3);
     const open =
       this.mode === 'vista' || this.mode === 'sight' || this.mode === 'cup' || this.mode === 'parting';
     // On a phone held sideways the controls lie along one side of the player.
-    const beside =
+    const line =
       this.camera.aspect > 1.9 && (this.mode === 'address' || this.mode === 'putt')
         ? this.lefty
           ? 0.36
           : 0.64
-        : 0.5 -
-          (0.5 * Math.tan(this.turn * DEG)) / (Math.tan((this.camera.fov * DEG) / 2) * this.camera.aspect);
+        : 0.5;
+    const aside =
+      (0.5 * Math.tan(this.turn * DEG)) / (Math.tan((this.camera.fov * DEG) / 2) * this.camera.aspect);
+    const beside = this.over ? 0.5 : line - aside;
     const k = this.cutNow ? 1 : 1 - Math.exp(-dt / 0.35);
     this.sit += ((open ? this.middle : 0.5) - this.sit) * k;
     this.stand += ((open ? this.across : beside) - this.stand) * k;
