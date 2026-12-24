@@ -35,6 +35,7 @@ export function blocks(hole: Hole, most: number): Block[] {
   const rock = hole.json.rock ?? [];
   const r = rng(hash(`talus:${hole.json.id}`));
   const half = hole.n / 2;
+  const places = [...Object.values(hole.json.tees).map((t) => t.at), ...hole.json.pins];
   const out: (Block & { rank: number })[] = [];
   for (let z = -half + STEP; z < half - STEP; z += STEP)
     for (let x = -half + STEP; x < half - STEP; x += STEP) {
@@ -59,15 +60,17 @@ export function blocks(hole: Hole, most: number): Block[] {
       const id = rockOver(rock, px, y, pz);
       if (id < 0) continue;
       const kind = rock[id]!.kind;
+      const near = places.reduce((a, p) => Math.min(a, Math.hypot(p[0] - px, p[1] - pz)), Infinity);
+      // Many small ones and now and then one as large as a car. Where people stand, none that hides the view.
+      const wide = 0.35 + 0.5 * size + (kind === 'scree' ? 0.9 : 2.6) * size ** 5;
       out.push({
         x: px,
         z: pz,
-        // Many small ones and now and then one as large as a car.
-        size: 0.35 + 2.6 * size ** 5 + 0.5 * size,
+        size: near < 60 ? Math.min(wide, 0.8) : wide,
         rock: id,
         column: kind === 'basalt',
-        // Large ones go first: they are seen from afar.
-        rank: rank - size ** 4,
+        // Where there may be fewer, the large ones stay, which are seen from afar, and those close to a tee or a green.
+        rank: rank - size ** 4 - Math.max(0, 1 - near / 160),
       });
     }
   return out.sort((a, b) => a.rank - b.rank).slice(0, most);

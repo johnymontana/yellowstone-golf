@@ -93,7 +93,12 @@ describe('fallen blocks', () => {
   const height = (x: number) => (x < 0 ? 2082 : x < 60 ? 2042 - 0.7 * x : 2000);
   const field = new Float32Array(n * n).map((_, i) => height((i % n) - 128));
   const hole = {
-    json: { id: 'test', rock: [{ poly: box(-128, -128, 128, 128), kind: 'breccia' }] },
+    json: {
+      id: 'test',
+      rock: [{ poly: box(-128, -128, 128, 128), kind: 'breccia' }],
+      tees: { gold: { at: [90, 100] } },
+      pins: [[90, -100, 2000]],
+    },
     n: 256,
     ground: new Heightfield(field, n, 256),
     natural: () => Surface.rock,
@@ -107,6 +112,10 @@ describe('fallen blocks', () => {
       expect(b.x).toBeGreaterThan(-6);
       expect(b.x).toBeLessThan(45 - 7.8 + 0.01);
     }
+  });
+
+  it('hide nothing from whoever stands at the tee', () => {
+    for (const b of all) if (Math.hypot(b.x - 90, b.z - 100) < 60) expect(b.size).toBeLessThanOrEqual(0.8);
   });
 
   it('are the same every time, and fewer means the largest first', () => {

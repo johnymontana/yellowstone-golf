@@ -146,27 +146,85 @@ it('waits for the end of what is running, not for the start of something else', 
   expect(seen).toBeGreaterThan(50);
 });
 
-it('keeps an eruption planned for the green until the ball is there, but not for ever', () => {
-  const def: GeyserDef = { ...g('old-faithful', 45), due: 'green' };
+const faithful: GeyserDef = { ...g('old-faithful', 45), due: 'green' };
+
+it('plays as the player comes to the tee: Riverside for the whole hole', () => {
   for (let seed = 0; seed < 30; seed++) {
-    const c = new GeyserClock([def], seed, 1000);
-    const first = c.next(1000)!.at;
-    expect(first - 1000).toBeGreaterThanOrEqual(8 * 60);
-    expect(first - 1000).toBeLessThanOrEqual(11 * 60);
-    // A par player reaches this green some five minutes after the tee.
-    c.arrive(1300);
-    expect(c.next(1300)!.at).toBe(1310);
-    expect(c.preplay('old-faithful', 1305)).toBe(true);
-    // It stands while the putts are played.
-    expect(c.power('old-faithful', 1370)).toBeGreaterThan(0.6);
-    expect(c.next(1320)!.at - 1310).toBeGreaterThanOrEqual(240);
-    const end = c.next(1320)!.at;
-    c.arrive(1330);
-    expect(c.next(1331)!.at).toBe(end);
+    const c = new GeyserClock([{ ...g('riverside', 23), due: 'tee' }, g('daisy', 23)], seed, 1000, true);
+    for (const t of [1000, 1100, 1300]) expect(c.power('riverside', t)).toBeGreaterThan(0.7);
+    // It sinks slowly toward its end.
+    expect(c.power('riverside', 1900)).toBeGreaterThan(0.35);
+    expect(c.watch(1000)!.id).toBe('riverside');
+    // Some twenty minutes, as published.
+    const end = c.watch(1001)!.at;
+    expect(end).toBeGreaterThan(1000 + 15 * 60);
+    expect(end).toBeLessThan(1000 + 25 * 60);
   }
-  const late = new GeyserClock([def], 4, 0);
-  const went = late.next(0)!.at;
-  expect(late.power('old-faithful', went + 30)).toBeGreaterThan(0.6);
-  late.arrive(went + 40);
-  expect(late.next(went + 41)!.kind).toBe('end');
+});
+
+it('shows Old Faithful from the tee, lets one interval pass, and waits for the ball at the green', () => {
+  const gaps: number[] = [];
+  for (let seed = 0; seed < 60; seed++) {
+    const c = new GeyserClock([faithful, g('anemone', 3)], seed, 1000, true);
+    expect(c.power('old-faithful', 1000)).toBeGreaterThan(0.7);
+    expect(c.power('old-faithful', 1060)).toBeGreaterThan(0.7);
+    // The opening view lasts some ten seconds. Then it is seven minutes to the time on the board.
+    const later = c.meanwhile(1011)!;
+    expect(later.name).toBe('Old faithful');
+    const tee = 1011 + later.seconds;
+    gaps.push((later.seconds + 7 * 60) / 60);
+    expect(c.meanwhile(tee)).toBeNull();
+    expect(c.power('old-faithful', tee)).toBe(0);
+    expect(c.forecast('old-faithful', tee)).toMatchObject({ next: tee + 420, window: 600 });
+    expect(c.watch(tee)!.id).toBe('old-faithful');
+    expect(c.preplay('old-faithful', tee + 200)).toBe(true);
+    // Fast or slow, the first splash of the column is seen from the green.
+    const at = tee + 90 + seed * 15;
+    c.arrive(at);
+    expect(c.preplay('old-faithful', at + 3)).toBe(true);
+    expect(c.power('old-faithful', at + 3)).toBe(0);
+    expect(c.power('old-faithful', at + 60)).toBeGreaterThan(0.6);
+    // It stands while the putts are played, and the next stroke does not start it again.
+    const end = c.watch(at + 10)!.at;
+    expect(end - at).toBeGreaterThanOrEqual(240);
+    c.arrive(at + 40);
+    expect(c.watch(at + 41)!.at).toBe(end);
+  }
+  const mean = gaps.reduce((a, b) => a + b) / gaps.length;
+  expect(mean).toBeGreaterThan(80);
+  expect(mean).toBeLessThan(105);
+  expect(Math.min(...gaps)).toBeGreaterThan(55);
+  expect(Math.max(...gaps)).toBeLessThan(125);
+});
+
+it('does not wait for ever: it goes by itself within the ten minutes that the board allows', () => {
+  const c = new GeyserClock([faithful], 4, 0, true);
+  const tee = 11 + c.meanwhile(11)!.seconds;
+  const went = c.next(tee)!.at;
+  expect(went - tee).toBe(17 * 60);
+  c.arrive(went + 40);
+  expect(c.next(went + 41)!.kind).toBe('end');
+  // A round that is taken up again on the way to the green finds it waiting too.
+  const again = new GeyserClock([faithful], 4, 5000);
+  expect(again.power('old-faithful', 5000)).toBe(0);
+  again.arrive(5100);
+  expect(again.power('old-faithful', 5150)).toBeGreaterThan(0.5);
+});
+
+it("speaks of the hole's own geyser first, of a tall one at work while that is quiet, and says where to look", () => {
+  const c = new GeyserClock(
+    [faithful, g('beehive', 50), g('beehives-indicator', 3), g('anemone', 3)],
+    2,
+    0,
+    true,
+  );
+  const tee = 11 + c.meanwhile(11)!.seconds;
+  for (let t = tee; t < tee + 400; t += 10)
+    expect(c.watch(t)!.id).toBe(c.power('beehive', t) || c.sign('beehive', t) ? 'beehive' : 'old-faithful');
+  expect(notice(c, 'old-faithful', 'Old Faithful', 5, null, 'to your right')).toBe(
+    'Old Faithful is erupting to your right',
+  );
+  expect(notice(c, 'old-faithful', 'Old Faithful', tee + 300, null, 'behind you')).toBe(
+    'Old Faithful is splashing behind you, any minute now',
+  );
 });

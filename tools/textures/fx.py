@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Textures for steam, geysers and falls → public/textures/fx-*.webp.
 
-    python tools/textures/fx.py [steam] [spray] [fall]
+    python tools/textures/fx.py [steam] [spray] [jet] [fall]
 
 fx-steam.webp  64^3 tileable volume as 8 x 8 slices of 64 px, twice: upper half billows, lower half wisps.
 fx-spray.webp  4 x 2 atlas of thrown water, leading edge up: R = density, G and B = how much of the light from the
                left and from the right gets there. Top row: dense slugs. Bottom row: two torn bursts, two veils of drops.
+fx-jet.webp    the same atlas for geysers, whose water flies in needles. Top row: gouts that run to a fine point and
+               trail streaks. Bottom row: two sheets of many small gouts, two curtains of falling drops.
 fx-fall.webp   tileable falling water, down is down: R = strands, G = clumps with a sharp front and a torn tail,
                B = lace of foam on a fast river (flow along the vertical).
 """
@@ -123,6 +125,53 @@ def spray():
             r, a = rng.uniform(0, 1) ** 0.7 * 0.44, rng.uniform(0, 2 * np.pi)
             tips.append((0.5 + r * np.cos(a), 0.52 + r * np.sin(a), rng.uniform(0.02, 0.13), rng.uniform(0.0012, 0.0055), rng.uniform(0.15, 1) * (1.1 - r * 2)))
         tiles.append(drops(110000, rng, tips, True) * 0.05)
+    atlas(tiles, "fx-spray.webp")
+
+
+def jet():
+    """Water flung up at 30 m/s: no lobes, but bundles of needles, dense at the point and dissolving behind it."""
+    N = 256
+    rng = np.random.default_rng(21)
+    y, x = 1 - (np.arange(N)[:, None] + 0.5) / N, (np.arange(N)[None] + 0.5) / N
+    # Threads along the flight, long and thin, and the grain of single drops.
+    threads = lambda: spectrum((N, N), 0.7, 5, 110, rng, (9.0, 1.0)) * 0.8 + spectrum((N, N), 0.4, 10, 120, rng, (3.0, 1.0)) * 0.5
+    grain = lambda: spectrum((N, N), 0.1, 30, 128, rng, (1.6, 1.0))
+
+    def needle(at, top, long, wide, blunt=0.62):
+        """One gout: a point at (at, top), widening downward, its water left behind along the way."""
+        s = np.clip((top - y) / long, 0, None)
+        half = wide * (0.05 + s**blunt)
+        across = np.exp(-(((x - at) / half) ** 2) * 1.4)
+        return np.where(y < top, across * np.clip(s * 14, 0, 1) * np.exp(-1.5 * s) * np.clip((1.9 - s) * 1.5, 0, 1), 0)
+
+    tiles = []
+    for k in range(4):
+        d = needle(0.5, 0.97, 0.6, 0.2) * 2.4
+        for _ in range(26):
+            top = rng.uniform(0.3, 0.93)
+            at = 0.5 + rng.normal() * (0.04 + 0.26 * (0.97 - top))
+            d += needle(at, top, rng.uniform(0.12, 0.3), rng.uniform(0.022, 0.056)) * rng.uniform(0.5, 1.5)
+        loose = np.clip((0.97 - y) * 1.3, 0, 1)
+        d *= np.exp(0.42 * threads()) * np.exp(loose * 0.5 * grain())
+        tiles.append(d * 1.15 * np.clip(y / 0.4, 0, 1))
+    for k in range(2):
+        d = np.zeros((N, N))
+        for _ in range(64):
+            a = rng.normal() * 0.5
+            r = rng.uniform(0.3, 0.92) * np.cos(a)
+            d += needle(0.5 + np.sin(a) * r * 0.56, 0.04 + r, rng.uniform(0.14, 0.4), rng.uniform(0.014, 0.042)) * rng.uniform(0.2, 1)
+        d *= np.exp(0.6 * threads()) * np.exp(0.6 * grain())
+        tiles.append(d * np.clip(y / 0.3, 0, 1))
+    for k in range(2):
+        # A curtain: no outline of its own, only threads of drops that thin out toward its sides and its lower end.
+        body = np.exp(-(((x - 0.5) / 0.2) ** 2) - (((y - 0.55) / 0.27) ** 2)) + 0.4 * np.exp(-(((x - 0.5) / 0.12) ** 2) - (((y - 0.35) / 0.22) ** 2))
+        d = body * np.exp(0.95 * threads()) * np.exp(0.85 * grain()) * 0.62
+        tiles.append(d)
+    atlas(tiles, "fx-jet.webp")
+
+
+def atlas(tiles, name):
+    N = tiles[0].shape[0]
     g = (np.arange(N) + 0.5) / N * 2 - 1
     # Nothing may touch the border of a tile.
     edge = np.clip((1 - np.abs(g)) * 9, 0, 1)
@@ -135,7 +184,7 @@ def spray():
         lit = [np.exp(-(np.cumsum(t, 1) - t) * 0.017) for t in (thick, thick[:, ::-1])]
         out.append(np.stack([a, lit[0], lit[1][:, ::-1]], -1))
     sheet = np.concatenate([np.concatenate(out[:4], 1), np.concatenate(out[4:], 1)], 0)
-    Image.fromarray((np.clip(sheet, 0, 1) * 255).round().astype("u1"), "RGB").save(OUT / "fx-spray.webp", quality=92, method=6)
+    Image.fromarray((np.clip(sheet, 0, 1) * 255).round().astype("u1"), "RGB").save(OUT / name, quality=92, method=6)
 
 
 def fall():
@@ -178,6 +227,6 @@ def fall():
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["steam", "spray", "fall"]:
+    for name in sys.argv[1:] or ["steam", "spray", "jet", "fall"]:
         globals()[name]()
         print(name, (OUT / f"fx-{name}.webp").stat().st_size)

@@ -147,6 +147,7 @@ uniform vec3 uGrade;   // widening, share of blades left at the far end, size of
 uniform vec4 uClear;   // blades lie low around this point: x, z, radius, strength
 uniform vec2 uMow;
 uniform float uFar;    // where all grass ends
+uniform float uGold;   // share of the grass that has cured: straw shines, last year's thatch does not
 uniform vec3 uSunDir;
 varying float vLit;    // sun on the slope below, against level ground
 `;
@@ -229,7 +230,7 @@ const VERTEX = /* glsl */ `
   float v = 0.80 + 0.40 * fract(aOwn.y * 7.31 + aOwn.w * 3.7);
   // Fresh growth below, straw toward the tip; how much depends on the place and on the blade.
   float straw = clamp(lay.w * 1.25 + (fract(aOwn.z * 17.9) - 0.5) * 0.7, 0.0, 1.0) * (1.0 - turf);
-  vec3 wild = mix(base * vec3(0.97, 1.05, 0.88), base * 0.5 + vec3(0.118, 0.092, 0.048) * 0.85, straw * (0.45 + 0.55 * t));
+  vec3 wild = mix(base * vec3(0.97, 1.05, 0.88), base * 0.5 + vec3(0.118, 0.092, 0.048) * (0.85 + 0.95 * uGold), straw * (0.45 + 0.55 * t));
   wild = mix(wild, base * 0.4 + vec3(0.150, 0.118, 0.066), seed * smoothstep(0.45, 0.8, t));
   wild = mix(wild, base, 0.9 * edge);
 #ifdef BLOOM
@@ -377,6 +378,7 @@ class Grass implements GrassActor {
     this.lays = [new Lay(ground, q.grassRadius), ...(ground.meadow ? [new Lay(ground, reach, 2)] : [])];
     const common = {
       uClear: { value: this.clear },
+      uGold: { value: ground.meadow?.cured ?? 0 },
       uMow: { value: new THREE.Vector2(...ground.mow) },
       uFar: { value: reach },
     };

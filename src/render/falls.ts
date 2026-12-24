@@ -228,7 +228,7 @@ export async function create(w: World): Promise<Actor> {
     sprays.push({ v, foot: foot.value, at });
   };
   const narrow: ThinFall[] = [];
-  const drops = defs.some(thin) ? await sprayTexture(w.quality.anisotropy) : null;
+  const drops = defs.some(thin) ? await sprayTexture('spray', w.quality.anisotropy) : null;
   for (const f of defs) {
     const drop = f.top[2] - f.bottom[2];
     if (thin(f)) {

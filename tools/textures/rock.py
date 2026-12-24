@@ -238,10 +238,14 @@ def scree(s, cache):
             [(1600, 2050), (1850, 2000), (1850, 2540), (1600, 2540)],
             [(2150, 2280), (2360, 2300), (2700, 2500), (2100, 2540)],
         ],
-        green=0.93,
+        green=0.9,
     )
     v = np.log(level(c, clean, 110, 0.9) + 0.03)
     tone = np.exp(sew(v, clean, N, 220, 64, rng)) - 0.03
+    # What hides between the stones is dark, not red; the shrubs that slipped through are dry.
+    grey = tone.mean(-1, keepdims=True)
+    tone = np.maximum(grey + (tone - grey) * 0.4 * np.clip(grey / grey.mean(), 0.2, 1), 0.02)
+    tone = tone / np.maximum(tone.mean(-1, keepdims=True) / np.maximum(grey, 0.35 * grey.mean()), 1e-3)
     return 0.05 * relief(tone, T, (0.5, 0.8), broad=1.2), tone, T, 0.5
 
 

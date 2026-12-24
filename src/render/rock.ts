@@ -115,7 +115,8 @@ export function rockUniforms(
     uRockLay: {
       value: Array.from({ length: ROCK_MOST }, (_, k) => {
         const l = LOOKS[list[k]?.kind ?? 'scree'];
-        return new THREE.Vector2(layer(l.sheet[0]), layer(l.below[0]));
+        // A column is no bundle of small columns.
+        return new THREE.Vector3(layer(l.sheet[0]), layer(l.below[0]), l.sheet[0] === 'columns' ? 0 : 1);
       }),
     },
     uRockTint: {
@@ -166,7 +167,7 @@ export const LOOKS: Record<RockKind, Look> = {
     stain: [0.062, 0.054, 0.05],
     stained: 0.35,
     fan: [0.21, 0.17, 0.13],
-    bare: [0.38, 0.54],
+    bare: [0.42, 0.58],
     loose: [0.12, 0.24],
     beds: 9,
     photo: 0.25,
@@ -302,7 +303,7 @@ float crowns(vec2 q) {
 #ifdef ROCK
 uniform sampler2D uRockMap;
 uniform vec4 uRock[${ROCK_MOST}]; // kind, from, to, strength
-uniform vec2 uRockLay[${ROCK_MOST}]; // sheet of the wall, sheet of what lies below
+uniform vec3 uRockLay[${ROCK_MOST}]; // sheet of the wall, sheet of what lies below, 1 where the first is laid on itself in small
 uniform vec3 uRockTint[${ROCK_MOST}];
 uniform sampler2DArray uWall, uWallN;
 ${row('ROCK_A', 'vec3', (l) => glsl(l.tones[0]))}${row('ROCK_B', 'vec3', (l) => glsl(l.tones[1]))}${row('ROCK_C', 'vec3', (l) => glsl(l.tones[2]))}${row('ROCK_D', 'vec3', (l) => glsl(l.tones[3]))}${row('ROCK_STAIN', 'vec4', (l) => `vec4(${glsl(l.stain)}, ${num(l.stained)})`)}${row('ROCK_FAN', 'vec4', (l) => `vec4(${glsl(l.fan)}, ${num(l.photo)})`)}${row('ROCK_EDGE', 'vec4', (l) => `vec4(${[...l.bare, ...l.loose].map(num).join(', ')})`)}${row('ROCK_SHEET', 'vec4', (l) => `vec4(${[l.sheet[1], l.sheet[2], l.below[1], l.below[2]].map(num).join(', ')})`)}${row('ROCK_BEDS', 'vec2', (l) => `vec2(${num(l.beds)}, ${num(l.runs ?? 0.12)})`)}
@@ -403,7 +404,7 @@ Stone stoneAt(vec3 p, vec3 px, vec3 py, vec3 flat_, vec2 broad, float hollow, ve
     vec3 big = textureGrad(uWall, vec3(q * vec2(0.231, -0.231) + 0.37, uRockLay[id].x), qx * 0.12, qy * 0.12).rgb * 2.0;
     c.rgb *= mix(vec3(1.0), big, 0.55);
     // And smaller, for its stones from a stone's throw.
-    float close = smoothstep(95.0, 30.0, dist);
+    float close = smoothstep(95.0, 30.0, dist) * uRockLay[id].z;
     if (close > 0.0) {
       vec2 m; vec4 d = sheet(uRockLay[id].x, q * 4.3 + 0.21, qx * 4.3, qy * 4.3, m);
       c.rgb *= mix(vec3(1.0), d.rgb, close * 0.6);
@@ -417,6 +418,12 @@ Stone stoneAt(vec3 p, vec3 px, vec3 py, vec3 flat_, vec2 broad, float hollow, ve
     vec4 d = sheet(uRockLay[id].y, e, ex, ey, m);
     m.x *= turned;
     d.rgb *= mix(vec3(1.0), textureGrad(uWall, vec3(e * vec2(0.37, -0.37) + 0.6, uRockLay[id].y), ex * 0.2, ey * 0.2).rgb * 2.0, 0.6);
+    float close = smoothstep(50.0, 14.0, dist);
+    if (close > 0.0) {
+      vec2 g; vec4 t = sheet(uRockLay[id].y, e * 3.7 + 0.13, ex * 3.7, ey * 3.7, g);
+      d.rgb *= mix(vec3(1.0), t.rgb, close * 0.7);
+      m += vec2(g.x * turned, g.y) * close * 0.6;
+    }
     // Runnels, where rain runs fast.
     float run = abs(vnoise(vec2(dot(p.xz, ta) * 0.55, dot(p.xz, face) * 0.05) / grow) - 0.5) * 2.0;
     d.rgb *= 1.0 - 0.3 * smoothstep(0.3, 0.0, run) * smoothstep(0.1, 0.22, tilt);
@@ -485,8 +492,13 @@ export const ROCK_HOLE = /* glsl */ `
   vec3 stoneC = vec3(0.0);
 #ifdef ROCK
   {
-    // Round a green on the brink the rough ends where the wall begins.
-    float keep = 1.0 - max(max(mown, sandM), max(rough * smoothstep(0.3, 0.17, 1.0 - groundN.y), waterM));
+    // Round a green on the brink the rough ends where the wall begins. The bank of a bunker is no wall.
+    float brink = 0.0;
+    if (rough > 0.0 && groundN.y < 0.83) {
+      vec2 far = textureLod(uNormals, fuv, 4.5).rg;
+      brink = smoothstep(0.17, 0.3, 1.0 - groundN.y) * smoothstep(0.13, 0.22, 1.0 - sqrt(max(1.0 - dot(far, far), 0.0)));
+    }
+    float keep = 1.0 - max(max(mown, sandM), max(rough * (1.0 - brink), waterM));
     if (keep > 0.0 && groundN.y < 0.985) {
       float gap;
       int id = rockAt(wp, 5.0, gap);
