@@ -689,6 +689,7 @@ p .text-button {
 .caddie,
 .lesson {
   transition:
+    left 0.3s,
     opacity 0.25s,
     visibility 0.25s;
 }
@@ -932,7 +933,7 @@ p .text-button {
 }
 .lesson {
   position: absolute;
-  left: 50%;
+  left: var(--at, 50%);
   top: 57%;
   width: 0;
   height: 150px;
@@ -2274,11 +2275,11 @@ p .text-button {
   }
   /* Between the club bar and the words about the wind. */
   .lesson {
-    left: max(70%, calc(400px + var(--l) + 96px));
+    left: max(var(--at, 70%), calc(400px + var(--l) + 96px));
     top: 42%;
   }
   .lefty .lesson {
-    left: min(30%, calc(100% - 400px - var(--r) - 96px));
+    left: min(var(--at, 30%), calc(100% - 400px - var(--r) - 96px));
   }
   /* Both on one line, so that the card has room. */
   .sheet-holed .actions {
@@ -2392,6 +2393,10 @@ p .text-button {
   }
   .hud-foot {
     margin: auto 28px 28px;
+  }
+  /* Over the words of the caddie, wherever the ball stands. */
+  .lesson {
+    top: min(57%, calc(100% - 380px));
   }
   .hud-foot .strip-text,
   .say .strip-text,

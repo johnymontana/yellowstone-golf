@@ -13,6 +13,7 @@ import { clamp, lerp, smooth } from './random.ts';
 import { Room } from './room.ts';
 import {
   DEG,
+  TURN,
   drawNear,
   fromRest,
   glance,
@@ -37,6 +38,8 @@ export const CLEAR = 0.5;
 /** Most the lens rises over the player to look past the edge of a tee, and how far it moves back for each metre. */
 const CRANE = 7;
 const BACK = 0.5;
+/** Metres that the way of the fly-over may hang through between two of its points. */
+const SAG = 3;
 /** Seconds the lens takes back to the ball when the player calls it, and at most and least for a turn of its own; degrees a second it turns. */
 const CALLED = 0.5;
 const TURNING = [1, 2.3] as const;
@@ -280,6 +283,10 @@ export class CameraRig {
       eye.push(new THREE.Vector3(this.pin.x + d[0] * 6, to, this.pin.z + d[1] * 6));
     }
     for (const p of cam) p.y = Math.max(p.y, this.canopyTop(p.x, p.z, 6) + 6);
+    // Where a shoulder of the land hides the flag, the lens comes in higher. Between two points its way sags a little.
+    const flag = { x: this.pin.x, y: this.pin.y + 1, z: this.pin.z };
+    for (const p of cam.slice(Math.floor(cam.length / 2)))
+      for (let up = 0; up < 24 && this.room.between({ ...p, y: p.y - SAG }, flag) === 3; up += 2) p.y += 2;
     let led = 0;
     this.led = !!way;
     if (way) {
@@ -326,6 +333,12 @@ export class CameraRig {
   /** The geyser that is the sight of this hole. */
   get vent(): string | null {
     return this.sight?.vent ?? null;
+  }
+
+  /** Where the ball stands across the picture, 0 at the left edge and 1 at the right. */
+  get ballAt(): number {
+    this.camera.updateMatrixWorld();
+    return (_v.copy(this.ball).project(this.camera).x + 1) / 2;
   }
 
   /** The lens looks over at the sight, or is on its way there or back. */
@@ -547,7 +560,19 @@ export class CameraRig {
     return Math.max(
       see(ahead, this.ground(...ahead) + 0.5, Math.min(70, far * 0.6)),
       see([this.pin.x, this.pin.z], this.pin.y + 1.9, Infinity) * smooth(wide, wide * 0.8, off),
+      this.deep ? see([this.deep.at[0], this.deep.at[2]], this.deep.at[1], 40) : 0,
     );
+  }
+
+  /**
+   * A sight in the depth, for which the design asks a longer turn of the lens: from the height of the eyes the edge of the
+   * tee would hide it on an upright phone.
+   */
+  private get deep(): Sight | null {
+    const s = this.portrait && this.seen && (this.hole.json.sight?.turn ?? 0) > TURN ? this.sight : null;
+    if (!s || s.top > this.ball.y || this.mode === 'putt') return null;
+    const off = offLine([this.ball.x, this.ball.y, this.ball.z], s.at, this.aim);
+    return Math.abs(off) < 26 ? s : null;
   }
 
   /** `behind`, with the sight of the hole in the picture where it can be. */

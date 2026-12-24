@@ -1,4 +1,5 @@
 /** The strokes of an ordinary player round the one that is meant, for the caddie, who weighs what a miss costs. */
+import { Surface, type SurfaceId } from '../course/surfaces.ts';
 import type { V3 } from '../physics/types.ts';
 
 /**
@@ -59,3 +60,6 @@ export interface Trial {
 export const LOOSE = 1.8;
 /** What a caddie holds against a stroke that loses this share of its balls, over what they cost: he hates to look for them. */
 export const averse = (lost: number): number => lost + 3 * Math.max(0, lost - 0.08);
+/** What he holds against a ball in high grass, over what it costs: between two ways as good he names the mown one. */
+export const ragged = (s: SurfaceId): number =>
+  s === Surface.sage || s === Surface.meadow || s === Surface.forest ? 0.3 : s === Surface.rough ? 0.1 : 0;
