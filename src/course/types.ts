@@ -74,6 +74,8 @@ export interface CurrentDef {
   weed?: number;
   /** How much of it breaks white where its bed is steep: 1 as the slope says, 0 none. */
   white?: number;
+  /** Size of its waves and foam: 1 in a river, 0.5 or 0.25 in a creek. The pattern stays whole only at halves. */
+  grain?: 1 | 0.5 | 0.25;
 }
 
 /** A hot pool seen from close up, see hot-pools.ts. */

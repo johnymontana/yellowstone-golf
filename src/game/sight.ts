@@ -291,8 +291,10 @@ export function glance(
   }
   // Out of reach on every way: the lens lets go of it as the aim turns on. A phone that has stepped back for nothing would
   // only show the edge of the tee.
-  const limit = portrait ? reach(1, FAIR) : reach(0, EDGE) * 1.2;
-  const share = smooth(limit, limit * 0.85, far);
+  // A design that allows a longer turn wants its sight even near the edge of the picture.
+  const wanted = portrait && most > TURN;
+  const limit = portrait ? reach(1, wanted ? EDGE : FAIR) : reach(0, EDGE) * 1.2;
+  const share = smooth(limit, limit * (wanted ? 0.9 : 0.85), far);
   if (!share) return { ...plain, turn: 0 };
   aside *= share;
   const dist = back(aside);
