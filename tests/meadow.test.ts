@@ -1,8 +1,10 @@
 /** Plants of particular places: where they may grow, and how grass turns to straw. */
 import { describe, expect, it } from 'vitest';
 import { Areas, inside } from '../src/course/plants.ts';
+import type { Hole } from '../src/course/hole.ts';
+import { Surface } from '../src/course/surfaces.ts';
 import type { XZ } from '../src/course/types.ts';
-import { cure } from '../src/render/meadow.ts';
+import { cure, Meadow } from '../src/render/meadow.ts';
 
 const square: XZ[] = [
   [0, 0],
@@ -50,5 +52,47 @@ describe('cured grass', () => {
 
   it('leaves dark forest alone', () => {
     expect(after([0.012, 0.018, 0.01], 1)).toEqual([0.012, 0.018, 0.01]);
+  });
+});
+
+describe('gravel', () => {
+  const n = 128;
+  const hole = (cured?: number) =>
+    ({
+      n,
+      natural: () => Surface.gravel,
+      json: {
+        plants: { cured },
+        light: { date: '09-28' },
+        roads: [
+          {
+            kind: 'path',
+            pts: [
+              [-60, 0],
+              [60, 0],
+            ],
+          },
+        ],
+        streams: [
+          {
+            kind: 'river',
+            pts: [
+              [-60, 50],
+              [60, 50],
+            ],
+          },
+        ],
+      },
+    }) as unknown as Hole;
+
+  it('of an open slope carries thin grass, that of a trail or a river bar none', () => {
+    const m = Meadow.of(hole(0.7))!;
+    expect(m.thin(0, -20)).toBe(true);
+    expect(m.thin(0, 0)).toBe(false);
+    expect(m.thin(0, 40)).toBe(false);
+  });
+
+  it('stays bare on a hole without cured grass', () => {
+    expect(Meadow.of(hole())!.thin(0, -20)).toBe(false);
   });
 });

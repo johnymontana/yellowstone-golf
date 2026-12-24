@@ -96,6 +96,10 @@ export const WATER_OUT = /* glsl */ `
     if (river < 1.0) {
       // Open water: long waves with the wind, shorter ones across them, each at the speed its length allows.
       float amp = mix(sqrt(0.0015 + 0.0026 * wind), 0.02, hot) * (1.0 - river);
+      #ifdef MARSH
+      // No wind gets down to water between tufts of sedge.
+      amp *= mix(1.0, 0.22, sodden);
+      #endif
       #ifdef SURF
       // In the lee of the shore the waves are small, and far out they have had room to grow.
       amp *= mix(0.55, 1.0, smoothstep(0.0, 40.0, fl.w));

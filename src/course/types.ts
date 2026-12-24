@@ -167,6 +167,8 @@ export interface HoleJson {
   path: XZ[];
   green: XZ[];
   bunkers: XZ[][];
+  /** Turf runs out into the wild ground in tongues and bays, not along a line. */
+  ragged?: boolean;
   /** Colour of the bunker sand: pale quartz, black obsidian or ochre rhyolite. */
   sand?: 'pale' | 'black' | 'ochre';
   trees: number;
@@ -200,5 +202,7 @@ export interface HoleJson {
   buildings: { name: string | null; poly: XZ[]; height?: number }[];
   /** Cones, pillars and a viaduct with a model of their own; a ball bounces off them. `line`: the road a viaduct carries. */
   landmarks?: Landmark[];
+  /** Loose rocks in a creek or along a river: x, z and metres across. A ball passes them by: they lie in the water. */
+  boulders?: [number, number, number][];
   sources: Record<string, string[]>;
 }

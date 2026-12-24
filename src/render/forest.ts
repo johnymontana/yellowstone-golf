@@ -190,8 +190,8 @@ class Forest implements ForestActor {
     const y = new Float32Array(t.count);
     for (const i of own) {
       const [h, gx, gz] = g.sample(t.x[i]!, t.z[i]!);
-      // On a slope the downhill side of the foot must still reach the ground.
-      y[i] = h - Math.hypot(gx, gz) * 0.12;
+      // On a slope the downhill side of the foot must still reach the ground: the thicker the trunk, the deeper.
+      y[i] = h - Math.min(Math.hypot(gx, gz), 1.6) * THREE.MathUtils.clamp(t.height[i]! * 0.02, 0.12, 0.42);
     }
     const chunks = new Chunks(
       own.length,
