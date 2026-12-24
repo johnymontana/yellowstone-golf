@@ -430,14 +430,14 @@ def main():
     fine = lambda poly: draw(poly, 2 * size, 2, size / 2)
     for k in d.get("fill", []):  # water the survey cut short: [{poly, y}], or [{line}] for one that runs downhill
         if "line" in k:
-            inside, level = brook(k["line"], size)
-            m = inside > 0
+            within, top = brook(k["line"], size)
+            m = within > 0
             q["water"] = np.maximum(q["water"], m)
             q["cover"] = np.where(m, COVER["water"], q["cover"])
-            inside, level = inside[::2, ::2], level[::2, ::2]
+            within, top = within[::2, ::2], top[::2, ::2]
             bed = dem[:-1, :-1]
-            bank = smooth(-2.5, 0.5, np.nan_to_num(inside, nan=-9))  # its water lies level from bank to bank
-            dem[:-1, :-1] = np.where(bank > 0, bed + (np.nan_to_num(level) - bed) * bank, bed)
+            bank = smooth(-2.5, 0.5, np.nan_to_num(within, nan=-9))  # its water lies level from bank to bank
+            dem[:-1, :-1] = np.where(bank > 0, bed + (np.nan_to_num(top) - bed) * bank, bed)
             continue
         m = fine(k["poly"]) > 0
         q["water"] = np.maximum(q["water"], m)
