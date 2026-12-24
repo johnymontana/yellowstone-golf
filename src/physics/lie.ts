@@ -146,12 +146,14 @@ const plugged = (s: ShotResult, x: number, z: number): boolean =>
   Math.hypot(s.end[0] - x, s.end[2] - z) < 0.05 &&
   s.events.some((e) => e.kind === 'sand' && e.speed > 14 && Math.hypot(e.at[0] - x, e.at[2] - z) < 0.02);
 
+/** A trunk farther off than this is not in the way of a swing, metres. */
+export const NEAR_TRUNK = 1.2;
 /** true: a trunk blocks the start line. false: one stands where the club swings. null: clear. */
 function treeAhead(hole: Hole, x: number, z: number, aimDeg: number): boolean | null {
   const w = woodsOf(hole);
   const [ax, az] = along(aimDeg);
   let found: boolean | null = null;
-  hole.trees.near(x, z, 1.2, (i) => {
+  hole.trees.near(x, z, NEAR_TRUNK, (i) => {
     const dx = hole.trees.x[i]! - x;
     const dz = hole.trees.z[i]! - z;
     const r = w.trunk[i]! + 0.03;
