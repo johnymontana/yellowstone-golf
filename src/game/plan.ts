@@ -5,6 +5,7 @@ import type { XZ } from '../course/types.ts';
 import { perfect } from '../physics/index.ts';
 import type { Club, ClubId, Difficulty, Lie, ShotPlan, ShotResult, ShotType, V3 } from '../physics/types.ts';
 import { clamp } from './random.ts';
+import { averse, FAN, LOOSE, SURE, THIN, TRIAL, type Spread, type Trial } from './scatter.ts';
 import { club, clubs, strokesFrom, type Sim } from './sim.ts';
 import { long, short, text, type Units } from './units.ts';
 import type { GaugeScale } from './view.ts';
@@ -54,64 +55,6 @@ const SCATTER = [
   [0.1, 0.11, -0.05],
   [0.1, -0.11, -0.05],
 ] as const;
-/**
- * How the strokes of a player come down round the one that was meant: standard deviations along the line and across it,
- * each with its share.
- */
-const FAN = (
-  [
-    [-1.3, 0.3],
-    [0, 0.42],
-    [1.1, 0.28],
-  ] as const
-).flatMap(([on, a]) =>
-  (
-    [
-      [-2.2, 0.07],
-      [-1.1, 0.24],
-      [0, 0.38],
-      [1.1, 0.24],
-      [2.2, 0.07],
-    ] as const
-  ).map(([right, b]) => [a * b, right, on] as const),
-);
-/**
- * The few strokes that are played out in full for a spot worth considering: how far each comes down to the right and
- * beyond, in standard deviations, and what it counts. On the edge of a canyon the map alone does not tell where a ball ends.
- * They are caught a little thin, as most strokes are, and have the gusts and bounces of real ones.
- */
-const TRIAL = [
-  [0, -1.3, 0.1],
-  [-1.1, 0, 0.1],
-  [1.1, 0, 0.1],
-  [0, 1.1, 0.08],
-  [-1.2, -1.1, 0.07],
-  [1.2, -1.1, 0.07],
-  [-1.1, 1, 0.06],
-  [1.1, 1, 0.06],
-  [-0.4, 0.4, 0.06],
-  [0.4, -0.5, 0.06],
-  [-2.1, -0.4, 0.04],
-  [2.1, -0.4, 0.04],
-] as const;
-/** What the one that is struck as it is meant counts beside them. */
-const SURE = 0.16;
-/** How well they are caught, from 0 to 1. */
-const THIN = 0.985;
-type Spread = { along: number; across: number; face: number; carry: number };
-interface Trial {
-  /** Strokes still to come, with what the caddie holds against a lost ball. */
-  value: number;
-  /** The share of balls that are lost, and whether the one that is struck well is. */
-  stray: number;
-  lost: boolean;
-  /** Where that one ends. */
-  end: V3;
-}
-/** `Sim.spread` is that of a practised thumb. The caddie knows that most are not. */
-const LOOSE = 1.8;
-/** What a caddie holds against a stroke that loses this share of its balls, over what they cost: he hates to look for them. */
-const averse = (lost: number): number => lost + 3 * Math.max(0, lost - 0.08);
 /** Ground from which the next stroke is a real one. */
 const TURF: ReadonlySet<SurfaceId> = new Set([
   Surface.fairway,
