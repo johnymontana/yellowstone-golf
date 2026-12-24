@@ -15,9 +15,8 @@ export const shared = {
   uHaze: { value: new THREE.Vector3(1.2e-5, 2.2e-5, 4.6e-5) },
   uHazeBase: { value: 2200 },
   uHazeScale: { value: 2600 },
-  /** Extra white ground mist: density at uHazeBase, thinning over uMistScale metres. */
-  uMist: { value: 0 },
-  uMistScale: { value: 40 },
+  /** Low mist: density per metre at uHazeBase, metres over which it thins upward, 0 even to 1 in banks lit from the side. */
+  uMist: { value: new THREE.Vector3(0, 40, 0) },
   /** Wind at grass height: x, z in m/s, and gust strength 0-1. */
   uWind: { value: new THREE.Vector3(1, 0, 0.3) },
   /** r = sun visibility, g = sky visibility, b = water, over the hole's square. */
@@ -41,8 +40,7 @@ uniform sampler2D uSkyMap;
 uniform vec3 uHaze;
 uniform float uHazeBase;
 uniform float uHazeScale;
-uniform float uMist;
-uniform float uMistScale;
+uniform vec3 uMist;
 uniform sampler2D uLightMap;
 uniform float uHoleSize;
 uniform vec3 uShadowArea;
@@ -58,6 +56,11 @@ float hazeDepth(float h0, float dy, float dist, float scale) {
   float i = abs(k * dist) < 1e-4 ? dist : (1.0 - exp(-k * dist)) / k;
   return exp(-max(h0, -scale) / scale) * i;
 }
+float cloudCell(vec2 p) {
+  vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
+  vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + vec2(1, 1), vec2(127.1, 311.7)))) * 4375.85);
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
 /** Colour seen from \`ray\` metres away: attenuated, plus the light scattered into the view. */
 vec3 aerial(vec3 c, vec3 ray) {
   float d = length(ray);
@@ -67,9 +70,18 @@ vec3 aerial(vec3 c, vec3 ray) {
   vec3 low = normalize(vec3(dir.x, max(dir.y, 0.0) * 0.6 + 0.035, dir.z));
   vec3 air = textureLod(uSkyMap, skyUv(low), 3.0).rgb;
   c = c * t + air * (1.0 - t);
-  if (uMist > 0.0) {
-    float m = exp(-uMist * hazeDepth(h0, dir.y, d, uMistScale));
-    c = c * m + textureLod(uSkyMap, skyUv(vec3(dir.x, 0.3, dir.z)), 5.0).rgb * 1.15 * (1.0 - m);
+  if (uMist.x > 0.0) {
+    float deep = uMist.x * hazeDepth(h0, dir.y, d, uMist.y);
+    vec3 veil = textureLod(uSkyMap, skyUv(vec3(dir.x, 0.3, dir.z)), 5.0).rgb * 1.15;
+    if (uMist.z > 0.0) {
+      // The steam of a basin on a cold morning lies here and not there, and the low sun makes it white, not blue.
+      vec2 at = cameraPosition.xz + ray.xz;
+      deep *= mix(1.0, 1.9 * smoothstep(0.35, 0.8, cloudCell(at / 190.0 + 3.0) * 0.65 + cloudCell(at / 67.0) * 0.35), uMist.z);
+      vec3 white = vec3(dot(veil, vec3(0.3, 0.5, 0.2))) * 0.8 + uSunColor * (0.03 + 0.1 * pow(max(dot(dir, uSunDir), 0.0), 3.0));
+      veil = mix(veil, white, uMist.z * 0.75);
+    }
+    float m = exp(-deep);
+    c = c * m + veil * (1.0 - m);
   }
   return c;
 }
@@ -78,11 +90,6 @@ vec3 bakedLight(vec2 xz) {
   vec2 uv = xz / uHoleSize + 0.5;
   vec2 e = step(vec2(0.0), uv) * step(uv, vec2(1.0));
   return mix(vec3(1.0, 1.0, 0.0), texture2D(uLightMap, uv).rgb, e.x * e.y);
-}
-float cloudCell(vec2 p) {
-  vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
-  vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + vec2(1, 1), vec2(127.1, 311.7)))) * 4375.85);
-  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
 }
 /** Sunlight left behind the steam of a geyser: how near the ray toward the sun passes to its leaning column. */
 float steamShade(vec2 xz) {
