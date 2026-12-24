@@ -2506,9 +2506,9 @@
   "mood": "fair"
  },
  "wind": {
-  "from": 200,
-  "min": 1,
-  "max": 5
+  "from": 345,
+  "min": 2.5,
+  "max": 6
  },
  "thermal": [
   [
