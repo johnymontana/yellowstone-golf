@@ -15,7 +15,7 @@ uniform float uAniso;
 #ifdef FLOW
 uniform sampler2D uFlow;    // see flow() in river.ts
 uniform vec4 uCurrent;      // colour of deep water, and whether the hole gives one
-uniform vec2 uStream;       // speed in m/s, weed 0-1
+uniform vec3 uStream;       // speed in m/s, weed 0-1, size of waves and foam
 #endif
 float bell(float x) { return exp(-x * x); }
 float graze(float c) { float k = clamp(1.0 - c, 0.0, 1.0); return k * k * k * k * k; }
@@ -127,7 +127,7 @@ export const WATER_OUT = /* glsl */ `
       s += (vnoise(vXZ / 17.0 + 31.0) - 0.5) * 8.0;
       float patchy = vnoise(vXZ / 8.3 + 3.0) * 0.6 + vnoise(vXZ / 21.0) * 0.4;
       vec2 dx = vec2(dot(over, px), dot(along, px)), dy = vec2(dot(over, py), dot(along, py));
-      #define TILE(a, b, speed, o) vec2(u, s - uTime * (speed)) / vec2(a, b) + o, dx / vec2(a, b), dy / vec2(a, b)
+      #define TILE(a, b, speed, o) vec2(u, s - uTime * (speed)) / (vec2(a, b) * uStream.z) + o, dx / (vec2(a, b) * uStream.z), dy / (vec2(a, b) * uStream.z)
       // Water wells up in smooth round boils that slide along with the current and close again.
       float well = textureGrad(uWaves, TILE(29.0, 32.0, v * 0.7, 0.31)).b;
       float boil = smoothstep(0.55, 0.72, well) * smoothstep(1.0, 5.0, fl.w);
@@ -263,7 +263,7 @@ export function waterLook(hole: Hole | null, q: Quality): WaterLook {
   const c = hole.json.current;
   uniforms.uFlow = { value: t };
   uniforms.uCurrent = { value: new THREE.Vector4(...(c?.color ?? [0, 0, 0]), c?.color ? 1 : 0) };
-  uniforms.uStream = { value: new THREE.Vector2(f.speed, c?.weed ?? 0) };
+  uniforms.uStream = { value: new THREE.Vector3(f.speed, c?.weed ?? 0, c?.grain ?? 1) };
   // LITE: fewer layers of the same water, for phones.
   const defines = ['FLOW', ...(surf ? ['SURF'] : []), ...(q.tier === 'low' ? ['LITE'] : [])];
   return { uniforms, defines: defines.map((d) => `#define ${d}\n`).join(''), head, textures: [t] };
