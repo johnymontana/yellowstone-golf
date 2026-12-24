@@ -111,12 +111,13 @@ export const WATER_OUT = /* glsl */ `
     float river = smoothstep(0.08, 0.28, length(fl.xy)) * (1.0 - hot);
     if (river < 1.0) {
       // Open water: long waves with the wind, shorter ones across them, each at the speed its length allows.
-      float amp = mix(sqrt(0.0015 + 0.0026 * wind), 0.012, hot) * (1.0 - river);
+      float amp = mix(sqrt(0.0015 + 0.0026 * wind), 0.02, hot) * (1.0 - river);
       #ifdef SURF
       // In the lee of the shore the waves are small, and far out they have had room to grow.
       amp *= mix(0.55, 1.0, smoothstep(0.0, 40.0, fl.w));
       #endif
       vec2 w = uWind.xz / max(wind, 0.01), x = vec2(-w.y, w.x);
+      amp *= 1.0 - 0.4 * hot;
       mat2 r1 = mat2(w.x, x.x, w.y, x.y), r2 = mat2(0.88, -0.47, 0.47, 0.88) * r1, r3 = mat2(0.73, 0.68, -0.68, 0.73) * r1;
       vec2 s = vec2(0.0);
       s += ripples(r1 * vXZ / 47.0 - vec2(uTime * 0.052, 0.0), r1 * px / 47.0, r1 * py / 47.0, amp * 0.55, lost, crest) * r1;
