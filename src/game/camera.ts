@@ -749,7 +749,7 @@ export class CameraRig {
       look.fromArray(lean(goal.toArray(), look.toArray(), this.fov, this.camera.aspect, this.fall));
     const k = this.leave(b);
     const top = this.canopyTop(goal.x, goal.z, 2.5);
-    this.lift += ((top > goal.y ? top + 2 - goal.y : 0) - this.lift) * 0.08;
+    this.lift += ((top > goal.y ? top + 2 - goal.y : 0) - this.lift) * (this.still ? 1 : 0.08);
     goal.y += this.lift * k;
   }
 
