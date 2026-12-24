@@ -716,6 +716,9 @@ function patchTerrain(
                   vec2 rel = vec2(dFdx(lum), dFdy(lum));
                   vec3 wnrm = normalize(groundN + vec3(grain - 0.5, 0.0, fbm(vXZ / (uField.y / 700.0) + 9.0) - 0.5) * 0.35 * (1.0 - stone.share) + stone.normal);`
           }
+           // A ledge of the sheets may look away from the eye, though it is seen: at that angle all would be glare.
+           vec3 toEye = -normalize(vRay);
+           wnrm = normalize(wnrm + toEye * max(0.2 - dot(wnrm, toEye), 0.0) * stone.share);
            normal = normalize((viewMatrix * vec4(wnrm, 0.0)).xyz);`,
         )
         .replace('#include <opaque_fragment>', `${WATER_OUT}\n#include <opaque_fragment>`);
@@ -983,7 +986,7 @@ export class Terrain {
       this.group.add(l.group);
       l.group.children.forEach((m) => (m.renderOrder = i));
     });
-    this.talus = a.rock ? new Talus(hole, a.detail, q) : null;
+    this.talus = a.rock ? new Talus(hole, a.rock, q) : null;
     if (this.talus) this.group.add(this.talus.group);
   }
 

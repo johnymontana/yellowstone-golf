@@ -121,13 +121,15 @@ def toned(rgb, s, pictures):
     a = (np.arange(n) + 0.5) * size / n - size / 2
     X, Z = np.meshgrid(a + s["at"][0], a + s["at"][1])
     pick = lambda im, whole: np.stack([nd.map_coordinates(im[..., k], [(v + whole / 2) * im.shape[0] / whole - 0.5 for v in (Z, X)], order=1, mode="nearest") for k in range(3)], -1)
-    inside = (np.maximum(np.abs(X), np.abs(Z)) < 2048)[..., None]
+    edge = size / 2 - np.maximum(np.abs(X - s["at"][0]), np.abs(Z - s["at"][1]))
+    # Where the near ring ends the country changes from one photograph to another: at once at the edge, softly further in.
+    soft = np.clip(edge, 1, 250)
+    inside = smooth(-1, 1, (2048 - np.maximum(np.abs(X), np.abs(Z))) / soft)[..., None]
     # terrain.ts lifts the satellite's pixels less than the aeroplane's (`space` and `grade`); the sector is drawn as the latter.
     far = 255 * 1.034 * (pick(pictures["ring32"], 32768).clip(0, 255) / 255) ** 0.893
-    want = np.where(inside, pick(pictures["ring4"], 4096), far)
+    want = pick(pictures["ring4"], 4096) * inside + far * (1 - inside)
     broad = lambda v: nd.gaussian_filter(v, (90 * n / size, 90 * n / size, 0), mode="nearest") + 6
     ratio = np.clip(broad(want) / broad(rgb), 0.55, 1.8)
-    edge = size / 2 - np.maximum(np.abs(X - s["at"][0]), np.abs(Z - s["at"][1]))
     fine = rgb * ratio ** (0.5 + 0.5 * np.clip(1.25 - edge / 500, 0, 1))[..., None]
     torn = nd.gaussian_filter(np.random.default_rng(11).standard_normal((n // 8 + 1, n // 8 + 1)).astype("f4"), 5)
     torn = nd.zoom(torn / torn.std(), 8, order=1)[:n, :n] * 45
