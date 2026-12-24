@@ -115,7 +115,7 @@ describe('a timber tee', () => {
     expect(wood.empty).toBe(false);
     let rail = 0;
     for (let i = 0; i < wood.pos.length; i += 3) {
-      const [x, y, z] = [wood.pos[i]!, wood.pos[i + 1]!, wood.pos[i + 2]!];
+      const [y, z] = [wood.pos[i + 1]!, wood.pos[i + 2]!];
       if (y > 102.4) rail++;
       // From level with the ball all the way forward there is nothing but a log at the edge.
       if (z < 0) expect(y - 101.6).toBeLessThan(0.16);

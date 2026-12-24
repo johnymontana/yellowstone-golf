@@ -105,8 +105,14 @@ export interface SightDef {
   at: [x: number, z: number, y: number];
   /** Where the lens stands for the opening view; without it above the first tee. */
   from?: [x: number, z: number, y: number];
+  /** What the opening view looks at, where that is not the sight itself: something near that play leaves behind. Needs `from`. */
+  look?: [x: number, z: number, y: number];
   /** Seconds the opening view stays, 3 if missing. */
   hold?: number;
+  /** Degrees the lens may turn from the line of play toward it at the ball, 8 if missing. */
+  turn?: number;
+  /** From the opening view the fly-over goes by these points before it joins the line of play, without a cut. Needs `from`. */
+  way?: [x: number, z: number, y: number][];
 }
 
 export type RockKind = 'basalt' | 'rhyolite' | 'tuff' | 'calcite' | 'andesite' | 'breccia' | 'scree';

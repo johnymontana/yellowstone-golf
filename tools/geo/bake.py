@@ -37,6 +37,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 from scipy.interpolate import splev, splprep
 
+import pave
 import rocks
 import structures
 import woods
@@ -445,6 +446,8 @@ def main():
         p = nd.maximum_filter(m, 3)[::2, ::2]
         dem[:-1, :-1][p] = k["y"]
     structures.mend(q, d.get("landmarks", []))
+    if d.get("asphalt"):
+        pave.lay(q, dem, d_osm(c), d.get("landmarks", []))
     hotground = np.isin(q["cover"], [COVER["sinter"], COVER["mat"]])
     if d.get("thermal") in ("none", False):  # pale silt, gravel and canyon rock are no hot crust
         gy, gx = np.gradient(dem)
@@ -691,7 +694,7 @@ def main():
     length = lambda t: sum(math.dist(p, q_) for p, q_ in zip([t["at"], *path], path))
     for t in tees.values():
         t["yards"] = round(length(t) * 1.09361)
-    skip = {"green", "tees", "fairways", "bunkers", "clear", "path", "raise", "max_trees", "tree_margin", "fairway_smooth", "rim", "fill", "boulders", "thermal", "survey", "walks", "bridges", "driftwood", "trees_first"}
+    skip = {"green", "tees", "fairways", "bunkers", "clear", "path", "raise", "max_trees", "tree_margin", "fairway_smooth", "rim", "fill", "boulders", "thermal", "survey", "walks", "bridges", "driftwood", "trees_first", "asphalt"}
     save_json(out / "hole.json", {
         **{k: v for k, v in d.items() if k not in skip},
         **({"sector": near} if near else {}), **({"ragged": True} if ragged else {}),

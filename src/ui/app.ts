@@ -105,6 +105,7 @@ export class App {
       switch (e.type) {
         case 'hud':
           this.hud.render();
+          layers.classList.toggle('is-away', game.hud.away);
           // The movement alone for the first stroke. After that the caddie speaks too, and on a small phone in its place.
           this.swing.teach(
             game.hud.teach && game.stage === 'aim' && !game.free && (game.hud.stroke === 1 || !SMALL.matches),
