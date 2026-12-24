@@ -4,8 +4,9 @@ The laser gives every tree a place, a height and a crown; what kind it is, is re
 from the design:
   aspens     [{poly, share, per_ha?}]    the greenest crowns inside become aspens; per_ha plants more where there are too few
   willows    [{poly, per_ha}]            shrubs, thickest where the ground is low and green
-  burnt      [{poly, standing, down}]    per hectare: fire-killed trunks. The survey's own come first: bare trunks that the
-                                         laser met, and fallen ones that the photo shows as pale lines, where they really lie
+  burnt      [{poly, standing, down, young?}]  per hectare: fire-killed trunks. The survey's own come first: bare trunks that
+                                         the laser met, and fallen ones that the photo shows as pale lines, where they really
+                                         lie. `young`: the pines that came up after the fire, most of them too low for the laser
   driftwood  [{line, per_100m}]          bleached trunks along a shore
   trees_first [[x, z, radius], ...]      when there are more trees than `max_trees`, these areas keep theirs
   plants     {wet: [{poly, pools}]}      `pools` is the share of a wet meadow under standing water
@@ -200,6 +201,13 @@ class Wood:
             tall = np.r_[sh, h[dead]]
             tall = tall[(tall > 5) & (tall < 24)] if len(tall) > 30 else np.array([7, 9, 11, 12, 13, 14, 15, 16, 18.0])
             self.plant(*add.T, rng.choice(tall, len(add)) * rng.uniform(0.75, 1.05, len(add)), np.full(len(add), 0.5), KIND["burnt"])
+        want = b.get("young", 0) * here.sum() / 4e4 - (inside & (kind == KIND["young"])).sum()
+        if want >= 1:  # thick where the seed fell well, a few metres on hardly one
+            yy, xx = np.mgrid[0 : here.shape[0], 0 : here.shape[1]] / 2 - self.half
+            w = smooth(0.42, 0.72, noise(xx, yy, 34, 12)) * (0.35 + noise(xx, yy, 9, 13)) + 0.03
+            add = scatter(rng, self.room(b["poly"]), want, self.half, 2, 1.3, w)
+            tall = rng.uniform(1.1, 2.6, len(add)) + 2.2 * rng.random(len(add)) ** 3
+            self.plant(*add.T, tall, tall * rng.uniform(0.2, 0.3, len(add)) + 0.15, KIND["young"])
         return kind
 
     def broad(self, x, z, green):
