@@ -326,14 +326,33 @@ export class Planner {
     for (const { at, plan, w } of tried.sort((a, b) => a.w - b.w).slice(0, 4)) {
       // As good as it looked, or better than the rest look: no need to try more.
       if (best && best.trial.value < Math.max(best.w, w) + 0.06) break;
-      const g = this.trial(plan, 2);
-      let n = g.next();
-      while (!n.done && (!best || n.value < best.trial.value)) n = g.next();
-      if (n.done && (!best || n.value.value < best.trial.value - 0.02))
-        best = { at, plan, w, trial: n.value };
+      const trial = this.outcome(plan, best?.trial.value ?? Infinity);
+      if (trial) best = { at, plan, w, trial };
     }
+    // A wedge that bites may spin off the green, and one that is hit with less than its full weight strays less.
+    if (best && best.trial.stray > 0.1)
+      for (const club of this.longer(best.plan.club)) {
+        const plan = this.sim.best(this.ball, best.at, this.lie, club);
+        const trial = this.outcome(plan, best.trial.value - 0.1);
+        if (trial) best = { ...best, plan, trial };
+      }
     return best;
   }
+
+  /** What becomes of this stroke, if that is better than `limit`. */
+  private outcome(plan: ShotPlan, limit: number): Trial | null {
+    const g = this.trial(plan, 2);
+    let n = g.next();
+    while (!n.done && n.value < limit) n = g.next();
+    return n.done && n.value.value < limit - 0.02 ? n.value : null;
+  }
+
+  /** The next two clubs that go farther than this one. */
+  private longer(id: ClubId): ClubId[] {
+    const i = this.clubs.findIndex((c) => c.id === id);
+    return this.clubs.slice(Math.max(0, i - 2), Math.max(0, i)).map((c) => c.id);
+  }
+
   /** The stroke that `suggest` settled on, and what became of it. */
   private first: { plan: ShotPlan; trial: Trial } | null = null;
 
@@ -371,6 +390,8 @@ export class Planner {
       for (const at of this.sweep(range)) {
         const d = to(this.ball, at);
         if (d < Math.max(Math.min(40, range * 0.4), inReach ? range * 0.4 : 0)) continue;
+        // Where the flag is in reach nobody plays away from it.
+        if (inReach && to(this.pin, at) > this.toPin * 0.9) continue;
         const v = weigh(at);
         if (v === null) continue;
         // One of each neighbourhood is enough.
@@ -810,7 +831,8 @@ export class Planner {
     this.plan.aimDeg = (this.plan.aimDeg + deg + 360) % 360;
     this.stale = true;
     if (this.onGreen) return;
-    const d = clamp(to(this.ball, this.target) + metres, 3, 340);
+    // From the brow of a mountain a driver goes farther than 340 m.
+    const d = clamp(to(this.ball, this.target) + metres, 3, Math.max(340, this.reach));
     const a = along(this.plan.aimDeg);
     this.target = [this.ball[0] + a[0] * d, this.ball[2] + a[1] * d];
     // Turning hardly changes the power; it is worked out when the hand rests.
@@ -827,6 +849,7 @@ export class Planner {
 
   /** Powers worked out before, so that a club put back into the hand gets its mark back too. */
   private readonly powers = new Map<string, number>();
+  private readonly solved = new Map<string, { power: number; reach: number }>();
   private get swing(): string {
     const p = this.plan;
     return `${p.club} ${p.type} ${p.shape} ${p.height}`;
@@ -841,17 +864,15 @@ export class Planner {
       this.reach = p.puttRange!;
       return;
     }
-    const s = this.sim.solve(
-      p,
-      this.ball,
-      this.lie,
-      to(this.ball, this.target),
-      rounds,
-      this.powers.get(this.swing),
-    );
+    // The same question again gets the same answer, however long it is thought about this time.
+    const asked = `${this.swing} ${p.aimDeg} ${this.target.join()} ${this.lieAim}`;
+    const s =
+      this.solved.get(asked) ??
+      this.sim.solve(p, this.ball, this.lie, to(this.ball, this.target), rounds, this.powers.get(this.swing));
     p.power = s.power;
     this.reach = s.reach;
     this.powers.set(this.swing, s.power);
+    this.solved.set(asked, s);
   }
 
   /**
@@ -909,6 +930,7 @@ export class Planner {
   /** The wind or the obstacles changed. */
   touch(): void {
     this.stale = true;
+    this.solved.clear();
   }
 
   /** Where the preview first touches down, and how far a usual miss spreads. */
