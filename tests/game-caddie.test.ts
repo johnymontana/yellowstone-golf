@@ -1,12 +1,15 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { HerdState, PlayLine, ShotRecord } from '../src/graph/types.ts';
 import { leaning } from '../src/graph/words.ts';
-import { APART } from '../src/game/plan.ts';
+import { Hole } from '../src/course/hole.ts';
+import type { XZ } from '../src/course/types.ts';
+import { APART, Planner } from '../src/game/plan.ts';
 import { gauss, rng } from '../src/game/random.ts';
-import { club } from '../src/game/sim.ts';
+import { club, Sim } from '../src/game/sim.ts';
 import { noGraph } from '../src/game/graph-null.ts';
 import type { HudState } from '../src/game/view.ts';
-import type { ClubId, ShotPlan } from '../src/physics/types.ts';
+import type { ClubId, ShotPlan, V3 } from '../src/physics/types.ts';
+import { diskFetcher } from './helpers.ts';
 import { newPark, PERFECT, Stand } from './stand.ts';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -262,6 +265,27 @@ describe('the caddie', () => {
       expect(s.words.filter((w) => / is closed: /.test(w))).toHaveLength(closed.length);
     }
     expect(told).toBeGreaterThan(1);
+  });
+
+  it('sends nobody into a house that stands in the way', async () => {
+    const hole = await Hole.load('lamar', diskFetcher);
+    const pin = hole.json.pins[0]!;
+    const back = hole.json.path.at(-2)!;
+    const d = 130;
+    const k = d / apart(back, pin);
+    const from: XZ = [pin[0] + (back[0] - pin[0]) * k, pin[1] + (back[1] - pin[1]) * k];
+    // Twelve metres on toward the flag, eight wide and as high as a ranger's cabin.
+    const [x, z] = [from[0] + ((pin[0] - from[0]) * 12) / d, from[1] + ((pin[1] - from[1]) * 12) / d];
+    const poly = ([[-4, -4], [4, -4], [4, 4], [-4, 4]] as const).map(([a, b]): XZ => [x + a, z + b]); // prettier-ignore
+    hole.json.buildings.push({ name: null, poly, height: 4 });
+    const sim = new Sim(hole, [pin[0], hole.ground.height(pin[0], pin[1]), pin[1]], 'standard');
+    const calm = { from: 0, speed: 0, gust: 0, seed: 1 };
+    sim.set({ wind: calm, tempC: 15, stimp: 10, wet: 0.3 }, { herds: [], geysers: [], flag: true });
+    const ball: V3 = [from[0], hole.ground.height(...from), from[1]];
+    const p = new Planner(sim, ball, 'standard', (aim) => sim.lie(ball, aim, 1, null, false));
+    const end = sim.preview(p.own, ball, p.lie).end;
+    expect(apart([end[0], end[2]], pin), p.own.club).toBeLessThan(d * 0.5);
+    expect(apart([end[0], end[2]], p.idea.target), p.own.club).toBeLessThan(25);
   });
 
   it('tells nobody to aim at a spot that is out of reach', async () => {

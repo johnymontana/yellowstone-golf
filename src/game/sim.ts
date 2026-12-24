@@ -188,6 +188,13 @@ export class Sim {
     return this.herds.some((h) => herdGap(h, at[0], at[1]) < h.keep);
   }
 
+  /** A house stands there. */
+  built(at: XZ): boolean {
+    return this.walls.some(
+      (o) => o.kind === 'building' && Math.hypot(at[0] - o.at[0], at[1] - o.at[2]) < o.radius,
+    );
+  }
+
   /**
    * Power that brings this shot to rest `want` metres away, and what a full swing would reach. On broken ground several
    * powers may do; `near` is one that did before, and is kept if it still does, so that the mark does not jump about.
