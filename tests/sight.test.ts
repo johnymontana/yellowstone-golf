@@ -4,7 +4,7 @@ import { along } from '../src/course/hole.ts';
 import type { Hole } from '../src/course/hole.ts';
 import type { HoleJson } from '../src/course/types.ts';
 import { Glances } from '../src/game/glances.ts';
-import { sightOf } from '../src/game/sight.ts';
+import { glance, offLine, sightOf } from '../src/game/sight.ts';
 import type { V3 } from '../src/physics/types.ts';
 import { PHONES, WIDE, allTees, cut, landing, lens, settle, stroke, withSight, type Tee } from './lens.ts';
 import { Stand } from './stand.ts';
@@ -239,6 +239,22 @@ describe('the sight of a hole at the ball', () => {
     expect(turned(-12, PHONES[0]!) - base).toBeLessThan(-5);
     expect(turned(24, WIDE[0]!) - turned(120, WIDE[0]!)).toBeGreaterThan(5);
     expect(Math.abs(turned(24, WIDE[0]!, 2) - turned(120, WIDE[0]!, 2))).toBeLessThan(2.1);
+  });
+});
+
+describe('a sight that lies wide of the line', () => {
+  it('comes into an upright phone where the design asks for a longer turn, and else is let go', () => {
+    const [w, h] = PHONES[0]!;
+    const far = (21 * Math.PI) / 180;
+    const falls = { at: [Math.sin(far) * 700, -60, -Math.cos(far) * 700] as V3, low: -90, top: -30 };
+    const plain = { dist: 5.4, up: 2.1, fov: 56, sit: 0.5 };
+    const look = (most?: number) => glance([0, 0, 0], 0, falls, w / h, -1, plain, most);
+    expect(look().turn).toBe(0);
+    const g = look(10);
+    const half = Math.atan(Math.tan((g.fov * Math.PI) / 360) * (w / h)) * (180 / Math.PI);
+    expect(offLine([0, 2, g.dist], falls.at, 0) - g.turn).toBeLessThan(half * 0.9);
+    // The player, who stands on the other side, stays whole.
+    expect(half - g.turn).toBeGreaterThan((Math.atan2(1.15, g.dist) * 180) / Math.PI);
   });
 });
 
