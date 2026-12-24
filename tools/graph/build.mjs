@@ -23,6 +23,7 @@ import {
   geyserCloser,
   herdCloser,
   inTheWay,
+  keepWays,
   kindIndex,
 } from './zones.mjs';
 
@@ -333,8 +334,9 @@ export async function build(ids) {
     // An eruption may close a good deal, but never the only way to the green.
     let scale = 1;
     let strokes;
+    let closers;
     for (;;) {
-      const closers = [
+      closers = [
         ...(j.geysers ?? []).map((g) => geyserCloser(g, scale, j.wind)),
         ...grounds.map((g, i) => herdCloser(`${j.id}/h${i}`, g.at, g.radius, 23)),
       ];
@@ -352,7 +354,19 @@ export async function build(ids) {
       );
     }
     const { V, kept, stuck, tight, table } = strokes;
-    const way = inTheWay(d, strokes, grounds);
+    let way = inTheWay(d, strokes, grounds);
+    // Herds stand where the seed puts them: one in the way, and all the others beside it. What is kept for such a day
+    // may be a line of its own to show, so look again.
+    for (let i = 0; i < 3; i++) {
+      const ids = (shuts) => grounds.flatMap((_, k) => (way[k].shuts === shuts ? [`${j.id}/h${k}`] : []));
+      keepWays(
+        d.zones,
+        strokes,
+        closers,
+        ids(true).map((id) => [id, ...ids(false)]),
+      );
+      way = inTheWay(d, strokes, grounds);
+    }
     if (tight.length)
       say(`${j.id}: no way from a tee while both are closed: ${tight.map((p) => p.join(' + ')).join('; ')}`);
     if (stuck.length)

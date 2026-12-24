@@ -83,6 +83,7 @@ const STYLES: Record<string, TypeStyle> = {
   spring: { px: 12.5, weight: 700, italic: true, color: HOT, ground: GROUND },
   river: { px: 13.5, weight: 700, italic: true, color: BLUE, ground: WATER, track: 0.04, spread: 1.4 },
   creek: { px: 12, weight: 400, italic: true, color: BLUE, ground: GROUND, spread: 1.25 },
+  lake: { px: 15, weight: 700, italic: true, color: BLUE, ground: WATER, track: 0.08 },
   falls: { px: 13, weight: 700, color: BLUE, ground: GROUND },
   road: { px: 12, weight: 400, color: INK, ground: 'rgba(243,240,233,.9)', spread: 1.15 },
   trail: { px: 12, weight: 400, italic: true, color: '#4d5632', ground: GROUND, spread: 1.15 },

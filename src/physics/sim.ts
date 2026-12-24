@@ -242,6 +242,7 @@ class Shot extends Ball {
     const last = Math.min(maxTime, MAX_TIME) * RATE;
     while (this.mode !== MODE.done && n <= last) {
       this.left = TICK;
+      this.knocks = 0;
       for (let i = 0; this.left > 1e-7 && this.mode !== MODE.done; i++) {
         if (this.mode === MODE.cup) this.rattle();
         else if (this.mode === MODE.ground) this.contact();
@@ -295,6 +296,8 @@ class Shot extends Ball {
   // The time left in the tick and the length of the step are fields: as arguments they would go on the heap.
   private left = 0;
   private step = 0;
+  /** Things a rolling ball has run into during this tick. */
+  private knocks = 0;
 
   /** Fly for the rest of the tick; stops at the first contact. */
   private flight(): void {
@@ -570,10 +573,13 @@ class Shot extends Ball {
     this.z += this.vz * h;
     this.end();
     this.scan(true);
-    this.t += h;
     if (this.hit !== 'none') {
       this.x = this.ax + this.dx * this.when;
       this.z = this.az + this.dz * this.when;
+      // The rest of the step is still to come, or a ball that rolls along a trunk or a wall would stop and start.
+      const f = this.knocks++ < 6 ? this.when : 1;
+      this.left += h * (1 - f);
+      this.t += h * f;
       this.knock();
       this.settle();
       if (this.hit === 'log' && this.speed() < 0.06) {
@@ -582,6 +588,7 @@ class Shot extends Ball {
         return;
       }
     } else {
+      this.t += h;
       if (this.pin && this.cup(this.pin)) return;
       const s = this.site.ground.sample(this.x, this.z);
       const k = 1 / Math.sqrt(s[1] * s[1] + 1 + s[2] * s[2]);

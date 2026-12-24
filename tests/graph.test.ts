@@ -920,7 +920,8 @@ describe('lines of play', () => {
       // Out on another hole of its range in this round.
       if (!here) continue;
       const at: [number, number] = [tee(hole).x, tee(hole).z];
-      const lines = await park.lines(hole, at, {});
+      // The best line of all, whatever the herd of this round is in the way of: a closed one is shown only for being better.
+      const lines = await park.lines(hole, at, { herds: [] });
       const smart = lines.find((l) => l.kind === 'smart' && l.open)!;
       const there: HerdState = { ...here, at: smart.points[1]! };
       // From the first place of a line that is too near to them.

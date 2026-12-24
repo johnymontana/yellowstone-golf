@@ -86,15 +86,15 @@ Ids are stable text. A zone's id comes from its place on the ground, not from th
 1. **Zones.** The corridor of play is cut into cells by surface, the ground round the green into rings and compass sectors.
 2. **Strokes.** From each zone, for each club that suits the lie, the shot model is sampled 72 times with the flight model the game plays with. Where the balls end gives the cost and the chance of trouble.
 3. **Value iteration** settles what each zone is worth, and from that each stroke's `w`.
-4. **Closers.** A stroke is tagged with each geyser and each grazing ground that can close it. On the present holes the herds do nearly all of it: of 7,542 strokes only two pass a geyser, both of them Beehive, and neither is part of a line that starts on a fairway or a tee.
+4. **Closers.** A stroke is tagged with each geyser and each grazing ground that can close it. On the present holes the herds do most of it: of some 16,600 strokes about 80 pass a geyser, two of them Beehive on hole 1 and all others Riverside on hole 17.
 5. **Grounds for herds.** Besides those the hole's designer drew, up to three are added where a herd is in the way of a line shown from the white tee: the sensible one first, then the safe one. A place is taken only if a line within half a stroke of the best is left from every tee, also with herds on all the grounds beside the way. No ground reaches a green, or a tee with the distance the park asks for.
-6. **A way is kept open.** Only the best strokes from each zone are kept, but always enough of them that a way to the cup is left with any one thing closed, and with any two where the ground allows it. The validator fails if one closure can block a tee. Pairs that would are listed by the build.
+6. **A way is kept open.** Only the best strokes from each zone are kept, but always enough of them that a way to the cup is left with any one thing closed, and with any two where the ground allows it. The validator fails if one closure can block a tee. Pairs that would are listed by the build. A tee also keeps its best way for the worst day that the rule for grounds allows: a herd in the way and others on all the grounds beside it (`keepWays`). Those strokes may be among the best on no other day, and without them the check would find a hole that cannot be finished.
 
 At play time `mine` moves `w` by how each club has done for this player, and `now` is `mine` or null. Dijkstra over `now` therefore gives this player's best line around whatever is in the way at the moment.
 
 ### Where the herds stand
 
-`src/graph/herds.ts` puts every herd on one of these grounds when a round begins. The round's seed decides, so the Expedition is the same for everyone. About half the holes have a ground in the way of the usual line. `herds.ts` works out how often a herd stands there, so that over the whole course a line from the white tee is closed on arrival on about one hole in three, however many holes there are (a test measures it over 600 seeds). Midway has no herd of its own: one of its neighbours comes by on three days in four. On days of the elk rut the elk stand in the way, or as near to it as their holes allow.
+`src/graph/herds.ts` puts every herd on one of these grounds when a round begins. The round's seed decides, so the Expedition is the same for everyone. Nine of the eighteen holes have a ground in the way of the usual line. `herds.ts` works out how often a herd stands there, so that over the whole course a line from the white tee is closed on arrival on about one hole in three, however many holes there are (a test measures it over 600 seeds). Midway has no herd of its own: one of its neighbours comes by on three days in four. Norris, both holes at the canyon, Tower Fall and Lake Butte have no herd at all, because no page puts one there or because there is no room. On days of the elk rut the elk stand in the way, or as near to it as their holes allow.
 
 A herd that a ball came near goes to another ground of the hole, and to another hole of its range when the round is over. It is still there when the next round begins, whatever the seed says, and until a round with a card has been played; then it goes by the seed again. Going on with a round that was left puts the herds back where they were in it.
 
@@ -120,7 +120,7 @@ These tables were measured with nine holes. With eighteen the questions about a 
 | Roads to all other holes | 1.8 | 3.0 |
 | "Why?" | 2.7 | 2.5 |
 | Worst: the first arrival at a hole, which loads its zones and strokes | 977 | 1,119 |
-| `content.json`, and packed | 378 KB, 115 KB | 769 KB, 246 KB |
+| `content.json`, and packed | 378 KB, 115 KB | 782 KB, 238 KB |
 | WebAssembly memory after the first round and after 950 strokes | 50, 74 MB | 90, 117 MB |
 
 The last two rows were taken with rough versions of holes 10 to 18. The answers come from a worker, so none of this holds up a picture.
@@ -261,7 +261,7 @@ Everything is in `content/park.json`.
 
 Then build, validate, and run the tests. The build refuses to write a file with a problem in it.
 
-**Left out on purpose**, because the sources disagree, are old, or are not ours to tell in a sentence: links between Splendid, Bonita and Daisy and between Grotto and Giant; Obsidian Cliff; almost all of the history of the Tribes connected with the park. These deserve their own words from better sources. The journal tells of one ford and one camp and names the peoples in the text, as the park does. No entry is called after a Tribe: entries are found and counted, and a people is not a find. The Credits say in the park's words that 27 Tribes are associated with it, and link to its page about them.
+**Left out on purpose**, because the sources disagree, are old, or are not ours to tell in a sentence: links between Splendid, Bonita and Daisy and between Grotto and Giant; Obsidian Cliff; almost all of the history of the Tribes associated with the park. These deserve their own words from better sources. The journal tells of one ford, one trail and one camp and names the peoples in the text, as the park does. It sends the player to the Heritage Center at Old Faithful, where people of the Tribes speak for themselves, and it takes back the old tale that they feared the geysers. No entry is called after a Tribe: entries are found and counted, and a people is not a find. The Credits say in the park's words that 27 Tribes are associated with it, and link to its page about them.
 
 **One soft spot.** Beehive's Indicator has a `lag` of 2 to 30 minutes. The USGS page says only "a few minutes", and so does the journal; the wider range decides only whether the game links two eruptions it has seen.
 

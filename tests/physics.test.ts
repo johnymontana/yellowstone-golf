@@ -833,6 +833,20 @@ describe('a fallen trunk', () => {
     expect(r.duration).toBeLessThan(8);
   });
 
+  it('lets a ball roll along it at the speed it has', () => {
+    // Down the slope and against the bark at once.
+    const slope = site(Surface.fairway, (x, z) => 100 + x * 0.27 + z * 0.47, [log]);
+    const from: V3 = [9, slope.ground.height(9, 280.3), 280.3];
+    const { track, end } = hit(slope, still(), plan('pt', { power: 1, aimDeg: 270 }), from, { putt: true });
+    const steps: number[] = [];
+    for (let o = 4; o < track.length && track[o + 1]! > -8; o += 4)
+      if (track[o + 1]! < 8) steps.push(track[o - 3]! - track[o + 1]!);
+    expect(end[2]).toBeGreaterThan(280);
+    // One knock when they meet, and then friction bit by bit: it never waits for a moment and goes on.
+    const knocks = steps.slice(1).filter((d, i) => Math.abs(d - steps[i]!) > 4e-3);
+    expect(knocks).toHaveLength(1);
+  });
+
   it('lets a ball fly over it', () => {
     const over = hit(across, still(), plan('7i'), [0, 100, 300]);
     const free = hit(turf, still(), plan('7i'), [0, 100, 300]);

@@ -71,7 +71,7 @@ What the pipelines write is in the repository, so you need them only to change a
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
-pip install numpy scipy pillow rasterio pyproj "laspy[lazrs]" requests shapely pymupdf fonttools brotli bpy
+pip install numpy scipy scikit-image pillow rasterio pyproj "laspy[lazrs]" requests shapely pymupdf fonttools brotli bpy
 export YGOLF_CACHE=/somewhere/with/space
 ```
 

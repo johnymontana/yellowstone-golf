@@ -48,7 +48,11 @@ python tools/maps/hole.py --all          # every hole whose plate is missing or 
 python tools/maps/hole.py --id midway    # one hole
 ```
 
-What it draws, from the ground up: soft colours for each kind of ground with the markings of the aerial photograph; thermal ground and hot pools in their real colours; mown turf; relief from the 1 m survey; contours every metre, firmer every five; sand; water; roads, trails and boardwalks; the shadow and then the crown of every tree; buildings.
+What it draws, from the ground up: soft colours for each kind of ground with the markings of the aerial photograph; thermal ground and hot pools in their real colours; mown turf; relief from the 1 m survey; contours every metre, firmer every five; sand; water; roads, trails and boardwalks; tees that are timber decks; the shadow and then the crown of every tree, aspens in their September gold; trunks on burnt ground, as a faint grain; buildings and falls.
+
+Where the design says what the rock is (`rock`), bare ground takes the light tone of that kind and more of the photograph's own colours, so that the canyon is yellow and basalt is grey. A brown lip marks where flat ground breaks off into a wall. Needles of rock are small from above; a long pointed shadow says how tall they are. The viaduct has the firm edges of a bridge and throws its shadow on the slope.
+
+The sheet is as large as the hole needs with some country round it. A fall, a geyser or another `sight`, and the viaduct, are taken onto it when they stand within 160 m of play. What lies farther off is on the wide picture. A creek that the map draws as one long straight line is led along the lowest ground beside it. The names in `map.json` begin with what the hole is named for, however small it is; a lake has its name out on the water, inside the sheet. A mapped creek is not drawn over a green, and a river without any water surface in the survey, such as Soda Butte Creek among its gravel, is drawn as a line where the map has it.
 
 The picture has north at the top. The page turns it so that play runs up. The light is set for that: it falls from the upper left of the screen, not from the north-west. Otherwise hills on holes that play south would look like hollows.
 
@@ -83,7 +87,7 @@ The element needs a size of its own. The map fills it and follows its changes. C
 
 Drag, pinch, wheel and double tap move the map. With the keyboard: arrows, plus and minus; on the park map Tab goes from hole to hole; on a hole map Shift with an arrow moves the aim.
 
-Lettering rules live in `src/ui/map/type.ts`. The important name goes first, no two names touch, none is cut by the edge of the window, and none is smaller than 12 pixels. To try the maps alone, run `npx vite` and open `/src/dev/map.html`; its script lists the parameters.
+Lettering rules live in `src/ui/map/type.ts`. The important name goes first, no two names touch, none is cut by the edge of the window, the name of a river moves along it when something lies on its middle, and none is smaller than 12 pixels. To try the maps alone, run `npx vite` and open `/src/dev/map.html`; its script lists the parameters.
 
 ## Fonts
 

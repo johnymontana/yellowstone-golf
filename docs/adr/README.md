@@ -56,10 +56,38 @@ The format follows the [Agent Memory ADR vault](https://github.com/neo4j-labs/ag
 | [0046](ADR/0046.md) | Graph        | What the graph advises is tried in the simulation first                    |
 | [0047](ADR/0047.md) | Content      | Only material that is free for a public game, credited in the game         |
 | [0048](ADR/0048.md) | Distribution | Apache 2.0 for the code, their own terms for everything else               |
+| [0049](ADR/0049.md) | Interface    | A round is a list of holes, and the nines are names |
+| [0050](ADR/0050.md) | Map          | Crowded marks stand apart, each tied to its place |
+| [0051](ADR/0051.md) | Content      | A second text wherever the first holds a measure |
+| [0052](ADR/0052.md) | Graph        | Legs of the journey that can only be walked |
+| [0053](ADR/0053.md) | Content      | A find is a place or a thing, never a Tribe |
+| [0054](ADR/0054.md) | Graph        | The zones of a hole are loaded on arrival |
+| [0055](ADR/0055.md) | Wildlife     | One share of closed lines for the course, and animals where a page names them |
+| [0056](ADR/0056.md) | Rendering    | The sight of a hole has the first seconds and a place in the picture |
+| [0057](ADR/0057.md) | Rendering    | The lens flies with a ball that falls a long way |
+| [0058](ADR/0058.md) | Course       | Posts for landings nobody sees, and an exact list of what is hidden |
+| [0059](ADR/0059.md) | Simulation   | Ground for every free drop |
+| [0060](ADR/0060.md) | Terrain      | A tee on a slope is a timber deck, and the deck is ground |
+| [0061](ADR/0061.md) | Course       | A hole routed for the sight of its place, at the hour of its light |
+| [0062](ADR/0062.md) | Terrain      | Trees taken away one by one where they block |
+| [0063](ADR/0063.md) | Terrain      | Trees nobody sees singly stand in handfuls |
+| [0064](ADR/0064.md) | Terrain      | Fallen trunks from the photograph, met by the ball |
+| [0065](ADR/0065.md) | Rendering    | Leaves coloured by the date, groves loaded only where they grow |
+| [0066](ADR/0066.md) | Rendering    | White water and waves in the shader of the ground |
+| [0067](ADR/0067.md) | Rendering    | A thin fall in pieces, along a way worked out from the rock |
+| [0068](ADR/0068.md) | Simulation   | One eruption that waits for the player |
+| [0069](ADR/0069.md) | Rendering    | A look into the hot pools one stands beside |
+| [0070](ADR/0070.md) | Audio        | The wash of the lake, computed |
+| [0071](ADR/0071.md) | Terrain      | What people built, as it stands today |
+| [0072](ADR/0072.md) | Terrain      | Needles of rock where the lidar left a stump |
+| [0073](ADR/0073.md) | Rendering    | Rock laid on cliffs as seen from the front|
+| [0074](ADR/0074.md) | Terrain      | A survey of its own for one near mountain |
+| [0075](ADR/0075.md) | Simulation   | A caddie who weighs what a miss costs |
+| [0076](ADR/0076.md) | Terrain      | Water for a creek where the survey saw only its bed |
 
 `status` tracks review (`proposed`, `accepted`, `rejected` or `superseded`). `availability` tracks the code (`planned`, `implemented` or `historical`). A record stays a proposal until a maintainer reviews it, also when the game already works that way. The records accepted on 23 December 2026 are those that the owner's own requests decided. In these the owner chose the thing itself; how it is carried out is this project's reading and as open to review as a proposal. Use current source and tests to establish behaviour.
 
-Figures are those of the day a record was written, December 2026 with nine holes, unless it says otherwise. They show the size of a thing and need no update when a hole is added. What has to be counted anew stands under Consequences.
+Figures are those of December 2026. Where a figure depends on the number of holes it was counted with eighteen, or the sentence names the first nine. They show the size of a thing and need no update when a hole is added. What has to be counted anew stands under Consequences.
 
 ## Areas
 

@@ -156,6 +156,12 @@ describe('metres', () => {
       'From Lookout Point, 70 metres down, 914 metres on.',
     );
     expect(prose('230 feet', 'yards')).toBe('230 feet');
+    // In words it is meant loosely.
+    expect(prose('five hundred feet above, more than three thousand feet over it', 'metres')).toBe(
+      '150 metres above, more than 900 metres over it',
+    );
+    expect(prose('two thousand yards', 'metres')).toBe('1,800 metres');
+    expect(prose('five hundred feet', 'yards')).toBe('five hundred feet');
   });
   it('say how to get there, by road, on foot or both', () => {
     expect(wayWords(['Tower Junction', 'Mammoth', 'Norris'], [false, false, false])).toBe(

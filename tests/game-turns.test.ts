@@ -273,36 +273,42 @@ describe('animals and buildings', () => {
   });
 
   it('is in the way of the next stroke where the herd is seen, not where it was thought to go', async () => {
-    // The engine works in a thread of its own: its answer comes when the player is at the ball already.
-    const park = await newPark();
-    const shot: GraphApi['shot'] = async (r) => {
-      const a = await park.shot(r);
-      await new Promise((done) => setTimeout(done, 200));
-      return a;
-    };
-    const s = new Stand(
-      new Proxy(park, {
-        get: (t, k) =>
-          k === 'shot'
-            ? shot
-            : typeof Reflect.get(t, k) === 'function'
-              ? (Reflect.get(t, k) as () => unknown).bind(t)
-              : Reflect.get(t, k),
-      }),
-    );
-    await s.tee('hayden', { seed: 1, difficulty: 'standard' });
-    const g = s.game;
-    const herd = g.herds[0]!;
-    const [x, z] = [g.round!.ball[0] - herd.at[0], g.round!.ball[2] - herd.at[1]];
-    const far = (herd.radius + 90) / Math.hypot(x, z);
-    await s.at([herd.at[0] + x * far, herd.at[1] + z * far]);
-    g.aimAt(herd.at);
-    await s.play();
-    expect(s.said.some((e) => e.type === 'ruling' && e.ruling.herd === herd.id)).toBe(true);
-    const seen = g.herds.map((h) => [h.id, h.at]);
-    expect(seen).not.toContainEqual([herd.id, herd.at]);
-    const { herds } = s.inside.sim as unknown as { herds: typeof g.herds };
-    expect(herds.map((h) => [h.id, h.at])).toEqual(seen);
+    // Where the herd stands comes from the seed and the whole course, and what is in between can hold up the ball. So a
+    // few rounds are tried until a stroke has met one.
+    for (let seed = 1; ; seed++) {
+      expect(seed, 'no stroke at a herd has met it').toBeLessThan(6);
+      // The engine works in a thread of its own: its answer comes when the player is at the ball already.
+      const park = await newPark();
+      const shot: GraphApi['shot'] = async (r) => {
+        const a = await park.shot(r);
+        await new Promise((done) => setTimeout(done, 200));
+        return a;
+      };
+      const s = new Stand(
+        new Proxy(park, {
+          get: (t, k) =>
+            k === 'shot'
+              ? shot
+              : typeof Reflect.get(t, k) === 'function'
+                ? (Reflect.get(t, k) as () => unknown).bind(t)
+                : Reflect.get(t, k),
+        }),
+      );
+      await s.tee('hayden', { seed, difficulty: 'standard' });
+      const g = s.game;
+      const herd = g.herds[0]!;
+      const [x, z] = [g.round!.ball[0] - herd.at[0], g.round!.ball[2] - herd.at[1]];
+      const far = (herd.radius + 90) / Math.hypot(x, z);
+      await s.at([herd.at[0] + x * far, herd.at[1] + z * far]);
+      g.aimAt(herd.at);
+      await s.play();
+      if (!s.said.some((e) => e.type === 'ruling' && e.ruling.herd === herd.id)) continue;
+      const seen = g.herds.map((h) => [h.id, h.at]);
+      expect(seen).not.toContainEqual([herd.id, herd.at]);
+      const { herds } = s.inside.sim as unknown as { herds: typeof g.herds };
+      expect(herds.map((h) => [h.id, h.at])).toEqual(seen);
+      return;
+    }
   });
 
   it('names what the ball stopped by as it was when the ruling was made', () => {

@@ -63,8 +63,8 @@ function check(hole: Hole, r: ShotResult, tag: string): void {
       w.trunk[i]! + RADIUS - 1e-3,
     );
   });
-  // No trembling at the end: in the last second the ball turns back once or twice at most without a knock that can be heard.
-  let turns = -r.events.filter((e) => e.kind === 'trunk' && e.t > r.duration - 1).length;
+  // No trembling at the end: in the last second the ball turns back once or twice at most without a knock or a hop that can be heard.
+  let turns = -r.events.filter((e) => /trunk|bounce/.test(e.kind) && e.t > r.duration - 1).length;
   for (let o = Math.max(8, t.length - 480); o < t.length; o += 4) {
     const ax = t[o - 3]! - t[o - 7]!;
     const az = t[o - 1]! - t[o - 5]!;

@@ -41,7 +41,7 @@ npx vercel --prod   # the public site
 
 The first run asks for a login and for the project; its answers go to `.vercel/`, which stays out of Git.
 
-**On the free plan this way ends with 18 holes.** The CLI may upload at most 100 MB of source files there (1 GB on Pro), and a larger upload fails. With nine holes the upload is 81 MB. A hole adds about 5.5 MB, so 18 holes make about 130 MB. The limit is written down for the CLI; for a repository on GitHub, which Vercel clones, the documentation names none. `--archive=tgz` is no way round it: the files are compressed already.
+**On the free plan this way is closed.** The CLI may upload at most 100 MB of source files there (1 GB on Pro), and a larger upload fails. With eighteen holes the upload is about 142 MB, and each hole more adds 4 to 8. The limit is written down for the CLI; for a repository on GitHub, which Vercel clones, the documentation names none. `--archive=tgz` is no way round it: the files are compressed already.
 
 `.vercelignore` lets through only what the build reads. When the build needs a new file outside `public/` and `src/`, add it there. Tests, documents and the pipelines never leave the machine.
 
@@ -111,12 +111,12 @@ Vercel's free plan (Hobby) includes 100 GB of transfer and 1,000,000 requests a 
 | looks at the title | 18 | 26 | 3,900 to 5,700 |
 | plays one hole | 27 | 34 | 2,900 to 3,800 |
 | plays nine holes | 64 | 71 | 1,400 to 1,600 |
-| plays 18 holes (reckoned) | about 111 | about 119 | 840 to 900 |
+| plays 18 holes (reckoned) | about 116 | about 125 | 800 to 860 |
 
 - The game chooses the quality by the device. Phones get low or medium, computers mostly medium or high.
 - The title already brings the graph engine (4.6 MB), the program (0.4 MB), textures (4.4 or 12.3 MB) and the hole shown behind it (5.2 MB). Each further hole costs 4 to 9 MB with its models and sounds.
-- The row for 18 holes adds nine holes of the size of the present ones. Holes with models of their own cost more.
-- Looking at the maps comes on top: up to 3 MB for all hole maps, up to 4 MB for the park map.
+- The first three rows were measured when the course had nine holes. The row for 18 adds the files of holes 10 to 18 and what only they load: rock for the walls, aspens and willows, needles of rock.
+- Looking at the maps comes on top: up to 7 MB for all hole maps, up to 4 MB for the park map.
 - A return visit costs under a kilobyte. After a release it costs the program and the files that changed.
 - Requests are no concern: nine holes are about 220, so the transfer runs out first.
 - How hard Vercel compresses is not documented. If it only used gzip, each first visit would cost about 1 MB more.

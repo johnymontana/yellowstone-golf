@@ -61,11 +61,13 @@ const tooClose = (o: Obstacle, x: number, z: number): boolean =>
 /** May a ball be dropped here? Dry, cool, open, near level ground a golfer can stand on. */
 export function playable(hole: Hole, env: Env, x: number, z: number): boolean {
   if (!hole.ground.contains(x, z, MARGIN + 4)) return false;
+  // Cheapest first: a search that starts beside a herd asks here some thousand times before it is far enough away.
+  for (const o of env.obstacles) if (tooClose(o, x, z)) return false;
   const s = hole.surfaceAt(x, z);
   if (isThermal(s) || isWater(s) || s === Surface.boardwalk || s === Surface.paved || s === Surface.sand)
     return false;
   for (const o of env.obstacles) {
-    if (tooClose(o, x, z) || byWall(o, x, z) || byPost(o, x, z)) return false;
+    if (byWall(o, x, z) || byPost(o, x, z)) return false;
     if (o.kind === 'geyser' && Math.hypot(x - o.at[0], z - o.at[2]) < o.radius + 1) return false;
   }
   // Nobody stands on thermal ground to play a shot, nor on an island in it.
