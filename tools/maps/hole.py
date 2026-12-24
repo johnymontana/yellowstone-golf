@@ -599,6 +599,35 @@ def clip(p, c, n):
     return np.array(out)
 
 
+def bed(line, z, reach=22, least=30):
+    """Where nobody followed a creek, the map has one long straight line. Send that along the lowest ground beside it."""
+    from skimage.graph import route_through_array
+
+    half, out = z.shape[0] / 2, [line[0]]
+    for a, b in zip(np.asarray(line, float)[:-1], np.asarray(line, float)[1:]):
+        long = np.hypot(*(b - a))
+        # The part of it on the sheet.
+        t = np.linspace(0, 1, int(long) + 2)
+        on = t[np.abs(a + (b - a) * t[:, None]).max(1) < half - 2]
+        if long < least or len(on) < least:
+            out.append([*b])
+            continue
+        p, q = a + (b - a) * on[0], a + (b - a) * on[-1]
+        lo = np.maximum(np.floor(np.minimum(p, q) - reach + half), 0).astype(int)
+        hi = np.minimum(np.ceil(np.maximum(p, q) + reach + half), z.shape[0]).astype(int)
+        g = ni.gaussian_filter(z[lo[1] : hi[1], lo[0] : hi[0]], 1.2)
+        yy, xx = np.mgrid[lo[1] : hi[1], lo[0] : hi[0]] + 0.5 - half
+        off = np.abs((xx - a[0]) * (b - a)[1] - (yy - a[1]) * (b - a)[0]) / long
+        # Metres above the lowest ground near by, on a slope across the way of the water.
+        high = np.clip(g - ni.percentile_filter(g, 4, 2 * reach // 2), 0, 1.5)
+        cost = 0.12 + high + (off / reach) ** 4 * 0.4
+        ends = [tuple(np.clip(np.floor(e + half).astype(int) - lo, 0, hi - lo - 1)[::-1]) for e in (p, q)]
+        way = np.array(route_through_array(cost, *ends, fully_connected=True, geometric=True)[0], float)[:, ::-1] + lo + 0.5 - half
+        way = ni.gaussian_filter1d(way, 2.5, axis=0, mode="nearest")[4:-4:4]
+        out += [*([p] if on[0] > 0 else []), *way, *([q] if on[-1] < 1 else []), [*b]]
+    return [[float(x), float(y)] for x, y in out]
+
+
 def over(line, all_falls):
     """The mapped line of a creek passes a few metres beside the fall that the survey shows. Send it over the edge."""
     for f in all_falls:
@@ -885,6 +914,9 @@ def load(id_):
         hot = np.maximum(hot, np.isin(lab, [i + 1 for i, q in enumerate(share) if q > 0.5 and i + 1 not in cold]).astype("f4"))
     H = dict(basin=basin, hot=hot, z=height(d / "height.bin", hole["height"]), masks=masks, surface=surface, water=water, trees=trees, down=down,
              photo=np.asarray(Image.open(d / "albedo.webp").convert("RGB"), "f4") / 255, line=line, bearing=round(math.degrees(math.atan2(end[0], -end[1])) % 360, 1))
+    for r in hole["streams"]:
+        if r["kind"] != "river" and len(r["pts"]) > 1:
+            r["pts"] = bed(r["pts"], H["z"])
     return hole, H, osm
 
 
