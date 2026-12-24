@@ -229,6 +229,32 @@ describe('the baked land', () => {
     }
   });
 
+  it('has one strip of asphalt along the roads of a hole that is about a road', async () => {
+    let looked = 0;
+    for (const id of await holeIds()) {
+      const hole = await Hole.load(id, diskFetcher);
+      if (!hole.json.asphalt) continue;
+      const paved = (x: number, z: number) => hole.natural(x, z) === Surface.paved;
+      const deck = hole.json.landmarks!.flatMap((l) => (l.model === 'viaduct' ? (l.line ?? []) : []));
+      let gaps = 0;
+      for (const road of hole.json.roads.filter((r) => r.kind === 'secondary'))
+        for (const { x, z } of resample(road.pts, 10)) {
+          // The viaduct carries the road over ground that is none, and the map draws it up to 6 m beside its bed.
+          if (
+            Math.max(Math.abs(x), Math.abs(z)) > 495 ||
+            deck.some((p) => Math.hypot(p[0] - x, p[1] - z) < 30)
+          )
+            continue;
+          looked++;
+          let near = false;
+          for (let dx = -6; dx <= 6; dx++) for (let dz = -6; dz <= 6; dz++) near ||= paved(x + dx, z + dz);
+          if (!near) gaps++;
+        }
+      expect(gaps, id).toBe(0);
+    }
+    expect(looked).toBeGreaterThan(50);
+  });
+
   it('carries no slur and none of the known slips in a name', async () => {
     const bad = /chinam[ae]n|squaw|negro|papoose|redskin|\bStaem\b|\bScissor Springs|BlueLemon/i;
     for (const id of await holeIds()) {
