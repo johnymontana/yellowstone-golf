@@ -474,14 +474,18 @@ export class Planner {
     return bag.findLast((c) => this.sim.carry(c.id) * 1.06 > d) ?? bag[0]!;
   }
 
-  /** What the shot at the flag from there is likely to cost in lost balls: a place is no better than what comes after it. */
+  /**
+   * What the shot at the flag from there is likely to cost in lost balls, or for a house in the way: a place is no better
+   * than what comes after it.
+   */
   private next(at: XZ): number {
     const pin: XZ = [this.pin[0], this.pin[2]];
     const d = to(this.pin, at);
-    if (d < 45 || d > 190) return 0;
+    const shut = this.sim.shut(at, pin) ? 0.5 : 0;
+    if (d < 45 || d > 190) return shut;
     const { lost } = this.scatter(at, pin, [0, 0], this.spread({ club: this.clubFor(d).id, type: 'full' }));
     // Part of it can be helped by aiming at the safe side.
-    return lost * 1.2;
+    return shut + lost * 1.2;
   }
 
   /** Where the next ball is dropped if this one is gone. */

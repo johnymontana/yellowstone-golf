@@ -195,6 +195,17 @@ export class Sim {
     );
   }
 
+  /** A house stands close in front of who plays from here to there. */
+  shut(at: XZ, to: XZ): boolean {
+    const d = Math.hypot(to[0] - at[0], to[1] - at[1]) || 1;
+    const [x, z] = [(to[0] - at[0]) / d, (to[1] - at[1]) / d];
+    return this.walls.some((o) => {
+      const [a, b] = [o.at[0] - at[0], o.at[2] - at[1]];
+      const on = a * x + b * z;
+      return o.kind === 'building' && on > 0 && on < Math.min(d, 30) && Math.abs(a * z - b * x) < o.radius;
+    });
+  }
+
   /**
    * Power that brings this shot to rest `want` metres away, and what a full swing would reach. On broken ground several
    * powers may do; `near` is one that did before, and is kept if it still does, so that the mark does not jump about.
