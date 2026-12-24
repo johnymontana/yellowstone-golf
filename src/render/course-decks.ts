@@ -181,12 +181,28 @@ function frame(b: Builder, hole: Hole, d: Deck, seed: number): void {
       rand(id, 8),
     );
   }
-  // An even number, so that none lies in the middle: the player's eye would look along its side, where a sliver of it
-  // can win the depth test against the turf above.
+  // Of the joists only the faces that look down: the player's eye may stand right over one, and a sliver of a face seen
+  // along its edge can win the depth test against the turf above it.
   const n = 2 * Math.ceil(H / 0.6);
+  const low = top - JOIST;
   for (let i = 0; i < n; i++) {
     const v = -H + (2 * H * (i + 0.5)) / n;
-    b.beam(at(-L + 0.08, v, top), at(L - 0.08, v, top), 0.05, JOIST, 3, 0.5, rand(i, 9), false);
+    const [p, q] = [v + 0.025, v - 0.025];
+    const grain = rand(i, 9);
+    const [v0, v1] = [stripV(3, 0), stripV(3, 1)];
+    b.quad(
+      at(L - 0.08, p, low),
+      at(-L + 0.08, p, low),
+      at(-L + 0.08, q, low),
+      at(L - 0.08, q, low),
+      [
+        [grain + L, v0],
+        [grain, v0],
+        [grain, v1],
+        [grain + L, v1],
+      ],
+      0.25,
+    );
   }
   const rows = L > 3 ? [-L + 0.5, 0, L - 0.35] : [-L + 0.5, L - 0.35];
   const cols = H > 2.6 ? [-H + 0.4, 0, H - 0.4] : [-H + 0.35, H - 0.35];
