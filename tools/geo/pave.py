@@ -1,8 +1,8 @@
 """Asphalt on the park's roads (`asphalt: true`).
 
 The aerial photo shows a road pale and streaked, and the map draws it up to 6 m beside its bed. A hole that is about a
-road lays it itself: the line of the map moves onto the bed that the survey shows, and gets asphalt, worn tracks,
-painted lines and a shoulder of gravel."""
+road lays it itself: the line of the map moves onto the bed that the survey shows, and gets asphalt, worn tracks and a
+shoulder of gravel. No painted lines: cells of half a metre would turn a hand of yellow into a brown strip."""
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
@@ -13,7 +13,6 @@ from derive import COVER, PAVED
 HALF = {"secondary": 3.7, "primary": 3.7, "tertiary": 3.4}  # others are service roads
 SHOULDER = 1.4
 ASPHALT = np.array([97.0, 96.0, 95.0])
-YELLOW, WHITE = np.array([196.0, 150.0, 62.0]), np.array([205.0, 203.0, 198.0])
 GRAVEL = np.array([158.0, 147.0, 128.0])
 
 smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
@@ -72,6 +71,12 @@ def chains(lines):
     return out
 
 
+def on(span, points, reach):
+    """Which points lie beside a deck, not beyond its ends: there the road goes on."""
+    d, i = cKDTree(span).query(points)
+    return (d < reach) & (i > 1) & (i < len(span) - 2)
+
+
 def lay(q, dem, features, landmarks):
     """Paint photo and cover (0.5 m cells). Where a viaduct carries the road, the ground below it keeps its slope."""
     n = q["cover"].shape[0]
@@ -97,7 +102,7 @@ def lay(q, dem, features, landmarks):
         for line in chains(ways):
             line = bed(line, dem, half)
             for s in spans:  # the deck has its own road, and the shelf of the slope under it is none
-                line = line[(cKDTree(s).query(line)[0] > 4) & (cKDTree(s[30:-30]).query(line)[0] > 12)]
+                line = line[~on(s, line, 4) & (cKDTree(s[30:-30]).query(line)[0] > 12)]
             if len(line) < 6:
                 continue
             step = np.hypot(*np.diff(line, axis=0).T)
@@ -108,7 +113,7 @@ def lay(q, dem, features, landmarks):
             cells = np.c_[xx.ravel() + 0.5, yy.ravel() + 0.5] / 2 - m
             d = np.minimum(cKDTree(fine).query(cells, distance_upper_bound=r)[0], r).reshape(xx.shape)
             for s in spans:
-                d[(cKDTree(s).query(cells)[0] < 6.4).reshape(xx.shape)] = r
+                d[on(s, cells, 6.4).reshape(xx.shape)] = r
             jobs.append((box, d, half))
             # Pullouts that nobody mapped: the photo is as grey there as on the road, and it joins it.
             v = nd.uniform_filter(q["ground"][box].astype("f4"), (5, 5, 1))
@@ -119,11 +124,7 @@ def lay(q, dem, features, landmarks):
     tarred = nd.gaussian_filter(new.astype("f4"), 0.7)[..., None]
     img = img * (1 - tarred) + (ASPHALT * 1.12 + grain[..., None]) * tarred
     for box, d, half in jobs:
-        cut = lambda a, b: np.clip((np.minimum(d + 0.25, b) - np.maximum(d - 0.25, a)) / 0.5, 0, 1)[..., None]
         tone = ASPHALT * (1 + 0.09 * np.exp(-(((d - 1.75) / 0.6) ** 2)))[..., None] + grain[box][..., None]
-        if half > 3:
-            tone = tone + (YELLOW - tone) * cut(0.05, 0.22) * 0.6
-            tone = tone + (WHITE - tone) * cut(half - 0.35, half - 0.24) * 0.8
         edge = np.clip((half - d) / 0.5 + 0.5, 0, 1)[..., None]
         verge = smooth(half + SHOULDER, half + 0.3, d + grain[box] * 0.09)[..., None] * 0.7 * (1 - tarred[box])
         under = img[box] * (1 - verge) + (GRAVEL + grain[box][..., None] * 2) * verge

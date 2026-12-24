@@ -346,10 +346,8 @@ const HOLE_COLOR = /* glsl */ `
   vec3 photo = texture2D(uPhoto, vec2(fuv.x, 1.0 - fuv.y)).rgb;
   float tar = 0.0;
 #ifdef ASPHALT
-  // tools/geo/pave.py lays asphalt in a grey that no soil has: it keeps that grey among straw-coloured ground. The painted
-  // lines have a colour of their own: two metres around, they are lost in the grey.
-  vec3 wideTar = texture2D(uPhoto, vec2(fuv.x, 1.0 - fuv.y), 2.0).rgb;
-  tar = max(isTar(photo), isTar(wideTar));
+  // tools/geo/pave.py lays asphalt in a grey that no soil has: it keeps that grey among straw-coloured ground.
+  tar = isTar(photo);
 #endif
   photo = pow(photo, vec3(uGrade.z)) * uGrade.x;
   vec4 sd = (texture2D(uMasks, fuv) * 255.0 - 128.0) / 16.0;
@@ -363,6 +361,9 @@ const HOLE_COLOR = /* glsl */ `
 #endif
   float waterM = smoothstep(0.35, 0.65, baked.b);
   photo = max(mix(vec3(dot(photo, vec3(0.2126, 0.7152, 0.0722))), photo, mix(chroma(photo), uGrade.y, max(cov.b, waterM))), 0.0);
+#ifdef ASPHALT
+  photo = mix(photo, vec3(dot(photo, vec3(0.2126, 0.7152, 0.0722))), 0.85 * tar);
+#endif
   photo = cured(photo, (1.0 - cov.b) * (1.0 - 0.9 * cov.r) * (1.0 - 0.6 * cov.a) * (1.0 - waterM) * (1.0 - tar));
 
   // Jitter mask edges by a hand's width so mown lines are crisp but not vector-perfect.
