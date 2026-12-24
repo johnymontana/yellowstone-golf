@@ -9,6 +9,7 @@ import { Surface } from '../course/surfaces.ts';
 import { DAMP, moisture, soak } from './marsh.ts';
 import { cure, Meadow } from './meadow.ts';
 import { fbm, step, vnoise } from './noise.ts';
+import { rimAt, rimEnd } from './rim.ts';
 import { TURF, season } from './terrain.ts';
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -134,11 +135,12 @@ export class Ground {
     if (wet > 0) soak(c, wet, meadow!.cured, hand, place, patchy);
     const jit = (hand - 0.5) * 0.35;
     const crust = step(0.3, 0.6, thermal);
-    const bays = h.json.ragged ? (vnoise(x * 0.17, z * 0.17) - 0.62) * 5 + (place - 0.5) * 1.8 : 0;
+    const bays = h.json.ragged ? rimAt(x, z) : 0;
+    const end = h.json.ragged ? rimEnd(Math.max(fair, green)) : 1;
     const rough =
       Math.max(
-        step(-7.6, -3.2, fair + jit * 3 + bays),
-        step(-7.6, -2.5, green + jit * 3 + bays),
+        step(-7.6, -3.2, fair + jit * 3 + bays) * end,
+        step(-7.6, -2.5, green + jit * 3 + bays) * end,
         step(-6.5, -2.5, tee + jit * 5) * 0.9,
       ) *
       (1 - crust);
@@ -163,7 +165,7 @@ export class Ground {
       let v = mix(
         c[k]!,
         mix(mix(TURF.rough[k]!, TURF.roughDry[k]!, f), TURF.rough[k]! * 0.92, moist) * tint[k]!,
-        rough * mix(0.8, 0.98, moist),
+        rough * mix(0.8 - 0.25 * (meadow?.cured ?? 0), 0.98, moist),
       );
       v = mix(v, STRAW[k]!, soil * 0.9);
       v = mix(v, mix(TURF.firstCut[k]!, TURF.fairwayDry[k]! * 0.9, rim) * tint[k]!, cut);
@@ -226,8 +228,8 @@ export class Ground {
     if (m.cured) {
       // Bunchgrass stands on the driest slope, a stride from one tuft to the next.
       const bunch = open * (1 - rough) * (1 - damp);
-      g.density = Math.max(g.density, (0.24 + 0.5 * tall) * bunch);
-      g.length = Math.max(g.length, (0.13 + 0.2 * tall) * bunch);
+      g.density = Math.max(g.density, (0.36 + 0.5 * tall) * bunch);
+      g.length = Math.max(g.length, (0.17 + 0.22 * tall) * bunch);
     }
     if (damp > 0) {
       const moss = step(0.72, 0.95, wet);

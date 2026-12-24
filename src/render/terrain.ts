@@ -7,6 +7,7 @@ import type { XZ } from '../course/types.ts';
 import { sunWithBuildings } from './built-shade.ts';
 import { MARSH, moisture } from './marsh.ts';
 import { CURED } from './meadow.ts';
+import { RIM } from './rim.ts';
 import type { Quality, Tier } from './quality.ts';
 import {
   RING_WOOD,
@@ -291,7 +292,7 @@ float vnoise(vec2 p) {
   return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y);
 }
 float fbm(vec2 p) { return vnoise(p) * 0.55 + vnoise(p * 2.13 + 7.1) * 0.28 + vnoise(p * 4.7 + 3.3) * 0.17; }
-${CURED}${MARSH}
+${CURED}${MARSH}${RIM}
 /** The photo gains colour in the grade, but not where it is green already: meadows turn to emerald. */
 float chroma(vec3 c) { return mix(uGrade.y, uGrade.y * 0.64, smoothstep(0.10, 0.36, 1.0 - max(c.r, c.b) / max(c.g, 1e-3))); }
 #ifdef HOLE
@@ -360,9 +361,12 @@ const HOLE_COLOR = /* glsl */ `
   float thermal = cov.b;
   float bays = 0.0;
 #ifdef RAGGED
-  bays = (vnoise(vXZ * 0.17) - 0.62) * 5.0 + (vnoise(vXZ * 0.55) - 0.5) * 1.8;
+  bays = rimAt(vXZ);
 #endif
   float rough = max(smoothstep(-7.6, -3.2, sd.r + jit * 3.0 + bays), smoothstep(-7.6, -2.5, sd.g + jit * 3.0 + bays));
+#ifdef RAGGED
+  rough *= rimEnd(max(sd.r, sd.g));
+#endif
   // Tees sit in rough too, not on bare ground.
   rough = max(rough, smoothstep(-6.5, -2.5, sd.a + jit * 5.0) * 0.9);
   float crust = smoothstep(0.3, 0.6, thermal);
@@ -546,7 +550,7 @@ ${ROCK_HOLE}
   float bunchy = smoothstep(0.34, 0.72, 0.62 * vnoise(vXZ * 1.7 + 7.0) + 0.38 * hand);
   base *= mix(vec3(1.0), mix(vec3(0.70, 0.66, 0.62), vec3(1.26, 1.24, 1.14), bunchy) * mix(vec3(1.0), vec3(1.10, 1.02, 0.86), smoothstep(-0.12, 0.16, patchy)), open * mix(0.85, 0.5, smoothstep(120.0, 420.0, dist)));
 #endif
-  base = mix(base, roughC * uTurfTone, rough * mix(0.8, 0.98, moist));
+  base = mix(base, roughC * uTurfTone, rough * mix(0.8 - 0.25 * uCured, 0.98, moist));
   if (crust > 0.0) {
     // Bunches stand where the slices met blades; between them the soil thins out over the crust.
     float bunch = smoothstep(0.45, 0.75, vnoise(vXZ * 7.0) * 0.6 + stop * 0.5);

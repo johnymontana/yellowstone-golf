@@ -63,9 +63,8 @@ const SOFT_VERTEX = /* glsl */ `
   float wide = mix(0.3, 0.34 * (1.0 - 0.85 * ty / aC.z), aFlora.w);
   vKeep = wide / max(0.0093 * ty / max(uSunDir.y, 0.08), wide);
 `;
-// Quarters of a square of two by two: any coarser pattern comes through the filter as a weave.
-const SOFT_CUT =
-  'vec2 cell = floor(gl_FragCoord.xy); if (fract(cell.x * 0.5 + cell.y * cell.y * 0.75) + 0.125 >= vKeep) discard;';
+// Every other texel, as on a chessboard: the one pattern that the filter wipes out. Quarters came through as a grid of dots.
+const SOFT_CUT = 'if (vKeep < 0.25 + 0.5 * mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0)) discard;';
 
 const MESH_LIGHT = /* glsl */ `
   float t = ty / aC.z;

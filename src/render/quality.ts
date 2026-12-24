@@ -64,7 +64,7 @@ export const QUALITY: Record<Tier, Quality> = {
     detailSize: 512,
     anisotropy: 4,
     treeNear: 38,
-    treeMid: 150,
+    treeMid: 125,
     treeFar: 1000,
     ringTrees: 16000,
     grassRadius: 18,
