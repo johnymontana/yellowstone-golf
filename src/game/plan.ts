@@ -326,16 +326,18 @@ export class Planner {
     for (const { at, plan, w } of tried.sort((a, b) => a.w - b.w).slice(0, 4)) {
       // As good as it looked, or better than the rest look: no need to try more.
       if (best && best.trial.value < Math.max(best.w, w) + 0.06) break;
-      const trial = this.outcome(plan, best?.trial.value ?? Infinity);
+      const limit = best?.trial.value ?? Infinity;
+      const trial = this.outcome(plan, limit);
       if (trial) best = { at, plan, w, trial };
-    }
-    // A wedge that bites may spin off the green, and one that is hit with less than its full weight strays less.
-    if (best && best.trial.stray > 0.1)
-      for (const club of this.longer(best.plan.club)) {
-        const plan = this.sim.best(this.ball, best.at, this.lie, club);
-        const trial = this.outcome(plan, best.trial.value - 0.1);
-        if (trial) best = { ...best, plan, trial };
+      if (trial ? trial.stray < 0.1 : w > limit - 0.2) continue;
+      // A good place, but too many are lost on the way. A longer club with an easy swing strays less, and does not spin
+      // back over an edge.
+      for (const club of this.longer(plan.club)) {
+        const other = this.sim.best(this.ball, at, this.lie, club);
+        const trial = this.outcome(other, (best?.trial.value ?? Infinity) - 0.1);
+        if (trial) best = { at, plan: other, w, trial };
       }
+    }
     return best;
   }
 
@@ -368,9 +370,9 @@ export class Planner {
       const d = to(this.ball, p);
       // Downhill the ball flies on, uphill it stops short.
       const drop = (this.ball[1] - hole.ground.height(p[0], p[1])) * 0.6;
-      if (d > range + drop || !this.open(p)) return null;
       const c = this.clubFor((d - drop) / this.lie.speed);
       const run = d * (c.loft < 20 ? 0.09 : c.loft < 30 ? 0.05 : 0.02);
+      if (d - run > range + drop || !this.open(p)) return null;
       const k = run / d;
       const back: XZ = [(p[0] - this.ball[0]) * k, (p[1] - this.ball[2]) * k];
       const from: XZ = [this.ball[0], this.ball[2]];
