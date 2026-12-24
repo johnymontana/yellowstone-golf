@@ -37,15 +37,25 @@ export function wayWords(via: readonly string[], feet: readonly boolean[]): stri
       : by;
   return all.charAt(0).toUpperCase() + all.slice(1);
 }
-/** Feet and yards inside a written sentence. */
+const ONES = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+/** Feet and yards inside a written sentence. What is said in words, "five hundred feet", is meant loosely and stays round. */
 export const prose = (s: string, u: Units): string =>
   u === 'yards'
     ? s
-    : s.replace(
-        /(\d[\d,]*) (feet|yards)\b/g,
-        (_, n: string, unit: string) =>
-          `${Math.round(Number(n.replace(/,/g, '')) * (unit === 'feet' ? FOOT : YARD))} metres`,
-      );
+    : s
+        .replace(
+          /(\d[\d,]*) (feet|yards)\b/g,
+          (_, n: string, unit: string) =>
+            `${Math.round(Number(n.replace(/,/g, '')) * (unit === 'feet' ? FOOT : YARD))} metres`,
+        )
+        .replace(
+          new RegExp(`\\b(${ONES.join('|')}) (hundred|thousand) (feet|yards)\\b`, 'g'),
+          (_, n: string, times: string, unit: string) => {
+            const [each, round] = times === 'hundred' ? [100, 10] : [1000, 100];
+            const m = (ONES.indexOf(n) + 1) * each * (unit === 'feet' ? FOOT : YARD);
+            return `${(Math.round(m / round) * round).toLocaleString('en-US')} metres`;
+          },
+        );
 
 export const windSpeed = (ms: number, u: Units): { n: string; unit: string } =>
   u === 'yards'
