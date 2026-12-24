@@ -4,7 +4,7 @@
  "name": "The Thunderer",
  "place": "Soda Butte Creek",
  "par": 5,
- "blurb": "The Thunderer stands more than three thousand feet over every shot. A dry channel of black sand crosses in front of the green: carry it with the second, or lay up in its bend, where a short iron looks straight down the green.",
+ "blurb": "The Thunderer stands more than three thousand feet over every shot. A dry channel of dark sand crosses in front of the green: carry it with the second, or lay up in its bend, where a short iron looks straight down the green.",
  "tees": {
   "gold": {
    "at": [
@@ -1367,5 +1367,11 @@
     "pools": 0.03
    }
   ]
- }
+ },
+ "posts": [
+  [
+   214,
+   8
+  ]
+ ]
 }
