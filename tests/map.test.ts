@@ -330,6 +330,24 @@ describe('lettering', () => {
     expect(shown([label('A long river name', 0, { line })], 3)).toHaveLength(1);
   });
 
+  it('moves the name of a river along it when something lies on its middle', () => {
+    const line: Pt[] = [
+      [20, 150],
+      [380, 150],
+    ];
+    const river = label('Firehole River', 1, { line });
+    const [free] = shown([river]);
+    expect(free!.boxes[0]![0]).toBeGreaterThan(120);
+    const s = shown([label('block', 0, { at: [200, 150] }), river]);
+    const moved = s.find((q) => q.id === 'Firehole River');
+    expect(moved, 'found another stretch').toBeTruthy();
+    const block = s.find((q) => q.id === 'block')!.boxes[0]!;
+    expect(moved!.boxes.every((b) => b[2] < block[0] || b[0] > block[2])).toBe(true);
+    // Something along all of it: no name.
+    const wall = Array.from({ length: 12 }, (_, i) => label(`wall ${i}`, 0, { at: [20 + i * 33, 150] }));
+    expect(shown([...wall, river]).map((q) => q.id)).not.toContain('Firehole River');
+  });
+
   it('cuts no name at the edge of the window, except for a moment while the map moves', () => {
     const v = view() as MapView & { moving: boolean };
     const names = new Lettering(v);
