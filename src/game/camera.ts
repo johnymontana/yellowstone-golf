@@ -37,6 +37,8 @@ export const CLEAR = 0.5;
 /** Most the lens rises over the player to look past the edge of a tee, and how far it moves back for each metre. */
 const CRANE = 7;
 const BACK = 0.5;
+/** Metres that the way of the fly-over may hang through between two of its points. */
+const SAG = 3;
 /** Seconds the lens takes back to the ball when the player calls it, and at most and least for a turn of its own; degrees a second it turns. */
 const CALLED = 0.5;
 const TURNING = [1, 2.3] as const;
@@ -280,6 +282,10 @@ export class CameraRig {
       eye.push(new THREE.Vector3(this.pin.x + d[0] * 6, to, this.pin.z + d[1] * 6));
     }
     for (const p of cam) p.y = Math.max(p.y, this.canopyTop(p.x, p.z, 6) + 6);
+    // Where a shoulder of the land hides the flag, the lens comes in higher. Between two points its way sags a little.
+    const flag = { x: this.pin.x, y: this.pin.y + 1, z: this.pin.z };
+    for (const p of cam.slice(Math.floor(cam.length / 2)))
+      for (let up = 0; up < 24 && this.room.between({ ...p, y: p.y - SAG }, flag) === 3; up += 2) p.y += 2;
     let led = 0;
     this.led = !!way;
     if (way) {

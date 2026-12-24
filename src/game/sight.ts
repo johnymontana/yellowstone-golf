@@ -268,14 +268,15 @@ export function glance(
   const from = (dist: number): V3 => [ball[0] - dx * dist, ball[1] + up, ball[2] - dz * dist];
   const off = offLine(from(plain.dist), s.at, aimDeg);
   const far = Math.abs(off);
-  // Turned away from the player, the lens would cut him off.
+  // Turned away from the player, the lens would cut him off. Toward him the ball goes to the side, a quarter of the
+  // width at most.
   const away = Math.sign(off) !== side;
   const back = (k: number) => plain.dist * (1 + STEP * k);
   const open = (k: number) => plain.fov + WIDER * k;
   const turns = (k: number) =>
     away
       ? clamp(half(open(k), aspect) - Math.atan2(PLAYER, back(k)) / DEG - BEHIND, 0, most)
-      : Math.min(most, half(open(k), aspect, 0.8));
+      : Math.min(most, half(open(k), aspect, 0.46));
   const reach = (k: number, share: number) => half(open(k), aspect, share) + turns(k);
   let aside = 0;
   if (portrait && far > reach(0, FAIR)) {
