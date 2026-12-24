@@ -40,6 +40,7 @@ export {
   puttRangeFor,
   spread,
   usable,
+  type Scatter,
 } from './solve.ts';
 export { expectedStrokes } from './strokes.ts';
 export { WINDOWS } from './swing.ts';

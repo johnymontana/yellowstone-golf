@@ -431,20 +431,22 @@ export function puttLine(
 const THUMB = { flick: 4, cross: 0.03, tempo: 0.14 };
 const POWER: Record<Difficulty, number> = { casual: 0.01, standard: 0.015, pro: 0.022, sim: 0.028 };
 
-/**
- * One standard deviation of where the ball lands, metres along and across the line. Give `plan` for a shot other
- * than the full swing of the club.
- */
-export function spread(
-  id: ClubId,
-  lie: Lie,
-  difficulty: Difficulty,
-  plan?: ShotPlan,
-): { along: number; across: number } {
+export interface Scatter {
+  /** One standard deviation of where the ball lands on level ground, metres along and across the line. */
+  along: number;
+  across: number;
+  /** How far it flies there, and the degrees of open face that alone would carry it `across` off the line. */
+  carry: number;
+  face: number;
+}
+
+/** How the strokes of a thumb scatter. Give `plan` for a shot other than the full swing of the club. */
+export function spread(id: ClubId, lie: Lie, difficulty: Difficulty, plan?: ShotPlan): Scatter {
   const w = WINDOWS[difficulty];
   if (id === 'pt') {
     const d = plan ? plan.power * (plan.puttRange ?? 10) : 10;
-    return { along: Math.max(0.05, 0.03 * d), across: d * Math.tan(w.putt * THUMB.cross * RAD) };
+    const face = w.putt * THUMB.cross;
+    return { along: Math.max(0.05, 0.03 * d), across: d * Math.tan(face * RAD), carry: d, face };
   }
   const air = { rho: 0.92, mu: 1.81e-5 };
   const p: ShotPlan = { club: id, type: 'full', power: 1, shape: 0, height: 0, ...plan, aimDeg: 0 };
@@ -485,7 +487,13 @@ export function spread(
       (sq / 0.03) * (slow[k] - base[k]),
       (POWER[difficulty] / 0.03) * (less[k] - base[k]),
     );
-  return { along: Math.max(0.5, mix('carry')), across: Math.max(0.5, mix('side')) };
+  const across = Math.max(0.5, mix('side'));
+  return {
+    along: Math.max(0.5, mix('carry')),
+    across,
+    carry: base.carry,
+    face: across / Math.max(0.01, face.side - base.side),
+  };
 }
 
 /** Speed at which a putt of this plan leaves on a green of the given stimp, m/s. For sounds and read-outs. */

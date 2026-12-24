@@ -271,7 +271,7 @@ export class Sim {
     return P.carryOf(id, this.env.air);
   }
 
-  spread(plan: ShotPlan, lie: Lie): { along: number; across: number } {
+  spread(plan: ShotPlan, lie: Lie): P.Scatter {
     return P.spread(plan.club, lie, this.difficulty, plan);
   }
 
