@@ -214,6 +214,8 @@ def sculpt(dem, d, g, masks):
         lip = np.median(z[(one > -2) & (one < 0)])
         floor = lip - depth
         bowl = floor + depth * (1 - smooth(-0.2, min(3.2, max(1.4, one.max() * 0.8)), one)) ** 1.6
+        if s.get("waste"):  # a dry channel or a dune: sand over the ground as it lies, not a bowl with a level floor
+            bowl = z - depth * smooth(-0.2, 2.6, one)
         w = smooth(-0.4, 0.5, one)
         ridge = 0.22 * np.exp(-((one + 1.2) ** 2) / 1.1)
         z = np.where(near, (z + ridge) * (1 - w) + np.minimum(bowl, z) * w, z)

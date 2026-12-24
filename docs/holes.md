@@ -48,7 +48,7 @@ The design is one file, `tools/geo/holes/<id>.json` (`midway.json` is the model)
 | `path` | after the tee: landing spot(s), then the middle of the green. A par 3 has only the green |
 | `fairways` | list of `{line: [[x, z, halfWidth], ...]}`, a smooth ribbon; several are allowed (islands, split fairways) |
 | `green` | `poly` 6-9 points (a closed smooth curve, 450-700 m2), `tilt` [compass direction it falls toward, percent], `lift`, optional `elev`, `bumps` [[x,z,radius,height]], `tiers` [{at,az,h,w}], `pins` 4 positions at least 4 m from the edge, `blend` |
-| `bunkers` | `{poly, depth}` 0.6-1.8 m |
+| `bunkers` | `{poly, depth, waste?}` 0.6-1.8 m. With `waste: true` the sand lies `depth` below the ground as it is, up its banks and over its humps, for a dry channel or a dune; without, it is a bowl with a level floor |
 | `sand` | `pale`, `black` (obsidian, geyser basins) or `ochre` (rhyolite) |
 | `raise` | [[x, z, radius, height]] broad landforms; use rarely and gently |
 | `clear` | `[{line: [[x,z,halfWidth],...]}]` corridors without trees |
