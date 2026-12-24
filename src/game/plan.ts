@@ -311,8 +311,10 @@ export class Planner {
     const spots: { at: XZ; v: number }[] = [];
     const weigh = (p: XZ): number | null => {
       const d = to(this.ball, p);
-      // Downhill the ball flies on, uphill it stops short.
-      const drop = (this.ball[1] - hole.ground.height(p[0], p[1])) * 0.6;
+      // Downhill the ball flies on, uphill it stops short. From a mountain it gains more for each metre: it falls ever steeper,
+      // but with the way of a whole flight behind it.
+      const down = this.ball[1] - hole.ground.height(p[0], p[1]);
+      const drop = down * (0.6 + 0.2 * Math.min(1, Math.max(0, down - 40) / 60));
       const c = this.clubFor((d - drop) / this.lie.speed);
       const run = d * (c.loft < 20 ? 0.09 : c.loft < 30 ? 0.05 : 0.02);
       if (d - run > range + drop || !this.open(p)) return null;
