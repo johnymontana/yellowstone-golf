@@ -1034,39 +1034,6 @@
    "model": "spire_b",
    "name": "a rock spire",
    "at": [
-    -9,
-    109
-   ],
-   "yaw": 60,
-   "radius": 3.2,
-   "height": 20
-  },
-  {
-   "model": "spire_c",
-   "name": "a rock spire",
-   "at": [
-    -2,
-    110
-   ],
-   "yaw": 150,
-   "radius": 2.8,
-   "height": 14
-  },
-  {
-   "model": "spire_a",
-   "name": "a rock spire",
-   "at": [
-    -23,
-    107
-   ],
-   "yaw": 10,
-   "radius": 3.2,
-   "height": 12
-  },
-  {
-   "model": "spire_b",
-   "name": "a rock spire",
-   "at": [
     -32,
     48
    ],
