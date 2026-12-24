@@ -28,7 +28,7 @@ Par 71. Every hole sits on the real 1 m lidar ground at its real place; only tur
 | 15 | golden-gate | Golden Gate | Golden Gate Canyon, Swan Lake Flat | 5 | Beside the viaduct and Rustic Falls to a shelf in the gap of pale rock. From there a long wood straight at the green, or a lay-up by the creek and a pitch out onto the high plain |
 | 16 | fairy-falls | Fairy Falls | Fairy Falls | 3 | All carry, over a wet meadow to a terrace below the fall. The tongue in front is safe and leaves a chip up; the shelf behind the sand has the fall straight above the flag |
 | 17 | riverside | Morning Glory | Riverside Geyser, Firehole River | 4 | A full drive past Riverside Geyser cuts the bend of the river and leaves a pitch to a green near Morning Glory Pool. The shorter way goes over to the old loop road first and has the river to cross again |
-| 18 | old-faithful-inn | Old Faithful | Observation Point, Upper Geyser Basin | 4 | 64 m down from Observation Point, Old Faithful behind the flag all the way. An iron stays up on the brow and leaves a long second over the Firehole; a wood that runs on down the slope leaves a short one |
+| 18 | old-faithful-inn | Old Faithful | Observation Point, Upper Geyser Basin | 4 | 74 m down from Observation Point, Old Faithful behind the flag all the way. An iron stays up on the brow and leaves a long second over the Firehole; a wood that runs on down the slope leaves a short one |
 
 A round goes over all eighteen, over one of the two nines, or over holes the player chooses. Holes 1, 17 and 18 share one basin and are walked between; 7 and 11 look into the same canyon from its two rims. Everything else is a drive.
 
@@ -96,7 +96,7 @@ The design is one file, `tools/geo/holes/<id>.json` (`midway.json` is the model)
 
 - `at` is the top of a mountain, the middle of a waterfall or a spring, or a point far out on a lake; it may lie outside the square. If one of the `falls` or `geysers` stands there, its height is known and the opening view is as wide as it needs to be.
 - `from` wants open air: no trunk nearer than 8 m on the way, 3 to 20 m above the ground, something of the hole in the foreground. An upright phone shows 16 to 33 degrees from side to side, so what matters must fit into a narrow column.
-- At the ball the lens turns by a few degrees at most, and only on an upright phone; `turn` in `sight` sets how many, 8 if it is missing. A sight within 12 degrees of the line of play is seen well there, one beyond 20 degrees is not seen at all. It can stand up to 27 degrees above the horizon.
+- At the ball the lens turns by no more than 6 degrees, and only on an upright phone. A sight within 12 degrees of the line of play is seen well there, one beyond 20 degrees is not seen at all. It can stand up to 27 degrees above the horizon.
 - `tests/camera.test.ts` knows by name every tee from which the flag or the landing area is hidden. The list is exact: it fails for a new one, and also for one that is hidden no longer.
 
 ### Lessons from the pilot (Midway)
