@@ -3,7 +3,7 @@ import type { Hole } from '../course/hole.ts';
 import { isThermal, isWater, Surface } from '../course/surfaces.ts';
 import type { XZ } from '../course/types.ts';
 import { RADIUS } from './flight.ts';
-import { stance } from './lie.ts';
+import { NEAR_TRUNK, stance } from './lie.ts';
 import { inside, MARGIN, type Flown } from './sim.ts';
 import type { Env, Obstacle, Penalty, ShotResult, V3 } from './types.ts';
 import { woodsOf } from './woods.ts';
@@ -80,8 +80,10 @@ export function playable(hole: Hole, env: Env, x: number, z: number): boolean {
   const { up, side } = stance(hole, x, z, 0);
   if (Math.hypot(up, side) > 14) return false;
   let clear = true;
+  // No trunk that the next lie would call in the way, or a player pays for a drop and stands where he stood.
   hole.trees.near(x, z, 1.5, (i) => {
-    if (Math.hypot(hole.trees.x[i]! - x, hole.trees.z[i]! - z) < woodsOf(hole).trunk[i]! + 0.9) clear = false;
+    const room = Math.max(woodsOf(hole).trunk[i]! + 0.9, NEAR_TRUNK + 0.05);
+    if (Math.hypot(hole.trees.x[i]! - x, hole.trees.z[i]! - z) < room) clear = false;
   });
   return clear;
 }

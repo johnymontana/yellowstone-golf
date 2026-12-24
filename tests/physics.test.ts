@@ -641,6 +641,15 @@ describe('rules (design 3)', () => {
     expect(q).toMatchObject({ penalty: 'unplayable', strokes: 1 });
     expect(toHole(q.next)).toBeGreaterThanOrEqual(50 - 1e-6);
   });
+
+  it('a drop away from a trunk leaves it behind, however thin it is', () => {
+    // A young pine a metre from the ball, on the way to the hole.
+    const wood = site(Surface.forest, () => 100, [{ x: 0, z: 49, h: 6, r: 0.6, kind: 1 }]);
+    expect(lieAt(wood, 0, 50, 0, () => 0.1).blocked).toBe(true);
+    const { next } = unplayable(wood, env, [0, 100, 50], [0, 100, 200]);
+    for (let aim = 0; aim < 360; aim += 10)
+      expect(lieAt(wood, next[0], next[2], aim, () => 0.1).blocked, `toward ${aim}`).toBe(false);
+  });
 });
 
 describe('lies and launch (research 7, 9.4)', () => {

@@ -47,10 +47,10 @@ function play(hole: Hole, card: HoleCard, tee: TeeId, seed: number, miss = 0): L
     );
     plan.update(true);
     if (plan.lie.blocked) {
-      r = S.address(
-        S.takeDrop(r, rule(sim.unplayable(r.ball, last?.start ?? r.ball), r.ball, r.surface, [], at)!),
-      );
+      r = S.takeDrop(r, rule(sim.unplayable(r.ball, last?.start ?? r.ball), r.ball, r.surface, [], at)!);
       notes.push('drop');
+      // The stroke it costs may be the last one allowed.
+      if (r.phase !== 'holed') r = S.address(r);
       continue;
     }
     if (!plan.onGreen) {
