@@ -20,15 +20,15 @@ Par 71. Every hole sits on the real 1 m lidar ground at its real place; only tur
 
 | # | id | Name | Place | Par | Bold line and safe line |
 |---|---|---|---|---|---|
-| 10 | lake-butte | Lake Butte | Lake Butte, Yellowstone Lake | 4 | 150 m down from a burnt brow to a plain beside the lake, more than on any other hole. A ridge of dune sand splits the fairway: along the bluff the second is a short iron to the headland, on the wide side a longer one with the lake behind the flag |
+| 10 | lake-butte | Lake Butte | Lake Butte, Yellowstone Lake | 4 | 150 m down from a burnt brow to a plain beside the lake, more than on any other hole. A ridge of dune sand splits the fairway: along the bluff the second is a short iron to the headland, the wide side keeps the lake at a distance and leaves a longer one |
 | 11 | south-rim | Artist's Rim | South Rim, Grand Canyon of the Yellowstone | 4 | Over the gulf of the canyon to a meadow on its edge, Lower Falls beside the line. A wedge over sand is left, down to a green on the brink. What goes right or long is in the canyon |
 | 12 | tower-fall | Tower Fall | Tower Creek | 3 | A wedge 40 m down to a shelf in the bend of Tower Creek, the fall and its needles of rock behind the flag. The bank on the left feeds a ball down to the turf; what goes right or long is in the creek |
-| 13 | narrows | The Narrows | Calcite Springs, The Narrows of the Yellowstone | 4 | 130 m down to the Yellowstone, between columns of basalt and the white slope of Calcite Springs. An iron to the meadow and a pitch over the river, or a driver straight at the green on the far bar |
-| 14 | thunderer | The Thunderer | Soda Butte Creek | 5 | A flat meadow under one wall of a mountain. A dry channel of black sand crosses before the green: carry it with the second, or lay up in its bend for a short iron |
+| 13 | narrows | The Narrows | Calcite Springs, The Narrows of the Yellowstone | 4 | 130 m down to the Yellowstone, between columns of basalt and the white slope of Calcite Springs. An iron to the meadow and the second over the river, or a driver straight at the green on the far bar |
+| 14 | thunderer | The Thunderer | Soda Butte Creek | 5 | A flat meadow under one wall of a mountain. A dry channel of dark sand crosses before the green: carry it with the second, or lay up in its bend for a short iron |
 | 15 | golden-gate | Golden Gate | Golden Gate Canyon, Swan Lake Flat | 5 | Beside the viaduct and Rustic Falls to a shelf in the gap of pale rock. From there a long wood straight at the green, or a lay-up by the creek and a pitch out onto the high plain |
 | 16 | fairy-falls | Fairy Falls | Fairy Falls | 3 | All carry, over a wet meadow to a terrace below the fall. The tongue in front is safe and leaves a chip up; the shelf behind the sand has the fall straight above the flag |
 | 17 | riverside | Morning Glory | Riverside Geyser, Firehole River | 4 | A full drive past Riverside Geyser cuts the bend of the river and leaves a pitch to a green near Morning Glory Pool. The shorter way goes over to the old loop road first and has the river to cross again |
-| 18 | old-faithful-inn | Old Faithful | Observation Point, Upper Geyser Basin | 4 | 74 m down from Observation Point, Old Faithful behind the flag all the way. An iron stays up on the brow and leaves a long second over the Firehole; a wood that runs on down the slope leaves a short one |
+| 18 | old-faithful-inn | Old Faithful | Observation Point, Upper Geyser Basin | 4 | 74 m down from Observation Point, Old Faithful behind the flag all the way. A ball that stays up on the brow leaves a long second over the Firehole; a drive that runs on down the slope leaves a short iron |
 
 A round goes over all eighteen, over one of the two nines, or over holes the player chooses. Holes 1, 17 and 18 share one basin and are walked between; 7 and 11 look into the same canyon from its two rims. Everything else is a drive.
 
