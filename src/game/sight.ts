@@ -123,7 +123,7 @@ export function wayIn(from: Pose, way: readonly (readonly [number, number, numbe
     let k = i + 1;
     while (k < all.length - 1 && flat(c, all[k]!) < reach) k++;
     const to = all[k]!;
-    return ahead(c, to, rise(c, to, to[1] - 12), Math.min(reach, flat(c, to)));
+    return ahead(c, to, rise(c, to, to[1] - 20), Math.min(reach, flat(c, to)));
   });
   eye[0] = from.look;
   return { cam, eye };
