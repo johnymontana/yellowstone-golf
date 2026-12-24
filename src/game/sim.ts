@@ -45,6 +45,8 @@ export class Sim {
   readonly difficulty: Difficulty;
   private env!: Env;
   private calm!: Env;
+  /** The same without the flagstick: how far a club goes does not depend on what it happens to hit. */
+  private bare!: Env;
   private herds: readonly HerdState[] = [];
   private readonly walls: Obstacle[];
 
@@ -87,6 +89,7 @@ export class Sim {
       wet: c.wet,
     };
     this.calm = P.steady(this.env);
+    this.bare = { ...this.calm, obstacles: obstacles.filter((o) => o.kind !== 'flagstick') };
   }
 
   lie(at: V3, aimDeg: number, seed: number, last: ShotResult | null, lefty: boolean): Lie {
@@ -145,7 +148,7 @@ export class Sim {
    * physics/solve.ts: otherwise a tap over the edge of a canyon goes farther than a full swing.
    */
   private endOf(plan: ShotPlan, from: V3, lie: Lie): V3 {
-    const f = play(this.hole, this.hole, this.calm, from, P.launchFor(plan, lie, P.perfect(plan)), {
+    const f = play(this.hole, this.hole, this.bare, from, P.launchFor(plan, lie, P.perfect(plan)), {
       trees: false,
     });
     return this.ranAway(plan, f) ? f.events[0]!.at : f.end;
@@ -250,8 +253,8 @@ export class Sim {
   }
 
   /** The club, shot and power a good player would take to a target. */
-  best(from: V3, target: XZ, lie: Lie): ShotPlan {
-    return P.planTo(this.hole, this.calm, from, target, lie);
+  best(from: V3, target: XZ, lie: Lie, club?: ClubId): ShotPlan {
+    return P.planTo(this.hole, this.calm, from, target, lie, club);
   }
 
   playsLike(from: V3, to: V3): number {

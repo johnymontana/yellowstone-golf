@@ -76,9 +76,9 @@ export interface Jet {
  */
 const JETS: Record<string, Partial<Jet>> = {
   beehive: {
-    fan: 0.012,
-    mouth: 0.16,
-    gout: 0.36,
+    fan: 0.013,
+    mouth: 0.2,
+    gout: 0.46,
     swell: 1.6,
     taper: 0.5,
     rate: [110, 24, 30, 44],

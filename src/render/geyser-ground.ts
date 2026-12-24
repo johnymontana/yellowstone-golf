@@ -35,7 +35,8 @@ varying vec2 vUv;
 varying vec3 vRay;
 varying vec3 vAt;
 ${COMMON_GLSL}
-${NOISE}void main() {
+${NOISE}
+void main() {
   vec3 m = texture2D(uRuns, vUv).rgb;
   float edge = vnoise(vAt.xz * 1.7) * 0.5 + vnoise(vAt.xz * 5.3) * 0.25;
   float run = smoothstep(0.28, 0.95, m.r + (edge - 0.37) * 0.35) * smoothstep(m.g, m.g + 0.06, uSoak * 1.06);
@@ -44,7 +45,7 @@ ${NOISE}void main() {
   float wet = max(run, damp) * uWet * (1.0 - l.b);
   // Drops that come down on a river beat it white.
   vec2 fall = vAt.xz - uLand.xy, way = normalize(uLand.xy - uVent.xz + 1e-3);
-  float beat = uPour * uLand.z * exp(-pow(dot(fall, way) * uLand.z, 2.0) - pow((fall.x * way.y - fall.y * way.x) * uLand.w, 2.0)) / max(uLand.z, 1e-3);
+  float beat = uPour * step(1e-4, uLand.z) * exp(-pow(dot(fall, way) * uLand.z, 2.0) - pow((fall.x * way.y - fall.y * way.x) * uLand.w, 2.0));
   beat *= smoothstep(0.15, 0.75, beat * 0.55 + 0.45 * vnoise(vAt.xz * 2.3 + vec2(0.0, uNow * 3.1)) * vnoise(vAt.xz * 5.9 - vec2(uNow * 4.7, 0.0)) * 2.0);
   if (max(wet, beat) < 0.01) discard;
   vec3 rd = normalize(vRay);
@@ -55,7 +56,8 @@ ${NOISE}void main() {
   float e = 0.06 + foot;
   #define RIP(d, a) (vnoise(vec2((r0 + (d)) * 1.6 - uNow * 3.0, th + (a))) + 0.5 * vnoise(vec2((r0 + (d)) * 4.1 - uNow * 5.0, (th + (a)) * 2.3)))
   float n0 = RIP(0.0, 0.0), nr = RIP(e, 0.0), na = RIP(0.0, e * 9.0 / max(r0, 1.0));
-  float amp = 0.11 * uWet * (0.25 + run) / (1.0 + foot * 10.0);
+  float steep = smoothstep(0.01, 0.1, 1.0 - abs(normalize(cross(dFdy(vAt), dFdx(vAt))).y));
+  float amp = 0.11 * uWet * (0.25 + run) / (1.0 + foot * 10.0) * (1.0 - 0.7 * steep);
   vec2 ur = o / max(r0, 0.1);
   vec2 slope = ur * (nr - n0) / e + vec2(-ur.y, ur.x) * (na - n0) / e;
   vec3 n = normalize(vec3(-slope.x * amp, 1.0, -slope.y * amp));
@@ -63,8 +65,8 @@ ${NOISE}void main() {
   vec3 r = reflect(rd, n); r.y = abs(r.y) + 0.02;
   vec3 sky = textureLod(uSkyMap, skyUv(normalize(r)), 2.0).rgb * l.g;
   float nh = max(dot(n, normalize(uSunDir - rd)), 0.0);
-  // A film over rough sinter: little of the sky survives in it except where water really runs.
-  vec3 spec = sky * fres * mix(0.05, 0.3, run) + uSunColor * pow(nh, 420.0) * 14.0 * fres * l.r;
+  // A film over rough sinter: little of the sky survives in it except where water really runs, and least on a steep bank.
+  vec3 spec = sky * fres * mix(0.05, 0.3, run) * (1.0 - 0.75 * steep) + uSunColor * pow(nh, 420.0) * 14.0 * fres * l.r;
   // Broken water is white where it is newest.
   float foam = run * uWet * smoothstep(0.5, 0.1, m.g) * smoothstep(0.75, 1.2, n0) * 0.3;
   spec += foam * (uSunColor * max(uSunDir.y, 0.0) * l.r * 0.3 + sky);
@@ -77,7 +79,6 @@ ${NOISE}void main() {
 const SINTER_FRAG = /* glsl */ `
 uniform sampler2D uRuns;
 uniform vec3 uVent;
-uniform float uSize;
 varying vec2 vUv;
 varying vec3 vRay;
 varying vec3 vAt;
@@ -172,6 +173,7 @@ const RIM = [
   [0.34, 0.86],
   [0.22, 0.35],
 ] as const;
+
 /** The knobbed rim that old eruptions have left round the vent. */
 function rim(vent: V3, [radius, height, warm]: Cone, rnd: () => number): THREE.BufferGeometry {
   const n = 44;
@@ -196,7 +198,7 @@ function rim(vent: V3, [radius, height, warm]: Cone, rnd: () => number): THREE.B
       const deep = i > 5 ? 0.35 : i > 4 ? 0.7 : 1;
       const grain = 0.94 + 0.12 * rnd();
       color.push(
-        ...[0.58 - 0.02 * stain, 0.56 - 0.13 * stain, 0.52 - 0.22 * stain].map((c) => c * deep * grain),
+        ...[0.6 - 0.02 * stain, 0.56 - 0.19 * stain, 0.52 - 0.32 * stain].map((c) => c * deep * grain),
       );
       if (i && k < n) {
         const o = i * (n + 1) + k;
@@ -262,7 +264,6 @@ export class GeyserGround {
     const shape = {
       uVent: { value: new THREE.Vector3(...foot) },
       uRuns: { value: this.runs },
-      uSize: { value: size },
     };
     const lay = (
       fragmentShader: string,
