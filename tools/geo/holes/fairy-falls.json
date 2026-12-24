@@ -397,7 +397,8 @@
     ]
    ],
    "standing": 22,
-   "down": 230
+   "down": 230,
+   "young": 60
   },
   {
    "poly": [
@@ -553,7 +554,8 @@
     ]
    ],
    "standing": 8,
-   "down": 420
+   "down": 420,
+   "young": 110
   },
   {
    "poly": [
@@ -587,7 +589,8 @@
     ]
    ],
    "standing": 8,
-   "down": 420
+   "down": 420,
+   "young": 110
   }
  ],
  "willows": [
