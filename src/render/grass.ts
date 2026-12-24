@@ -49,8 +49,8 @@ const GRADES: Record<Tier, Grade[]> = {
   ],
 };
 /**
- * Where a hole says what grows in its open country (the field `plants`), it does not end a few steps from the eye: tufts as
- * wide as a hand, and what is in flower as dots, over ground that is read every second metre only.
+ * On the later holes open country does not end a few steps from the eye: tufts as wide as a hand, and where the hole says
+ * what grows there (the field `plants`), what is in flower as dots, over ground that is read every second metre only.
  */
 const AFAR: Record<Tier, Grade[]> = {
   low: [
@@ -145,6 +145,7 @@ uniform vec2 uLaySize; // texels, metres per texel
 uniform vec4 uReach;   // fades in over x-y and out over z-w
 uniform vec3 uGrade;   // widening, share of blades left at the far end, size of a pixel at one metre
 uniform vec4 uClear;   // blades lie low around this point: x, z, radius, strength
+uniform vec2 uLane;    // and from there on along this way, toward the eye
 uniform vec2 uMow;
 uniform float uFar;    // where all grass ends
 uniform float uGold;   // share of the grass that has cured: straw shines, last year's thatch does not
@@ -193,7 +194,9 @@ const VERTEX = /* glsl */ `
   len *= 1.15;
 #endif
   len *= 1.0 + 0.75 * seed;
-  float clear = uClear.w * (1.0 - smoothstep(uClear.z * 0.35, uClear.z, distance(xz, uClear.xy)));
+  vec2 off = xz - uClear.xy;
+  off -= uLane * clamp(dot(off, uLane) / max(dot(uLane, uLane), 1e-4), 0.0, 1.0);
+  float clear = uClear.w * (1.0 - smoothstep(uClear.z * 0.35, uClear.z, length(off)));
   len *= 1.0 - 0.8 * clear;
 
   float t = aShape.x, side = aShape.y * 2.0 - 1.0;
@@ -367,17 +370,21 @@ class Grass implements GrassActor {
   private readonly m = new THREE.Matrix4();
   private readonly seen = new THREE.Matrix4();
   private readonly clear = new THREE.Vector4(0, 0, 0.45, 0);
+  private readonly lane = new THREE.Vector2();
   private readonly half: number;
 
   constructor(w: World, ground: Ground, items: Items) {
     const q = w.quality;
     this.half = w.hole!.n / 2 - 1;
     const near = GRADES[q.tier];
-    const all = ground.meadow ? [...near, ...AFAR[q.tier]] : near;
-    const reach = q.grassRadius * all[ground.meadow ? near.length : near.length - 1]!.to;
-    this.lays = [new Lay(ground, q.grassRadius), ...(ground.meadow ? [new Lay(ground, reach, 2)] : [])];
+    const open = !!ground.meadow || !!w.hole!.json.ragged;
+    const afar = open ? AFAR[q.tier].filter((g) => !g.bloom || ground.meadow) : [];
+    const all = [...near, ...afar];
+    const reach = q.grassRadius * all[open ? near.length : near.length - 1]!.to;
+    this.lays = [new Lay(ground, q.grassRadius), ...(open ? [new Lay(ground, reach, 2)] : [])];
     const common = {
       uClear: { value: this.clear },
+      uLane: { value: this.lane },
       uGold: { value: ground.meadow?.cured ?? 0 },
       uMow: { value: new THREE.Vector2(...ground.mow) },
       uFar: { value: reach },
@@ -391,8 +398,12 @@ class Grass implements GrassActor {
   update(_dt: number, w: World): void {
     const cam = w.camera;
     const at = this.keepClear;
-    if (at) this.clear.set(at.x, at.z, 0.45, 1);
+    const { x, y, z, w: far } = this.items.giveWay(at, cam.position);
+    // Sedge stands knee-high: the feet beside the ball and the ground before it stay in sight too.
+    const deep = !!w.hole!.json.ragged && x < 1e4;
+    if (at) this.clear.set(at.x, at.z, deep ? 0.85 : 0.45, 1);
     else this.clear.w = 0;
+    this.lane.set(deep ? z - x : 0, deep ? far - y : 0);
     const px = (2 * Math.tan((cam.fov * Math.PI) / 360)) / w.post.target.height;
     for (const p of this.patches) (p.uniforms.uGrade!.value as THREE.Vector3).z = px;
     let moved = false;
