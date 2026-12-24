@@ -214,7 +214,8 @@ export class SwingView {
   /** Show a new player the movement, on the ball and not on the golfer: `across` is where it stands in the picture, 0 to 1. */
   teach(on: boolean, across: number): void {
     if (on && !this.taught) announce(this.how);
-    if (on) this.lesson.style.setProperty('--at', `${(Math.min(0.7, Math.max(0.3, across)) * 100).toFixed(1)}%`);
+    if (on)
+      this.lesson.style.setProperty('--at', `${(Math.min(0.7, Math.max(0.3, across)) * 100).toFixed(1)}%`);
     this.taught = on;
     show(this.lesson, on || this.hinting > 0);
   }
