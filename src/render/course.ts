@@ -842,12 +842,17 @@ export async function create(w: World): Promise<CourseActor> {
       const near = play.some((s) => b.poly.some((p) => Math.hypot(p[0] - s.x, p[1] - s.z) < 90));
       if (/lookout/i.test(b.name ?? '')) tower(k, hole, b);
       else if (i !== inn) lodge(near ? k : far, hole, b, i + j.number * 40, near);
-      skirt(shades, hole, b.poly, b.height ?? 7);
+      skirt(shades, hole, b.poly);
     });
     const mats: Record<string, THREE.Material> = { wood: painted };
     for (const n of ['logs', 'shingle', 'stone', 'window'] as const) {
       const m = own(
-        attach(material(sheets, n), n === 'window' ? { key: 'sheet' } : { key: 'untiled', patch: untile }),
+        attach(
+          material(sheets, n),
+          n === 'window'
+            ? { key: 'sheet' }
+            : { key: n === 'stone' ? 'masonry' : 'untiled', patch: untile(n === 'stone') },
+        ),
       );
       m.vertexColors = true;
       for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = w.quality.anisotropy;
@@ -1031,8 +1036,8 @@ function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: n
   return best < 60 ? hit : null;
 }
 
-/** Shade where walls meet the ground, and the sun a building takes from the ground beyond the live shadows. */
-function skirt(s: Shades, hole: Hole, poly: XZ[], height: number): void {
+/** Shade where walls meet the ground. */
+function skirt(s: Shades, hole: Hole, poly: XZ[]): void {
   const p =
     poly.length > 1 && poly[0]![0] === poly.at(-1)![0] && poly[0]![1] === poly.at(-1)![1]
       ? poly.slice(0, -1)
@@ -1043,8 +1048,6 @@ function skirt(s: Shades, hole: Hole, poly: XZ[], height: number): void {
   for (let i = 0; i < n; i++) a += p[i]![0] * p[(i + 1) % n]![1] - p[(i + 1) % n]![0] * p[i]![1];
   const sg = a > 0 ? 1 : -1;
   const g = (x: number, z: number): P3 => [x, hole.ground.height(x, z) + 0.03, z];
-  const sun = shared.uSunDir.value;
-  const reach = Math.min((height * 0.75) / Math.max(sun.y, 0.15), 40);
   for (let i = 0; i < n; i++) {
     const [ax, az] = p[i]!;
     const [bx, bz] = p[(i + 1) % n]!;
@@ -1055,17 +1058,13 @@ function skirt(s: Shades, hole: Hole, poly: XZ[], height: number): void {
     const m = Math.max(1, Math.ceil(l / 3));
     const inner: P3[] = [];
     const outer: P3[] = [];
-    const cast: P3[] = [];
     for (let k = 0; k <= m; k++) {
       const x = ax + ((bx - ax) * k) / m;
       const z = az + ((bz - az) * k) / m;
       inner.push(g(x - nx * 0.1, z - nz * 0.1));
       outer.push(g(x + nx * 1.3, z + nz * 1.3));
-      cast.push(g(x - sun.x * reach, z - sun.z * reach));
     }
     s.strip(inner, outer, [0.6, 0], [0, 0]);
-    // Only walls facing away from the sun throw their shade outward.
-    if (nx * sun.x + nz * sun.z < -0.05) s.strip(inner, cast, [0, 1], [0, 1]);
   }
 }
 

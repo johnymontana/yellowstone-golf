@@ -74,6 +74,8 @@ export interface CurrentDef {
   weed?: number;
   /** How much of it breaks white where its bed is steep: 1 as the slope says, 0 none. */
   white?: number;
+  /** Size of its waves and foam: 1 in a river, 0.5 or 0.25 in a creek. The pattern stays whole only at halves. */
+  grain?: 1 | 0.5 | 0.25;
 }
 
 /** A hot pool seen from close up, see hot-pools.ts. */
@@ -115,7 +117,7 @@ export interface SightDef {
   way?: [x: number, z: number, y: number][];
 }
 
-export type RockKind = 'basalt' | 'rhyolite' | 'tuff' | 'calcite' | 'andesite';
+export type RockKind = 'basalt' | 'rhyolite' | 'tuff' | 'calcite' | 'andesite' | 'breccia' | 'scree';
 
 /** What steep ground is made of, in the square and in the near ring. Later entries lie over earlier ones. */
 export interface RockDef {
@@ -167,6 +169,8 @@ export interface HoleJson {
   path: XZ[];
   green: XZ[];
   bunkers: XZ[][];
+  /** Turf runs out into the wild ground in tongues and bays, not along a line. */
+  ragged?: boolean;
   /** Colour of the bunker sand: pale quartz, black obsidian or ochre rhyolite. */
   sand?: 'pale' | 'black' | 'ochre';
   trees: number;
@@ -200,5 +204,7 @@ export interface HoleJson {
   buildings: { name: string | null; poly: XZ[]; height?: number }[];
   /** Cones, pillars and a viaduct with a model of their own; a ball bounces off them. `line`: the road a viaduct carries. */
   landmarks?: Landmark[];
+  /** Loose rocks in a creek or along a river: x, z and metres across. A ball passes them by: they lie in the water. */
+  boulders?: [number, number, number][];
   sources: Record<string, string[]>;
 }

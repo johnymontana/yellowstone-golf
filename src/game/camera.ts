@@ -13,6 +13,7 @@ import { clamp, lerp, smooth } from './random.ts';
 import { Room } from './room.ts';
 import {
   DEG,
+  TURN,
   drawNear,
   fromRest,
   glance,
@@ -559,7 +560,19 @@ export class CameraRig {
     return Math.max(
       see(ahead, this.ground(...ahead) + 0.5, Math.min(70, far * 0.6)),
       see([this.pin.x, this.pin.z], this.pin.y + 1.9, Infinity) * smooth(wide, wide * 0.8, off),
+      this.deep ? see([this.deep.at[0], this.deep.at[2]], this.deep.at[1], 40) : 0,
     );
+  }
+
+  /**
+   * A sight in the depth, for which the design asks a longer turn of the lens: from the height of the eyes the edge of the
+   * tee would hide it on an upright phone.
+   */
+  private get deep(): Sight | null {
+    const s = this.portrait && this.seen && (this.hole.json.sight?.turn ?? 0) > TURN ? this.sight : null;
+    if (!s || s.top > this.ball.y || this.mode === 'putt') return null;
+    const off = offLine([this.ball.x, this.ball.y, this.ball.z], s.at, this.aim);
+    return Math.abs(off) < 26 ? s : null;
   }
 
   /** `behind`, with the sight of the hole in the picture where it can be. */

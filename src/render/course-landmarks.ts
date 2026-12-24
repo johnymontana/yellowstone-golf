@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { Hole } from '../course/hole.ts';
 import type { Landmark } from '../course/types.ts';
+import { boulders } from './boulders.ts';
 import { material, part } from './course-parts.ts';
 import { concrete, rock } from './course-stone.ts';
 import { casts, guardWall, viaduct } from './course-viaduct.ts';
@@ -14,7 +15,7 @@ const SPIRE = { radius: 4, height: 14 } as const;
 /** Height of the pillar's tip in its model. */
 const PILLAR = 3.9;
 /** Breccia of Tower Fall takes the buff of the walls it stands on; the travertine of the pillar is paler. */
-const TONE = { spire: [0.7, 0.6, 0.42], pillar: [0.92, 0.88, 0.8] } as const;
+const TONE = { spire: [0.7, 0.6, 0.42], pillar: [0.92, 0.88, 0.8], boulder: [0.44, 0.42, 0.38] } as const;
 const BUILT = new Set(['viaduct', 'guardwall']);
 const isRock = (k: Landmark) => k.model.startsWith('spire') || k.model === 'pillar';
 
@@ -23,7 +24,8 @@ export async function placeLandmarks(
   w: World,
 ): Promise<{ group: THREE.Group; dispose(): void } | null> {
   const all = hole.json.landmarks ?? [];
-  if (!all.length) return null;
+  const loose = boulders(hole, w.quality.tier !== 'low');
+  if (!all.length && !loose) return null;
   const rocks = all.filter(isRock);
   const cones = all.filter((k) => !isRock(k) && !BUILT.has(k.model));
   const built = all.filter((k) => BUILT.has(k.model) && k.line);
@@ -40,6 +42,7 @@ export async function placeLandmarks(
     group.add(m);
   };
 
+  if (loose) add(new THREE.Mesh(loose, own(rock(w.detail, TONE.boulder))));
   if (landmarks)
     for (const k of cones) {
       const m = own(attach(material(landmarks, k.model), { key: 'sheet' }));

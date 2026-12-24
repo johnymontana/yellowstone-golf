@@ -20,10 +20,13 @@ const LANDS: Record<string, Land> = {
   rough: (x, z) => 2200 + 0.03 * Math.sin(x * 5) * Math.cos(z * 6),
 };
 
-function world(height: Land, surface: number = Surface.fairway): World {
+/** West of `water` the ground is a river. */
+function world(height: Land, surface: number = Surface.fairway, water = -Infinity): World {
   const hole = {
     json: { tees: { white: { at: [0, 0] } }, path: [[0, -100]], pins: [[0, -200, 0]] },
     ground: { height },
+    light: [],
+    plane: (_: unknown, x: number) => (x < water ? 255 : 0),
     surfaceAt: () => surface,
   } as unknown as Hole;
   return {
@@ -175,6 +178,18 @@ describe('golfer', () => {
       }
     });
   }
+
+  it('at the edge of a river has the shoes in the water, not on it, and the club still at the ball', () => {
+    const low = (water: number) => {
+      const w = world(LANDS.flat!, Surface.rough, water);
+      const g = make(w);
+      g.address([0, 2200, 0], 0, '7i', 'full');
+      g.update(1 / 60, w);
+      return Math.min(at(g.bones.ball_l!).y, at(g.bones.ball_r!).y);
+    };
+    // Aiming north, a right-handed player stands west of the ball.
+    expect(low(-Infinity) - low(-0.3)).toBeGreaterThan(0.12);
+  });
 
   it('stands on the left of the ball, looking at right angles to the target line', () => {
     const w = world(LANDS.flat!);

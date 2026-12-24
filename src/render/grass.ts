@@ -24,6 +24,12 @@ interface Grade {
   wide: number;
   /** Where the grade ends, as a share of Quality.grassRadius. */
   to: number;
+  /** Where it begins, if not where the grade before it ends. */
+  from?: number;
+  /** Blades to a tuft, and how far they stand from its middle, metres. */
+  tuft?: [number, number];
+  /** Heads of flowers instead of blades. */
+  bloom?: boolean;
 }
 const GRADES: Record<Tier, Grade[]> = {
   low: [
@@ -42,6 +48,24 @@ const GRADES: Record<Tier, Grade[]> = {
     { tile: 8, per: 110, rungs: [0], wide: 3.2, to: 1 },
   ],
 };
+/**
+ * Where a hole says what grows in its open country (the field `plants`), it does not end a few steps from the eye: tufts as
+ * wide as a hand, and what is in flower as dots, over ground that is read every second metre only.
+ */
+const AFAR: Record<Tier, Grade[]> = {
+  low: [
+    { tile: 12, per: 5, rungs: [0], wide: 13, to: 3.8, tuft: [4, 0.13] },
+    { tile: 12, per: 2, rungs: [0.8, 0.9], wide: 5, to: 3, from: 0.9, bloom: true },
+  ],
+  medium: [
+    { tile: 16, per: 7, rungs: [0], wide: 12, to: 4, tuft: [5, 0.13] },
+    { tile: 16, per: 2.6, rungs: [0.8, 0.9], wide: 4.5, to: 3.2, from: 1, bloom: true },
+  ],
+  high: [
+    { tile: 16, per: 11, rungs: [0], wide: 10, to: 3.7, tuft: [5, 0.13] },
+    { tile: 16, per: 4, rungs: [0.8, 0.9], wide: 4, to: 2.6, from: 1, bloom: true },
+  ],
+};
 /** Share of a grade's reach over which it hands over to the next. */
 const BAND = 0.25;
 
@@ -52,11 +76,12 @@ const rng = (seed: number) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-/** Blades scattered evenly, three or four to a tuft. */
+/** Blades scattered evenly, tuft by tuft. */
 function patch(g: Grade, seed: number): THREE.InstancedBufferGeometry {
   const r = rng(seed);
   const blades = Math.round(g.tile * g.tile * g.per);
-  const tufts = Math.ceil(blades / 3.5);
+  const [crowd, spread] = g.tuft ?? [3.5, 0.028];
+  const tufts = Math.ceil(blades / crowd);
   const side = Math.ceil(Math.sqrt(tufts));
   const verts = g.rungs.length * 2 + 1;
   const root = new Uint16Array(blades * verts * 2);
@@ -64,11 +89,11 @@ function patch(g: Grade, seed: number): THREE.InstancedBufferGeometry {
   const own = new Uint8Array(blades * verts * 4);
   const index: number[] = [];
   for (let b = 0, v = 0; b < blades; b++) {
-    const t = Math.floor(b / 3.5);
+    const t = Math.floor(b / crowd);
     // Tufts take the cells of a square grid in a scattered order, so that the few cells left over are spread out.
     const cell = (t * 7919) % (side * side);
     const a = r() * 6.2832;
-    const d = (Math.sqrt(r()) * 0.028) / g.tile;
+    const d = (Math.sqrt(r()) * spread) / g.tile;
     const x = ((cell % side) + 0.1 + 0.8 * hash(t, 1)) / side + Math.cos(a) * d;
     const z = (Math.floor(cell / side) + 0.1 + 0.8 * hash(t, 2)) / side + Math.sin(a) * d;
     const self = [r() * 255, r() * 255, r() * 255, r() * 255];
@@ -122,6 +147,7 @@ uniform vec3 uGrade;   // widening, share of blades left at the far end, size of
 uniform vec4 uClear;   // blades lie low around this point: x, z, radius, strength
 uniform vec2 uMow;
 uniform float uFar;    // where all grass ends
+uniform float uGold;   // share of the grass that has cured: straw shines, last year's thatch does not
 uniform vec3 uSunDir;
 varying float vLit;    // sun on the slope below, against level ground
 `;
@@ -151,6 +177,10 @@ const VERTEX = /* glsl */ `
   float turf = 1.0 - smoothstep(0.045, 0.10, lay.y);
   // Fewer blades with distance, each of them wider; the last to go shrink into the ground.
   float share = mix(1.0, uGrade.y, smoothstep(uReach.y, uReach.w, dist));
+#ifdef BLOOM
+  float bloom = tone.a * 2.0 - 1.0;
+  lay.z = abs(bloom) * (1.0 - turf) * 0.8;
+#endif
   float live = lay.z * share;
   float grow = smoothstep(0.0, 0.10 * share, live - aOwn.w) * smoothstep(uReach.x, uReach.y, dist + 0.001) * (1.0 - smoothstep(uReach.z, uReach.w, dist));
   // Beyond a few steps a mown blade is smaller than a pixel.
@@ -158,6 +188,10 @@ const VERTEX = /* glsl */ `
   float len = lay.y * (0.62 + 0.62 * aOwn.y) * grow;
   // Some stems stand above the rest and carry seed.
   float seed = step(fract(aOwn.x * 97.3), 0.085) * (1.0 - turf) * step(0.3, lay.w);
+#ifdef BLOOM
+  seed = 0.0;
+  len *= 1.15;
+#endif
   len *= 1.0 + 0.75 * seed;
   float clear = uClear.w * (1.0 - smoothstep(uClear.z * 0.35, uClear.z, distance(xz, uClear.xy)));
   len *= 1.0 - 0.8 * clear;
@@ -180,9 +214,12 @@ const VERTEX = /* glsl */ `
   across = normalize(mix(across, facing * (dot(across, facing) < 0.0 ? -1.0 : 1.0), 0.55));
   float w = mix(0.0024, 0.0050, smoothstep(0.02, 0.22, lay.y)) * uGrade.x * inversesqrt(share) * (0.75 + 0.5 * aOwn.z);
   float form = mix(1.0 - 0.75 * t * t, t > 0.5 ? 1.15 : 0.32, seed);
+#ifdef BLOOM
+  form = t < 0.85 ? 0.4 : 1.0;
+#endif
   w = max(w * form, dist * uGrade.z * 0.55) * step(1e-4, grow) * min(grow * 4.0, 1.0);
   vec3 s3 = vec3(across.x, 0.0, across.y);
-  plantP = root + up * rise + vec3(arc.x, dot(arc, slope), arc.y) + s3 * side * w * 0.5 - up * 0.004;
+  plantP = root + up * rise + vec3(arc.x, dot(arc, slope), arc.y) + s3 * side * w * 0.5 - up * (0.004 + 0.003 * max(uGrade.x - 6.0, 0.0));
   vec3 face = cross(s3, tangent);
   face *= dot(face, eye) < 0.0 ? -1.0 : 1.0;
   plantN = normalize(up * mix(0.85, 1.7, turf) + face * 0.65 + s3 * side * 0.30);
@@ -193,9 +230,12 @@ const VERTEX = /* glsl */ `
   float v = 0.80 + 0.40 * fract(aOwn.y * 7.31 + aOwn.w * 3.7);
   // Fresh growth below, straw toward the tip; how much depends on the place and on the blade.
   float straw = clamp(lay.w * 1.25 + (fract(aOwn.z * 17.9) - 0.5) * 0.7, 0.0, 1.0) * (1.0 - turf);
-  vec3 wild = mix(base * vec3(0.97, 1.05, 0.88), base * 0.5 + vec3(0.118, 0.092, 0.048) * 0.85, straw * (0.45 + 0.55 * t));
+  vec3 wild = mix(base * vec3(0.97, 1.05, 0.88), base * 0.5 + vec3(0.118, 0.092, 0.048) * (0.85 + 0.95 * uGold), straw * (0.45 + 0.55 * t));
   wild = mix(wild, base * 0.4 + vec3(0.150, 0.118, 0.066), seed * smoothstep(0.45, 0.8, t));
   wild = mix(wild, base, 0.9 * edge);
+#ifdef BLOOM
+  wild = bloom > 0.0 ? vec3(0.60, 0.58, 0.50) : vec3(0.60, 0.42, 0.02);
+#endif
   vec3 mowed = base * mix(vec3(1.0), vec3(1.16, 1.08, 0.9), fract(aOwn.z * 23.1) * 0.7) * 1.06;
   // Mowing stripes: blades lean away from the eye or toward it (terrain.ts draws the same on the ground).
   vec2 look = normalize(-eye.xz + 1e-4);
@@ -226,15 +266,17 @@ class Patches {
   private readonly box = new THREE.Box3();
   private readonly span = { lo: 0, hi: 0, length: 0 };
 
-  constructor(q: Quality, index: number, lay: Lay, common: Record<string, THREE.IUniform>) {
+  constructor(q: Quality, all: Grade[], index: number, lay: Lay, common: Record<string, THREE.IUniform>) {
     this.lay = lay;
-    const all = GRADES[q.tier];
     const g = (this.grade = all[index]!);
     this.to = g.to * q.grassRadius;
-    const next = all[index + 1];
-    this.from = index ? all[index - 1]!.to * q.grassRadius : 0;
+    const next = g.bloom || all[index + 1]?.bloom ? undefined : all[index + 1];
+    this.from = (g.from ?? (index ? all[index - 1]!.to : 0)) * q.grassRadius;
     this.uniforms = {
       ...common,
+      uLay: { value: lay.texture },
+      uTone: { value: lay.toneTexture },
+      uLaySize: { value: new THREE.Vector2(lay.n, lay.cell) },
       uReach: {
         value: new THREE.Vector4(
           index ? this.from * (1 - BAND) : -1,
@@ -253,9 +295,9 @@ class Patches {
     this.mesh = new THREE.Mesh(
       geo,
       plantMaterial({
-        key: 'blades',
+        key: g.bloom ? 'bloom' : 'blades',
         uniforms: this.uniforms,
-        vertexHead: VERTEX_HEAD,
+        vertexHead: (g.bloom ? '#define BLOOM\n' : '') + VERTEX_HEAD,
         vertex: VERTEX,
         fragmentHead: 'varying float vLit;',
         fragment: 'diffuseColor = vec4(vTint, 1.0); plantLit = vLit;',
@@ -318,7 +360,7 @@ class Grass implements GrassActor {
   readonly object = new THREE.Group();
   keepClear: THREE.Vector3 | null = null;
   readonly textureBytes: number;
-  private readonly lay: Lay;
+  private readonly lays: Lay[];
   private readonly patches: Patches[];
   private readonly items: Items;
   private readonly frustum = new THREE.Frustum();
@@ -329,20 +371,21 @@ class Grass implements GrassActor {
 
   constructor(w: World, ground: Ground, items: Items) {
     const q = w.quality;
-    this.lay = new Lay(ground, q.grassRadius);
     this.half = w.hole!.n / 2 - 1;
+    const near = GRADES[q.tier];
+    const all = ground.meadow ? [...near, ...AFAR[q.tier]] : near;
+    const reach = q.grassRadius * all[ground.meadow ? near.length : near.length - 1]!.to;
+    this.lays = [new Lay(ground, q.grassRadius), ...(ground.meadow ? [new Lay(ground, reach, 2)] : [])];
     const common = {
-      uLay: { value: this.lay.texture },
-      uTone: { value: this.lay.toneTexture },
-      uLaySize: { value: new THREE.Vector2(this.lay.n, Lay.CELL) },
       uClear: { value: this.clear },
+      uGold: { value: ground.meadow?.cured ?? 0 },
       uMow: { value: new THREE.Vector2(...ground.mow) },
-      uFar: { value: q.grassRadius },
+      uFar: { value: reach },
     };
-    this.patches = GRADES[q.tier].map((_, i) => new Patches(q, i, this.lay, common));
+    this.patches = all.map((_, i) => new Patches(q, all, i, this.lays[i < near.length ? 0 : 1]!, common));
     this.items = items;
     this.object.add(...this.patches.map((p) => p.mesh), items.object);
-    this.textureBytes = this.lay.bytes + items.textureBytes;
+    this.textureBytes = this.lays.reduce((n, l) => n + l.bytes, items.textureBytes);
   }
 
   update(_dt: number, w: World): void {
@@ -352,7 +395,8 @@ class Grass implements GrassActor {
     else this.clear.w = 0;
     const px = (2 * Math.tan((cam.fov * Math.PI) / 360)) / w.post.target.height;
     for (const p of this.patches) (p.uniforms.uGrade!.value as THREE.Vector3).z = px;
-    const moved = this.lay.centre(cam.position.x, cam.position.z);
+    let moved = false;
+    for (const l of this.lays) moved = l.centre(cam.position.x, cam.position.z) || moved;
     this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     const turned = moved || !this.m.equals(this.seen);
     if (turned) {
@@ -366,7 +410,7 @@ class Grass implements GrassActor {
   dispose(): void {
     this.patches.forEach((p) => p.dispose());
     this.items.dispose();
-    this.lay.dispose();
+    this.lays.forEach((l) => l.dispose());
   }
 }
 

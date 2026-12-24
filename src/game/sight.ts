@@ -27,7 +27,7 @@ export interface Pose {
 }
 
 /** Most the lens turns away from the line of play, degrees, unless the design says otherwise. */
-const TURN = 8;
+export const TURN = 8;
 /** Metres from the line of play to the back of the player, and degrees of air behind him. */
 const PLAYER = 1.15;
 const BEHIND = 0.7;
@@ -268,15 +268,20 @@ export function glance(
   const from = (dist: number): V3 => [ball[0] - dx * dist, ball[1] + up, ball[2] - dz * dist];
   const off = offLine(from(plain.dist), s.at, aimDeg);
   const far = Math.abs(off);
-  // Turned away from the player, the lens would cut him off. Toward him the ball goes to the side, a quarter of the
-  // width at most.
+  // Turned away from the player, the lens would cut him off.
   const away = Math.sign(off) !== side;
   const back = (k: number) => plain.dist * (1 + STEP * k);
   const open = (k: number) => plain.fov + WIDER * k;
+  // On an upright phone the ball leaves the middle by a quarter of the picture at most.
+  const quarter = (k: number) => (portrait ? half(open(k), aspect, 0.47) : 90);
   const turns = (k: number) =>
     away
-      ? clamp(half(open(k), aspect) - Math.atan2(PLAYER, back(k)) / DEG - BEHIND, 0, most)
-      : Math.min(most, half(open(k), aspect, 0.46));
+      ? clamp(
+          half(open(k), aspect) - Math.atan2(PLAYER, back(k)) / DEG - BEHIND,
+          0,
+          Math.min(most, quarter(k)),
+        )
+      : Math.min(most, quarter(k), half(open(k), aspect, 0.8));
   const reach = (k: number, share: number) => half(open(k), aspect, share) + turns(k);
   let aside = 0;
   if (portrait && far > reach(0, FAIR)) {
@@ -292,8 +297,10 @@ export function glance(
   }
   // Out of reach on every way: the lens lets go of it as the aim turns on. A phone that has stepped back for nothing would
   // only show the edge of the tee.
-  const limit = portrait ? reach(1, FAIR) : reach(0, EDGE) * 1.2;
-  const share = smooth(limit, limit * 0.85, far);
+  // A design that allows a longer turn wants its sight even near the edge of the picture.
+  const wanted = portrait && most > TURN;
+  const limit = portrait ? reach(1, wanted ? 0.94 : FAIR) : reach(0, EDGE) * 1.2;
+  const share = smooth(limit, limit * (wanted ? 0.93 : 0.85), far);
   if (!share) return { ...plain, turn: 0 };
   aside *= share;
   const dist = back(aside);

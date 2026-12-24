@@ -3,7 +3,7 @@
  * duration, seeded by the round, in trail-clock seconds. The game steps it; the scene and the lines
  * of play follow.
  */
-import type { GeyserDef } from '../course/types.ts';
+import type { GeyserDef, XZ } from '../course/types.ts';
 import type { Forecast } from '../graph/types.ts';
 import { clamp, gauss, hash, rng, smooth, type Rng } from './random.ts';
 
@@ -121,6 +121,9 @@ export const habitOf = (g: Pick<GeyserDef, 'id' | 'name'> & { height?: number })
 export interface Eruption {
   start: number;
   end: number;
+  /** When its splashes begin, if that is not a fixed time before the start; and when the board says that it is due. */
+  splash?: number;
+  board?: number;
 }
 export interface GeyserEvent {
   id: string;
@@ -133,6 +136,8 @@ export interface Turn {
   name: string;
   kind: 'start' | 'end';
   at: number;
+  /** Where the vent is, x and z. */
+  vent: XZ;
 }
 
 interface Vent {
@@ -142,6 +147,17 @@ interface Vent {
   list: Eruption[];
   state: 'quiet' | 'preplay' | 'erupting';
 }
+
+/**
+ * The geyser that a visit is planned round (`due` in the design file). The player comes to the tee as it plays, like
+ * people who looked at the board first. One that lasts twenty minutes then plays for the whole hole. Old Faithful
+ * lasts five at the most: it is seen from the tee, the clock moves on to `TEE` seconds before the board's next time,
+ * and it goes as the ball comes to the green, or by itself at the end of the board's window.
+ */
+const RUNNING = 25;
+const TEE = 7 * MIN;
+/** The ball is on the green or within this many metres of the flag: near enough to see the first splash. */
+export const NEAR_GREEN = 45;
 
 /** Metres from the vent within which falling water and spray close the ground. */
 export const splashRadius = (g: Pick<GeyserDef, 'height'>): number => clamp(g.height * 0.45, 6, 28);
@@ -154,25 +170,24 @@ export class GeyserClock {
    * predicted geyser is due within the half hour. For those that go every day or two the odds are raised: on one visit
    * in three it is soon. The rest keep their real odds, for Steamboat about once in six hundred visits.
    */
-  constructor(defs: readonly GeyserDef[], seed: number, now: number) {
+  constructor(defs: readonly GeyserDef[], seed: number, now: number, atTee = false) {
     for (const def of defs) {
       const habit = habitOf(def);
       const r = rng(seed ^ hash(def.id));
       const often = habit.every <= HOUR;
       const planned = habit.window !== null || often;
-      // Even a slow player is near the green by then: arrive() lets it go sooner.
-      const lead =
-        def.due === 'green'
-          ? (8 + 3 * r()) * MIN
-          : def.due === 'tee'
-            ? (1 + 2 * r()) * MIN
-            : planned
-              ? Math.min(habit.every, 28 * MIN) * (0.12 + 0.88 * r())
-              : r() < (habit.every < SELDOM ? 0.35 : 0)
-                ? (6 + 30 * r()) * MIN
-                : habit.every * r();
+      const lead = planned
+        ? Math.min(habit.every, 28 * MIN) * (0.12 + 0.88 * r())
+        : r() < (habit.every < SELDOM ? 0.35 : 0)
+          ? (6 + 30 * r()) * MIN
+          : habit.every * r();
       const v: Vent = { def, habit, r, list: [], state: 'quiet' };
-      v.list.push(this.one(v, now + lead));
+      if (def.due === 'green' && !atTee) v.list.push(this.awaited(v, now + TEE));
+      else if (def.due) {
+        // A long one: they are what the long intervals follow.
+        const e = this.one(v, now - RUNNING);
+        v.list.push({ ...e, end: Math.max(e.end, e.start + 0.8 * habit.lasts[1]) });
+      } else v.list.push(this.one(v, now + lead));
       this.vents.push(v);
     }
     // A linked pair keeps its order: the indicator runs, then the big one goes.
@@ -182,15 +197,38 @@ export class GeyserClock {
     }
   }
 
+  /** An eruption that waits for the player: due on the board at `at`, and begun by arrive(), or late in the window. */
+  private awaited(v: Vent, at: number): Eruption {
+    const e = this.one(v, at + (v.habit.window ?? 0));
+    return { ...e, board: at, splash: at - TEE + 60 };
+  }
+
   /**
-   * The ball has come to the green. A vent that is planned for this moment (`due` in the design file) goes a few
-   * seconds from now, and stands while the player putts; one that has begun already is left alone.
+   * The opening view is over. Seconds to let pass, so that the next eruption of a vent planned for the green comes
+   * while the hole is played; null if there is none. Its interval is drawn like any other.
+   */
+  meanwhile(t: number): { seconds: number; name: string } | null {
+    const v = this.vents.find((x) => x.def.due === 'green' && x.list.length === 1 && x.list[0]!.start <= t);
+    if (!v) return null;
+    const at = v.list[0]!.start + this.gap(v);
+    v.list.push(this.awaited(v, at));
+    return { seconds: Math.max(0, at - TEE - t), name: v.def.name };
+  }
+
+  /**
+   * The ball has come to the green. A vent that is planned for this moment goes a few seconds from now, and stands
+   * while the player putts; one that has begun already is left alone.
    */
   arrive(t: number): void {
     for (const v of this.vents) {
-      const e = v.list[0]!;
-      if (v.def.due !== 'green' || v.list.length > 1 || e.start < t + 10) continue;
-      v.list[0] = { start: t + 10, end: t + 10 + Math.max(e.end - e.start, 0.8 * v.habit.lasts[1]) };
+      const e = v.list[v.list.length - 1]!;
+      if (e.board === undefined || e.start < t + 7) continue;
+      v.list[v.list.length - 1] = {
+        ...e,
+        splash: Math.min(e.splash!, t),
+        start: t + 7,
+        end: t + 7 + Math.max(e.end - e.start, 0.8 * v.habit.lasts[1]),
+      };
     }
   }
 
@@ -203,13 +241,14 @@ export class GeyserClock {
     return { start, end: start + a + (b - a) * v.r() };
   }
 
+  private gap(v: Vent): number {
+    return Math.max(v.habit.every * 0.35, v.habit.every + gauss(v.r) * v.habit.spread);
+  }
+
   /** Eruption under way at `t`, or the next one. */
   private at(v: Vent, t: number): Eruption {
     let e = v.list[v.list.length - 1]!;
-    while (e.end < t) {
-      const gap = Math.max(v.habit.every * 0.35, v.habit.every + gauss(v.r) * v.habit.spread);
-      v.list.push((e = this.one(v, e.start + gap)));
-    }
+    while (e.end < t) v.list.push((e = this.one(v, e.start + this.gap(v))));
     for (let i = v.list.length - 1; i > 0 && v.list[i - 1]!.end >= t; i--) e = v.list[i - 1]!;
     return e;
   }
@@ -237,7 +276,11 @@ export class GeyserClock {
     const v = this.vents.find((x) => x.def.id === id);
     if (!v) return false;
     const e = this.at(v, t);
-    return t < e.start && t > e.start - v.habit.preplay;
+    return t < e.start && t > this.splashes(v, e);
+  }
+
+  private splashes(v: Vent, e: Eruption): number {
+    return e.splash ?? e.start - v.habit.preplay;
   }
 
   /** Seconds away: "Wait for it" goes to this moment, also at a vent that gives no sign. */
@@ -256,7 +299,7 @@ export class GeyserClock {
     const out: GeyserEvent[] = [];
     for (const v of this.vents) {
       const e = this.at(v, t);
-      const now = t >= e.start ? 'erupting' : t > e.start - v.habit.preplay ? 'preplay' : 'quiet';
+      const now = t >= e.start ? 'erupting' : t > this.splashes(v, e) ? 'preplay' : 'quiet';
       if (now === v.state) continue;
       if (v.state === 'erupting') out.push({ id: v.def.id, kind: 'ended' });
       if (now === 'erupting') out.push({ id: v.def.id, kind: 'began' });
@@ -274,7 +317,7 @@ export class GeyserClock {
       const kind = e.start > t ? 'start' : 'end';
       if (kind === 'start' && v.habit.every >= SELDOM) continue;
       const at = kind === 'start' ? e.start : e.end;
-      if (!best || at < best.at) best = { id: v.def.id, name: v.def.name, kind, at };
+      if (!best || at < best.at) best = { id: v.def.id, name: v.def.name, kind, at, vent: v.def.at };
     }
     return best;
   }
@@ -287,21 +330,24 @@ export class GeyserClock {
   }
 
   /**
-   * The vent worth talking about, and the moment that "Wait" goes to: a big one whose sign has begun; or the tallest
-   * that is running or splashing; or else whatever comes next.
+   * The vent worth talking about, and the moment that "Wait" goes to: the one the hole is about; or a big one whose
+   * sign has begun; or the tallest that is running or splashing; or else whatever comes next. A tall one at work is
+   * worth a word while the hole's own is quiet.
    */
   watch(t: number): Turn | null {
     const turn = (v: Vent): Turn => {
       const e = this.at(v, t);
       const kind = e.start > t ? 'start' : 'end';
-      return { id: v.def.id, name: v.def.name, kind, at: kind === 'start' ? e.start : e.end };
+      return { id: v.def.id, name: v.def.name, kind, at: kind === 'start' ? e.start : e.end, vent: v.def.at };
     };
     const big = this.vents.find((v) => this.sign(v.def.id, t));
     if (big) return turn(big);
     const busy = this.vents.filter((v) =>
-      v.habit.every < SELDOM ? this.at(v, t).start - v.habit.preplay < t : this.at(v, t).start <= t,
+      v.habit.every < SELDOM ? this.splashes(v, this.at(v, t)) < t : this.at(v, t).start <= t,
     );
     const tall = busy.sort((a, b) => b.def.height - a.def.height)[0];
+    const own = this.vents.find((v) => v.def.due);
+    if (own && (!tall || busy.includes(own) || tall.def.height < own.def.height * 0.4)) return turn(own);
     return tall ? turn(tall) : this.next(t);
   }
 
@@ -315,6 +361,7 @@ export class GeyserClock {
     if (running && this.at(running, t).start <= t)
       return { next: this.at(running, t).start + v.habit.after!.lead, window: 6 * MIN, name: v.def.name };
     if (w === null) return null;
+    if (e.board !== undefined) return { next: Math.max(t + 30, e.board), window: w, name: v.def.name };
     // The prediction is off by a steady amount for each eruption.
     const off = (rng(hash(`${id}${Math.round(e.start)}`))() - 0.5) * w;
     return { next: Math.max(t + 30, e.start + off), window: w, name: v.def.name };
@@ -324,20 +371,26 @@ export class GeyserClock {
 const minutes = (s: number) => Math.max(1, Math.round(s / 60));
 const longer = (s: number) => (s < 90 * 60 ? `${minutes(s)} min` : `${Math.round(s / 3600)} h`);
 
-/** One line for the geyser strip. The graph's words win when it has some. */
+/**
+ * One line for the geyser strip. The graph's words win when it has some. `aside`: where to turn for a geyser at work
+ * that stands outside the picture, such as "to your right".
+ */
 export function notice(
   clock: GeyserClock,
   id: string,
   name: string,
   t: number,
   graph: Forecast | null,
+  aside = '',
 ): string {
-  if (clock.power(id, t) > 0 || clock.erupting(t).some((g) => g.id === id)) return `${name} is erupting`;
+  const where = aside && ` ${aside}`;
+  if (clock.power(id, t) > 0 || clock.erupting(t).some((g) => g.id === id))
+    return `${name} is erupting${where}`;
   const sign = clock.sign(id, t);
   if (sign) return graph?.signs[0]?.text ?? `${sign} is running. ${name} should follow`;
   const f = clock.forecast(id, t);
   if (!clock.preplay(id, t) && clock.soon(id, t)) return `${name}, any moment now`;
-  if (clock.preplay(id, t)) return `${name} is splashing, any minute now`;
+  if (clock.preplay(id, t)) return `${name} is splashing${where}, any minute now`;
   if (!f) return `${name} is quiet. Nobody can say for how long`;
   const s = f.next - t;
   if (f.window > s * 0.8) return `${name} some time in the next ${longer(s + f.window)}`;
