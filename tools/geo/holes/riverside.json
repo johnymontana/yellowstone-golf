@@ -4,57 +4,57 @@
  "name": "Morning Glory",
  "place": "Riverside Geyser and Morning Glory Pool",
  "par": 4,
- "blurb": "Over a bend of the Firehole to turf laid across the old loop road, then over the river again to a green near Morning Glory Pool. A drive round the corner shortens the second; the boldest line of all flies Riverside Geyser for the far bank.",
+ "blurb": "Riverside Geyser arches over the Firehole beside the line, and a full drive past it cuts the bend and leaves a pitch to the green near Morning Glory Pool. The shorter way crosses to turf on the old loop road first, and has the river to cross again with a long iron.",
  "tees": {
   "gold": {
    "at": [
-    205,
-    69
+    136,
+    61
    ],
-   "yaw": 306,
+   "yaw": 328,
    "w": 7,
-   "l": 9,
-   "lift": 0.4,
-   "blend": 5
+   "l": 8,
+   "lift": 0.25,
+   "blend": 6
   },
   "blue": {
    "at": [
-    182,
-    46
+    130,
+    42
    ],
-   "yaw": 305,
+   "yaw": 327,
    "w": 7,
    "l": 8,
-   "lift": 0.4,
-   "blend": 5
+   "lift": 0.25,
+   "blend": 6
   },
   "white": {
    "at": [
-    173,
-    34
+    124,
+    24
    ],
-   "yaw": 305,
+   "yaw": 325,
    "w": 7,
    "l": 8,
-   "lift": 0.4,
-   "blend": 5
+   "lift": 0.25,
+   "blend": 6
   },
   "red": {
    "at": [
-    134,
-    12
+    118,
+    6
    ],
-   "yaw": 305,
+   "yaw": 324,
    "w": 7,
    "l": 7,
-   "lift": 0.5,
-   "blend": 4
+   "lift": 0.25,
+   "blend": 6
   }
  },
  "path": [
   [
-   -1,
-   -80
+   -4,
+   -161
   ],
   [
    -71,
@@ -62,19 +62,19 @@
   ]
  ],
  "lines": {
-  "round the corner": [
+  "past the geyser to the bank beyond the bend": [
    [
-    -3,
-    -84
+    -4,
+    -161
    ],
    [
     -71,
     -234
    ]
   ],
-  "by the old road": [
+  "over the river to the old road": [
    [
-    15,
+    14,
     -50
    ],
    [
@@ -82,10 +82,10 @@
     -234
    ]
   ],
-  "over Riverside to the far bank": [
+  "round the corner": [
    [
-    -4,
-    -163
+    -3,
+    -84
    ],
    [
     -71,
@@ -165,19 +165,19 @@
   {
    "line": [
     [
-     2,
-     -149,
-     7
+     5,
+     -144,
+     8
     ],
     [
-     -1.5,
-     -156,
-     11
+     0,
+     -152,
+     13
     ],
     [
      -4.5,
-     -165,
-     13
+     -163,
+     14
     ],
     [
      -9.5,
@@ -402,81 +402,71 @@
   {
    "line": [
     [
-     202,
-     66,
+     139,
+     76,
      9
     ],
     [
-     182,
-     50,
+     132,
+     48,
      13
     ],
     [
-     160,
-     32,
-     17
-    ],
-    [
-     136,
-     10,
-     20
+     124,
+     24,
+     16
     ],
     [
      112,
-     -8,
-     20
+     2,
+     17
     ],
     [
-     96,
-     -22,
-     16
-    ]
-   ]
-  },
-  {
-   "line": [
-    [
-     180,
-     44,
-     8
-    ],
-    [
-     158,
-     20,
-     13
-    ],
-    [
-     136,
-     -3,
-     16
-    ],
-    [
-     114,
-     -26,
+     100,
+     -18,
      15
     ],
     [
-     98,
-     -44,
-     11
+     92,
+     -36,
+     12
+    ],
+    [
+     85,
+     -50,
+     9
     ]
    ]
   },
   {
    "line": [
     [
-     132,
-     10,
-     7
+     136,
+     62,
+     9
     ],
     [
-     116,
+     114,
+     30,
+     14
+    ],
+    [
+     96,
      2,
-     11
+     16
+    ]
+   ]
+  },
+  {
+   "line": [
+    [
+     118,
+     6,
+     9
     ],
     [
-     102,
-     -10,
+     104,
+     -8,
      12
     ]
    ]
@@ -603,6 +593,11 @@
    86.4,
    -52.5,
    2240
+  ],
+  "from": [
+   36,
+   -60,
+   2233.4
   ]
  },
  "geysers": [
@@ -617,7 +612,7 @@
    "style": "cone",
    "due": "tee",
    "lean": {
-    "az": 245,
+    "az": 200,
     "deg": 21
    }
   }
@@ -736,8 +731,8 @@
   {
    "species": "bison",
    "at": [
-    136,
-    58
+    116,
+    -38
    ],
    "radius": 9,
    "count": 4
