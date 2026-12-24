@@ -4,7 +4,7 @@
  "name": "Old Faithful",
  "place": "Observation Point to the Firehole",
  "par": 4,
- "blurb": "The last tee shot falls from Observation Point to a meadow above the Firehole. Play to the wide middle and the second is long and half blind; lay a wood on the brow in front of the sand and the green lies open below, with Old Faithful behind the flag and the Inn beside it.",
+ "blurb": "The last tee shot falls from Observation Point toward Old Faithful, which stands behind the flag with the Inn to its right. Stay up on the brow and the second over the Firehole is long; let the drive run on down the slope and it is a short iron, played from just above the river.",
  "tees": {
   "gold": {
    "at": [
@@ -41,10 +41,10 @@
   },
   "red": {
    "at": [
-    246,
-    -238
+    238,
+    -244
    ],
-   "yaw": 205,
+   "yaw": 202,
    "w": 6,
    "l": 4.6,
    "lift": 0.6,
@@ -119,26 +119,31 @@
     [
      177,
      -103,
-     21
+     22
     ],
     [
-     171,
+     173,
      -88,
-     18
+     20
     ],
     [
-     167,
-     -73,
-     16
+     172,
+     -76,
+     20
     ],
     [
-     163,
-     -59,
-     13
+     169,
+     -64,
+     18.5
     ],
     [
-     159,
-     -49,
+     164,
+     -54,
+     14
+    ],
+    [
+     160,
+     -48,
      9
     ]
    ]
@@ -146,29 +151,29 @@
   {
    "line": [
     [
-     99,
+     98.5,
      50,
-     5
+     5.5
     ],
     [
      93,
-     47.5,
-     8.5
+     47,
+     10
     ],
     [
      85,
-     46,
-     11.5
+     44.5,
+     12.5
     ],
     [
      77,
-     43.5,
+     42,
      10
     ],
     [
      69,
-     42,
-     7.5
+     40.5,
+     8.5
     ]
    ]
   }
@@ -226,7 +231,7 @@
   ],
   "tilt": [
    25,
-   2.1
+   1.7
   ],
   "lift": 0.05,
   "tiers": [
@@ -236,8 +241,8 @@
      51.5
     ],
     "az": 140,
-    "h": 0.4,
-    "w": 10
+    "h": 0.28,
+    "w": 12
    }
   ],
   "pins": [
@@ -301,39 +306,35 @@
   {
    "poly": [
     [
-     185,
-     -82
+     192,
+     -86
     ],
     [
-     190,
-     -78
-    ],
-    [
-     197,
-     -77
-    ],
-    [
-     204,
+     196,
      -80
     ],
     [
+     203,
+     -77.5
+    ],
+    [
+     210,
+     -80
+    ],
+    [
+     212,
+     -85
+    ],
+    [
      206,
-     -85
+     -86.5
     ],
     [
-     200,
-     -86
-    ],
-    [
-     193,
-     -85
-    ],
-    [
-     187,
-     -86
+     199,
+     -87.5
     ]
    ],
-   "depth": 1.2
+   "depth": 1.1
   }
  ],
  "sand": "pale",
@@ -404,14 +405,19 @@
   {
    "line": [
     [
-     246,
-     -238,
+     238,
+     -244,
      7
     ],
     [
-     232,
-     -206,
-     9
+     224,
+     -212,
+     10
+    ],
+    [
+     208,
+     -172,
+     14
     ]
    ]
   },
@@ -522,6 +528,25 @@
      34,
      100,
      9
+    ]
+   ]
+  },
+  {
+   "line": [
+    [
+     207,
+     -213,
+     6
+    ],
+    [
+     188,
+     -194,
+     4
+    ],
+    [
+     168,
+     -174,
+     6
     ]
    ]
   }

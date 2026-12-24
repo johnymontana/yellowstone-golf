@@ -4,7 +4,7 @@
  "name": "Morning Glory",
  "place": "Riverside Geyser and Morning Glory Pool",
  "par": 4,
- "blurb": "Over a bend of the Firehole to turf laid across the old loop road, then over the river again to a green near Morning Glory Pool. A drive round the corner shortens the second; the boldest line of all flies Riverside Geyser for the far bank.",
+ "blurb": "Riverside Geyser arches over the Firehole beside the line, and a full drive past it cuts the bend and leaves a pitch to the green near Morning Glory Pool. The shorter way crosses to turf on the old loop road first, and has the river to cross again with a long iron.",
  "tees": {
   "gold": {
    "at": [
@@ -62,7 +62,7 @@
   ]
  ],
  "lines": {
-  "up the river to the far bank": [
+  "past the geyser to the bank beyond the bend": [
    [
     -4,
     -161
