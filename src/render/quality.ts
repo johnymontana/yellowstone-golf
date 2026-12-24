@@ -21,6 +21,8 @@ export interface Quality {
   ringTrees: number;
   grassRadius: number;
   grassCount: number;
+  /** Fallen blocks below the rock of a hole. */
+  talus: number;
   /** Width of the visible sky; its height is a quarter. */
   skySize: number;
   cloudSteps: number;
@@ -45,6 +47,7 @@ export const QUALITY: Record<Tier, Quality> = {
     ringTrees: 6000,
     grassRadius: 11,
     grassCount: 9000,
+    talus: 220,
     skySize: 2048,
     cloudSteps: 40,
     cloudPasses: 2,
@@ -66,6 +69,7 @@ export const QUALITY: Record<Tier, Quality> = {
     ringTrees: 16000,
     grassRadius: 18,
     grassCount: 26000,
+    talus: 900,
     skySize: 3072,
     cloudSteps: 48,
     cloudPasses: 2,
@@ -87,6 +91,7 @@ export const QUALITY: Record<Tier, Quality> = {
     ringTrees: 40000,
     grassRadius: 30,
     grassCount: 80000,
+    talus: 1400,
     skySize: 4096,
     cloudSteps: 64,
     cloudPasses: 4,

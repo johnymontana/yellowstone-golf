@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { RockDef, XZ } from '../src/course/types.ts';
 import { Heightfield } from '../src/course/heightfield.ts';
-import { KINDS, LOOKS, ROCK_CELLS, rockMap } from '../src/render/rock.ts';
+import { KINDS, LOOKS, ROCK_CELLS, rockMap, rockOver, sheetsFor } from '../src/render/rock.ts';
 import { covered, ringGround, type Sector } from '../src/render/sector.ts';
+import { blocks } from '../src/render/talus.ts';
+import { Surface } from '../src/course/surfaces.ts';
+import type { Hole } from '../src/course/hole.ts';
 
 const box = (x0: number, z0: number, x1: number, z1: number): XZ[] => [
   [x0, z0],
@@ -62,6 +65,65 @@ describe('map of rock', () => {
       1024,
     );
     expect(over(m, 1024, 0, 0)).toEqual([5, 4, 3, 2]);
+  });
+});
+
+describe('rock of a hole', () => {
+  const rock: RockDef[] = [
+    { poly: box(-500, -500, 500, 500), kind: 'breccia' },
+    { poly: box(-100, -100, 100, 100), kind: 'basalt', from: 1960, to: 1980 },
+  ];
+
+  it('is the topmost polygon that reaches this height', () => {
+    expect(rockOver(rock, 0, 1970, 0)).toBe(1);
+    expect(rockOver(rock, 0, 1950, 0)).toBe(0);
+    expect(rockOver(rock, 200, 1970, 0)).toBe(0);
+    expect(rockOver(rock, 900, 1970, 0)).toBe(-1);
+  });
+
+  it('asks for the sheets of its kinds and no others', () => {
+    expect(sheetsFor(rock)).toEqual(['columns', 'breccia', 'scree']);
+    expect(sheetsFor([{ poly: [], kind: 'calcite' }])).toEqual(['calcite']);
+  });
+});
+
+describe('fallen blocks', () => {
+  // A wall 40 m high along x = 0, a slope of 35 degrees from its foot to x = 60, then a flat with a fairway.
+  const n = 257;
+  const height = (x: number) => (x < 0 ? 2082 : x < 60 ? 2042 - 0.7 * x : 2000);
+  const field = new Float32Array(n * n).map((_, i) => height((i % n) - 128));
+  const hole = {
+    json: {
+      id: 'test',
+      rock: [{ poly: box(-128, -128, 128, 128), kind: 'breccia' }],
+      tees: { gold: { at: [90, 100] } },
+      pins: [[90, -100, 2000]],
+    },
+    n: 256,
+    ground: new Heightfield(field, n, 256),
+    natural: () => Surface.rock,
+    distance: (_: string, x: number) => Math.max(-8, Math.min(8, x - 45)),
+  } as unknown as Hole;
+  const all = blocks(hole, 1000);
+
+  it('lie on the slope below the wall and nowhere near turf', () => {
+    expect(all.length).toBeGreaterThan(20);
+    for (const b of all) {
+      expect(b.x).toBeGreaterThan(-6);
+      expect(b.x).toBeLessThan(45 - 7.8 + 0.01);
+    }
+  });
+
+  it('hide nothing from whoever stands at the tee', () => {
+    for (const b of all) if (Math.hypot(b.x - 90, b.z - 100) < 60) expect(b.size).toBeLessThanOrEqual(0.8);
+  });
+
+  it('are the same every time, and fewer means the largest first', () => {
+    expect(blocks(hole, 1000)).toEqual(all);
+    const few = blocks(hole, 10);
+    expect(few).toEqual(all.slice(0, 10));
+    const mean = (l: typeof all) => l.reduce((a, b) => a + b.size, 0) / l.length;
+    expect(mean(few)).toBeGreaterThan(mean(all));
   });
 });
 

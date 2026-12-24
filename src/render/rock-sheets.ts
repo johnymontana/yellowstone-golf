@@ -2,40 +2,40 @@ import * as THREE from 'three';
 import { pixels } from './assets.ts';
 import type { Quality } from './quality.ts';
 
-/** Order of the sheets in the strips; tools/textures/rock.py packs them this way. */
-export const SHEETS = ['columns', 'buttresses', 'joints', 'ledges', 'rills'] as const;
+/** Pieces of cliff and debris seen from the front, two pictures each. tools/textures/rock.py makes them. */
+export const SHEETS = ['columns', 'breccia', 'rhyolite', 'joints', 'ledges', 'scree', 'calcite'] as const;
+export type Sheet = (typeof SHEETS)[number];
 
 export interface RockSheets {
+  /** What lies in each layer. */
+  names: readonly Sheet[];
   /** RGB: colour divided by its mean and halved; A: height. */
   tone: THREE.DataArrayTexture;
   /** RG: normal, along the wall and up it. */
   form: THREE.DataArrayTexture;
 }
 
-let sheets: Promise<RockSheets> | null = null;
-
-/** Five pieces of cliff seen from the front. Fetched for the first hole that has rock, and kept. */
-export function rockSheets(q: Quality): Promise<RockSheets> {
-  return (sheets ??= fetchSheets(q).catch((e: unknown) => {
-    // The next hole asks again.
-    sheets = null;
-    throw e;
-  }));
-}
-
-async function fetchSheets(q: Quality): Promise<RockSheets> {
+/** The sheets a hole needs and no others: a phone holds two or three of them instead of all. */
+export async function rockSheets(q: Quality, names: readonly Sheet[]): Promise<RockSheets> {
   const s = q.detailSize;
-  const [tone, form] = await Promise.all(
-    ['tone', 'form'].map((f) => pixels(`textures/rock-${s}-${f}.webp`).then((i) => i.data)),
+  const n = s * s;
+  const tone = new Uint8Array(n * 4 * names.length);
+  const form = new Uint8Array(n * 2 * names.length);
+  await Promise.all(
+    names.map(async (name, k) => {
+      const [t, f] = await Promise.all(
+        ['tone', 'form'].map((part) => pixels(`textures/rock-${s}-${name}-${part}.webp`).then((i) => i.data)),
+      );
+      tone.set(t!, k * n * 4);
+      for (let i = 0; i < n; i++) {
+        tone[(k * n + i) * 4 + 3] = f![i * 4 + 2]!;
+        form[(k * n + i) * 2] = f![i * 4]!;
+        form[(k * n + i) * 2 + 1] = f![i * 4 + 1]!;
+      }
+    }),
   );
-  const flat = new Uint8Array((form!.length / 4) * 2);
-  for (let i = 0, j = 0; i < form!.length; i += 4, j += 2) {
-    flat[j] = form![i]!;
-    flat[j + 1] = form![i + 1]!;
-    tone![i + 3] = form![i + 2]!;
-  }
   const make = (d: Uint8Array<ArrayBuffer>, format: THREE.PixelFormat) => {
-    const t = new THREE.DataArrayTexture(d, s, s, SHEETS.length);
+    const t = new THREE.DataArrayTexture(d, s, s, names.length);
     t.format = format;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -47,5 +47,5 @@ async function fetchSheets(q: Quality): Promise<RockSheets> {
     t.needsUpdate = true;
     return t;
   };
-  return { tone: make(new Uint8Array(tone!.buffer), THREE.RGBAFormat), form: make(flat, THREE.RGFormat) };
+  return { names, tone: make(tone, THREE.RGBAFormat), form: make(form, THREE.RGFormat) };
 }
