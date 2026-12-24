@@ -116,7 +116,7 @@ void main() {
   lit *= 0.7 + 0.4 * smoothstep(0.15, 0.95, t.r);
   float vis = mix(bakedLight(uVent.xz).r, 1.0, smoothstep(2.0, 20.0, vMore.y));
   // Only drops make a bow, and it shows best where they hang loose.
-  vec3 c = whitewater(rd, lit, dense, vis) + rainbow(rd) * uSunColor * mix(0.02, 0.13, vMore.w) * vis * (1.0 - 0.6 * t.r);
+  vec3 c = whitewater(rd, lit, dense, vis) * 1.12 + rainbow(rd) * uSunColor * mix(0.03, 0.2, vMore.w) * vis * (1.0 - 0.6 * t.r);
   gl_FragColor = vec4(aerial(c, vRay) * a, a);
 }`;
 
@@ -132,13 +132,20 @@ const float SLOT = 0.75;
 #define BILLOW clamp(uJet.y * 0.055, 0.8, 3.0)
 // So deep a cloud is lit through and through.
 #define THROUGH vec3(0.7, 0.16, 0.12)
-float vapor(vec3 p, float lod, bool fine, out float h) {
+/** A jet that leans is an arch: \`p\` from halfway between its rising and its falling side at height \`h\`, which stand \`open\` metres off. */
+vec3 fromJet(vec3 p, float h, out vec2 open) {
   vec3 q = toFrame(p - vec3(uFrame.x, 0.0, uFrame.y));
+  float apart = sqrt(1.0 - clamp(h / uJet.y, 0.0, 1.0));
+  open = abs(uPlume.zw) * uJet.y * 0.6 * apart;
+  q.xz -= uPlume.zw * uJet.y * (1.0 - 0.35 * apart);
+  return q;
+}
+float vapor(vec3 p, float lod, bool fine, out float h) {
   float y = p.y - uJet.x;
   h = y;
   float H = uJet.y;
-  // The steam leaves the jet where the jet is.
-  q.xz -= uPlume.zw * clamp(y, 0.0, H) * (1.0 - 0.3 * clamp(y / H, 0.0, 1.0));
+  vec2 open;
+  vec3 q = fromJet(p, y, open);
   float W = uJet.z * (0.6 + 0.4 * smoothstep(0.0, H * 0.5, y));
   float age = max(q.x, 0.0) / W;
   // Air mixes as it travels: the first and the last steam of an eruption end in a ragged slope, not in a wall.
@@ -149,10 +156,12 @@ float vapor(vec3 p, float lod, bool fine, out float h) {
   float R = r0 + pow(age, 0.9) * (0.12 + 0.032 * H) * uPlume.y;
   float lift = (0.8 + 0.1 * H) * (1.0 - exp(-age / 4.0)) + (0.45 + 0.018 * H) * age;
   float top = past * H * mix(0.85, 1.05, smoothstep(0.0, 3.5, age)) + lift + R * 0.4, low = lift * 0.6 * smoothstep(2.0, 16.0, age);
-  float g = exp(-(q.z * q.z) / (R * R)) * (q.x < 0.0 ? exp(-(q.x * q.x) / (r0 * r0)) : 1.0);
+  // It swells as it climbs, or it would stand there like a tower.
+  float wide = R * (0.7 + 0.45 * clamp(y / (past * H + 1.0), 0.0, 1.3)) + open.y, back = r0 + open.x;
+  float g = exp(-(q.z * q.z) / (wide * wide)) * (q.x < 0.0 ? exp(-(q.x * q.x) / (back * back)) : 1.0);
   g *= smoothstep(low - R * 0.6, low + R * 0.5, y) * smoothstep(top, top - max(past * H * 0.5, R), y);
   // Hot water gives off its steam as it breaks up: the windward edge of the jet stands clear of its own cloud.
-  g *= 0.08 + 0.92 * smoothstep(-r0 * 0.4, r0 * 1.5, q.x);
+  g *= 0.08 + 0.92 * smoothstep(-r0 * 0.4 - open.x, r0 * 1.5, q.x);
   g *= smoothstep(0.0, 0.3, past) * mix(1.0, 1.5, smoothstep(0.0, 5.0, age)) * exp(-age / (min(4.0 + 0.3 * H, 13.0) + min(H * 0.35, 11.0) * uJet.w));
   // Some of it falls with the water and lies round the foot.
   float foot = length(q.xz - vec2(0.05 * H, 0.0)) / (0.05 * H + r0 * 2.0);
@@ -170,7 +179,8 @@ float vapor(vec3 p, float lod, bool fine, out float h) {
     vec2 f = puff((m + vec3(0.0, -1.2 * uClock, 0.7 * uClock)) / s2 + n * 0.2, max(lod + log2(64.0 / s2), 0.0));
     d = clamp(d - (1.0 - mix(f.g, f.r, 0.5)) * 0.8 * (1.0 - d * 0.75), 0.0, 1.0);
   }
-  return d * d * (3.2 / (r0 + 1.5)) * min(1.0, 0.15 + H * 0.034) * pow(r0 / R, 0.7) * (0.3 + 0.7 * smoothstep(0.1 * H, 0.55 * H, y + age * 2.0)) * smoothstep(-0.2, 1.0, y);
+  // In warm air it is gone sooner, and trees show through.
+  return d * d * (0.45 + 0.5 * uJet.w) * (3.2 / (r0 + 1.5)) * min(1.0, 0.15 + H * 0.034) * pow(r0 / R, 0.7) * (0.22 + 0.78 * smoothstep(0.1 * H, 0.6 * H, y + age * 2.0)) * smoothstep(-0.2, 1.0, y);
 }
 void shade(vec3 p, float h, out float sun, out vec3 bounce) {
   vec2 l = bakedLight(p.xz).rg;
@@ -183,8 +193,8 @@ void shade(vec3 p, float h, out float sun, out vec3 bounce) {
   sun *= exp(-vapor(p + uSunDir * (5.0 + uJet.y * 0.3), 3.0, false, hh) * (4.0 + uJet.y * 0.22));
 #endif
   // The water itself stands between the sun and the steam behind it, which goes grey: against it the jet shines.
-  vec3 q = toFrame(p - vec3(uFrame.x, 0.0, uFrame.y)), s = toFrame(uSunDir);
-  q.xz -= uPlume.zw * clamp(h, 0.0, uJet.y);
+  vec2 open;
+  vec3 q = fromJet(p, h, open), s = toFrame(uSunDir);
   float flat2 = max(length(s.xz), 0.05), to = -dot(q.xz, s.xz) / flat2, up = (h + to * s.y / flat2) / uJet.y;
   float off = abs(q.x * s.z - q.z * s.x) / flat2 / (0.5 + 0.13 * uJet.y * max(1.05 - up, 0.1));
   sun *= 1.0 - 0.4 * smoothstep(1.5, 0.4, off) * smoothstep(-0.5, 1.5, to) * smoothstep(1.05, 0.8, up) * smoothstep(0.1, 0.5, uJetNow);
@@ -542,10 +552,10 @@ class Geyser {
       const plume = this.plumeU.uPlume.value;
       plume.z = along;
       plume.w = over;
-      this.min.x += Math.min(0, along * H * 0.75);
-      this.max.x += Math.max(0, along * H * 0.75);
-      this.min.z += Math.min(0, over * H * 0.75);
-      this.max.z += Math.max(0, over * H * 0.75);
+      this.min.x += Math.min(0, along * H) - Math.abs(along) * H * 0.6;
+      this.max.x += Math.max(0, along * H) + Math.abs(along) * H * 0.6;
+      this.min.z += Math.min(0, over * H) - Math.abs(over) * H * 0.6;
+      this.max.z += Math.max(0, over * H) + Math.abs(over) * H * 0.6;
       const m = this.vapor.march;
       v.push(
         this.min,
