@@ -78,7 +78,7 @@ The design is one file, `tools/geo/holes/<id>.json` (`midway.json` is the model)
 | `trees_first` | `[[x, z, radius]]`: trees that must stand one by one whatever the limit does |
 | `aspens` | `[{poly, share, per_ha?}]`: the leafiest crowns inside become quaking aspens, up to `share` of all; `per_ha` plants more where fewer stand. Green until late August, gold from about 10 September, bare late in October, by the date in `light` |
 | `willows` | `[{poly, per_ha}]`: shrubs 1 to 4 m tall, for the banks of creeks |
-| `burnt` | `[{poly, standing, down, young?}]`, trunks per hectare. What the lidar and the photo show comes first: standing snags, and fallen trunks where they lie. Their pale lines go from the photo. Young pines stay, and `young` plants knee-high to man-high ones, which the lidar takes for grass. A trunk on the ground stops a rolling ball |
+| `burnt` | `[{poly, standing, down, young?}]`, trunks per hectare. What the lidar and the photo show comes first: standing snags, and fallen trunks where they lie. Young pines stay, and `young` plants more of them, 1 to 5 m tall: most of what came up after a fire is too low for the lidar. A trunk on the ground stops a rolling ball |
 | `driftwood` | `[{line, per_100m}]`: washed wood along a shore |
 | `plants` | `{cured, wet: [{poly, pools}], springs, dunes: [{poly}]}`. `cured` 0-1: grass that has turned to straw (about 0.5 early in September, 0.8 at its end), with rabbitbrush and asters; gravel that is no road, trail, river bar or beach then carries thin grass and sagebrush. `wet`: sedge in its greens, dark moss in the hollows, bistort, elephant's head and monkey flowers, `pools` the share under standing water, which costs a ball like any other water. `springs` 0-1: panic grass and monkey flowers where warm ground begins. `dunes`: wild rye |
 
@@ -103,4 +103,4 @@ The design is one file, `tools/geo/holes/<id>.json` (`midway.json` is the model)
 
 - An elevated tee needs its front edge near the brink, or the pad hides the hole. Check at eye height 1.7 m from the ball, not from above.
 - A turf edge straight onto white sinter looks like a real desert course. Turf in a forest needs a wider opening than it seems on the plan: 25 m half width or more including rough.
-- The sheet's photo shows cars and steam; the baker removes both.
+- The sheet's photo shows cars and steam; the baker removes both, and on the later holes the pale lines of fallen trunks, which it lays in the round.
