@@ -19,6 +19,8 @@ export interface HudState {
   hole: HoleCard | null;
   /** The lens looks over at the sight of the hole: nothing that is about the stroke stands before it. */
   away: boolean;
+  /** Where the ball stands across the picture, 0 to 1. */
+  ballAt: number;
   /** Name of what the opening view shows, while it shows it. */
   sight: string | null;
   yards: number;

@@ -328,6 +328,12 @@ export class CameraRig {
     return this.sight?.vent ?? null;
   }
 
+  /** Where the ball stands across the picture, 0 at the left edge and 1 at the right. */
+  get ballAt(): number {
+    this.camera.updateMatrixWorld();
+    return (_v.copy(this.ball).project(this.camera).x + 1) / 2;
+  }
+
   /** The lens looks over at the sight, or is on its way there or back. */
   get away(): boolean {
     return this.over !== null;

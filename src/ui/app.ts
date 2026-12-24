@@ -109,6 +109,7 @@ export class App {
           // The movement alone for the first stroke. After that the caddie speaks too, and on a small phone in its place.
           this.swing.teach(
             game.hud.teach && game.stage === 'aim' && !game.free && (game.hud.stroke === 1 || !SMALL.matches),
+            game.hud.ballAt,
           );
           break;
         case 'stage':

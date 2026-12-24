@@ -689,6 +689,7 @@ p .text-button {
 .caddie,
 .lesson {
   transition:
+    left 0.3s,
     opacity 0.25s,
     visibility 0.25s;
 }
