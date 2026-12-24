@@ -396,6 +396,7 @@ attribute vec4 aC;
 attribute vec4 aFlora; // openness, flex, phase, wood
 uniform sampler2D uLightMap;
 uniform float uHoleSize;
+uniform vec4 uGive; // the ball, and a place between it and the eye: x and z of both
 varying vec2 vUvT;
 varying float vFade;
 #ifdef HERB
@@ -408,6 +409,10 @@ const VERTEX = /* glsl */ `
   // Shrinks into the ground at the end of its reach.
   float far0 = distance(cameraPosition, aA.xyz);
   float grow = 1.0 - smoothstep(aC.z * 0.84, aC.z, far0);
+  // Gives way to the ball, the feet beside it and the eye behind it.
+  vec2 off = aA.xz - uGive.xy, run = uGive.zw - uGive.xy;
+  off -= run * clamp(dot(off, run) / max(dot(run, run), 1e-4), 0.0, 1.0);
+  grow *= smoothstep(0.55, 1.0, length(off) - 0.4 * aB.x);
   vec3 q = position * vec3(aB.x, aB.y, aB.x) * grow;
   q.xz = yaw * q.xz;
   float up = max(q.y, 0.0);
@@ -436,6 +441,11 @@ const LIGHT = /* glsl */ `
   vPlant = vec4(aFlora.x, light.r, light.g, 0.75 * (1.0 - aFlora.w));
   float r1 = fract(aC.y * 7.13), r2 = fract(aC.y * 31.7);
   vTint = mix(vec3(0.92, 0.98, 0.98), vec3(1.10, 1.03, 0.92), r1) * (0.86 + 0.28 * r2);
+#ifdef PALE
+  // The picture of a whole sagebrush holds its own shade and is a third darker than the sprigs it takes over from: over
+  // straw it stood there as a black dome.
+  if (uv.x > 0.656 && uv.y < 0.376) vTint *= 1.4;
+#endif
   plantSky();
 `;
 const slope = (k: number) => (s: string) => s.replaceAll('aB4SLOPE', k.toFixed(2));
@@ -506,10 +516,28 @@ interface Cell {
 }
 
 /** Keeps the chunks around the camera and deals their contents out to one Swarm per mesh. */
+/**
+ * Where bushes and flowers sink into the ground: from a ball that lies among them (x, y) to a place between it and the eye
+ * (z, w), or nowhere while it flies.
+ */
+export function lane(
+  ball: THREE.Vector3 | null,
+  eye: THREE.Vector3,
+  ground: Pick<Hole['ground'], 'height'>,
+  out: THREE.Vector4,
+): THREE.Vector4 {
+  if (!ball || ball.y - ground.height(ball.x, ball.z) > 2) return out.setScalar(1e5);
+  const [dx, dz] = [eye.x - ball.x, eye.z - ball.z];
+  const share = Math.min(1.7 / Math.max(Math.hypot(dx, dz), 1e-3), 0.6);
+  return out.set(ball.x, ball.z, ball.x + dx * share, ball.z + dz * share);
+}
+
 export class Items {
   readonly object = new THREE.Group();
   readonly textureBytes: number;
   readonly r: Reach;
+  /** See `lane`. */
+  private readonly give = new THREE.Vector4();
   private readonly q: Quality;
   private readonly scatter: Scatter;
   private readonly hole: Hole;
@@ -552,7 +580,10 @@ export class Items {
     // Litter lies along the slope, bushes stand up from it, stones do a little of both.
     const flat = slope(1);
     const upright = slope(0.45);
+    const uGive = { value: this.give };
+    this.giveWay(null, w.camera.position);
     const leaf = {
+      uGive,
       uPlants: { value: atlas.texture },
       uPlantSize: { value: atlas.width },
       uCell: {
@@ -563,7 +594,7 @@ export class Items {
         ),
       },
     };
-    const rock = { uStone: { value: stone }, uStoneN: { value: stoneN } };
+    const rock = { uGive, uStone: { value: stone }, uStoneN: { value: stoneN } };
     const msaa = q.msaa > 0;
     const plant = (
       key: string,
@@ -583,7 +614,8 @@ export class Items {
         msaa,
         live: true,
       });
-    const bush = plant('bush', '', upright, 0.12);
+    const cured = !!w.hole!.json.plants?.cured;
+    const bush = plant(cured ? 'sagebrush' : 'bush', cured ? '#define PALE\n' : '', upright, 0.12);
     const herb = plant('herb', `#define HERB ${HERB_LIST.length}\n`, upright, 0.05);
     const lying = plant('litter', '', flat, 0.15);
     const place = places
@@ -742,6 +774,10 @@ export class Items {
     for (const s of all) s.end();
     if (this.cells.size > 1600)
       for (const [k, c] of this.cells) if (c.used < this.tick - 600) this.cells.delete(k);
+  }
+
+  giveWay(ball: THREE.Vector3 | null, eye: THREE.Vector3): THREE.Vector4 {
+    return lane(ball, eye, this.hole.ground, this.give);
   }
 
   private deal(p: THREE.Vector3, f: THREE.Frustum, far: boolean, reach: number, end: number): void {

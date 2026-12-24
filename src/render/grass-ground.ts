@@ -9,7 +9,7 @@ import { Surface } from '../course/surfaces.ts';
 import { DAMP, moisture, soak } from './marsh.ts';
 import { cure, Meadow } from './meadow.ts';
 import { fbm, step, vnoise } from './noise.ts';
-import { rimAt, rimEnd } from './rim.ts';
+import { cutAt, rimAt, rimEnd } from './rim.ts';
 import { TURF, season } from './terrain.ts';
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -149,7 +149,7 @@ export class Ground {
       step(-3.6, -1.2, green + jit * 3 + bays * 0.6),
       step(-2.6, -0.3, tee + jit * 3),
     );
-    const cut = step(-3.1, -2.7, fair + jit);
+    const cut = h.json.ragged ? step(-3.5, -2.3, fair + jit + cutAt(x, z)) : step(-3.1, -2.7, fair + jit);
     const mown = Math.max(step(-0.14, 0.14, fair), step(-1.3, -1.1, green), step(-0.07, 0.07, tee));
 
     // The same layers of colour, in the same order, as HOLE_COLOR in terrain.ts.

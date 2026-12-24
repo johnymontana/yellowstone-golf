@@ -370,7 +370,10 @@ const HOLE_COLOR = /* glsl */ `
   float jit = (hand - 0.5) * 0.35;
   float wide = max(fwidth(sd.r), 0.02);
   float fair = smoothstep(-0.12 - wide, 0.12 + wide, sd.r + jit * 0.5);
-  float cut1 = smoothstep(-3.1, -2.7, sd.r + jit) ;
+  float cut1 = smoothstep(-3.1, -2.7, sd.r + jit);
+#ifdef RAGGED
+  cut1 = smoothstep(-3.5, -2.3, sd.r + jit + cutAt(vXZ));
+#endif
   float green = smoothstep(-0.05 - wide, 0.05 + wide, sd.g);
   float fringe = smoothstep(-1.3, -1.1, sd.g + jit * 0.4);
   float sandM = smoothstep(-0.06 - wide, 0.06 + wide, sd.b + jit * 0.7) * (1.0 - green);
@@ -580,7 +583,11 @@ ${ROCK_HOLE}
     cutC = mix(vec3(0.190, 0.150, 0.095), cutC, 1.0 - crust * (1.0 - bunch) * smoothstep(0.6, 0.0, inside + fray) * 0.7);
   }
   // Colour turns where the texture does, or straw-coloured turf shows as a pale line.
+#ifdef RAGGED
+  base = mix(base, cutC * uTurfTone, cut1);
+#else
   base = mix(base, cutC * uTurfTone, smoothstep(0.22, 0.48, cut1));
+#endif
   base = mix(base, fairC * uTurfTone, fair);
   base = mix(base, fairC * 1.03 * uTurfTone, smoothstep(0.22, 0.48, fringe));
   base = mix(base, fairC * 1.06 * uTurfTone, smoothstep(0.22, 0.48, teeM));
