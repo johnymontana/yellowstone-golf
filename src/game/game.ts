@@ -1423,6 +1423,12 @@ export class Game {
   /** The sight has been seen: now the way to the green. */
   private overHole(): void {
     if (this.fade.then) return;
+    // Where the design leads from the opening view into the hole, nothing comes between the two.
+    if (this.rig.leads) {
+      this.rig.flyover(this.round!.ball);
+      this.dirty = true;
+      return;
+    }
     this.fadeTo(0, 0.3, () => {
       // Skipped meanwhile: another fade is on its way to the ball.
       if (this.stage !== 'intro' || this.fade.then) return;

@@ -55,10 +55,11 @@ describe('the sight of a hole, before the way over it', () => {
         const { rig, camera, screen, run } = lens(hole, size);
         rig.middle = 0.44;
         expect(rig.overture(), name).toBe(true);
-        run(2.9);
+        const { hold = 3, look } = hole.json.sight!;
+        run(hold - 0.1);
         expect(rig.progress, name).toBeLessThan(1);
         const s = sightOf(hole)!;
-        const top: V3 = [s.at[0], s.top, s.at[2]];
+        const top: V3 = look ? [look[0], look[2], look[1]] : [s.at[0], s.top, s.at[2]];
         const at = screen(new THREE.Vector3(...top));
         expect(Math.abs(at.x / size[0] - 0.5), name).toBeLessThan(0.1);
         expect(at.y / size[1], name).toBeGreaterThan(band(size) + 0.03);
@@ -85,6 +86,47 @@ describe('the sight of a hole, before the way over it', () => {
         if (still) expect(fastest, name).toBeLessThan(1e-6);
         else expect(fastest, name).toBeLessThan(1.6);
       }
+  });
+
+  it('goes on into the hole without a cut where the design leads the way', () => {
+    const { hole, tee } = sights[0]!;
+    const [x, y, z] = tee.ball;
+    const [dx, dz] = along(tee.plan.plan.aimDeg);
+    const behind = (back: number, up: number): [number, number, number] => [
+      x - dx * back,
+      z - dz * back,
+      y + up,
+    ];
+    const led = withSight(hole, {
+      ...hole.json.sight!,
+      from: behind(150, 40),
+      look: behind(90, 20),
+      way: [behind(90, 36), behind(30, 26)],
+    });
+    const { rig, camera, screen, run } = lens(led, PHONES[0]!);
+    expect(rig.leads).toBe(false);
+    rig.overture();
+    expect(rig.leads).toBe(true);
+    run(3.4);
+    const seen = screen(new THREE.Vector3(x - dx * 90, y + 20, z - dz * 90));
+    expect(Math.abs(seen.x / PHONES[0]![0] - 0.5)).toBeLessThan(0.1);
+    let was = camera.position.clone();
+    let looked = camera.getWorldDirection(new THREE.Vector3());
+    const time = rig.flyover(tee.ball);
+    run(time, () => {
+      expect(camera.position.distanceTo(was) * 30).toBeLessThan(110);
+      const at = camera.getWorldDirection(new THREE.Vector3());
+      expect(at.angleTo(looked) / DEG).toBeLessThan(3);
+      was = camera.position.clone();
+      looked = at;
+    });
+    // It ends over the green like any other.
+    const [px, pz] = led.json.pins[0]!;
+    expect(Math.hypot(camera.position.x - px, camera.position.z - pz)).toBeLessThan(120);
+    // With reduced motion the way is left out: one still picture of the hole.
+    rig.still = true;
+    rig.overture();
+    expect(rig.leads).toBe(false);
   });
 
   it('is left out where a hole names none', () => {

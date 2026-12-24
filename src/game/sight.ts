@@ -67,8 +67,12 @@ function ahead(eye: V3, to: V3, up: number, m = 60): V3 {
 
 /** The sight alone. `eye` is given by the design, or lies above the tee, as high as it takes to see over what is there. */
 export function opening(hole: Hole, room: Room, s: Sight, portrait: boolean): Pose {
-  const from = hole.json.sight!.from;
+  const { from, look } = hole.json.sight!;
   let eye: V3 | null = from ? [from[0], from[2], from[1]] : null;
+  if (eye && look) {
+    const to: V3 = [look[0], look[2], look[1]];
+    return { eye, look: ahead(eye, to, rise(eye, to)), fov: portrait ? 60 : 44 };
+  }
   if (!eye) {
     const [x, z] = Object.values(hole.json.tees)[0]!.at;
     const y = room.ground(x, z);
@@ -97,6 +101,32 @@ export function drawNear({ eye, look, fov }: Pose, u: number): Pose {
   const move: V3 = [(eye[0] - look[0]) * 0.02 * left, -1.2 * left, (eye[2] - look[2]) * 0.02 * left];
   const by = (p: V3): V3 => [p[0] + move[0], p[1] + move[1], p[2] + move[2]];
   return { eye: by(eye), look: by(look), fov: fov * (1 + 0.07 * left) };
+}
+
+/** Share of a way at a share of its time: from rest to rest, at one speed in between. */
+export function fromRest(t: number): number {
+  const ramp = 0.14;
+  const end = Math.min(t, 1 - t);
+  const u = end < ramp ? (end * end) / (2 * ramp) : end - ramp / 2;
+  return (t < 0.5 ? u : 1 - ramp - u) / (1 - ramp);
+}
+
+/**
+ * The way from the opening view to the line of play (`sight.way`), as points for the lens and for what it looks at: along
+ * the road into the picture, always toward where the way leads next. `on`: where the fly-over goes on from there.
+ */
+export function wayIn(from: Pose, way: readonly (readonly [number, number, number])[], on: V3[]) {
+  const cam: V3[] = [from.eye, ...way.map(([x, z, y]): V3 => [x, y, z])];
+  const all = [...cam, ...on];
+  const reach = 80;
+  const eye = cam.map((c, i): V3 => {
+    let k = i + 1;
+    while (k < all.length - 1 && flat(c, all[k]!) < reach) k++;
+    const to = all[k]!;
+    return ahead(c, to, rise(c, to, to[1] - 12), Math.min(reach, flat(c, to)));
+  });
+  eye[0] = from.look;
+  return { cam, eye };
 }
 
 /** The green with the sight behind it, from above: high over a pool, which is a thin line from the side, low before a mountain. */

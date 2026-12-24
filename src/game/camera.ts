@@ -14,11 +14,13 @@ import { Room } from './room.ts';
 import {
   DEG,
   drawNear,
+  fromRest,
   glance,
   opening,
   parting,
   sightOf,
   turnAway,
+  wayIn,
   type Pose,
   type Sight,
   type Stance,
@@ -105,6 +107,8 @@ export class CameraRig {
   private route: THREE.CatmullRomCurve3 | null = null;
   private routeLook: THREE.CatmullRomCurve3 | null = null;
   private routeTime = 8;
+  /** The fly-over set out from the opening view, so it starts from rest. */
+  private led = false;
   private lift = 0;
   private wasLanded = false;
   /** Middle of the part of the screen no paper covers, 0 (top) to 1. The picture is composed around it. */
@@ -176,6 +180,11 @@ export class CameraRig {
     return true;
   }
 
+  /** The opening view goes over into the fly-over by itself. */
+  get leads(): boolean {
+    return this.mode === 'sight' && !this.still && !!this.hole.json.sight?.way;
+  }
+
   /** The ball is in the hole: up and back, until the green has the sight of the hole behind it. */
   farewell(): void {
     const s = this.behindGreen();
@@ -210,10 +219,19 @@ export class CameraRig {
     const cam: THREE.Vector3[] = [];
     const eye: THREE.Vector3[] = [];
     const stop = Math.max(20, len - 78);
-    const n = Math.max(2, Math.round((stop + 36) / 75));
+    // A way that leads from the opening view into the hole joins the line of play beside its last point.
+    const way = this.leads ? this.hole.json.sight!.way : undefined;
+    const last = way?.at(-1);
+    let start = -36;
+    if (last) {
+      const off = (s: number) => Math.hypot(at(s)[0] - last[0], at(s)[1] - last[1]);
+      for (let s = start; s < stop - 80; s += 5) if (off(s) < off(start)) start = s;
+      start += 50;
+    }
+    const n = Math.max(2, Math.round((stop - start) / 75));
     for (let k = 0; k <= n; k++) {
       const u = k / n;
-      const s = lerp(-36, stop, u);
+      const s = lerp(start, stop, u);
       const c = at(s);
       const e = at(Math.min(len + 10, s + high * 4.2));
       // Off a bluff the lens glides down instead of dropping with the ground.
@@ -251,13 +269,26 @@ export class CameraRig {
       eye.push(new THREE.Vector3(this.pin.x + d[0] * 6, to, this.pin.z + d[1] * 6));
     }
     for (const p of cam) p.y = Math.max(p.y, this.canopyTop(p.x, p.z, 6) + 6);
+    let led = 0;
+    this.led = !!way;
+    if (way) {
+      const on = wayIn(
+        this.pose!,
+        way,
+        cam.map((p) => p.toArray()),
+      );
+      const vec = (p: V3) => new THREE.Vector3(...p);
+      cam.unshift(...on.cam.map(vec));
+      eye.unshift(...on.eye.map(vec));
+      led = on.cam.reduce((m, p, i) => m + vec(p).distanceTo(cam[i + 1]!), 0) - start;
+    }
     this.route = new THREE.CatmullRomCurve3(cam, false, 'centripetal');
     this.routeLook = new THREE.CatmullRomCurve3(eye, false, 'centripetal');
-    this.routeTime = this.still ? 3.2 : clamp(5.5 + len / 110, 6.5, 10);
+    this.routeTime = this.still ? 3.2 : clamp(5.5 + len / 110, 6.5, 10) + led / 60;
     this.mode = 'flyover';
     this.t = 0;
     this.progress = 0;
-    this.cut();
+    if (!way) this.cut();
     return this.routeTime;
   }
 
@@ -699,7 +730,7 @@ export class CameraRig {
       tau = 0.5;
     } else if (this.mode === 'flyover' && this.route) {
       this.progress = Math.min(1, this.t / this.routeTime);
-      const u = this.still ? 0.18 : smooth(-0.1, 1.05, this.progress);
+      const u = this.still ? 0.18 : this.led ? fromRest(this.progress) : smooth(-0.1, 1.05, this.progress);
       // The same speed all the way, though the points of the route are not evenly spaced.
       const k = this.route.getUtoTmapping(clamp(u, 0, 1), 0);
       this.route.getPoint(k, goal);
