@@ -3,9 +3,9 @@ import type { Hole } from '../course/hole.ts';
 import { Surface } from '../course/surfaces.ts';
 import { hash, rng, type Rng } from '../game/random.ts';
 import type { Quality } from './quality.ts';
+import type { RockSheets } from './rock-sheets.ts';
 import { LOOKS, rockOver } from './rock.ts';
 import { attach } from './shared.ts';
-import type { GroundTextures } from './terrain.ts';
 
 /**
  * Blocks that have broken out of the rock and lie on its ledges and on the slopes below. A picture of stones on a slope
@@ -106,43 +106,53 @@ function drum(r: Rng): THREE.BufferGeometry {
   return faced(g.toNonIndexed());
 }
 
-/** Flat normals, and texture laid on each face from its front. */
+/** Normals of the faces, a little rounded at their edges as weather does it, and texture laid on each face from its front. */
 function faced(g: THREE.BufferGeometry): THREE.BufferGeometry {
   g.computeVertexNormals();
   const p = g.getAttribute('position');
   const n = g.getAttribute('normal');
   const uv = g.getAttribute('uv');
+  const v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     const [x, y, z] = [Math.abs(n.getX(i)), Math.abs(n.getY(i)), Math.abs(n.getZ(i))];
     if (y > x && y > z) uv.setXY(i, p.getX(i), p.getZ(i));
     else if (x > z) uv.setXY(i, p.getZ(i), p.getY(i));
     else uv.setXY(i, p.getX(i), p.getY(i));
+    v.fromBufferAttribute(p, i).normalize();
+    n.setXYZ(i, n.getX(i) + 0.5 * v.x, n.getY(i) + 0.5 * v.y, n.getZ(i) + 0.5 * v.z);
   }
+  g.normalizeNormals();
   return g;
 }
 
-function material(d: GroundTextures): THREE.MeshStandardMaterial {
+/** They are of the rock above them: its sheet once more, a few metres wide. */
+function material(sheets: RockSheets): THREE.MeshStandardMaterial {
+  const layer = Math.max(
+    sheets.names.findIndex((n) => n !== 'columns'),
+    0,
+  );
   return attach(new THREE.MeshStandardMaterial({ roughness: 0.95 }), {
     key: 'talus',
     patch: (s) => {
-      s.uniforms.uDetail = { value: d.color };
+      s.uniforms.uWall = { value: sheets.tone };
+      s.uniforms.uLayer = { value: layer };
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vFace;')
         .replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
            float across = length(instanceMatrix[0].xyz);
-           vFace = vec3(uv * across / 1.7 + instanceMatrix[3].xz, position.y);`,
+           vFace = vec3(uv * across / 3.4 + instanceMatrix[3].xz, position.y);`,
         );
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <common>',
-          '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray uDetail;\nvarying vec3 vFace;',
+          '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray uWall;\nuniform float uLayer;\nvarying vec3 vFace;',
         )
         .replace(
           '#include <map_fragment>',
           `// Dust and shade gather at its foot.
-           diffuseColor.rgb *= texture(uDetail, vec3(vFace.xy, 5.0)).rgb * 2.0 * smoothstep(-0.55, 0.15, vFace.z);`,
+           diffuseColor.rgb *= texture(uWall, vec3(vFace.xy, uLayer)).rgb * 2.0 * smoothstep(-0.55, 0.15, vFace.z);`,
         );
     },
   });
@@ -153,9 +163,9 @@ export class Talus {
   private readonly material: THREE.MeshStandardMaterial;
   private readonly shapes: THREE.BufferGeometry[];
 
-  constructor(hole: Hole, detail: GroundTextures, q: Quality) {
+  constructor(hole: Hole, sheets: RockSheets, q: Quality) {
     const r = rng(hash(`stones:${hole.json.id}`));
-    this.material = material(detail);
+    this.material = material(sheets);
     const fine = q.tier === 'high' ? 2 : 1;
     this.shapes = [stone(r, fine), stone(r, fine), drum(r)];
     const rock = hole.json.rock ?? [];
