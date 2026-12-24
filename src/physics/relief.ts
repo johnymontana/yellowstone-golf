@@ -25,6 +25,8 @@ export const keepAway = (o: Obstacle): number => o.keep ?? (/bear|griz|wolf|wolv
 const WALL = 1.5;
 /** Farthest free drop from a boardwalk or a road, metres. */
 const FAR_DROP = 140;
+/** A drop to the side of where a ball went into the water, metres: two lengths of a club and a stride. */
+const SIDE_DROP = 5;
 /** Room to swing beside an aiming post, metres. */
 const POST_ROOM = 1;
 const at = (hole: Hole, x: number, z: number): V3 => [x, hole.ground.height(x, z) + RADIUS, z];
@@ -157,7 +159,11 @@ export function relief(hole: Hole, env: Env, r: Flown | ShotResult): Relief {
   }
   if (r.endSurface === Surface.water) {
     const [ex, ez] = entry(hole, r);
-    const drop = behind(hole, env, ex, ez, pin, 60) ?? nearest(hole, env, ex, ez, pin, 60);
+    // Beside a creek the line from the hole leads over to the far bank: first a drop on this one, no nearer the hole.
+    const drop =
+      nearest(hole, env, ex, ez, pin, SIDE_DROP) ??
+      behind(hole, env, ex, ez, pin, 60) ??
+      nearest(hole, env, ex, ez, pin, 60);
     return give('water', drop, 'In the water: one stroke, dropped behind where it went in.');
   }
   const crowd = env.obstacles.find((o) => tooClose(o, x, z));

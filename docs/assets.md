@@ -42,7 +42,7 @@ Every file under `public/`, where it comes from, which tool writes it and on wha
 | `models/course-inn.glb` | Old Faithful Inn | `tools/blender/course_inn.py` | Modelled here on the outline in OpenStreetMap (ODbL 1.0) and heights from USGS lidar (public domain) |
 | `models/flora-*.glb`, `textures/flora-*.webp` | Trees, plants and rocks | `tools/blender/flora.py` | Photographs and scans from Poly Haven, CC0 1.0. Aspens, willows, burnt trunks (`flora-groves`) and the plants of meadows, springs and beaches (`flora-herbs`) are painted by code, over a photograph of wood grain on dead trunks |
 | `textures/ground-*.webp` | Close-up ground | `tools/textures/ground.py` | Scans from Poly Haven and ambientCG, CC0 1.0 |
-| `textures/rock-*.webp` | Cliffs seen from the front | `tools/textures/rock.py` | Their forms are made here; breaks and grain from scans by Poly Haven, CC0 1.0 |
+| `textures/rock-*.webp` | Cliffs, sand and stones seen from the front | `tools/textures/rock.py` | Basalt columns, the rock of Tower Fall, the crust of Calcite Springs and the stones of slopes are sewn from three photographs by the National Park Service (public domain). The canyon, tuff and andesite are formed here, with breaks and grain from scans by Poly Haven, CC0 1.0 |
 | `textures/fx-*.webp` | Steam, spray and falling water | `tools/textures/fx.py` | Made here |
 | `textures/cloud64.bin` | Noise behind the clouds | `tools/textures/clouds.py` | Made here |
 

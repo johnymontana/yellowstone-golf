@@ -93,7 +93,8 @@ describe('the power mark', () => {
           p.nudge(turn, 0);
           p.update(true);
           const tag = `${t} ${seed} ${turn}`;
-          expect(p.plan.power, tag).toBeGreaterThan(0.7);
+          // One club more and an easy swing is an answer here, a tap over the edge is none.
+          expect(p.plan.power, tag).toBeGreaterThan(0.5);
           expect(away(p.ball, p.preview!.end), tag).toBeLessThan(p.toPin + 25);
           expect(p.preview!.end[1], tag).toBeGreaterThan(p.pin[1] - 25);
           // Labels rise with the pull, and the target's own stands where it belongs among them.

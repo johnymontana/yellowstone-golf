@@ -1,10 +1,11 @@
 /** Timber tee decks (src/course/decks.ts holds what they are to the ball): turf in a frame of boards, on posts down to the slope. */
 import * as THREE from 'three';
-import { BOARDS, deckAt, onDeck, type Deck } from '../course/decks.ts';
+import { BOARDS, onDeck, type Deck } from '../course/decks.ts';
 import type { Hole } from '../course/hole.ts';
 import type { GroundTextures } from './terrain.ts';
 import { TURF, season } from './terrain.ts';
 import { PATCH, rand, stripV, type Builder, type P3 } from './course-parts.ts';
+import { RAIL, STAIR, along, edges, kerbs, length, rails, stairs } from './deck-rails.ts';
 import { attach } from './shared.ts';
 
 /** Top of the boards against the turf, and how thick they are. */
@@ -12,12 +13,8 @@ const LIP = 0.006;
 const BOARD = 0.045;
 const RIM = 0.26;
 const JOIST = 0.2;
-/** A drop at the edge that asks for a rail, metres. */
-const DROP = 0.55;
-const RAIL = 0.95;
 const RISE = 0.185;
 const TREAD = 0.31;
-const STAIR = 1.3;
 
 const X = new THREE.Vector3();
 const Y = new THREE.Vector3();
@@ -113,93 +110,6 @@ function bolt(b: Builder, p: P3, n: readonly [number, number], r = 0.016): void 
         b.quad(a, c, back(c), back(a), [uv, uv, uv, uv], 0.45);
       });
   }
-}
-
-/** One edge of a deck: a line in deck space from a to b, its outer side pointing along `out`. */
-interface Edge {
-  name: 'front' | 'back' | 'left' | 'right';
-  a: readonly [number, number];
-  b: readonly [number, number];
-  out: readonly [number, number];
-  /** Metres from boards to ground a step outside, at every half metre. */
-  drop: number[];
-  /** Another deck lies there. */
-  joined: boolean;
-}
-
-function edges(hole: Hole, d: Deck): Edge[] {
-  const [l, h] = [d.long + BOARDS, d.half + BOARDS];
-  const others = hole.ground.decks.filter((k) => k !== d);
-  return (
-    [
-      ['front', [l, -h], [l, h], [1, 0]],
-      ['back', [-l, h], [-l, -h], [-1, 0]],
-      ['left', [-l, -h], [l, -h], [0, -1]],
-      ['right', [l, h], [-l, h], [0, 1]],
-    ] as const
-  ).map(([name, a, b, out]) => {
-    const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5);
-    const at = (k: number, off: number) =>
-      onDeck(d, a[0] + ((b[0] - a[0]) * k) / n + out[0] * off, a[1] + ((b[1] - a[1]) * k) / n + out[1] * off);
-    return {
-      name,
-      a,
-      b,
-      out,
-      drop: Array.from({ length: n + 1 }, (_, k) => d.y - hole.ground.bare(...at(k, 0.35))[0]),
-      joined:
-        Array.from({ length: n + 1 }, (_, k) => k).filter((k) => deckAt(others, ...at(k, 0.3))).length >
-        n / 2,
-    };
-  });
-}
-
-/** Steps go where the ground is nearest: behind the tee if it can be, or else at the rear end of a side. */
-function stairs(e: Edge[]): { edge: Edge; at: number; drop: number } | null {
-  let best = Infinity;
-  let hit: { edge: Edge; at: number; drop: number } | null = null;
-  for (const k of e) {
-    if (k.name === 'front' || k.joined) continue;
-    const l = Math.hypot(k.b[0] - k.a[0], k.b[1] - k.a[1]);
-    // Behind the tee to the right of the ball, on the sides behind it: never in front of the camera at address.
-    const at = k.name === 'back' ? l * 0.3 : k.name === 'left' ? 1.0 : l - 1.0;
-    const drop = k.drop[Math.min(Math.round(at / 0.5), k.drop.length - 1)]!;
-    const score = Math.abs(drop - 0.4) + (k.name === 'back' ? 0 : 0.35);
-    if (score < best) {
-      best = score;
-      hit = { edge: k, at, drop };
-    }
-  }
-  return hit && hit.drop > 0.12 && hit.drop < 2.6 ? hit : null;
-}
-
-/** Where a rail is needed along an edge, as stretches in metres from its start. `open`: another deck joins at that end. */
-function rails(
-  k: Edge,
-  gap: { edge: Edge; at: number } | null,
-  open: readonly [boolean, boolean],
-): [number, number][] {
-  const l = Math.hypot(k.b[0] - k.a[0], k.b[1] - k.a[1]);
-  if (k.joined || Math.max(...k.drop) < DROP) return [];
-  // In front the view and the ball go out, behind the tee the player looks in: only the corners are closed.
-  if (k.name === 'front' || k.name === 'back') {
-    const w = Math.min(0.95, l * 0.2);
-    return (
-      [
-        [0.06, w],
-        [l - w, l - 0.06],
-      ] as [number, number][]
-    ).filter(
-      ([p, q], i) => !open[i] && !(gap?.edge === k && gap.at > p - STAIR / 2 && gap.at < q + STAIR / 2),
-    );
-  }
-  if (gap?.edge !== k) return [[0.06, l - 0.06]];
-  return (
-    [
-      [0.06, gap.at - STAIR / 2 - 0.08],
-      [gap.at + STAIR / 2 + 0.08, l - 0.06],
-    ] as [number, number][]
-  ).filter(([p, q]) => q - p > 0.7);
 }
 
 function frame(b: Builder, hole: Hole, d: Deck, seed: number): void {
@@ -335,11 +245,10 @@ function trim(b: Builder, hole: Hole, d: Deck, seed: number): void {
   const way = stairs(sides);
   let id = seed * 57 + 11;
   for (const k of sides) {
-    const l = Math.hypot(k.b[0] - k.a[0], k.b[1] - k.a[1]);
-    const dir: [number, number] = [(k.b[0] - k.a[0]) / l, (k.b[1] - k.a[1]) / l];
+    const l = length(k);
     /** s metres along the edge, o outside of it, y above the boards. */
     const at = (s: number, o: number, y: number): P3 => {
-      const [x, z] = onDeck(d, k.a[0] + dir[0] * s + k.out[0] * o, k.a[1] + dir[1] * s + k.out[1] * o);
+      const [x, z] = onDeck(d, ...along(k, s, o));
       return [x, d.y + y, z];
     };
     const n: readonly [number, number] = [
@@ -348,12 +257,8 @@ function trim(b: Builder, hole: Hole, d: Deck, seed: number): void {
     ];
     for (let s = 0.35; s < l; s += (l - 0.7) / Math.max(1, Math.round((l - 0.7) / 0.9)) - 1e-6)
       for (const y of [-0.1, -0.22]) bolt(b, at(s, -0.004, y), n);
-    // No post stands where one deck goes on into the next.
-    const next = (q: readonly [number, number]) =>
-      sides.some(
-        (e) => e !== k && e.joined && [e.a, e.b].some((c) => Math.hypot(c[0] - q[0], c[1] - q[1]) < 0.01),
-      );
-    for (const [p, q] of rails(k, way, [next(k.a), next(k.b)])) {
+    const high = rails(hole, d, k, way);
+    for (const [p, q] of high) {
       const m = Math.max(1, Math.round((q - p) / 1.75));
       for (let i = 0; i <= m; i++) {
         const s = p + ((q - p) * i) / m;
@@ -366,22 +271,18 @@ function trim(b: Builder, hole: Hole, d: Deck, seed: number): void {
       rail(RAIL, 0.06);
       rail(RAIL * 0.52, 0.045);
     }
-    // In front a log at the edge of the boards, too low to stand in the way of a shot or of the view.
-    if (k.name === 'front' && Math.max(...k.drop) >= DROP && !k.joined) {
+    for (const [p, q] of kerbs(k, high, way)) {
       const r = 0.05;
-      const w = Math.min(0.95, l * 0.2);
-      for (const s of [w + 0.5, l / 2, l - w - 0.5])
+      for (const s of [p + 0.4, (p + q) / 2, q - 0.4])
         b.beam(at(s - 0.09, -0.14, LIP + 0.03), at(s + 0.09, -0.14, LIP + 0.03), 0.1, 0.03, 2, 0.75);
-      log(b, at(w + 0.12, -0.14, LIP + 0.03 + r), at(l - w - 0.12, -0.14, LIP + 0.03 + r), r, r * 0.92, id++);
+      log(b, at(p, -0.14, LIP + 0.03 + r), at(q, -0.14, LIP + 0.03 + r), r, r * 0.92, id++);
     }
   }
   if (!way) return;
   // Steps: open treads of two planks on a pair of strings.
   const k = way.edge;
-  const l = Math.hypot(k.b[0] - k.a[0], k.b[1] - k.a[1]);
-  const dir: [number, number] = [(k.b[0] - k.a[0]) / l, (k.b[1] - k.a[1]) / l];
   const at = (s: number, o: number, y: number): P3 => {
-    const [x, z] = onDeck(d, k.a[0] + dir[0] * s + k.out[0] * o, k.a[1] + dir[1] * s + k.out[1] * o);
+    const [x, z] = onDeck(d, ...along(k, s, o));
     return [x, d.y + y, z];
   };
   const depth = (o: number) => {

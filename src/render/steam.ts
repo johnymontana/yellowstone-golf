@@ -150,6 +150,10 @@ vec3 toFrame(vec3 v) { return vec3(dot(v.xz, uFrame.zw), v.y, dot(v.xz, vec2(-uF
 vec2 puff(vec3 q, float lod) { return textureLod(uPuff, q, lod).rg; }
 const float ORDER[16] = float[16](${ORDER.map((v) => v.toFixed(1)).join(', ')});
 ${body}
+#ifndef BILLOW
+#define BILLOW 1.0 // size of the folds, against those over a pool
+#define THROUGH vec3(1.0, 0.13, 0.2) // how fast sunlight fades in it; how much is left after many turns, and how fast that fades
+#endif
 void main() {
   vec3 ray = vWorld - cameraPosition;
   vec3 rd = normalize(ray);
@@ -170,7 +174,7 @@ void main() {
   vec3 sky = textureLod(uSkyMap, vec2(0.5, 0.86), 6.0).rgb;
   // Light that has bounced many times between droplets has lost most of its colour. Beside the blue of a clear
   // sky the eye takes it for white, so it is a little cooler than grey.
-  const float WHITE = 0.85, SOFT = 0.13;
+  const float WHITE = 0.85;
   vec3 sunlight = mix(uSunColor, dot(uSunColor, vec3(0.3, 0.5, 0.2)) * vec3(0.97, 1.0, 1.06), WHITE);
   // Along a line of sight the steam between lens and target thins, in a soft cone round the target.
   vec3 sight = uSight.xyz - cameraPosition;
@@ -191,14 +195,14 @@ void main() {
     float od = 0.0, hh;
 #if SUN_TAPS > 1
     // The nearer sample keeps the fine shape: it is what models one billow against the next.
-    od += vapor(p + uSunDir * 1.4, 0.3, true, hh) * 3.0;
-    od += vapor(p + uSunDir * 6.0, 2.0, false, hh) * 7.0;
+    od += vapor(p + uSunDir * 1.4 * BILLOW, 0.3, true, hh) * 3.0;
+    od += vapor(p + uSunDir * 6.0 * BILLOW, 2.0, false, hh) * 7.0;
 #else
-    od += vapor(p + uSunDir * 3.0, 1.5, false, hh) * 6.0;
+    od += vapor(p + uSunDir * 3.0 * BILLOW, 1.5, false, hh) * 6.0;
 #endif
     float vis; vec3 bounce;
     shade(p, h, vis, bounce);
-    vec3 light = sunlight * vis * (phase * exp(-od) + SOFT * exp(-od * 0.2)) + sky * 0.85 + bounce * 0.4;
+    vec3 light = sunlight * vis * (phase * exp(-od * THROUGH.x) + THROUGH.y * exp(-od * THROUGH.z)) + sky * 0.85 + bounce * 0.4;
 #ifdef BOW
     light += bow(rd) * uSunColor * vis * exp(-od) * 0.05;
 #endif

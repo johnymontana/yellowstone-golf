@@ -4,7 +4,7 @@ import { Heightfield } from '../src/course/heightfield.ts';
 import { Hole } from '../src/course/hole.ts';
 import type { FallsDef } from '../src/course/types.ts';
 import { fallPath, footWidth, MOMENTS, STRANDS, sunlit, thin } from '../src/render/fall-path.ts';
-import { flight, jet, launchSpeed, riseTime } from '../src/render/geysers.ts';
+import { flight, jet, launchSpeed, riseTime } from '../src/render/geyser-jets.ts';
 import { flow, sections, waves } from '../src/render/river.ts';
 import { sources } from '../src/render/steam.ts';
 

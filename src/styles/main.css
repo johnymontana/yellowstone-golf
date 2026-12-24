@@ -684,6 +684,20 @@ p .text-button {
   font-size: 0.75rem;
   opacity: 0.86;
 }
+/* While the lens looks over at the falls or a geyser, only what is about the picture stays on it. */
+.hud-data,
+.caddie,
+.lesson {
+  transition:
+    opacity 0.25s,
+    visibility 0.25s;
+}
+.is-away .hud-data,
+.is-away .caddie,
+.is-away .lesson {
+  opacity: 0;
+  visibility: hidden;
+}
 .hud[data-stage='swing'] .hud-foot,
 .hud[data-stage='swing'] .geyser {
   opacity: 0;
