@@ -435,6 +435,7 @@ def main():
             m = within > 0
             q["water"] = np.maximum(q["water"], m)
             q["cover"] = np.where(m, COVER["water"], q["cover"])
+            structures.cobbles(q, m)
             within, top = within[::2, ::2], top[::2, ::2]
             bed = dem[:-1, :-1]
             bank = smooth(-2.5, 0.5, np.nan_to_num(within, nan=-9))  # its water lies level from bank to bank

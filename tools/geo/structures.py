@@ -89,6 +89,18 @@ def mend(q, landmarks):
             q[f][m] = q[f][src[0][m], src[1][m]]
 
 
+def cobbles(q, creek):
+    """The photo of a creek lies some metres beside the creek of the laser, white and blue on what is a bank now: its
+    stones stay there, its foam becomes dry gravel."""
+    f = q["ground"].astype("f4")
+    lum = f.mean(-1)
+    pale = (f[..., 2] > 0.84 * f[..., 0]) & (lum > 90)
+    w = np.clip(nd.gaussian_filter(nd.binary_dilation(pale, iterations=2).astype("f4"), 1.2) * 1.4, 0, 1)
+    w *= smooth(16, 11, nd.distance_transform_edt(~creek) / 2)
+    dry = np.clip(118 + (lum - 140) * 0.42, 66, 165)[..., None] / 128 * np.array([142, 131, 112], "f4")
+    q["ground"] = (f + (dry - f) * w[..., None]).round().astype("u1")
+
+
 def stumps(z, landmarks, top, X, Z):
     """Pinnacles with a model: 1 m posts turn them into cones. Take the cone away down to the foot of the model, whose
     tip then stands where the highest echo of the laser came from."""
