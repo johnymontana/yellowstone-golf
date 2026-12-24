@@ -360,6 +360,7 @@ Stone stoneAt(vec3 p, vec3 px, vec3 py, vec3 flat_, vec2 broad, float hollow, ve
   float turned = dot(uSunDir.xz, ta) < 0.0 ? -1.0 : 1.0;
   vec4 c = vec4(1.0, 1.0, 1.0, 0.5); vec2 n = vec2(0.0), q = vec2(0.0), qx = q, qy = q;
   float w = 0.0, rise = 0.0;
+  vec4 tuft = vec4(0.0);
   // No bed is as thick as the next.
   float bend = (vnoise(vec2(dot(p.xz, ta) * 0.013, p.y * 0.03) / grow) - 0.5) * 9.0 * grow;
   if (bare > 0.02) {
@@ -427,6 +428,21 @@ Stone stoneAt(vec3 p, vec3 px, vec3 py, vec3 flat_, vec2 broad, float hollow, ve
     // Runnels, where rain runs fast.
     float run = abs(vnoise(vec2(dot(p.xz, ta) * 0.55, dot(p.xz, face) * 0.05) / grow) - 0.5) * 2.0;
     d.rgb *= 1.0 - 0.3 * smoothstep(0.3, 0.0, run) * smoothstep(0.1, 0.22, tilt);
+#ifdef RELIEF
+    // Sage and dry grass hold on here and there: at most one tuft to a square, whole within it. None on hot ground.
+    float side = 2.4 * grow, meter = max(length(ex), length(ey)) * what.z * grow;
+    if (kind != ${KINDS.indexOf('calcite')} && meter < 1.2) {
+      vec2 at = onWall(p, ta, 0.0) / side, cell = floor(at);
+      float h = hash12(cell + k * 19.0), g = hash12(cell.yx + 7.7 + k * 5.0), big = (0.2 + 0.32 * h * h) * grow;
+      vec2 o = (at - cell - 0.5 - (vec2(g, fract(h * 37.0)) - 0.5) * 0.5) * side / big;
+      float soft = clamp(meter / big, 0.2, 1.0);
+      float here = step(fract(g * 53.0), 0.2 + 0.5 * green + 0.7 * (lump - 0.45)) * smoothstep(0.36, 0.26, tilt) * smoothstep(1.2, 0.5, meter);
+      // Its shade lies below it.
+      d.rgb *= 1.0 - 0.5 * here * smoothstep(1.0 + soft, 1.0 - soft, length(o + vec2(0.35 * turned, 0.6)));
+      tuft = vec4(mix(vec3(0.115, 0.115, 0.066), vec3(0.3, 0.235, 0.125), smoothstep(0.3, 0.8, g)), here * smoothstep(1.0 + soft, 1.0 - soft, length(o) + (d.a - 0.5) * 1.2));
+      m = mix(m, o * 1.1, tuft.a);
+    }
+#endif
     // Rock looks out of its debris, stone by stone.
     w = bare < 0.02 ? 0.0 : smoothstep(-0.12, 0.12, bare - 0.5 + 0.7 * (c.a - 0.5) - 0.3 * (d.a - 0.5));
     // It lies in the shade of the rock above it.
@@ -438,11 +454,10 @@ Stone stoneAt(vec3 p, vec3 px, vec3 py, vec3 flat_, vec2 broad, float hollow, ve
   // The grain of the stone, for whoever stands close.
   float near = exp(-dist / 26.0);
   if (near > 0.06) {
-    float m = mix(what.z, what.x, step(0.5, w)) * grow / 1.7;
-    vec2 g = textureGrad(uDetailN, vec3(q * m, 5.0), qx * m, qy * m).rg * 2.0 - 1.0;
-    vec3 t = textureGrad(uDetail, vec3(q * m, 5.0), qx * m, qy * m).rgb * 2.0;
-    c.rgb *= mix(vec3(1.0), t, (near - 0.06) * 0.8);
-    n += g * (near - 0.06) * 0.9;
+    // Stones are made of stones: its own sheet once more, a metre wide. A small column would look like a comb.
+    vec2 g; vec4 t = sheet(w > 0.5 && uRockLay[id].z > 0.5 ? uRockLay[id].x : uRockLay[id].y, q * 17.0 + 0.4, qx * 17.0, qy * 17.0, g);
+    c.rgb *= mix(vec3(1.0), t.rgb, (near - 0.06) * 0.85);
+    n += vec2(g.x * turned, g.y) * (near - 0.06) * 0.7;
   }
 #endif
   s.normal = (vec3(ta.x, 0.0, ta.y) * n.x + mix(vec3(-face.x, 0.6, -face.y), vec3(0.0, 1.0, 0.0), w) * n.y) * rise;
@@ -477,6 +492,7 @@ Stone stoneAt(vec3 p, vec3 px, vec3 py, vec3 flat_, vec2 broad, float hollow, ve
   tone = mix(tone, stain.rgb * uRockTint[id], stained * mix(ROCK_BEDS[kind].y, 0.8, w));
   // Below a lava flow the softer bed has worn back: shade, then damp and dust.
   s.color = tone * c.rgb * mix(0.2, 1.0, smoothstep(0.0, 2.6, gap)) * mix(0.75, 1.0, smoothstep(1.0, 8.0, gap)) * clamp(1.0 - 0.45 * hollow, 0.5, 1.15);
+  s.color = mix(s.color, tuft.rgb * (0.75 + 0.5 * c.a), tuft.a * (1.0 - w));
   float loose = smoothstep(edge.z, edge.w, tilt + (lump - 0.5) * 0.06 + (c.a - 0.5) * 0.05);
   // Grass and moss lose their hold where it is steep.
   green *= smoothstep(0.3, 0.13, tilt + (0.5 - lump) * 0.16);
