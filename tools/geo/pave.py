@@ -122,7 +122,7 @@ def lay(q, dem, features, landmarks):
         cut = lambda a, b: np.clip((np.minimum(d + 0.25, b) - np.maximum(d - 0.25, a)) / 0.5, 0, 1)[..., None]
         tone = ASPHALT * (1 + 0.09 * np.exp(-(((d - 1.75) / 0.6) ** 2)))[..., None] + grain[box][..., None]
         if half > 3:
-            tone = tone + (YELLOW - tone) * cut(0.05, 0.22) * 0.8
+            tone = tone + (YELLOW - tone) * cut(0.05, 0.22) * 0.6
             tone = tone + (WHITE - tone) * cut(half - 0.35, half - 0.24) * 0.8
         edge = np.clip((half - d) / 0.5 + 0.5, 0, 1)[..., None]
         verge = smooth(half + SHOULDER, half + 0.3, d + grain[box] * 0.09)[..., None] * 0.7 * (1 - tarred[box])

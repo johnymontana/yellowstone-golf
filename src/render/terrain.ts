@@ -260,6 +260,15 @@ float groundAt(vec2 xz, float spacing) {
 }
 `;
 
+const TAR = /* glsl */ `
+#ifdef ASPHALT
+float isTar(vec3 c) {
+  float top = max(c.r, max(c.g, c.b)), grey = (top - min(c.r, min(c.g, c.b))) / max(top, 1e-3);
+  return smoothstep(0.24, 0.12, grey) * smoothstep(0.06, 0.09, top) * smoothstep(0.32, 0.24, top);
+}
+#endif
+`;
+
 const FRAGMENT_HEAD = /* glsl */ `
 #include <common>
 precision highp sampler2DArray;
@@ -292,7 +301,7 @@ float vnoise(vec2 p) {
   return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y);
 }
 float fbm(vec2 p) { return vnoise(p) * 0.55 + vnoise(p * 2.13 + 7.1) * 0.28 + vnoise(p * 4.7 + 3.3) * 0.17; }
-${CURED}${MARSH}${RIM}
+${CURED}${TAR}${MARSH}${RIM}
 /** The photo gains colour in the grade, but not where it is green already: meadows turn to emerald. */
 float chroma(vec3 c) { return mix(uGrade.y, uGrade.y * 0.64, smoothstep(0.10, 0.36, 1.0 - max(c.r, c.b) / max(c.g, 1e-3))); }
 #ifdef HOLE
@@ -335,6 +344,13 @@ const HOLE_COLOR = /* glsl */ `
   vec2 nt = texture2D(uNormals, (fuv * (uField.x - 1.0) + 0.5) / uField.x).rg;
   vec3 groundN = vec3(nt.x, sqrt(max(1.0 - dot(nt, nt), 0.0)), nt.y);
   vec3 photo = texture2D(uPhoto, vec2(fuv.x, 1.0 - fuv.y)).rgb;
+  float tar = 0.0;
+#ifdef ASPHALT
+  // tools/geo/pave.py lays asphalt in a grey that no soil has: it keeps that grey among straw-coloured ground. The painted
+  // lines have a colour of their own: two metres around, they are lost in the grey.
+  vec3 wideTar = texture2D(uPhoto, vec2(fuv.x, 1.0 - fuv.y), 2.0).rgb;
+  tar = max(isTar(photo), isTar(wideTar));
+#endif
   photo = pow(photo, vec3(uGrade.z)) * uGrade.x;
   vec4 sd = (texture2D(uMasks, fuv) * 255.0 - 128.0) / 16.0;
   vec4 cov = texture2D(uCover, fuv), baked = texture2D(uLightMap, fuv);
@@ -347,7 +363,7 @@ const HOLE_COLOR = /* glsl */ `
 #endif
   float waterM = smoothstep(0.35, 0.65, baked.b);
   photo = max(mix(vec3(dot(photo, vec3(0.2126, 0.7152, 0.0722))), photo, mix(chroma(photo), uGrade.y, max(cov.b, waterM))), 0.0);
-  photo = cured(photo, (1.0 - cov.b) * (1.0 - 0.9 * cov.r) * (1.0 - 0.6 * cov.a) * (1.0 - waterM));
+  photo = cured(photo, (1.0 - cov.b) * (1.0 - 0.9 * cov.r) * (1.0 - 0.6 * cov.a) * (1.0 - waterM) * (1.0 - tar));
 
   // Jitter mask edges by a hand's width so mown lines are crisp but not vector-perfect.
   float jit = (hand - 0.5) * 0.35;
@@ -422,6 +438,7 @@ const HOLE_COLOR = /* glsl */ `
   if (mown > 0.5) { la = 0.0; lb = 0.0; }
   else if (rough > 0.5) { la = 1.0; lb = 1.0; }
   else if (soil > 0.1) { la = 0.0; lb = 0.0; }
+  if (tar > 0.5 && la > 0.5) { la = 7.0; lb = 7.0; }
   if (sandM > 0.5) { la = 6.0; lb = 6.0; }
   vec3 wp = cameraPosition + vRay, wx = dFdx(wp), wy = dFdy(wp);
 ${ROCK_HOLE}
@@ -520,6 +537,8 @@ ${ROCK_HOLE}
   float broad = la < 0.5 ? mix(3.1, 1.3, green) : 17.0;
   // On a wall it is rock, and comes from the side; seen from above it would run down in streaks.
   bool wall = steep > 0.5;
+  da.rgb = mix(da.rgb, vec3(0.5), tar * 0.6);
+  na.rg = mix(na.rg, vec2(0.5), tar * 0.7);
   // The meadow's own picture is flat at this size, from the air it was one smooth smear: take the dry grass's, without its colour.
   float wild = la == 1.0 && rough < 0.5 && !wall ? 1.0 : 0.0;
   vec2 bu = vXZ, bx = dFdx(vXZ), by = dFdy(vXZ);
@@ -531,7 +550,7 @@ ${ROCK_HOLE}
   float lie = exp(-dist / 320.0) * (la == 1.0 || la == 2.0 ? mix(0.25, 0.95, smoothstep(8.0, 45.0, dist)) : 0.6);
   // It shows the stronger material only: faded out where two change places, or they meet in a straight cut.
   if (la != lb) lie *= smoothstep(0.5, 0.42, wb / max(wa + wb, 1e-3));
-  float mid = uGrade.w * mix(lie, exp(-dist / 900.0) * smoothstep(-30.0, 80.0, dist) * smoothstep(0.0, 0.15, abs(kx - 0.5)), steep) * abs(steep * 2.0 - 1.0);
+  float mid = uGrade.w * mix(lie, exp(-dist / 900.0) * smoothstep(-30.0, 80.0, dist) * smoothstep(0.0, 0.15, abs(kx - 0.5)), steep) * abs(steep * 2.0 - 1.0) * (1.0 - 0.8 * tar);
   vec3 det = mix(vec3(1.0), da.rgb * 2.0, near) * mix(vec3(1.0), dm.rgb * 2.0, mid);
 
   vec3 base = photo;
@@ -542,7 +561,7 @@ ${ROCK_HOLE}
 #endif
 #ifdef BUNCHES
   // Bunchgrass: straw-coloured tufts a stride apart, soil and old thatch between. Far off they close to a grain.
-  float open = (1.0 - cov.b) * (1.0 - cov.r) * (1.0 - 0.8 * cov.a) * (1.0 - waterM)
+  float open = (1.0 - tar) * (1.0 - cov.b) * (1.0 - cov.r) * (1.0 - 0.8 * cov.a) * (1.0 - waterM)
 #ifdef MARSH
     * (1.0 - sodden)
 #endif
@@ -787,8 +806,8 @@ export class Terrain {
     ) => {
       const water = waterLook(kind === 'hole' ? hole : null, q);
       this.textures.push(...water.textures);
-      const { ragged, plants } = hole.json;
-      const look = [wet && 'MARSH', ragged && 'RAGGED', plants?.cured && 'BUNCHES']
+      const { ragged, plants, asphalt } = hole.json;
+      const look = [wet && 'MARSH', ragged && 'RAGGED', plants?.cured && 'BUNCHES', asphalt && 'ASPHALT']
         .filter((d) => d && kind === 'hole')
         .map((d) => `#define ${d}\n`)
         .join('');
