@@ -600,6 +600,21 @@ describe('rules (design 3)', () => {
     expect(r.duration).toBeCloseTo(r.events[r.events.length - 1]!.t, 1);
   });
 
+  it('water: the drop is on even ground, not on the brink of the bank', () => {
+    // The ground falls to a river from z = 84 on, by a fifth.
+    const bank = (z: number) => 100 - Math.max(0, Math.min(0.8, (84 - z) * 0.2));
+    const river = site(
+      (_, z) => (z < 80 && z > 40 ? Surface.water : Surface.meadow),
+      (_, z) => bank(z),
+    );
+    const r = hit(river, env, plan('sw', { power: 0.9 }), [3, 100, 150]);
+    expect(r.penalty).toBe('water');
+    const lie = lieAt(river, r.next[0], r.next[2], 0, () => 0);
+    expect(Math.hypot(lie.up, lie.side)).toBeLessThan(4);
+    expect(r.next[2]).toBeGreaterThan(80);
+    expect(r.next[2]).toBeLessThan(90);
+  });
+
   it('hot ground: a stroke, and the nearest safe place no nearer the hole', () => {
     const basin = site((x, z) =>
       Math.hypot(x - 5, z - 60) < 25
