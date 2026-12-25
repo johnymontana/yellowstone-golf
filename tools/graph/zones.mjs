@@ -35,7 +35,10 @@ const GOOD = 0.5;
  * run. Such a stroke is flown over the ground of the game instead.
  */
 const HIGH = 25;
-/** If the perfect stroke misses the place by more than this share of the way, or ends in water, nobody is sent there. */
+/**
+ * If the perfect stroke misses the place by more than this share of the way, or ends in water, nobody is sent there. Twice
+ * as much from fairway to fairway: there it only stops a little short.
+ */
 const ASTRAY = 0.05;
 /** Nor where half of so many balls of the reference player are lost, tried where the book sees this much trouble. */
 const TRIES = 12;
@@ -445,10 +448,15 @@ function fromTee(hole, winds, from, to, dist, table) {
   let c, plan;
   for (let first; ; first = c.k - 1) {
     c = clubFor(dist, drop, from.surface, table, full, first);
-    if (!c || c.total < dist * 0.96) return null;
+    if (!c || c.total < dist * (1 - 2 * ASTRAY)) return null;
     plan = planTo(hole, env, ball, [to.x, to.z], lie, CLUBS[c.k].id);
     const { end, endSurface, carry, total } = fly(plan, winds.steady);
-    if (hot(endSurface) || hyp(end[0] - to.x, end[2] - to.z) > ASTRAY * dist) continue;
+    const miss = hyp(end[0] - to.x, end[2] - to.z) / dist;
+    if (
+      hot(endSurface) ||
+      miss > ASTRAY * (endSurface === Surface.fairway && to.surface === endSurface ? 2 : 1)
+    )
+      continue;
     c.flight = { carry, run: Math.min(c.run, Math.max(0, total - carry)) };
     break;
   }
@@ -524,7 +532,7 @@ export function deriveStrokes(hole, d, closers) {
       if (to.kind === 'trees' && from.kind !== 'trees') continue;
       if (to.kind === 'rough' && dist > 40 && gain < dist * 0.8 && from.kind !== 'trees') continue;
       const c = book(from, to, y0 - R.ground(to.x, to.z), dist);
-      if (!c || c.total < dist * 0.96) continue;
+      if (!c || (!c.flight && c.total < dist * 0.96)) continue;
       const az = heading([from.x, from.z], [to.x, to.z]);
       const share = Math.min(1, Math.max(0.05, (dist - c.fall) / (c.total - c.fall)));
       const { carry, run } = c.flight ?? {
@@ -679,6 +687,13 @@ export function deriveStrokes(hole, d, closers) {
       .filter((e) => e.q < best + 0.6)
       .reduce((p, e) => (e.risk < p.risk - 0.01 ? e : p), es[0]);
     keep.add(far).add(safe);
+    // The furthest is often a gamble: off a tee, also the furthest that is worth it.
+    if (zones[a].kind === 'tee')
+      keep.add(
+        es
+          .filter((e) => e.q < best + 0.35)
+          .reduce((p, e) => (zones[e.to].pin < zones[p.to].pin - 1 ? e : p), es[0]),
+      );
     // Whatever closes, a way round stays in the graph.
     cases.forEach((closed, i) => {
       const n = steps[i];
