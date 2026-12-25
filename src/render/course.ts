@@ -798,14 +798,15 @@ export async function create(w: World): Promise<CourseActor> {
   const sparse = w.quality.tier === 'low' ? 2 : 1;
   j.bunkers.forEach((poly, bi) => {
     const l = lip(hole, poly, bi, sparse, sod);
-    if (l.count) {
-      const mesh = own(new THREE.InstancedMesh(blade, grass, l.count));
-      mesh.instanceMatrix = new THREE.InstancedBufferAttribute(l.matrices, 16);
-      mesh.instanceColor = new THREE.InstancedBufferAttribute(l.colors, 3);
+    for (const { matrices, colors } of l.tufts) {
+      const mesh = own(new THREE.InstancedMesh(blade, grass, matrices.length / 16));
+      mesh.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(matrices), 16);
+      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(colors), 3);
       mesh.receiveShadow = true;
       mesh.computeBoundingSphere();
       group.add(mesh);
-      lips.push({ mesh, at: l.middle, r: l.radius });
+      const { center, radius } = mesh.boundingSphere!;
+      lips.push({ mesh, at: [center.x, center.z], r: radius });
     }
     if (l.rake) props.add(part(kit, 'rake'), l.rake);
   });
@@ -1166,13 +1167,13 @@ function soil(s: THREE.WebGLProgramParametersWithUniforms): void {
 }
 
 interface Lip {
-  matrices: Float32Array;
-  colors: Float32Array;
-  count: number;
-  middle: XZ;
-  radius: number;
+  /** Grass along the edge, piece by piece: the bank of a wash is longer than the eye sees tufts. */
+  tufts: { matrices: number[]; colors: number[] }[];
   rake: THREE.Matrix4 | null;
 }
+/** A bunker with an edge up to this long is one piece, a longer one goes in pieces, metres. */
+const LIP_WHOLE = 75;
+const LIP_PIECE = 25;
 
 /** A hand-cut edge: a face of sod, grass hanging over it, and a rake left on the sand. */
 export function lip(hole: Hole, poly: XZ[], seed: number, sparse: number, sod: Builder): Lip {
@@ -1196,18 +1197,16 @@ export function lip(hole: Hole, poly: XZ[], seed: number, sparse: number, sod: B
     for (let s = 0; s < l; s += step)
       pts.push({ x: ax + ((bx - ax) * s) / l, z: az + ((bz - az) * s) / l, nx, nz });
   }
-  const mats: number[] = [];
-  const cols: number[] = [];
+  const long = pts.length * step;
+  const pieces = long > LIP_WHOLE ? Math.round(long / LIP_PIECE) : 1;
+  const tufts = Array.from({ length: pieces }, () => ({ matrices: [] as number[], colors: [] as number[] }));
   const g = hole.ground;
-  let cx = 0;
-  let cz = 0;
   let prev = -1;
   let bestRake = Infinity;
   let rake: THREE.Matrix4 | null = null;
   const pin = hole.json.pins[0]!;
   pts.forEach((p, i) => {
-    cx += p.x;
-    cz += p.z;
+    const { matrices, colors } = tufts[Math.floor((i / pts.length) * pieces)]!;
     const s = hole.surfaceAt(p.x + p.nx * 0.45, p.z + p.nz * 0.45);
     const green = TURF.has(s);
     if (i % (4 / sparse) === 0) {
@@ -1259,22 +1258,13 @@ export function lip(hole: Hole, poly: XZ[], seed: number, sparse: number, sod: B
       quat.setFromAxisAngle(v3.set(0, 1, 0), yaw);
       m4.compose(v3.set(x, g.height(x, z) - 0.006, z), quat, one.set(h * 1.1, h, h * 1.1));
       one.set(1, 1, 1);
-      mats.push(...m4.elements);
+      matrices.push(...m4.elements);
       const t = 0.7 + 0.5 * rand(k, 14);
       const dry = rand(k, 15) < (wild ? 0.6 : rows === 2 ? 0.28 : 0.08);
-      if (dry) cols.push(0.15 * t, 0.127 * t, 0.068 * t);
-      else if (rows === 1) cols.push(0.104 * t, 0.14 * t, 0.055 * t);
-      else cols.push(0.098 * t, 0.114 * t, 0.049 * t);
+      if (dry) colors.push(0.15 * t, 0.127 * t, 0.068 * t);
+      else if (rows === 1) colors.push(0.104 * t, 0.14 * t, 0.055 * t);
+      else colors.push(0.098 * t, 0.114 * t, 0.049 * t);
     }
   });
-  cx /= pts.length;
-  cz /= pts.length;
-  return {
-    matrices: new Float32Array(mats),
-    colors: new Float32Array(cols),
-    count: mats.length / 16,
-    middle: [cx, cz],
-    radius: Math.max(...pts.map((p) => Math.hypot(p.x - cx, p.z - cz)), 1),
-    rake,
-  };
+  return { tufts: tufts.filter((t) => t.colors.length), rake };
 }

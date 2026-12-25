@@ -158,7 +158,13 @@ describe('the edge of a bunker', () => {
       const hole = await Hole.load(id, diskFetcher);
       hole.json.bunkers.forEach((poly, k) => {
         const sod = new Builder(new THREE.Vector3());
-        lip(hole, poly, k, 1, sod);
+        const { tufts } = lip(hole, poly, k, 1, sod);
+        // The bank of a wash runs for hundreds of metres: what grows on it is drawn a stretch at a time.
+        for (const { matrices: m } of tufts)
+          for (let i = 0; i < m.length; i += 160)
+            expect(Math.hypot(m[i + 12]! - m[12]!, m[i + 14]! - m[14]!), `${id} bunker ${k}`).toBeLessThan(
+              40,
+            );
         let high = 0;
         for (let i = 0; i < sod.pos.length; i += 6)
           high = Math.max(high, sod.pos[i + 1]! - hole.ground.height(sod.pos[i]!, sod.pos[i + 2]!));

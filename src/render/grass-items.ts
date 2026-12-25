@@ -442,9 +442,13 @@ const LIGHT = /* glsl */ `
   float r1 = fract(aC.y * 7.13), r2 = fract(aC.y * 31.7);
   vTint = mix(vec3(0.92, 0.98, 0.98), vec3(1.10, 1.03, 0.92), r1) * (0.86 + 0.28 * r2);
 #ifdef PALE
-  // The picture of a whole sagebrush holds its own shade and is a third darker than the sprigs it takes over from: over
-  // straw it stood there as a black dome.
-  if (uv.x > 0.656 && uv.y < 0.376) vTint *= 1.4;
+  // The picture of a whole sagebrush holds its own shade, on two flat cards: over straw it stood there as a black dome.
+  // It is a round bush, lit from above like the ground, and as pale as the sprigs it takes over from.
+  if (uv.x > 0.656 && uv.y < 0.376) {
+    vTint *= vec3(2.0, 2.15, 2.2);
+    vPlant.x = mix(1.0, 0.6, uv.y / 0.376);
+    plantN = normalize(plantN * 0.4 + vec3(0.0, 1.0, 0.0));
+  }
 #endif
   plantSky();
 `;

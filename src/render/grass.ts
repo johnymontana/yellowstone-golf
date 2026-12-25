@@ -54,15 +54,15 @@ const GRADES: Record<Tier, Grade[]> = {
  */
 const AFAR: Record<Tier, Grade[]> = {
   low: [
-    { tile: 12, per: 5, rungs: [0], wide: 13, to: 3.8, tuft: [4, 0.13] },
+    { tile: 12, per: 7.5, rungs: [0], wide: 9, to: 3.8, tuft: [6, 0.15] },
     { tile: 12, per: 2, rungs: [0.8, 0.9], wide: 5, to: 3, from: 0.9, bloom: true },
   ],
   medium: [
-    { tile: 16, per: 7, rungs: [0], wide: 12, to: 4, tuft: [5, 0.13] },
+    { tile: 16, per: 8.5, rungs: [0], wide: 9, to: 4, tuft: [7, 0.15] },
     { tile: 16, per: 2.6, rungs: [0.8, 0.9], wide: 4.5, to: 3.2, from: 1, bloom: true },
   ],
   high: [
-    { tile: 16, per: 11, rungs: [0], wide: 10, to: 3.7, tuft: [5, 0.13] },
+    { tile: 16, per: 13, rungs: [0], wide: 8, to: 3.7, tuft: [7, 0.15] },
     { tile: 16, per: 4, rungs: [0.8, 0.9], wide: 4, to: 2.6, from: 1, bloom: true },
   ],
 };
@@ -228,14 +228,16 @@ const VERTEX = /* glsl */ `
   plantN = normalize(up * mix(0.85, 1.7, turf) + face * 0.65 + s3 * side * 0.30);
 
   // Toward the edge of the grass, colour and light run into those of the bare ground beyond.
-  float edge = smoothstep(0.15, 0.72, dist / uFar) * (1.0 - turf);
+  // The wide tufts far off (AFAR) are little more than ground standing up: brighter they would be white ticks on it.
+  float tuft = step(6.0, uGrade.x);
+  float edge = max(smoothstep(0.15, 0.72, dist / uFar), 0.8 * tuft) * (1.0 - turf);
   plantN = normalize(mix(plantN, up, 0.95 * edge));
   float v = 0.80 + 0.40 * fract(aOwn.y * 7.31 + aOwn.w * 3.7);
   // Fresh growth below, straw toward the tip; how much depends on the place and on the blade.
   float straw = clamp(lay.w * 1.25 + (fract(aOwn.z * 17.9) - 0.5) * 0.7, 0.0, 1.0) * (1.0 - turf);
   vec3 wild = mix(base * vec3(0.97, 1.05, 0.88), base * 0.5 + vec3(0.118, 0.092, 0.048) * (0.85 + 0.95 * uGold), straw * (0.45 + 0.55 * t));
   wild = mix(wild, base * 0.4 + vec3(0.150, 0.118, 0.066), seed * smoothstep(0.45, 0.8, t));
-  wild = mix(wild, base, 0.9 * edge);
+  wild = mix(wild, base * (1.0 - 0.2 * tuft), 0.9 * edge);
 #ifdef BLOOM
   wild = bloom > 0.0 ? vec3(0.60, 0.58, 0.50) : vec3(0.60, 0.42, 0.02);
 #endif
