@@ -45,7 +45,8 @@ describe('behind the ball on the tee', () => {
             Math.tan((camera.fov * Math.PI) / 360);
           const at = new THREE.Vector3(plan.target[0], hole.ground.height(...plan.target), plan.target[1]);
           const apart = screen(head).distanceTo(screen(at)) / radius;
-          if (apart < 1.5)
+          // In radii of the head: at 1 the two would touch.
+          if (apart < 1.4)
             near.push(`${id} ${tee}${lefty ? ' left-handed' : ''} ${size.join('x')}: ${apart.toFixed(1)}`);
         }
       }

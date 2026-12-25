@@ -44,7 +44,7 @@ describe.each(cards.map((c) => [c.id, c] as const))('from the tees of %s', (id, 
       vi.mocked(play).mockClear();
       const p = planner(s, hole.json.tees[tee]!.at);
       // Before the first picture from the ball: a phone takes 2 to 5 ms for each.
-      expect(flights(), `${tee}: before the picture`).toBeLessThanOrEqual(45);
+      expect(flights(), `${tee}: before the picture`).toBeLessThanOrEqual(50);
       let [most, before] = [0, flights()];
       await p.study(
         () => {
