@@ -1187,7 +1187,13 @@ function soil(s: THREE.WebGLProgramParametersWithUniforms): void {
       float rough = crumb(vec2(far * 2.3, down * 1.5)) * 0.6 + crumb(vec2(far * 13.0, down * 5.0)) * 0.4;
       float fine = 1.0 - smoothstep(0.01, 0.05, fwidth(far));
       float grit = mix(0.5, crumb(vec2(far * 90.0, down * 9.0)), fine);
-      diffuseColor.rgb = mix(vec3(0.050, 0.042, 0.026), vec3(0.150, 0.116, 0.074), smoothstep(0.0, 0.75, down + (rough - 0.5) * 0.9)) * (0.6 + 0.8 * grit);`,
+      diffuseColor.rgb = mix(vec3(0.085, 0.068, 0.044), vec3(0.210, 0.165, 0.110), smoothstep(0.0, 0.75, down + (rough - 0.5) * 0.9)) * (0.6 + 0.8 * grit);`,
+    )
+    // It faces bright sand: turned away from the sun it stands in the light of that, not in the dark.
+    .replace(
+      '#include <aomap_fragment>',
+      `#include <aomap_fragment>
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * max(uSunDir.y, 0.0) * 0.1 * bakedL.r * cloudL;`,
     );
 }
 
