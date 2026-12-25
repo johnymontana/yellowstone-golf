@@ -765,17 +765,32 @@ export class Park implements GraphApi {
       ? `${club} at the green, a touch ${lean.replace('behind', 'long')}`
       : `${club} to ${goal(z.name)}`;
   }
-  /** Two lines of one name say how far the first stroke goes, or if that is the same, where the second one does. */
+  /** Lines of one name say how far the first stroke goes, or if that is the same, where the second one does. */
   private tellApart(out: PlayLine[], kept: Found[]): void {
     const names = out.map((l) => l.name);
+    // Over zero where `l` starts to the right of `o`.
+    const turn = (l: PlayLine, o: PlayLine) => {
+      const [[x, z], [ax, az], [bx, bz]] = [l.points[0]!, o.points[1]!, l.points[1]!];
+      return (ax - x) * (bz - z) - (az - z) * (bx - x);
+    };
     out.forEach((l, i) => {
       const same = out.filter((_, k) => names[k] === names[i]);
       if (same.length < 2 || l.points.length < 2) return;
       const long = (o: PlayLine) =>
         farWords(dist(o.points[0]![0], o.points[0]![1], o.points[1]![0], o.points[1]![1]));
-      const next = this.places(kept[i]!)[1];
-      if (same.every((o) => o === l || long(o) !== long(l))) l.name += `, ${long(l)}`;
-      else if (next) l.name += `, then ${next.name}`;
+      const then = (o: PlayLine) => this.places(kept[out.indexOf(o)]!)[1]?.name;
+      const alone = (say: (o: PlayLine) => string | undefined) =>
+        same.every((o) => o === l || say(o) !== say(l));
+      const next = then(l);
+      if (alone(long)) l.name += `, ${long(l)}`;
+      else if (next && alone(then)) l.name += `, then ${next}`;
+      else {
+        // Alike in both: one goes further left. Otherwise there are three, and it takes both to tell them apart.
+        const twin = same.find((o) => o !== l && long(o) === long(l) && then(o) === next);
+        l.name += twin
+          ? `, further ${turn(l, twin) > 0 ? 'right' : 'left'}`
+          : `, ${long(l)}${next ? `, then ${next}` : ''}`;
+      }
     });
   }
 
