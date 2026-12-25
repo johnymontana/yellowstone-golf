@@ -25,12 +25,13 @@ const CSS = `
 .gm-dot b{font-weight:inherit;transform:translateY(-.02em)}
 .gm-seen .gm-dot{background:#3f6f60;color:#fff}
 .gm-now .gm-dot{box-shadow:0 0 0 3px #fff,0 0 0 4.25px #1a1817,0 2px 5px rgb(40 34 26/.5)}
-.gm-mark:focus-visible .gm-dot,.gm-mark:focus-visible .gm-pin{outline:3px solid #006489;outline-offset:4px;border-radius:50%}
+.gm-mark:focus-visible .gm-dot,.gm-mark:focus-visible .gm-pin{outline:3px solid #006489;outline-offset:4px}
+.gm-mark:focus-visible .gm-dot{border-radius:50%}
 @media (hover:hover){.gm-hole:hover .gm-dot{transform:scale(1.14)}.gm-hole:hover,.gm-entry:hover{z-index:3}}
 .gm .gm-entry{left:-18px;top:-18px;width:36px;height:36px}
-.gm-pin{display:grid;place-items:center;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:#8f3a7e;color:#fff;border:1.25px solid #fff;box-shadow:0 0 0 .75px #5d2553,0 1px 2px rgb(40 34 26/.4);font:700 12px/1 'National Park','Noto Sans',sans-serif}
-.gm-pin.gm-many{height:19px;min-width:19px;border-radius:10px;font-size:13px}
-.gm-clue .gm-pin{background:#f7f0e2;color:#544b41;border:1.25px dashed #544b41;box-shadow:none;height:19px;min-width:19px;border-radius:10px}
+.gm-pin{display:block;width:14px;height:17px;border-radius:1.5px 3.5px 3.5px 1.5px;background:linear-gradient(90deg,#5d2553 3px,#8f3a7e 3px);border:1.25px solid #fff;box-shadow:0 0 0 .75px #5d2553,0 1px 2px rgb(40 34 26/.4)}
+.gm-pin.gm-many{box-shadow:0 0 0 .75px #5d2553,3px -3px 0 -1.25px #8f3a7e,3px -3px 0 0 #fff,3px -3px 0 .75px #5d2553,0 1px 2px rgb(40 34 26/.4)}
+.gm-clue .gm-pin{display:grid;place-items:center;width:19px;height:19px;border-radius:10px;background:#f7f0e2;color:#544b41;border:1.25px dashed #544b41;box-shadow:none;font:700 12px/1 'National Park','Noto Sans',sans-serif}
 .gm-side{position:absolute;right:10px;top:10px;display:grid;border:1px solid #231f20;background:#f7f2e7;z-index:3}
 .gm-side button{width:44px;height:44px;display:grid;place-items:center}
 .gm-side button+button{border-top:1px solid #231f20}

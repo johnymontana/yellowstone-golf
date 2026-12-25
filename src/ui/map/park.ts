@@ -1050,13 +1050,8 @@ class Park implements ParkMap {
           : 'Not found yet'
         : `${found.length} found${entries.length > found.length ? `, ${entries.length - found.length} still to find` : ''}`;
       b.setAttribute('aria-label', `Field journal: ${what}`);
-      b.append(
-        el(
-          'span',
-          `gm-pin${entries.length > 1 && found.length ? ' gm-many' : ''}`,
-          found.length ? (entries.length > 1 ? `${found.length}` : '') : '?',
-        ),
-      );
+      // A small book, or two of them. A number here would read like that of one more hole.
+      b.append(el('span', `gm-pin${found.length > 1 ? ' gm-many' : ''}`, found.length ? '' : '?'));
       const m: Mark = { el: b, at, hole: null, entries, x: 0, y: 0, on: true };
       b.addEventListener('click', () => this.open(m));
       this.hoverable(m);
