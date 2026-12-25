@@ -40,7 +40,7 @@ const HIGH = 25;
  * as much from fairway to fairway: there it only stops a little short.
  */
 const ASTRAY = 0.05;
-/** Nor where half of so many balls of the reference player are lost, tried where the book sees this much trouble. */
+/** Nor where two in five of so many balls of the reference player are lost, tried where the book sees this much trouble. */
 const TRIES = 12;
 const DOUBT = 0.25;
 
@@ -452,10 +452,7 @@ function fromTee(hole, winds, from, to, dist, table) {
     plan = planTo(hole, env, ball, [to.x, to.z], lie, CLUBS[c.k].id);
     const { end, endSurface, carry, total } = fly(plan, winds.steady);
     const miss = hyp(end[0] - to.x, end[2] - to.z) / dist;
-    if (
-      hot(endSurface) ||
-      miss > ASTRAY * (endSurface === Surface.fairway && to.surface === endSurface ? 2 : 1)
-    )
+    if (hot(endSurface) || miss > ASTRAY * (to.kind === 'fairway' && endSurface === Surface.fairway ? 2 : 1))
       continue;
     c.flight = { carry, run: Math.min(c.run, Math.max(0, total - carry)) };
     break;
@@ -476,7 +473,7 @@ function fromTee(hole, winds, from, to, dist, table) {
       );
       if (hot(on)) lost++;
     }
-    return (hopeless = lost * 2 >= TRIES);
+    return (hopeless = lost >= TRIES * 0.4);
   };
   return c;
 }

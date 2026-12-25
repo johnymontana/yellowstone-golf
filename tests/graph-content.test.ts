@@ -84,7 +84,7 @@ describe('strokes from a tee high above the hole', () => {
       const r = simulate(hole, env, ball, launchFor(plan, lie, perfect(plan)), { seed: 1 });
       const off = Math.hypot(r.end[0] - to[3], r.end[2] - to[4]);
       expect(off / way, `${plan.club} to ${to[9]} ends ${off.toFixed()} m off`).toBeLessThan(
-        to[2] === Surface.fairway ? 0.11 : 0.06,
+        to[0].startsWith('f') ? 0.11 : 0.06,
       );
       expect(isWater(r.endSurface) || isThermal(r.endSurface), `${plan.club} to ${to[9]} is lost`).toBe(
         false,
