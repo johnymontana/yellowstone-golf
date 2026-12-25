@@ -34,8 +34,8 @@ export function flight(v: number, k: number, below = 0): number {
 /** What flies straightest gets highest, the rest falls back early and thickens the foot: a column with a point. */
 export const wander = (share: number): number => 3.4 - 3 * share ** 0.8;
 
-/** Rim of sinter round a vent: radius and height in metres, and how much of it is stained by warm water, 0-1. */
-export type Cone = readonly [radius: number, height: number, warm: number];
+/** Rim of sinter round a vent: radius and height in metres, how much of it warm water stains, 0-1, and if it is broken. */
+export type Cone = readonly [radius: number, height: number, warm: number, broken?: true];
 
 /** How a vent throws. Lengths in metres; they grow with the eruption's height where noted. */
 export interface Jet {
@@ -126,7 +126,8 @@ const JETS: Record<string, Partial<Jet>> = {
     rate: [90, 40, 50, 95],
     spray: 0.6,
     steam: 1.7,
-    cone: [2.4, 1.7, 0.9],
+    // Grey blocks like a chair with its back to the bank.
+    cone: [1.9, 1.9, 0.25, true],
   },
   grand: { fan: 0.05, mouth: 1.4, gout: 1, swell: 1.9, steam: 2.8 },
 };

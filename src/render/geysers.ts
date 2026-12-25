@@ -87,7 +87,7 @@ void main() {
   // Darker threads of clear water run up between the white ones.
   float tone = spray ? 0.94 + 0.12 * fract(aLook.w * 13.7) : mix(1.08, 0.74, pow(fract(aLook.w * 13.7), 1.6));
   vMore = vec4(exp(-lat * lat) * (spray ? 0.75 : 1.0), at.y - uVent.y, tone, spray ? 1.0 : 0.0);
-  vFade = vec4(fade, rain ? 0.18 : spray ? 0.0 : smoothstep(0.3, 1.0, k) * 0.8, 0.5 + 0.5 * clamp(side, -1.0, 1.0), 0.5 + 0.5 * flip * dot(right, uSunDir));
+  vFade = vec4(fade, rain ? 0.18 : spray ? 0.0 : smoothstep(0.25, 1.0, k) * 0.62, 0.5 + 0.5 * clamp(side, -1.0, 1.0), 0.5 + 0.5 * flip * dot(right, uSunDir));
   gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
 }`;
 
@@ -104,6 +104,13 @@ ${COMMON_GLSL}
 ${WATER_LIGHT}
 void main() {
   vec3 t = texture2D(uSpray, vUv).rgb;
+  // Toward the top a gout comes apart into drops, or its worn core would stand there like a splinter of glass.
+  float loose = smoothstep(0.05, 0.55, vFade.y) * (1.0 - vMore.w);
+  if (loose > 0.0) {
+    vec2 g = vUv * vec2(9.0, 5.0) + vMore.z * 17.0, d = vec2(0.6, 0.12) + 0.26 * abs(fract(g) * 2.0 - 1.0) * vec2(0.55, 1.0);
+    vec2 px = dFdx(vUv) * vec2(1.3, 2.6), py = dFdy(vUv) * vec2(1.3, 2.6);
+    t.r *= mix(1.0, 0.25 + 1.5 * textureGrad(uSpray, d, px, py).r, loose);
+  }
   float a = clamp((t.r - vFade.y) / (1.0 - vFade.y * 0.6), 0.0, 1.0) * vFade.x * uVeil * smoothstep(0.0, 0.35, vMore.y + 0.1 + uDrop * vMore.w);
   if (a < 0.004) discard;
   vec3 rd = normalize(vRay);
@@ -132,6 +139,9 @@ const float SLOT = 0.75;
 #define BILLOW clamp(uJet.y * 0.055, 0.8, 3.0)
 // So deep a cloud is lit through and through.
 #define THROUGH vec3(0.7, 0.16, 0.12)
+// The lens follows a ball right through it: what is near is a veil, and the ground and the ball stay in sight.
+#define LENS(t) smoothstep(5.0, 42.0, t)
+#define VEIL(t) mix(0.5, 1.0, smoothstep(22.0, 75.0, t))
 /** A jet that leans is an arch: \`p\` from halfway between its rising and its falling side at height \`h\`, which stand \`open\` metres off. */
 vec3 fromJet(vec3 p, float h, out vec2 open) {
   vec3 q = toFrame(p - vec3(uFrame.x, 0.0, uFrame.y));
