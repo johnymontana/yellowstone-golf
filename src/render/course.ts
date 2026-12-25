@@ -9,12 +9,12 @@ import type { TeeId, XZ } from '../course/types.ts';
 import { holeLength, type Units } from '../game/units.ts';
 import { lodge, plainLog, type LodgeKit } from './course-lodges.ts';
 import { tower } from './course-tower.ts';
-import { Builder, material, part, rand, untile, type P3 } from './course-parts.ts';
+import { Builder, material, part, postFoot, rand, untile, type P3 } from './course-parts.ts';
 import { benches } from './course-benches.ts';
 import { placeDecks } from './course-decks.ts';
 import { placeInn } from './course-inn.ts';
 import { placeLandmarks } from './course-landmarks.ts';
-import { fit, stroke } from './course-sign.ts';
+import { fit, signColumns, stroke } from './course-sign.ts';
 import { Walks, layDecks } from './course-walks.ts';
 import { loadModel } from './models.ts';
 import { Posts } from './posts.ts';
@@ -457,14 +457,15 @@ function signTextures(
   h.fillStyle = '#fff';
   h.fillRect(0, 0, W, H);
   const k = W / 1024;
+  const col = signColumns(lines.n);
   const text = (ink: OffscreenCanvasRenderingContext2D, grow: number) => {
     ink.lineCap = 'round';
-    stroke(ink, String(lines.n), 128 * k, 130 * k, 190 * k, 27 * k + grow, true);
-    const nh = fit(lines.name, 700 * k, 104 * k);
-    stroke(ink, lines.name, 262 * k, (130 + 52) * k - nh / 2, nh, nh * 0.155 + grow);
+    stroke(ink, String(lines.n), col.number * k, (225 - col.high / 2) * k, col.high * k, 27 * k + grow, true);
+    const nh = fit(lines.name, (962 - col.name) * k, 104 * k);
+    stroke(ink, lines.name, col.name * k, (130 + 52) * k - nh / 2, nh, nh * 0.155 + grow);
     const facts = `Par ${lines.par}   ${lines.length}`;
-    const fh = fit(facts, 660 * k, 56 * k);
-    stroke(ink, facts, 262 * k, 314 * k - fh / 2, fh, fh * 0.165 + grow);
+    const fh = fit(facts, (922 - col.name) * k, 56 * k);
+    stroke(ink, facts, col.name * k, 314 * k - fh / 2, fh, fh * 0.165 + grow);
     ink.lineWidth = 7 * k + grow;
     ink.beginPath();
     ink.roundRect(26 * k, 26 * k, W - 52 * k, H - 52 * k, 26 * k);
@@ -763,6 +764,9 @@ export async function create(w: World): Promise<CourseActor> {
       for (const k of [-0.835, 0.835]) {
         v3.set(k, 0, 0).applyMatrix4(m);
         shades.foot(hole, v3.x, v3.z, 0.085);
+        // On a slope the post of the lower side goes on down to the ground.
+        const gap = v3.y - ground.height(v3.x, v3.z);
+        if (gap > -0.05) props.add(own(postFoot(gap + 0.25)), m4.makeTranslation(v3.x, v3.y, v3.z));
       }
       const seat = stand(
         hole,
@@ -990,7 +994,7 @@ function inView(eye: XZ, to: XZ, p: XZ): number {
 }
 
 /** Level ground beside the tee, out of the way of every tee's view of the landing ground and the green. */
-function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: number } | null {
+export function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: number } | null {
   const [fx, fz] = along(yaw);
   const j = hole.json;
   const targets: XZ[] = [j.path[0]!, [j.pins[0]![0], j.pins[0]![1]]];
@@ -1001,7 +1005,8 @@ function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: n
   const hides = (p: XZ) => Math.max(...eyes.flatMap((e) => targets.map((t) => inView(e, t, p))));
   let best = Infinity;
   let hit: { at: XZ; bench: XZ; side: number } | null = null;
-  const { decks } = hole.ground;
+  const { ground } = hole;
+  const { decks } = ground;
   // The rail of a deck needs room beside it.
   const rail = deckAt(decks, ...at) ? 0.9 : 0;
   for (const side of [-1, 1]) {
@@ -1026,7 +1031,18 @@ function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: n
             Math.abs(hole.ground.height(...r) - y) * 1.6
           );
         }, 0);
-        const score = bad + hides(q) * 34 + (s - rail - 4.7) * 0.3 + (3.4 - f) * 0.4 + (side > 0 ? 0.1 : 0);
+        // Not over an edge: each of its two posts wants ground under it.
+        const turn = 0.85 / Math.hypot(s, f + 2.2);
+        const drop = [-turn, turn].map((d) =>
+          Math.abs(ground.height(...p(f + s * d, s - (f + 2.2) * d)) - ground.height(...q)),
+        );
+        const score =
+          bad +
+          Math.max(...drop) * 14 +
+          hides(q) * 34 +
+          (s - rail - 4.7) * 0.3 +
+          (3.4 - f) * 0.4 +
+          (side > 0 ? 0.1 : 0);
         if (score < best) {
           best = score;
           hit = { at: q, bench: b, side };

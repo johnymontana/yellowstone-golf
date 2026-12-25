@@ -66,6 +66,15 @@ const A = new THREE.Vector3();
 const B = new THREE.Vector3();
 const C = new THREE.Vector3();
 
+/** The part of a round post under the foot of a model, `down` metres long; its top at the origin. */
+export function postFoot(down: number): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(0.081, 0.084, down, 14, 1, true).translate(0, -down / 2, 0);
+  const uv = g.getAttribute('uv');
+  // The grain of the wood sheet runs along it.
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getY(i) * down) / 2, stripV(WOOD.log, uv.getX(i)));
+  return g;
+}
+
 /** Collects triangles for one material. Positions are world metres relative to `origin`. */
 export class Builder {
   readonly pos: number[] = [];
