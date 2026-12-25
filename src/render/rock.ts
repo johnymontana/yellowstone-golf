@@ -186,7 +186,7 @@ export const LOOKS: Record<RockKind, Look> = {
     stained: 0.5,
     fan: [0.5, 0.39, 0.225],
     bare: [0.24, 0.38],
-    loose: [0.1, 0.2],
+    loose: [0.07, 0.16],
     beds: 26,
     photo: 0.42,
     sheet: ['rhyolite', 40, 1],
@@ -204,7 +204,7 @@ export const LOOKS: Record<RockKind, Look> = {
     stained: 0.45,
     fan: [0.33, 0.28, 0.205],
     bare: [0.26, 0.4],
-    loose: [0.12, 0.22],
+    loose: [0.06, 0.15],
     beds: 14,
     photo: 0.45,
     sheet: ['joints', 36, 1],
@@ -214,10 +214,10 @@ export const LOOKS: Record<RockKind, Look> = {
   // or the sun burns it out.
   calcite: {
     tones: [
-      [0.5, 0.47, 0.41],
-      [0.5, 0.4, 0.27],
-      [0.5, 0.39, 0.19],
-      [0.42, 0.4, 0.37],
+      [0.5, 0.48, 0.43],
+      [0.5, 0.42, 0.22],
+      [0.5, 0.41, 0.12],
+      [0.33, 0.325, 0.31],
     ],
     stain: [0.4, 0.2, 0.08],
     stained: 0.72,
@@ -242,7 +242,7 @@ export const LOOKS: Record<RockKind, Look> = {
     stained: 0.4,
     fan: [0.195, 0.168, 0.138],
     bare: [0.2, 0.34],
-    loose: [0.08, 0.18],
+    loose: [0.07, 0.17],
     beds: 40,
     photo: 0.5,
     sheet: ['ledges', 90, 1],
@@ -260,7 +260,7 @@ export const LOOKS: Record<RockKind, Look> = {
     stained: 0.35,
     fan: [0.29, 0.24, 0.175],
     bare: [0.25, 0.4],
-    loose: [0.09, 0.19],
+    loose: [0.07, 0.16],
     beds: 11,
     photo: 0.4,
     sheet: ['breccia', 32, 1],
@@ -436,7 +436,7 @@ Stone stoneAt(vec3 p, vec3 px, vec3 py, vec3 flat_, vec2 broad, float hollow, ve
       float h = hash12(cell + k * 19.0), g = hash12(cell.yx + 7.7 + k * 5.0), big = (0.2 + 0.32 * h * h) * grow;
       vec2 o = (at - cell - 0.5 - (vec2(g, fract(h * 37.0)) - 0.5) * 0.5) * side / big;
       float soft = clamp(meter / big, 0.2, 1.0);
-      float here = step(fract(g * 53.0), 0.2 + 0.5 * green + 0.7 * (lump - 0.45)) * smoothstep(0.36, 0.26, tilt) * smoothstep(1.2, 0.5, meter);
+      float here = step(fract(g * 53.0), 0.32 + 0.5 * green + 0.5 * (lump - 0.5)) * smoothstep(0.36, 0.26, tilt) * smoothstep(1.2, 0.5, meter);
       // Its shade lies below it.
       d.rgb *= 1.0 - 0.5 * here * smoothstep(1.0 + soft, 1.0 - soft, length(o + vec2(0.35 * turned, 0.6)));
       tuft = vec4(mix(vec3(0.115, 0.115, 0.066), vec3(0.3, 0.235, 0.125), smoothstep(0.3, 0.8, g)), here * smoothstep(1.0 + soft, 1.0 - soft, length(o) + (d.a - 0.5) * 1.2));
@@ -484,9 +484,11 @@ Stone stoneAt(vec3 p, vec3 px, vec3 py, vec3 flat_, vec2 broad, float hollow, ve
   vec3 wall = mix(tone, hue * mine * clamp(pow(lum / 0.33, 0.45), 0.55, 1.18), clamp(ROCK_FAN[kind].a * sees, 0.0, 0.9));
   // Ground that leans as little as a slope of sand it saw as it is, stones and all.
   float lit = dot(photo, Y);
-  vec3 ground = max(mix(vec3(lit), photo, 1.25) * vec3(1.09, 0.98, 0.9), 0.0);
+  vec3 ground = max(mix(vec3(lit), photo, 1.25) * vec3(1.06, 0.995, 0.88), 0.0);
+  // Where the sun stood straight above it is burnt out.
+  ground /= 1.0 + 1.1 * max(lit - 0.3, 0.0);
   // Its green is moss and sulphur in the shade; stone and sand are neither.
-  ground.g = min(ground.g, ground.r * 0.93);
+  ground.g = min(ground.g, ground.r * 0.955);
   ground = mix(ground, tone * (lit / max(mine, 0.02)), 0.4);
   tone = mix(ground, wall, max(smoothstep(0.17, 0.36, tilt), 1.0 - sees) * mix(0.75, 1.0, w));
   tone = mix(tone, stain.rgb * uRockTint[id], stained * mix(ROCK_BEDS[kind].y, 0.8, w));
