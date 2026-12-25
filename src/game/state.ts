@@ -4,7 +4,7 @@
  */
 import { Surface, type SurfaceId } from '../course/surfaces.ts';
 import type { TeeId } from '../course/types.ts';
-import type { RoundSetup } from '../graph/types.ts';
+import type { HerdState, RoundSetup } from '../graph/types.ts';
 import type { Difficulty, V3 } from '../physics/types.ts';
 import { hash, pick, rng } from './random.ts';
 import type { Ruling } from './rules.ts';
@@ -67,6 +67,8 @@ export interface Round {
   ruling: Ruling | null;
   /** When it was put aside, ms. */
   at?: number;
+  /** Where the animals of this hole stood then. Rounds from before this was kept have none. */
+  herds?: HerdState[];
 }
 
 /** Strokes over par at which the hole ends, so that no hole can trap a player. */
@@ -458,6 +460,9 @@ export function loopOrder(holes: Pick<HoleCard, 'id' | 'number'>[], start: strin
 /** Phases a round can be put aside in. On `holed` the card is still to be answered. */
 const SAVED = new Set<Phase>(['arrive', 'address', 'flight', 'holed']);
 
+const isHerd = (h: HerdState): boolean =>
+  typeof h.id === 'string' && h.at.length === 2 && [...h.at, h.radius, h.keep].every(Number.isFinite);
+
 /** A saved round is only trusted if it has the right shape. */
 export function parseRound(json: string | null, known: Set<string>): Round | null {
   if (!json) return null;
@@ -471,7 +476,8 @@ export function parseRound(json: string | null, known: Set<string>): Round | nul
       r.scores[r.index] &&
       r.setup.holes.every((h) => known.has(h)) &&
       r.ball.length === 3 &&
-      r.ball.every(Number.isFinite);
+      r.ball.every(Number.isFinite) &&
+      (r.herds === undefined || r.herds.every(isHerd));
     if (!ok) return null;
     // A ball in the air when the tab closed: play that stroke again.
     if (r.phase === 'flight')
