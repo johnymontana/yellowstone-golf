@@ -4,6 +4,9 @@
  "name": "Golden Gate",
  "place": "Golden Gate Canyon and Swan Lake Flat",
  "par": 5,
+ "canyon": {
+  "below": 2206
+ },
  "blurb": "The road leaves its canyon on a viaduct and climbs past Rustic Falls, and the tee shot follows it to a shelf in the gap of pale rock. Go for the green from there with a long wood, or lay up by the creek and pitch out onto the high plain.",
  "tees": {
   "gold": {

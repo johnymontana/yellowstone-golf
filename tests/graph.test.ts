@@ -67,6 +67,34 @@ const intoHerd = (park: Park, hole: string, q: HerdState) => {
   );
 };
 
+describe('a ball that nobody goes after', () => {
+  it('is told by what took it, not by the ground at the bottom of the canyon', async () => {
+    const park = parkOf(content, wasm, { now: clock().now });
+    await park.boot();
+    await park.startRound(setup(2, ['golden-gate']));
+    await park.arrive('golden-gate', 0);
+    const t = tee('golden-gate');
+    const [x, z] = pinOf('golden-gate');
+    const stroke = record({
+      hole: 'golden-gate',
+      stroke: 1,
+      club: 'dr',
+      from: [t.x, t.z],
+      to: [t.x + (x - t.x) * 0.5, t.z + (z - t.z) * 0.5],
+      surface: Surface.tee,
+      endSurface: Surface.water,
+      pin: pinOf('golden-gate'),
+    });
+    const text = async (id: string) => (await park.why({ label: 'Shot', id })).map((s) => s.text).join(' ');
+    const { id } = await park.shot({ ...stroke, lost: { by: 'edge', drop: [t.x, t.y, t.z] } });
+    expect(await text(id)).toMatch(/over the edge/);
+    expect(await text(id)).not.toMatch(/in the water/);
+    // The stroke that it cost is in the books, too.
+    const recap = await park.finishHole('golden-gate', 6, 2).then(() => park.finishRound());
+    expect(recap!.lines[0]!.text).toMatch(/It went over the edge, worth [2-9.]+ strokes against you/);
+  });
+});
+
 describe('a new player', () => {
   let park: Park;
   beforeAll(async () => {

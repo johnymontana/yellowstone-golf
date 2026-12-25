@@ -168,6 +168,8 @@ export interface HoleJson {
   /** Line of play after the tee: landing areas, then the middle of the green. */
   path: XZ[];
   green: XZ[];
+  /** A gorge beside play: nobody climbs after a ball that lies `below` this elevation. `drop`: where play goes on then. */
+  canyon?: { below: number; drop?: XZ };
   bunkers: XZ[][];
   /** Turf runs out into the wild ground in tongues and bays, not along a line. */
   ragged?: boolean;
@@ -206,7 +208,7 @@ export interface HoleJson {
   buildings: { name: string | null; poly: XZ[]; height?: number }[];
   /** Cones, pillars and a viaduct with a model of their own; a ball bounces off them. `line`: the road a viaduct carries. */
   landmarks?: Landmark[];
-  /** Loose rocks in a creek or along a river: x, z and metres across. A ball passes them by: they lie in the water. */
+  /** Loose rocks in a creek or along a river: x, z and metres across. On dry land a ball bounces off them. */
   boulders?: [number, number, number][];
   sources: Record<string, string[]>;
 }

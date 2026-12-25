@@ -8,7 +8,16 @@ import { DECK_HALF, blocks, grade, stations } from '../src/course/spans.ts';
 import { Surface } from '../src/course/surfaces.ts';
 import { TreeSet } from '../src/course/trees.ts';
 import type { HoleJson, Landmark } from '../src/course/types.ts';
-import { TEE_DECK, airFor, fixtures, launchFor, perfect, simulate } from '../src/physics/index.ts';
+import {
+  RADIUS,
+  TEE_DECK,
+  airFor,
+  fixtures,
+  launchFor,
+  perfect,
+  relief,
+  simulate,
+} from '../src/physics/index.ts';
 import type { Env, Lie, V3 } from '../src/physics/types.ts';
 import { placeDecks } from '../src/render/course-decks.ts';
 import { Builder } from '../src/render/course-parts.ts';
@@ -105,6 +114,24 @@ describe('a timber tee', () => {
     expect(fixtures(hole, null).map((o) => o.id)).toContain(TEE_DECK);
   });
 
+  it('is no building beside a ball that lies on it', () => {
+    // Topped, it stays on the turf, and is played from there.
+    const topped = { speed: 2, launchDeg: 0, azDeg: 0, spinRpm: 0, axisDeg: 0 };
+    for (const u of [-1.5, 0, 1]) {
+      const [x, z] = onDeck(deck, u, 0);
+      const r = simulate(hole, env(hole), [x, 100.8 + RADIUS, z], topped);
+      expect(hole.surfaceAt(r.end[0], r.end[2])).toBe(Surface.tee);
+      expect(relief(hole, env(hole), r)).toMatchObject({ penalty: null, free: false, next: r.end });
+    }
+    // From below it is.
+    const under = simulate(hole, env(hole), [0, hole.ground.height(0, -3.6), -3.6], {
+      ...topped,
+      speed: 0.1,
+    });
+    expect(under.end[1]).toBeLessThan(100);
+    expect(relief(hole, env(hole), under).free).toBe(true);
+  });
+
   it('keeps rails out of the way of the ball and of the flag', () => {
     const high = slope({
       tees: { gold: { at: [0, 0], yaw: 0, y: 101.6, deck: [6, 4.6], yards: 110 } } as HoleJson['tees'],
@@ -137,6 +164,37 @@ describe('a pillar of rock on a slope', () => {
   it('keeps a ball out from below as well as from above', () => {
     expect(Math.max(...fly(-62, 180))).toBeLessThan(-55);
     expect(Math.min(...fly(-16, 0))).toBeGreaterThan(-25);
+  });
+});
+
+describe('a boulder', () => {
+  const hole = slope({
+    tees: {},
+    boulders: [
+      [0, -20, 2],
+      [30, -20, 0.3],
+    ],
+  });
+  const roll = (x: number) =>
+    simulate(hole, env(hole), [x, hole.ground.height(x, -16), -16], {
+      speed: 12,
+      launchDeg: 0,
+      azDeg: 0,
+      spinRpm: 0,
+      axisDeg: 0,
+    });
+
+  it('on dry land turns a ball away, and a small one does not', () => {
+    const hit = roll(0);
+    expect(hit.events.some((e) => e.ref === 'boulder-0')).toBe(true);
+    // The rock is a ball about a point a little above the ground, 0.92 m thick each way.
+    const y = hole.ground.height(0, -20) + 0.1;
+    for (let i = 0; i < hit.track.length; i += 4)
+      expect(Math.hypot(hit.track[i + 1]!, hit.track[i + 2]! - y, hit.track[i + 3]! + 20)).toBeGreaterThan(
+        0.92,
+      );
+    expect(roll(30).events.some((e) => e.ref)).toBe(false);
+    expect(roll(30).end[2]).toBeLessThan(hit.end[2] - 3);
   });
 });
 
@@ -173,6 +231,20 @@ describe('things along a line', () => {
     const z = -53 - DECK_HALF - 14;
     const r = simulate(hole, env(hole), [5, hole.ground.height(5, z), z], low);
     expect(r.end[2]).toBeLessThan(-53 - DECK_HALF + 1);
+  });
+
+  it('lets a ball that comes down on its road bounce, roll and stay there', () => {
+    const y = grade(line, hole.ground)(0.5);
+    const shot = { speed: 5, launchDeg: -75, azDeg: 90, spinRpm: 0, axisDeg: 0 };
+    const r = simulate(hole, env(hole), [-8, y + 2, -54], shot);
+    expect(r.events[0]).toMatchObject({ kind: 'hard', surface: Surface.paved });
+    expect(r.end[1]).toBeCloseTo(y + RADIUS, 1);
+    expect(r.total).toBeGreaterThan(2);
+    expect(r.endSurface).toBe(Surface.paved);
+    // Across the road it goes over the side.
+    const over = simulate(hole, env(hole), [5, y + 5, -53], { ...shot, azDeg: 0, launchDeg: -40, speed: 14 });
+    expect(over.end[2]).toBeLessThan(-53 - DECK_HALF);
+    expect(over.end[1]).toBeCloseTo(hole.ground.height(over.end[0], over.end[2]) + RADIUS, 3);
   });
 
   it('turns the outside of every wall and pier to whoever looks at the viaduct', () => {

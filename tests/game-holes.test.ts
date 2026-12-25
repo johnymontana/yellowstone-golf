@@ -44,7 +44,7 @@ function play(hole: Hole, card: HoleCard, tee: TeeId, seed: number, miss = 0): L
   for (let i = 0; i < 40 && r.phase === 'address'; i++) {
     const plan = new Planner(sim, r.ball, 'standard', (aim) =>
       sim.lie(r.ball, aim, seed * 100 + i, last, false),
-    );
+    ).studied();
     plan.update(true);
     if (plan.lie.blocked) {
       r = S.takeDrop(r, rule(sim.unplayable(r.ball, last?.start ?? r.ball), r.ball, r.surface, [], at)!);
@@ -57,7 +57,7 @@ function play(hole: Hole, card: HoleCard, tee: TeeId, seed: number, miss = 0): L
       const s = at(...plan.target);
       expect(isThermal(s) || isWater(s), `${card.id}: aims at bad ground`).toBe(false);
       // The preview shows where slope and wind take the ball; a player turns until it lands right.
-      plan.plan.aimDeg += plan.lead;
+      if (!plan.led) plan.plan.aimDeg += plan.lead;
     } else if (plan.read) {
       plan.plan.aimDeg = plan.read.aimDeg;
       plan.plan.power = Math.min(1, (plan.read.power * plan.read.puttRange) / plan.plan.puttRange!);

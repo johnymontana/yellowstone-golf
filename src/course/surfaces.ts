@@ -39,7 +39,7 @@ export const SURFACE_LABEL: Record<SurfaceName, string> = {
   rock: 'Rock',
   water: 'Water',
   paved: 'Pavement',
-  gravel: 'Trail',
+  gravel: 'Gravel',
   boardwalk: 'Boardwalk',
   hotwater: 'Hot spring',
   scree: 'Scree',

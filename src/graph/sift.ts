@@ -61,10 +61,10 @@ RETURN e.id AS id, e.name AS name, i.name AS sign, e.clock - i.clock AS gap ORDE
     id: 'redemption',
     cypher: `MATCH (:Round {id: $round})-[:HAS_SHOT]->(x:Shot)-[:FROM]->(z:Zone)<-[:FROM]-(o:Shot)<-[:HAS_SHOT]-(p:Round)
 WHERE p.id <> $round AND o.sg < -0.8 AND x.sg > 0.3 AND x.kind <> 'putt'
-RETURN x.id AS id, z.name AS zone, z.hole AS hole, o.club AS thenClub, o.surface2 AS thenEnd, o.at AS at, x.club AS club, x.surface2 AS nowEnd
+RETURN x.id AS id, z.name AS zone, z.hole AS hole, o.club AS thenClub, o.surface2 AS thenEnd, o.penalty AS thenLost, o.at AS at, x.club AS club, x.surface2 AS nowEnd
 ORDER BY x.sg - o.sg DESC LIMIT 1`,
     say: (r, now) => ({
-      text: `From the same place where your ${club(r['thenClub'])} finished ${ended(n(r['thenEnd']) as SurfaceId)} ${when(s(r['at']), now)}, the ${club(r['club'])} finished ${ended(n(r['nowEnd']) as SurfaceId)}.`,
+      text: `From the same place where your ${club(r['thenClub'])} finished ${ended(n(r['thenEnd']) as SurfaceId, r['thenLost'])} ${when(s(r['at']), now)}, the ${club(r['club'])} finished ${ended(n(r['nowEnd']) as SurfaceId)}.`,
       ref: shot(r),
     }),
   },
@@ -83,7 +83,7 @@ RETURN y.id AS id, x.said AS first, y.said AS second ORDER BY b.seq DESC LIMIT 1
 MATCH (:Round {id: $round})-[:HAS_SHOT]->(x:Shot {hole: h.id}) WHERE x.penalty IS NOT NULL AND c.toPar <= 0
 RETURN x.id AS id, h.name AS hole, c.strokes AS strokes, c.par AS par, x.penalty AS penalty LIMIT 1`,
     say: (r) => ({
-      text: `You lost a stroke to ${({ water: 'the water', thermal: 'the hot ground', wildlife: 'the herd' } as Record<string, string>)[s(r['penalty'])] ?? 'a penalty'} on ${s(r['hole'])} and still made ${scoreName(n(r['strokes']), n(r['par']))}.`,
+      text: `You lost a stroke to ${({ water: 'the water', thermal: 'the hot ground', wildlife: 'the herd', edge: 'the long drop' } as Record<string, string>)[s(r['penalty'])] ?? 'a penalty'} on ${s(r['hole'])} and still made ${scoreName(n(r['strokes']), n(r['par']))}.`,
       ref: shot(r),
     }),
   },

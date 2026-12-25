@@ -96,7 +96,7 @@ const ENDED: Record<SurfaceName, string> = {
   sage: 'in the sagebrush',
   forest: 'in the trees',
   sand: 'in the sand',
-  gravel: 'on the trail',
+  gravel: 'on gravel',
   paved: 'on the road',
   boardwalk: 'on the boardwalk',
   rock: 'on bare rock',
@@ -106,7 +106,15 @@ const ENDED: Record<SurfaceName, string> = {
   water: 'in the water',
   hotwater: 'in a hot spring',
 };
-export const ended = (s: SurfaceId): string => ENDED[surfaceName(s)];
+/** What a ball that nobody goes after is told by, and not by the ground it came to lie on. */
+const LOST: Record<string, string> = {
+  edge: 'over the edge',
+  out: 'out of bounds',
+  wildlife: 'among the animals',
+};
+/** `penalty`: what took the ball, if something did. */
+export const ended = (s: SurfaceId, penalty?: unknown): string =>
+  LOST[String(penalty)] ?? ENDED[surfaceName(s)];
 
 /** Where a stroke is headed: "the fairway", or "a spot short of the green", since not every place on the map has a name of its own. */
 export const goal = (place: string): string => (/^(the|a) /.test(place) ? place : `a spot ${place}`);

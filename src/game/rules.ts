@@ -30,6 +30,8 @@ export interface Found {
   next: V3;
   /** The ball went over a drop that nobody climbs down. */
   edge?: boolean;
+  /** Nothing playable was passed on the way: from the tee once more. */
+  again?: boolean;
   /** The animals as they stood when this was decided. By the time it is told they may have walked off. */
   herds?: readonly HerdState[];
   /** What stands in the way of the swing: "a building", "Liberty Cap". */
@@ -53,6 +55,7 @@ const WORDS: Record<Penalty | 'edge', [title: string, text: string]> = {
     'One penalty stroke. Nobody goes in after it: you drop well clear of them.',
   ],
 };
+const AGAIN = 'One penalty stroke. Nobody climbs down for a ball: you play again from the tee.';
 
 /** Metres from (x, z) to the edge of the ground a herd is using; negative inside. */
 export const herdGap = (h: Pick<HerdState, 'at' | 'radius'>, x: number, z: number): number =>
@@ -79,7 +82,7 @@ export function rule(
       kind,
       strokes: f.strokes,
       title,
-      text,
+      text: f.again ? AGAIN : text,
       ...drop,
       ...(f.penalty === 'wildlife' && herd ? { herd: herd.id } : {}),
     };

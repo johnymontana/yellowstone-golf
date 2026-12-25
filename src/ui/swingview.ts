@@ -7,6 +7,10 @@ import { announce, h, show, svg } from './dom.ts';
 
 const W = 9;
 const RING = 26;
+/** From the ring of the lesson down to its words: see main.css. */
+const WORDS = 166;
+/** Two lines of the caddie, or of a message, over the bar with the clubs. */
+const STRIP = 58;
 
 export class SwingView {
   readonly el: HTMLElement;
@@ -15,6 +19,9 @@ export class SwingView {
   private readonly lesson: HTMLElement;
   private readonly how: string;
   private taught = false;
+  private hinting = 0;
+  /** Puts the lesson where the ball stood when that was last told. */
+  private place: (() => void) | null = null;
   private level: SVGElement | null = null;
   private thumb: SVGElement | null = null;
   private fill: SVGElement | null = null;
@@ -211,15 +218,36 @@ export class SwingView {
     this.level?.setAttribute('d', `M${x} ${y - 7}V${y + 19}`);
   }
 
-  /** Show a new player the movement, on the ball and not on the golfer: `across` is where it stands in the picture, 0 to 1. */
-  teach(on: boolean, across: number): void {
+  /**
+   * Show a new player the movement, on the ball and not on the golfer: `ball` is where it stands in the picture, 0 to 1. The
+   * words stand under the ball, or beside it where `bar`, the one with the clubs, leaves no room there.
+   */
+  teach(on: boolean, ball: readonly [number, number], bar: Element): void {
     if (on && !this.taught) announce(this.how);
-    if (on)
-      this.lesson.style.setProperty('--at', `${(Math.min(0.7, Math.max(0.3, across)) * 100).toFixed(1)}%`);
     this.taught = on;
     show(this.lesson, on || this.hinting > 0);
+    this.place = () => this.put(ball, bar);
+    if (!this.lesson.hidden) this.place();
   }
-  private hinting = 0;
+
+  private put([across, down]: readonly [number, number], bar: Element): void {
+    const { style } = this.lesson;
+    const words = this.lesson.lastElementChild as HTMLElement;
+    const x = Math.min(0.7, Math.max(0.3, across)) * innerWidth;
+    const ball = down * innerHeight;
+    const foot = bar.getBoundingClientRect();
+    const last = (foot.left < x && foot.right > x ? foot.top - STRIP : innerHeight) - 10;
+    const room = (document.documentElement.classList.contains('lefty') ? x : innerWidth - x) - 12;
+    /** Place the words, `side` from the line of the ball and away from the golfer, no wider than the picture allows. */
+    const at = (side: number, top: () => number) => {
+      style.setProperty('--side', `${side}px`);
+      style.setProperty('--room', `${Math.round(room - side)}px`);
+      style.setProperty('--down', `${Math.round(top() - WORDS)}px`);
+    };
+    style.setProperty('--at', `${Math.round(x)}px`);
+    at(-40, () => ball + 24);
+    if (ball + 24 + words.offsetHeight > last) at(24, () => Math.min(ball - 10, last - words.offsetHeight));
+  }
 
   private hintOver(): void {
     clearTimeout(this.hinting);
@@ -231,6 +259,7 @@ export class SwingView {
   hint(): void {
     if (!this.lesson.hidden) return;
     this.lesson.hidden = false;
+    this.place?.();
     announce(this.how);
     this.hinting = window.setTimeout(() => this.hintOver(), 3200);
   }

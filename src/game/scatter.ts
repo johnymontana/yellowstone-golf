@@ -50,8 +50,9 @@ export type Spread = { along: number; across: number; face: number; carry: numbe
 export interface Trial {
   /** Strokes still to come, with what the caddie holds against a lost ball. */
   value: number;
-  /** The share of balls that are lost, and whether the one that is struck well is. */
+  /** The share of balls that are lost, how many of them among animals, and whether the one that is struck well is. */
   stray: number;
+  herd: number;
   lost: boolean;
   /** Where that one ends. */
   end: V3;

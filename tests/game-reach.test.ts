@@ -34,7 +34,7 @@ function tee(hole: Hole, name: TeeId, seed: number): { sim: Sim; p: Planner } {
   );
   const t = j.tees[name]!.at;
   const ball: V3 = [t[0], hole.ground.height(t[0], t[1]), t[1]];
-  const p = new Planner(sim, ball, 'standard', (aim) => sim.lie(ball, aim, seed, null, false));
+  const p = new Planner(sim, ball, 'standard', (aim) => sim.lie(ball, aim, seed, null, false)).studied();
   p.update(true);
   return { sim, p };
 }

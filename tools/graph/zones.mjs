@@ -22,6 +22,8 @@ const SAMPLES = 72;
 const KEEP_BISON = 23;
 const MAX_GROUNDS = 5;
 const GROUND_RADIUS = 18;
+/** Steeper than this no ball stays where it comes down: rise over a metre, 20 degrees. */
+const HOLDS = 0.364;
 /** The tee a new player is given, and so the line most people see. */
 const USUAL_TEE = 'white';
 /** Strokes a line may cost more and still be a good one. */
@@ -94,6 +96,9 @@ function rasters(hole) {
   };
 }
 
+/** Rise of the ground over the size of a zone. */
+const slopeAt = (R, x, z) =>
+  hyp(R.ground(x + 5, z) - R.ground(x - 5, z), R.ground(x, z + 5) - R.ground(x, z - 5)) / 10;
 const hot = (s) => isThermal(s) || isWater(s);
 const mown = (s) => s === Surface.fairway || s === Surface.tee || s === Surface.fringe || s === Surface.green;
 
@@ -214,7 +219,7 @@ export function deriveZones(hole) {
       const best = q.most((c) => !hot(c) && c !== Surface.sand);
       if (!best || best[1].length < 4) continue;
       const [x, z] = centroid(best[1]);
-      if (hot(R.surface(x, z))) continue;
+      if (hot(R.surface(x, z)) || slopeAt(R, x, z) > HOLDS) continue;
       const kind = mown(best[0]) ? 'fringe' : best[0] === Surface.forest ? 'trees' : 'rough';
       add(
         `r${r}_${s * 45}`,
@@ -250,7 +255,7 @@ export function deriveZones(hole) {
         fairway >= 0.3 ? q.most((s) => s === Surface.fairway) : q.most((s) => !hot(s) && s !== Surface.sand);
       if (!best || best[1].length < 5) continue;
       const [x, z] = centroid(best[1]);
-      if (hot(R.surface(x, z))) continue;
+      if (hot(R.surface(x, z)) || slopeAt(R, x, z) > HOLDS) continue;
       const kind = best[0] === Surface.fairway ? 'fairway' : best[0] === Surface.forest ? 'trees' : 'rough';
       // Left or right of the line of play, seen from the tee.
       let side = '';
@@ -398,6 +403,8 @@ export function deriveStrokes(hole, d, closers) {
   const table = clubTable(Math.min(...Object.values(h.tees).map((t) => t.y)));
   const pinAt = zones.at(-1);
   const cup = zones.length - 1;
+  // Nobody climbs down a canyon for a ball.
+  const gone = (x, z) => hot(R.surface(x, z)) || R.ground(x, z) < (h.canyon?.below ?? -Infinity);
   const V = zones.map((z) => (z.kind === 'cup' ? 0 : worth(z.surface, z.pin)));
   const base = V.slice();
   const cand = zones.map(() => []);
@@ -482,11 +489,11 @@ export function deriveStrokes(hole, d, closers) {
           x = from.x;
           z = from.z;
           sf = from.surface;
-        } else if (hot(sf)) {
+        } else if (gone(x, z)) {
           penalty = 1;
           // Back along the line to ground that can be played from.
           let k = 0;
-          while (k++ < 120 && hot(R.surface(x, z))) {
+          while (k++ < 120 && gone(x, z)) {
             x -= dir[0] * 2;
             z -= dir[1] * 2;
           }
@@ -646,26 +653,43 @@ export function route(zones, strokes, from, shut = () => false) {
   return { cost: cost[cup], risk: risk[cup], path };
 }
 
-/** The sensible, the safe and the bold line from a tee on an ordinary day, chosen as the game chooses them (Park.choose): the places each goes through. */
-export function usualLines(zones, strokes, tee) {
-  const all = strokes[tee]
+/** Every way to begin from a tee, each with the best way on, best first. */
+const ways = (zones, strokes, tee, shut) =>
+  strokes[tee]
+    .filter((e) => !shut?.(zones[e.to]))
     .map((e) => {
-      const r = route(zones, strokes, e.to);
+      const r = route(zones, strokes, e.to, shut);
       return { cost: e.w + r.cost, risk: e.risk + r.risk, path: [e.to, ...r.path], left: zones[e.to].pin };
     })
     .filter((l) => l.cost < Infinity)
     .sort((a, b) => a.cost - b.cost);
+
+/** Do these begin with a really different stroke? As Park.apart. */
+const apart = (zones, f, others) =>
+  others.every((o) => {
+    const [p, q] = [zones[f.path[0]], zones[o.path[0]]];
+    return hyp(p.x - q.x, p.z - q.z) > 17 || (o.path.length !== f.path.length && f.path.length < 3);
+  });
+
+/** The sensible, the safe and the bold line among these, chosen as the game chooses them (Park.choose). */
+function choose(zones, all) {
   const smart = all[0];
+  if (!smart) return [];
   const calm = all
     .filter((l) => l.cost <= smart.cost + 0.45)
     .reduce((p, l) => (l.risk < p.risk - 0.04 ? l : p), smart);
   const bold = all
     .filter((l) => l.cost <= smart.cost + 0.6)
     .reduce((p, l) => (l.left < p.left - 12 ? l : p), smart);
-  return [...new Set([smart, calm, bold])].map((l) =>
-    l.path.map((i) => zones[i]).filter((z) => z.kind !== 'cup'),
-  );
+  const out = [smart];
+  for (const l of [calm, bold]) if (l !== smart && apart(zones, l, out)) out.push(l);
+  return out;
 }
+const places = (zones, l) => l.path.map((i) => zones[i]).filter((z) => z.kind !== 'cup');
+
+/** The lines a player is shown from a tee on an ordinary day: the places each goes through. */
+export const usualLines = (zones, strokes, tee) =>
+  choose(zones, ways(zones, strokes, tee)).map((l) => places(zones, l));
 
 /**
  * An eruption closes a stroke that would fly through the column or land in its spray. The steam of a
@@ -899,11 +923,30 @@ export function addGrounds(d, strokes, grounds, own, say = () => {}) {
   return keep;
 }
 
-/** For each ground: does it close a line shown from the usual tee, and how far is it from these lines? The nearest is for an animal that ought to be seen. */
+/** For each ground: does it stand on a line shown from the usual tee, does it close that line, and how far is it from these lines? The nearest is for an animal that ought to be seen. */
 export function inTheWay(d, strokes, grounds) {
-  const lines = usualLines(d.zones, strokes.kept, usualTee(d.zones));
-  const to = away(d.zones, lines);
-  return grounds.map((g) => ({ shuts: lines.some((l) => l.some(near(g))), off: Math.round(to(g)) }));
+  const { zones } = d;
+  const tee = usualTee(zones);
+  const all = ways(zones, strokes.kept, tee);
+  const lines = choose(zones, all);
+  const to = away(
+    zones,
+    lines.map((l) => places(zones, l)),
+  );
+  const on = grounds.map((g) => lines.some((l) => places(zones, l).some(near(g))));
+  const shuts = on.slice();
+  // The game says that a line is closed only where none that is open begins with the same stroke. With everything beside
+  // the way taken, too.
+  for (let k = 0; k < grounds.length; k++) {
+    if (!shuts[k]) continue;
+    const there = grounds.filter((_, i) => i === k || !shuts[i]);
+    const shut = (z) => there.some((g) => near(g)(z));
+    const open = choose(zones, ways(zones, strokes.kept, tee, shut));
+    shuts[k] = lines.some((l) => places(zones, l).some(shut) && (l === all[0] || apart(zones, l, open)));
+    // One less in the way is one more beside it.
+    if (!shuts[k]) k = -1;
+  }
+  return grounds.map((g, k) => ({ on: on[k], shuts: shuts[k], off: Math.round(to(g)) }));
 }
 
 export const kindIndex = (k) => ZONE_KINDS.indexOf(k);

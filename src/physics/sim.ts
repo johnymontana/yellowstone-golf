@@ -51,8 +51,12 @@ const CATCH = 1.63;
 export const MARGIN = 8;
 const RAD = Math.PI / 180;
 
+/** Metres a ball goes before it looks again for what stands about it. */
+const ABOUT = 12;
+
 const MODE = { fly: 0, ground: 1, cup: 2, done: 3 } as const;
 
+/** What stands in the way, as the ball asks for it. It is the same for every shot past it. */
 interface Solid {
   o: Obstacle;
   x: number;
@@ -62,7 +66,8 @@ interface Solid {
   high: number;
   /** Per wall: first corner x, z, outward normal x, z, length. */
   walls: Float64Array | null;
-  seen: boolean;
+  /** Of one that is flat on top: elevation above (x, z), and its rise east and south. `high` is the highest there. */
+  top: [number, number, number] | null;
 }
 
 const TRACK = new Float32Array((MAX_TIME * RATE + 4) * 4);
@@ -90,7 +95,14 @@ export function inside(poly: readonly (readonly [number, number])[], x: number, 
   return odd;
 }
 
+const SOLIDS = new WeakMap<Obstacle, Solid>();
 function solid(o: Obstacle): Solid {
+  let s = SOLIDS.get(o);
+  if (!s) SOLIDS.set(o, (s = shape(o)));
+  return s;
+}
+
+function shape(o: Obstacle): Solid {
   const s: Solid = {
     o,
     x: o.at[0],
@@ -99,7 +111,7 @@ function solid(o: Obstacle): Solid {
     low: o.at[1],
     high: o.at[1] + o.height,
     walls: null,
-    seen: false,
+    top: null,
   };
   const p = o.poly;
   if (o.kind !== 'building' || !p || p.length < 3) return s;
@@ -130,6 +142,12 @@ function solid(o: Obstacle): Solid {
   s.walls = Float64Array.from(w);
   s.x = (x0 + x1) / 2;
   s.z = (z0 + z1) / 2;
+  if (o.flat) {
+    const [gx, gz] = o.flat;
+    const above = (x: number, z: number) => o.at[1] + o.height + (x - o.at[0]) * gx + (z - o.at[2]) * gz;
+    s.top = [above(s.x, s.z), gx, gz];
+    s.high = Math.max(...p.map((c) => above(...c)));
+  }
   s.r = Math.hypot(x1 - x0, z1 - z0) / 2;
   return s;
 }
@@ -144,6 +162,8 @@ class Shot extends Ball {
   private readonly woods: Woods | null;
   private readonly logs: Logs | null;
   private readonly solids: Solid[];
+  /** Animals and jets that this ball has met. */
+  private readonly met = new Set<Solid>();
   private readonly rnd: Rnd | null;
   private readonly mercy: number;
   private readonly putt: boolean;
@@ -187,6 +207,8 @@ class Shot extends Ball {
   private hit: Hit = 'none';
   private when = 2;
   private hx = 0;
+  /** Only off a boulder: everything else stands upright. */
+  private hy = 0;
   private hz = 0;
   private what: Solid | null = null;
   // The step under test.
@@ -351,8 +373,12 @@ class Shot extends Ball {
     this.vz = vz + (this.vz - vz) * f;
     this.t += h * f;
     if (this.hit === 'ground') {
+      this.deck = null;
       const s = g.sample(this.x, this.z);
       this.land(s[0], s[1], s[2]);
+    } else if (this.hit === 'roof' && this.what!.top) {
+      this.deck = this.what;
+      this.land(this.topOf(this.what!, this.x, this.z), this.what!.top[1], this.what!.top[2]);
     } else this.knock();
     this.left = h * (1 - f);
   }
@@ -386,7 +412,7 @@ class Shot extends Ball {
   private land(gy: number, gx: number, gz: number): void {
     const { x, z } = this;
     this.y = gy + RADIUS;
-    this.surf = this.site.surfaceAt(x, z);
+    this.surf = this.deck ? Surface.paved : this.site.surfaceAt(x, z);
     const turf = this.turf[this.surf]!;
     const v = this.speed();
     let k = 1 / Math.sqrt(gx * gx + 1 + gz * gz);
@@ -420,8 +446,8 @@ class Shot extends Ball {
     if ((first && !this.putt) || vn > 0.6) {
       this.log(this.surf === Surface.sand ? 'sand' : isHard(this.surf) ? 'hard' : 'bounce');
       for (const s of this.solids) {
-        if (s.o.kind === 'herd' && !s.seen && Math.hypot(x - s.x, z - s.z) < s.r) {
-          s.seen = true;
+        if (s.o.kind === 'herd' && Math.hypot(x - s.x, z - s.z) < s.r && !this.met.has(s)) {
+          this.met.add(s);
           this.log('herd', s.o.id);
         }
       }
@@ -487,7 +513,34 @@ class Shot extends Ball {
   private ask(): void {
     this.askX = this.x;
     this.askZ = this.z;
-    this.surf = this.site.surfaceAt(this.x, this.z);
+    this.surf = this.deck ? Surface.paved : this.site.surfaceAt(this.x, this.z);
+  }
+
+  /** What the ball stands on, if that is not the ground: a viaduct or a wall. */
+  private deck: Solid | null = null;
+  private readonly plane = new Float64Array(3);
+
+  private topOf(s: Solid, x: number, z: number): number {
+    const t = s.top!;
+    return t[0] + (x - s.x) * t[1] + (z - s.z) * t[2];
+  }
+
+  /** Height and slope of what is under a ball that rolls. From a block of a viaduct it goes on to the next one, or over the side. */
+  private under(): ArrayLike<number> {
+    if (this.deck && !inside(this.deck.o.poly!, this.x, this.z)) {
+      const low = this.y - RADIUS;
+      this.deck =
+        this.about.find(
+          (s) =>
+            s.top && inside(s.o.poly!, this.x, this.z) && Math.abs(this.topOf(s, this.x, this.z) - low) < 0.2,
+        ) ?? null;
+      this.ask();
+    }
+    if (!this.deck) return this.site.ground.sample(this.x, this.z);
+    this.plane[0] = this.topOf(this.deck, this.x, this.z);
+    this.plane[1] = this.deck.top![1];
+    this.plane[2] = this.deck.top![2];
+    return this.plane;
   }
 
   /** Go from flight to contact. */
@@ -502,7 +555,7 @@ class Shot extends Ball {
 
   /** Sit on the ground at (x, z) and drop the velocity across it. */
   private settle(): void {
-    const s = this.site.ground.sample(this.x, this.z);
+    const s = this.under();
     const k = 1 / Math.sqrt(s[1] * s[1] + 1 + s[2] * s[2]);
     this.y = s[0] + RADIUS;
     this.nx = -s[1] * k;
@@ -590,7 +643,13 @@ class Shot extends Ball {
     } else {
       this.t += h;
       if (this.pin && this.cup(this.pin)) return;
-      const s = this.site.ground.sample(this.x, this.z);
+      const up = this.deck !== null;
+      const s = this.under();
+      if (up && !this.deck && this.y > s[0]! + RADIUS + 0.05) {
+        // Over the side.
+        this.mode = MODE.fly;
+        return;
+      }
       const k = 1 / Math.sqrt(s[1] * s[1] + 1 + s[2] * s[2]);
       const mx = -s[1] * k;
       const mz = -s[2] * k;
@@ -640,6 +699,11 @@ class Shot extends Ball {
     if (!this.wetOrOut()) this.mode = MODE.done;
   }
 
+  /** Whether it came to rest on something that was built. */
+  get aloft(): boolean {
+    return this.deck !== null;
+  }
+
   /** Never rest inside a trunk, a post or a house. */
   private free(): void {
     const w = this.woods;
@@ -648,11 +712,12 @@ class Shot extends Ball {
       if (w) w.trees.near(this.x, this.z, 0.6, this.push);
       for (const s of this.solids) {
         if (s.walls) this.evict(s);
-        else if (s.o.kind === 'post' && this.y < s.high) this.shove(s.x, s.z, s.r);
+        else if (s.o.kind === 'boulder' || (s.o.kind === 'post' && this.y < s.high))
+          this.shove(s.x, s.z, s.r);
       }
       if (!this.moved) break;
     }
-    this.y = this.site.ground.sample(this.x, this.z)[0] + RADIUS;
+    this.y = this.under()[0]! + RADIUS;
   }
 
   private moved = false;
@@ -901,7 +966,9 @@ class Shot extends Ball {
         this.what = null;
       }
     }
-    const list = this.solids;
+    // A village has a hundred houses, and the ball is near two or three of them.
+    if (Math.abs(this.ax - this.aboutX) + Math.abs(this.az - this.aboutZ) > ABOUT) this.lookAbout();
+    const list = this.about;
     for (let i = 0; i < list.length; i++) {
       const s = list[i]!;
       const ox = this.ax - s.x;
@@ -909,6 +976,19 @@ class Shot extends Ball {
       const reach = s.r + this.len + RADIUS;
       if (ox * ox + oz * oz < reach * reach) this.near(s, rolling);
     }
+  }
+
+  /** The solids that the ball can meet before it has gone on by `ABOUT`. */
+  private readonly about: Solid[] = [];
+  private aboutX = Infinity;
+  private aboutZ = 0;
+  private lookAbout(): void {
+    this.aboutX = this.ax;
+    this.aboutZ = this.az;
+    this.about.length = 0;
+    for (const s of this.solids)
+      // A step is under a metre long.
+      if (Math.hypot(this.ax - s.x, this.az - s.z) < s.r + ABOUT + 2) this.about.push(s);
   }
 
   private readonly bark = { when: 2, x: 0, z: 0 };
@@ -1000,7 +1080,7 @@ class Shot extends Ball {
       if (this.bodies < this.bump) return;
       this.bodies = 0;
       this.bump = this.rnd ? -Math.log(1 - this.rnd()) : Math.LN2;
-      s.seen = true;
+      this.met.add(s);
       this.log('herd', o.id);
       // Off a flank: little speed left, any direction.
       if (this.rnd) this.deflect(Math.PI * this.rnd(), 2 * Math.PI * this.rnd());
@@ -1009,6 +1089,10 @@ class Shot extends Ball {
       this.vz *= 0.15;
       this.wx = this.wy = this.wz = 0;
       if (rolling) this.settle();
+      return;
+    }
+    if (o.kind === 'boulder') {
+      this.stone(s, ox, oz);
       return;
     }
     if (this.ay > s.high + (s.walls ? this.len + 0.1 : 0) || this.y < s.low - 3) return;
@@ -1032,10 +1116,35 @@ class Shot extends Ball {
     this.hz = oz + this.dz * f;
   }
 
+  /** A boulder is round: the ball leaves it to the side, or up. */
+  private stone(s: Solid, ox: number, oz: number): void {
+    const oy = this.ay - s.low;
+    const { dx, dy, dz } = this;
+    const b = ox * dx + oy * dy + oz * dz;
+    if (b >= 0) return;
+    const c = ox * ox + oy * oy + oz * oz - (s.r + RADIUS) ** 2;
+    const a = dx * dx + dy * dy + dz * dz;
+    const d = b * b - a * c;
+    if (d < 0) return;
+    const f = c <= 0 ? 0 : (-b - Math.sqrt(d)) / a;
+    if (f > 1 || f >= this.when) return;
+    this.when = f;
+    this.hit = 'solid';
+    this.what = s;
+    this.hx = ox + dx * f;
+    this.hy = oy + dy * f;
+    this.hz = oz + dz * f;
+  }
+
   private wall(s: Solid): void {
     const w = s.walls!;
-    if (this.ay >= s.high && this.y < s.high) {
-      const f = (this.ay - s.high) / (this.ay - this.y);
+    // Over a flat top it is the lower side of the ball that counts.
+    const from = this.ay - (s.top ? this.topOf(s, this.ax, this.az) + RADIUS : s.high);
+    const to = this.y - (s.top ? this.topOf(s, this.x, this.z) + RADIUS : s.high);
+    if (from >= -1e-6 && to < 0) {
+      // Rolling there it stays on it.
+      if (s.top && this.mode === MODE.ground) return;
+      const f = Math.max(0, from / (from - to));
       if (f < this.when && inside(s.o.poly!, this.ax + this.dx * f, this.az + this.dz * f)) {
         this.when = f;
         this.hit = 'roof';
@@ -1054,7 +1163,9 @@ class Shot extends Ball {
       const f = Math.max(0, d / -v);
       const along = -(qx + this.dx * f) * nz + (qz + this.dz * f) * nx;
       if (f >= this.when || along < -RADIUS || along > w[i + 4]! + RADIUS) continue;
-      if (this.ay + this.dy * f > s.high) continue;
+      // In a bend the blocks of a road do not meet quite level.
+      if (s.top ? from + (to - from) * f > (this.deck ? -0.2 : -0.01) : this.ay + this.dy * f > s.high)
+        continue;
       this.when = f;
       this.hit = 'wall';
       this.what = s;
@@ -1079,14 +1190,16 @@ class Shot extends Ball {
       this.y = s!.high + 1e-3;
       return;
     }
-    const l = Math.sqrt(this.hx * this.hx + this.hz * this.hz);
+    const kind = s ? s.o.kind : 'trunk';
+    const hy = kind === 'boulder' ? this.hy : 0;
+    const l = Math.sqrt(this.hx * this.hx + hy * hy + this.hz * this.hz);
     let nx = l > 1e-6 ? this.hx / l : 1;
     let nz = l > 1e-6 ? this.hz / l : 0;
-    let ny = 0;
-    const kind = s ? s.o.kind : 'trunk';
-    const vn = this.vx * nx + this.vz * nz;
-    if (vn < -0.4) this.log(kind === 'post' ? 'hard' : (kind as ShotEventKind), s?.o.id);
-    if (s?.o.kind === 'herd') s.seen = true;
+    let ny = l > 1e-6 ? hy / l : 0;
+    const vn = this.vx * nx + this.vy * ny + this.vz * nz;
+    if (vn < -0.4)
+      this.log(kind === 'post' || kind === 'boulder' ? 'hard' : (kind as ShotEventKind), s?.o.id);
+    if (s?.o.kind === 'herd') this.met.add(s);
     if (this.rnd && kind !== 'building' && vn < -1) {
       // Bark is rough: 10 degrees of scatter, less for smooth things.
       const q = (kind === 'trunk' ? 10 : 4) * RAD;
@@ -1096,8 +1209,8 @@ class Shot extends Ball {
       const x = nx * c - nz * d;
       nz = nx * d + nz * c;
       nx = x;
-      ny = q * gauss(this.rnd);
-      const m = 1 / Math.sqrt(1 + ny * ny);
+      ny += q * gauss(this.rnd);
+      const m = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
       nx *= m;
       ny *= m;
       nz *= m;
@@ -1126,6 +1239,7 @@ class Shot extends Ball {
     // A hair off the surface, along the true normal.
     if (l > 1e-6) {
       this.x += (this.hx / l) * 1e-4;
+      this.y += (hy / l) * 1e-4;
       this.z += (this.hz / l) * 1e-4;
     }
   }
@@ -1133,8 +1247,8 @@ class Shot extends Ball {
   /** Inside an erupting column: water going up carries the ball with it and throws it aside. */
   private erupt(s: Solid, ox: number, oz: number): void {
     const h = this.step;
-    if (!s.seen) {
-      s.seen = true;
+    if (!this.met.has(s)) {
+      this.met.add(s);
       this.log('geyser', s.o.id);
     }
     this.jet += h;
@@ -1179,7 +1293,7 @@ export function play(
   const end: V3 = [b.x, b.y, b.z];
   if (!b.holed && !b.out && !b.events.some((e) => e.kind === 'splash' || e.kind === 'scald')) {
     b.vx = b.vy = b.vz = 0;
-    b.surf = site.surfaceAt(b.x, b.z);
+    b.surf = b.aloft ? Surface.paved : site.surfaceAt(b.x, b.z);
     b.log('rest');
   }
   const a = (launch.aimDeg ?? launch.azDeg) * RAD;

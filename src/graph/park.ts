@@ -816,7 +816,8 @@ export class Park implements GraphApi {
       const h = this.atlas.holes.get(r.hole);
       const { result } = r;
       const from = this.atlas.zoneAt(r.hole, r.from[0], r.from[2]);
-      const rest = result.penalty ? result.next : result.end;
+      const penalty = r.lost?.by ?? result.penalty;
+      const rest = r.lost?.drop ?? (penalty ? result.next : result.end);
       const to = result.holed ? this.atlas.cup(r.hole) : this.atlas.zoneAt(r.hole, rest[0], rest[2]);
       if (!h || !from || !to) throw new GraphError(`no zones on ${r.hole}`);
       await this.map(r.hole);
@@ -832,9 +833,9 @@ export class Park implements GraphApi {
       const along =
         ((result.end[0] - r.from[0]) * aim[0] + (result.end[2] - r.from[2]) * aim[1]) / aimed - aimed;
       const kind = KIND_OF[r.type] ?? 'full';
-      const restSurface = result.penalty ? Surface.rough : result.endSurface;
+      const restSurface = penalty ? Surface.rough : result.endSurface;
       const after = result.holed ? 0 : worth(restSurface, dist(rest[0], rest[2], pin[0], pin[1]));
-      const sg = worth(r.lie.surface, Math.max(0.3, r.toPin)) - after - 1 - (result.penalty ? 1 : 0);
+      const sg = worth(r.lie.surface, Math.max(0.3, r.toPin)) - after - 1 - (penalty ? 1 : 0);
       const book = this.book(r.hole, r.club) * lieOf(r.lie.surface).carry;
       const wind = (r.wind.speed *
         -Math.cos(((r.wind.from - (Math.atan2(aim[0], -aim[1]) * 180) / Math.PI) * Math.PI) / 180)) as number;
@@ -878,7 +879,7 @@ export class Park implements GraphApi {
             power: Math.round(r.swing.power * 100) / 100,
             toPin: Math.round(r.toPin * 10) / 10,
             holed: result.holed,
-            penalty: result.penalty ?? undefined,
+            penalty: penalty ?? undefined,
             clock: Math.round(r.clock),
             wind: r.wind.speed,
             windFrom: r.wind.from,
@@ -1626,7 +1627,7 @@ export class Park implements GraphApi {
     if (p['kind'] === 'putt')
       return `Your putt from ${puttWords(num(p['toPin']))} on ${hole}, ${day}, ${p['holed'] ? 'went in' : `finished ${puttWords(Math.abs(num(p['along'])))} ${num(p['along']) < 0 ? 'short' : 'past'}`}`;
     const lean = leaning(num(p['side']), num(p['carry']));
-    return `Your ${club} on ${hole}, ${day}: ${farWords(num(p['carry']))}${lean ? `, ${lean}` : ''}, ${p['holed'] ? 'and in' : `to rest ${ended(p['surface2'] as SurfaceId)}`}`;
+    return `Your ${club} on ${hole}, ${day}: ${farWords(num(p['carry']))}${lean ? `, ${lean}` : ''}, ${p['holed'] ? 'and in' : `${p['penalty'] === 'edge' ? '' : 'to rest '}${ended(p['surface2'] as SurfaceId, p['penalty'])}`}`;
   }
 
   // Results
@@ -1715,7 +1716,7 @@ export class Park implements GraphApi {
           ? `the putt from ${puttWords(num(p['toPin']))}`
           : `the ${clubName(p['club'] as ClubId)}`;
       lines.push({
-        text: `It turned on ${what} on ${String(d['hole'])}. ${p['holed'] ? 'It went in' : `It finished ${ended(p['surface2'] as SurfaceId)}`}, worth ${strokeWords(Math.abs(num(p['sg'])))} ${good ? 'to you' : 'against you'}.`,
+        text: `It turned on ${what} on ${String(d['hole'])}. ${p['holed'] ? 'It went in' : `It ${p['penalty'] === 'edge' ? 'went' : 'finished'} ${ended(p['surface2'] as SurfaceId, p['penalty'])}`}, worth ${strokeWords(Math.abs(num(p['sg'])))} ${good ? 'to you' : 'against you'}.`,
         ref: { label: 'Shot', id: String(p['id']) },
       });
     }

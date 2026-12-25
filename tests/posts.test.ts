@@ -108,7 +108,9 @@ describe.each(await holeIds())('roads and boardwalks of %s', (id) => {
   it('give a free drop and say why', async () => {
     const hole = await Hole.load(id, diskFetcher);
     const half = hole.json.size / 2 - 12;
-    const here = (p: XZ) => Math.max(Math.abs(p[0]), Math.abs(p[1])) < half;
+    // At the bottom of a canyon the ball is lost, on a road like anywhere else.
+    const low = hole.json.canyon?.below ?? -Infinity;
+    const here = (p: XZ) => Math.max(Math.abs(p[0]), Math.abs(p[1])) < half && hole.ground.height(...p) > low;
     // A few places on each: the middle of every piece that lies on the square.
     const middles = (lines: readonly XZ[][]): XZ[] =>
       lines.flatMap((l) => l.slice(1).map((b, i): XZ => [(l[i]![0] + b[0]) / 2, (l[i]![1] + b[1]) / 2]));

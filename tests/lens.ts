@@ -42,7 +42,7 @@ export async function allTees(): Promise<Tee[]> {
     );
     for (const [tee, { at }] of Object.entries(hole.json.tees)) {
       const ball: V3 = [at[0], hole.ground.height(...at), at[1]];
-      const plan = new Planner(sim, ball, 'standard', (aim) => sim.lie(ball, aim, 1, null, false));
+      const plan = new Planner(sim, ball, 'standard', (aim) => sim.lie(ball, aim, 1, null, false)).studied();
       tees.push({ id, tee, hole, sim, pin, ball, plan });
     }
   }
