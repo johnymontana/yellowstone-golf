@@ -250,11 +250,24 @@ export function choose(r: Round, hole: string, par: number): Round {
   const holes = [...r.setup.holes];
   const j = holes.indexOf(hole, at);
   if (j < 0) return r;
-  [holes[at], holes[j]] = [holes[j]!, holes[at]!];
+  // Put in here. What was to come next still comes next after it.
+  holes.splice(at, 0, ...holes.splice(j, 1));
   const scores = [...r.scores];
-  [scores[at], scores[j]] = [scores[j]!, scores[at]!];
+  scores.splice(at, 0, ...scores.splice(j, 1));
   scores[at] = { ...scores[at]!, par };
   return { ...r, setup: { ...r.setup, holes }, scores };
+}
+
+/**
+ * Where the road may lead from a hole: first on along the round as it was laid out, then to the two nearest others.
+ * `left`: the holes to come in the order of the round, `near`: the same by distance. The one that the round ends on is
+ * kept for the end, or Old Faithful would be offered from the first green.
+ */
+export function forks(left: readonly string[], near: readonly string[]): string[] {
+  const next = left.find((h) => near.includes(h));
+  const last = left.at(-1);
+  if (next === undefined) return near.slice(0, 3);
+  return [next, ...near.filter((h) => h !== next && h !== last).slice(0, 2)];
 }
 
 export const pass = (r: Round, seconds: number): Round => ({ ...r, clock: r.clock + Math.max(0, seconds) });

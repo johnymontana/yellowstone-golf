@@ -1,6 +1,7 @@
 /** Between holes: the camera draws back to the park map and the road is inked in. */
 import type { Game } from '../game/game.ts';
 import { isStill } from '../game/settings.ts';
+import { forks } from '../game/state.ts';
 import { byRoad, onFoot, prose, wayWords } from '../game/units.ts';
 import { button, h } from './dom.ts';
 import { parkView } from './maps.ts';
@@ -57,9 +58,9 @@ export function openRoad(screens: Screens, game: Game, go: (hole: string) => voi
         ink();
       };
       void game.ways().then((ways) => {
-        // The road forks: the nearest three are enough to choose from.
-        const some = r.setup.mode === 'loop' ? ways.slice(0, 3) : ways.slice(0, 1);
-        ids = some.map((w) => w.hole);
+        const near = ways.map((w) => w.hole);
+        ids = r.setup.mode === 'loop' ? forks(r.setup.holes.slice(r.index + 1), near) : near.slice(0, 1);
+        const some = ids.map((id) => ways.find((w) => w.hole === id)!);
         for (const w of some) if (onFoot(w.feet)) walks.add(w.hole);
         list.replaceChildren(
           h(
@@ -95,7 +96,7 @@ export function openRoad(screens: Screens, game: Game, go: (hole: string) => voi
             }),
           ),
         );
-        pick(ids.includes(chosen) ? chosen : ids[0]!);
+        pick(ids[0]!);
       });
       return {
         el: h(

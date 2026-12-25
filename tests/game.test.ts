@@ -109,6 +109,40 @@ describe('stroke play', () => {
     expect(S.current(r)).toMatchObject({ hole: 'c', par: 5 });
   });
 
+  it('goes round in the order it was laid out for whoever takes the road that is offered', async () => {
+    const cards = await loadCards(diskFetcher);
+    const at = new Map(cards.map((c) => [c.id, c.lonlat]));
+    // As the crow flies: the next hole is often not among the nearest.
+    const far = (a: string, b: string) =>
+      Math.hypot((at.get(a)![0] - at.get(b)![0]) * 0.71, at.get(a)![1] - at.get(b)![1]);
+    for (const [start, dir] of [
+      [0, 1],
+      [6, 1],
+      [cards.length - 1, -1],
+    ] as const) {
+      const order = S.loopOrder(cards, [...cards].sort((a, b) => a.number - b.number)[start]!.id, dir);
+      const played = [order[0]!];
+      for (let left = order.slice(1); left.length; left = left.filter((h) => h !== played.at(-1))) {
+        const near = [...left].sort((a, b) => far(played.at(-1)!, a) - far(played.at(-1)!, b));
+        const ways = S.forks(left, near);
+        expect(ways.length).toBe(Math.max(1, Math.min(3, left.length - 1)));
+        // The finish is not given away.
+        if (left.length > 1) expect(ways).not.toContain(order.at(-1));
+        played.push(ways[0]!);
+      }
+      expect(played).toEqual(order);
+    }
+    // Whoever takes another road comes back to the order afterwards.
+    let r = S.startRound(
+      { mode: 'loop', holes: ['a', 'b', 'c', 'd'], tee: 'white', difficulty: 'casual', seed: 1 },
+      { a: 4, b: 4, c: 3, d: 5 },
+      null,
+    );
+    r = S.nextHole(play(S.address(S.teeUp(r, [0, 0, 0])), false, rest(Surface.green, { holed: true })));
+    r = S.choose(r, 'c', 3);
+    expect(r.setup.holes).toEqual(['a', 'c', 'b', 'd']);
+  });
+
   it('names scores', () => {
     const n = (strokes: number, par: number) => S.scoreName({ strokes, par, pickedUp: false });
     expect([n(1, 3), n(2, 5), n(3, 5), n(3, 4), n(5, 4), n(6, 4), n(7, 4), n(8, 4)]).toEqual([
