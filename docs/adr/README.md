@@ -86,6 +86,11 @@ The format follows the [Agent Memory ADR vault](https://github.com/neo4j-labs/ag
 | [0076](ADR/0076.md) | Terrain      | Water for a creek where the survey saw only its bed |
 | [0077](ADR/0077.md) | Rendering    | One plane that says how wet a meadow is |
 | [0078](ADR/0078.md) | Rendering    | Geysers that throw their water, after a table of habits |
+| [0079](ADR/0079.md) | Simulation   | A caddie who thinks in slices between two pictures |
+| [0080](ADR/0080.md) | Simulation   | A canyon named in the design, and a drop where play goes on |
+| [0081](ADR/0081.md) | Interface    | The next hole offered first, the last one kept for the end |
+| [0082](ADR/0082.md) | Graph        | Strokes from high tees flown in the build, and no places where no ball stays |
+| [0083](ADR/0083.md) | Rendering    | Every material within sixteen textures |
 
 `status` tracks review (`proposed`, `accepted`, `rejected` or `superseded`). `availability` tracks the code (`planned`, `implemented` or `historical`). A record stays a proposal until a maintainer reviews it, also when the game already works that way. The records accepted on 23 December 2026 are those that the owner's own requests decided. In these the owner chose the thing itself; how it is carried out is this project's reading and as open to review as a proposal. Use current source and tests to establish behaviour.
 
