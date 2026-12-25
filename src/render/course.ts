@@ -44,8 +44,11 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vRay = mv.xyz * mat3(viewMatrix);
   gl_Position = projectionMatrix * mv;
-  // The ground mesh is coarser than these strips: hold them just in front of it.
-  gl_Position.z -= gl_Position.w * 0.0009;
+  // The ground mesh is coarser than these strips: they are held in front of it, by centimetres near by and more far
+  // away. A fixed step of depth will not do: at 15 m it is over a metre, and the shade lies on the deck above it.
+  float far = length(mv.xyz);
+  vec4 n = projectionMatrix * vec4(mv.xyz * (1.0 - min((0.03 + 0.004 * far) / far, 0.3)), 1.0);
+  gl_Position.z = n.z / n.w * gl_Position.w;
 }`;
 /** Darkens the ground: x = contact shade, y = sun blocked where the live shadow map does not reach. */
 const SHADE_FRAG = /* glsl */ `

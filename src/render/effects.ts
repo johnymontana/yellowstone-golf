@@ -449,7 +449,10 @@ function ringMaterial(): THREE.ShaderMaterial {
         vec4 mv = modelViewMatrix * vec4(rAt.xyz + vec3(vP.x, 0.0, vP.y), 1.0);
         vRay = mv.xyz * mat3(viewMatrix);
         gl_Position = projectionMatrix * mv;
-        gl_Position.z -= gl_Position.w * 0.0004;
+        // In front of the water by a step in metres, or rings far away would lie over whoever stands before them.
+        float far = length(mv.xyz);
+        vec4 n = projectionMatrix * vec4(mv.xyz * (1.0 - min((0.02 + 0.004 * far) / far, 0.3)), 1.0);
+        gl_Position.z = n.z / n.w * gl_Position.w;
       }`,
     fragmentShader: /* glsl */ `
       ${COMMON_GLSL}
