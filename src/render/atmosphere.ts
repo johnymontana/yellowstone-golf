@@ -320,9 +320,12 @@ export class Atmosphere {
             float el = asin(clamp(d.y, -1.0, 1.0)), u = atan(d.x, -d.z) * 0.15915494 + 0.5;
             vec4 s = el > 0.0 ? high(vec2(u, sqrt(el * 0.63661977))) : textureLod(uMap, vec2(u, el * 0.31830989 + 0.5), 0.0);
             float c = dot(d, uSunDir);
-            // A limb-darkened disc a little larger than life, so bloom has something to hold on to.
-            float disc = smoothstep(0.99993, 0.99998, c);
-            gl_FragColor = vec4(s.rgb + uSunColor * disc * 45.0 * s.a * s.a, 1.0);
+            // Larger than life and soft at the rim, in the glow that air lays round it: a hard white disc reads as a button.
+            float off = sqrt(max(2.0 - 2.0 * c, 0.0)) * 57.3;
+            float disc = exp(-off * off / 0.05);
+            vec3 gold = uSunColor * uSunColor / max(max(uSunColor.r, uSunColor.g), 1e-3);
+            vec3 glow = gold * (0.55 * exp(-off / 0.6) + 0.05 * exp(-off / 3.0)) * (0.35 + 0.65 * s.a);
+            gl_FragColor = vec4(s.rgb + glow + uSunColor * disc * 45.0 * s.a * s.a, 1.0);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
           }`,

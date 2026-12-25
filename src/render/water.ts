@@ -37,7 +37,8 @@ vec3 seaLight(vec3 vd, vec2 g, float mss, float disc, vec3 body, float sunV, flo
   float c = max(nv, sig * 0.75);
   float fres = 0.02 + 0.98 * graze(c) / (1.0 + 7.0 * sig);
   vec3 rd = reflect(vd, n); rd.y = abs(rd.y) + sig * 0.55;
-  vec3 sky = textureLod(uSkyMap, skyUv(normalize(rd)), 1.0 + sig * 16.0).rgb;
+  // Waves smear what they mirror: sharper than this, a bright cloud would lie on the lake like a second sun.
+  vec3 sky = textureLod(uSkyMap, skyUv(normalize(rd)), 1.0 + sig * 32.0).rgb;
   // The far bank: where the sky is hemmed in, low reflections see trees and slope instead.
   float bank = smoothstep(0.09, -0.05, rd.y - (1.0 - skyV) * 0.9 - 0.04);
   sky = mix(sky, vec3(0.030, 0.042, 0.022) * uSunColor * 0.16, bank * 0.85);
@@ -48,6 +49,7 @@ vec3 seaLight(vec3 vd, vec2 g, float mss, float disc, vec3 body, float sunV, flo
     float lobe = exp(-tan2 / m) / (3.14159 * m * cn * cn * cn * cn);
     float f = 0.02 + 0.98 * graze(dot(h, uSunDir));
     float spec = f * lobe / (4.0 * (nv + sig * 0.7 + 0.02)) * smoothstep(0.0, 0.05, uSunDir.y);
+    float flash = 0.0;
     // Each pixel holds a few faces that happen to catch the sun, not the mean of thousands: they flash and go out.
     if (glitter > 0.0) {
       vec2 px = vec2(atan(vd.x, vd.z), -vd.y / max(length(vd.xz), 0.05)) / 0.0021;
@@ -56,9 +58,14 @@ vec3 seaLight(vec3 vd, vec2 g, float mss, float disc, vec3 body, float sunV, flo
       float r = hash12(id), beat = fract(r * 17.0 + uTime * (0.7 + 1.6 * hash12(id + 17.3)));
       vec2 q = fract(px) - 0.5;
       float on = smoothstep(0.25, 0.0, abs(beat - 0.3)) * step(0.62, hash12(id + floor(r * 17.0 + uTime * (0.7 + 1.6 * hash12(id + 17.3))) * 3.7));
-      spec *= mix(1.0, 0.45 + 6.5 * on * smoothstep(0.7, 0.1, length(q)), glitter);
+      flash = min(spec * 6.5 * on * smoothstep(0.7, 0.1, length(q)) * glitter, 1.1);
+      spec *= mix(1.0, 0.45, glitter);
     }
-    col += uSunColor * min(spec, 14.0) * sunV;
+    // The mean of the lane keeps the colour of the sun: were it let go far beyond what a screen shows, it would burn to a
+    // white column. White are the flashes in it.
+    float most = mix(1.1, 0.34, glitter);
+    vec3 gold = uSunColor * uSunColor / max(max(uSunColor.r, uSunColor.g), 1e-3);
+    col += (gold * most * spec / (spec + mix(1.1, 1.5, glitter)) + uSunColor * flash) * sunV;
   }
   return col;
 }
