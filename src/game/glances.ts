@@ -1,6 +1,7 @@
 /**
  * When the player looks up from the ball at what people came to see: once on the tee and once on the green, where it does
- * not stand in the picture anyway (or at a famous pool beside the green), and each time the geyser of the hole goes up. Never while the hand is busy.
+ * not stand in the picture anyway, or on the green at a famous pool beside it, and each time the geyser of the hole goes
+ * up. Never while the hand is busy.
  */
 
 /** Seconds without a touch before the lens looks away by itself. */
