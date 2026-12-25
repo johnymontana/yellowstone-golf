@@ -182,10 +182,16 @@ export const WATER_OUT = /* glsl */ `
       float f = still * 0.5 + trail * 0.2 + lace * 0.3, edge = mix(0.90, 0.40, sqrt(broken)) + (0.5 - patchy) * 0.42;
       foam = smoothstep(edge, edge + 0.24, f) * smoothstep(0.03, 0.2, broken);
       milk = smoothstep(edge - 0.22, edge + 0.12, f) * smoothstep(0.03, 0.25, broken);
-      foam = mix(foam, broken * smoothstep(0.35, 0.8, patchy) * 0.55, smoothstep(2.5, 9.0, foot));
+      // Threads narrower than a pixel would lie on it as hatching: from up there white water is a shimmer without a drawing.
+      #ifdef LITE
+      float blur = smoothstep(0.25, 1.1, foot);
+      #else
+      float blur = smoothstep(1.2, 6.0, foot);
+      #endif
+      foam = mix(foam, broken * smoothstep(0.35, 0.8, patchy) * 0.55, blur);
       // Flecks in rows down the current, more of them along the eddy line.
       float rows = smoothstep(0.60, 0.86, trail * 0.6 + lace * 0.4) * (0.05 + 0.10 * smoothstep(1.0, 2.6, v) + 0.45 * line);
-      foam = max(foam, rows * exp(-foot * 0.7)) * river;
+      foam = max(foam, rows * exp(-foot * 0.7) * (1.0 - blur)) * river;
 
       vec3 deep = mix(texture2D(uPhoto, vec2(fuv.x, 1.0 - fuv.y), 3.5).rgb * uGrade.x * vec3(0.50, 0.66, 0.60), uCurrent.rgb, uCurrent.a);
       deep *= 0.86 + 0.5 * boil * smoothstep(0.0, 1.0, v - 0.6) + 0.35 * (well - 0.5);

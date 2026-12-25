@@ -219,8 +219,13 @@ export class Scatter {
       const rocky = s === Surface.rock || s === Surface.scree ? 1 : step(0.25, 0.6, plane(3, x, z));
       const away = this.clear(x, z);
       if (away < 6.8) continue;
+      const [, gx, gz] = h.ground.sample(x, z);
+      const steep = Math.hypot(gx, gz);
+      // On a wall steeper than loose stones can rest, they have long rolled down.
+      const rests = 1 - step(0.6, 0.9, steep);
       let size = 0;
-      if (rocky > 0.1 && r < 0.42 * rocky) size = 0.1 + 0.34 * u ** 3 + (r < 0.012 ? 0.5 + 0.9 * u : 0);
+      if (rocky > 0.1 && r < 0.42 * rocky * rests)
+        size = 0.1 + 0.34 * u ** 3 + (r < 0.012 * rests ? 0.5 + 0.9 * u : 0);
       else if (water > 0.15 && water < 0.8 && plane(2, x, z) < 0.2 && s !== Surface.sinter && r < 0.4)
         size = 0.1 + 0.26 * u * u;
       else if ((s === Surface.meadow || s === Surface.sage || s === Surface.forest) && r < 0.012)
@@ -236,7 +241,6 @@ export class Scatter {
       if (!size) continue;
       const tall = size * (0.8 + 0.4 * this.next());
       // Bedded into the ground, deeper on a slope, where the downhill side would hang in the air.
-      const [, gx, gz] = h.ground.sample(x, z);
       this.put(
         out,
         kind,
@@ -246,7 +250,7 @@ export class Scatter {
         tall,
         1,
         Math.min(size * 150, far),
-        tall * 0.1 + Math.min(Math.hypot(gx, gz), 1) * size * 0.22,
+        tall * 0.1 + Math.min(steep, 1) * size * 0.22,
       );
     }
   }
