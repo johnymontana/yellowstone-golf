@@ -75,8 +75,16 @@ export function grade(line: readonly XZ[], ground: Heightfield): (share: number)
 export const wallFoot = (a: Station, ground: Heightfield): number =>
   Math.max(...[-1.4, 0, 1.4].map((o) => ground.bare(a.x - a.dz * o, a.z + a.dx * o)[0]));
 
+export interface Block {
+  poly: XZ[];
+  low: number;
+  /** Elevation of its top in the middle, and how much that rises for each metre east and south. */
+  high: number;
+  rise: XZ;
+}
+
 /** What of it a ball meets: short blocks from the ground up to the road or the top of the wall. */
-export function blocks(k: Landmark, ground: Heightfield): { poly: XZ[]; low: number; high: number }[] {
+export function blocks(k: Landmark, ground: Heightfield): Block[] {
   if (!k.line) return [];
   const deck = k.model === 'viaduct';
   const half = deck ? DECK_HALF : WALL_HALF;
@@ -91,9 +99,11 @@ export function blocks(k: Landmark, ground: Heightfield): { poly: XZ[]; low: num
       [a.x + a.dz * half, a.z - a.dx * half],
     ];
     const feet = poly.map((q) => ground.bare(...q)[0]);
-    const high = y
-      ? y((a.s + b.s) / 2 / p.at(-1)!.s)
-      : (wallFoot(a, ground) + wallFoot(b, ground)) / 2 + WALL_HIGH;
-    return { poly, low: Math.min(...feet, high - 1) - 0.5, high };
+    const top = (q: Station) => (y ? y(q.s / p.at(-1)!.s) : wallFoot(q, ground) + WALL_HIGH);
+    const [from, to] = [top(a), top(b)];
+    const high = (from + to) / 2;
+    const [dx, dz] = [b.x - a.x, b.z - a.z];
+    const up = (to - from) / (dx * dx + dz * dz);
+    return { poly, low: Math.min(...feet, high - 1) - 0.5, high, rise: [dx * up, dz * up] };
   });
 }

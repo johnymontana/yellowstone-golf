@@ -29,6 +29,8 @@ const FAR_DROP = 140;
 const SIDE_DROP = 5;
 /** Room to swing beside an aiming post, metres. */
 const POST_ROOM = 1;
+/** The same beside a boulder: nobody is made to drop against one. */
+const STONE_ROOM = 0.8;
 const at = (hole: Hole, x: number, z: number): V3 => [x, hole.ground.height(x, z) + RADIUS, z];
 
 /** Where the hole is: the flagstick, or the first hole position. */
@@ -39,9 +41,11 @@ export function pinOf(hole: Hole, env: Env): XZ {
   return [p[0], p[1]];
 }
 
-function byWall(o: Obstacle, x: number, z: number): boolean {
+/** `y`: height of the ball. One that lies on a tee deck, or above a low wall, has nothing beside it. */
+function byWall(o: Obstacle, x: number, y: number, z: number): boolean {
   if (o.kind !== 'building') return false;
   if (Math.hypot(x - o.at[0], z - o.at[2]) > o.radius + WALL) return false;
+  if (o.at[1] + o.height <= y - RADIUS + 0.03) return false;
   if (!o.poly) return true;
   if (inside(o.poly, x, z)) return true;
   return o.poly.some(([ax, az], i) => {
@@ -66,8 +70,10 @@ export function playable(hole: Hole, env: Env, x: number, z: number): boolean {
   const s = hole.surfaceAt(x, z);
   if (isThermal(s) || isWater(s) || s === Surface.boardwalk || s === Surface.paved || s === Surface.sand)
     return false;
+  const y = hole.ground.height(x, z) + RADIUS;
   for (const o of env.obstacles) {
-    if (byWall(o, x, z) || byPost(o, x, z)) return false;
+    if (byWall(o, x, y, z) || byPost(o, x, z)) return false;
+    if (o.kind === 'boulder' && Math.hypot(x - o.at[0], z - o.at[2]) < o.radius + STONE_ROOM) return false;
     if (o.kind === 'geyser' && Math.hypot(x - o.at[0], z - o.at[2]) < o.radius + 1) return false;
   }
   // Nobody stands on thermal ground to play a shot, nor on an island in it.
@@ -141,7 +147,7 @@ function entry(hole: Hole, r: Flown): XZ {
 /** Apply the rules to a finished shot. simulate() has done this already; ask again if herds or geysers changed since. */
 export function relief(hole: Hole, env: Env, r: Flown | ShotResult): Relief {
   const pin = pinOf(hole, env);
-  const [x, , z] = r.end;
+  const [x, y, z] = r.end;
   const has = (k: string): boolean => r.events.some((e) => e.kind === k);
   const give = (penalty: Penalty | null, next: V3 | null, text: string): Relief => ({
     penalty,
@@ -184,7 +190,7 @@ export function relief(hole: Hole, env: Env, r: Flown | ShotResult): Relief {
     r.endSurface === Surface.boardwalk ||
     r.endSurface === Surface.paved ||
     post ||
-    env.obstacles.some((o) => byWall(o, x, z))
+    env.obstacles.some((o) => byWall(o, x, y, z))
   ) {
     const what =
       r.endSurface === Surface.boardwalk

@@ -11,6 +11,7 @@ import { BOARDS, onDeck } from '../course/decks.ts';
 import type { Hole } from '../course/hole.ts';
 import { POST } from '../course/posts.ts';
 import { blocks } from '../course/spans.ts';
+import { isWater } from '../course/surfaces.ts';
 import type { XZ } from '../course/types.ts';
 import { relief } from './relief.ts';
 import { play, type SimOptions } from './sim.ts';
@@ -62,7 +63,10 @@ export const steady = (env: Env): Env => ({ ...env, wind: (env.wind as Partial<W
 /** Name of a timber tee as an obstacle. */
 export const TEE_DECK = 'a tee deck';
 
-/** Flagstick, buildings, landmarks, tee decks and aiming posts of a hole; add herds and erupting geysers as they come. */
+/** A loose rock smaller than this, metres across, gives way to a ball or lets it over. */
+const BOULDER = 0.4;
+
+/** Flagstick, buildings, landmarks, tee decks, boulders and aiming posts of a hole; add herds and erupting geysers as they come. */
 export function fixtures(hole: Hole, pin: V3 | null): Obstacle[] {
   const list: Obstacle[] = hole.json.buildings.map((b, i) => {
     const xs = b.poly.map((p) => p[0]);
@@ -80,15 +84,15 @@ export function fixtures(hole: Hole, pin: V3 | null): Obstacle[] {
       poly: b.poly,
     };
   });
-  const block = (id: string, poly: XZ[], low: number, high: number): void => {
+  const block = (id: string, poly: XZ[], low: number, high: number, flat?: XZ): void => {
     const x = poly.reduce((a, p) => a + p[0], 0) / poly.length;
     const z = poly.reduce((a, p) => a + p[1], 0) / poly.length;
     const radius = Math.max(...poly.map((p) => Math.hypot(p[0] - x, p[1] - z)));
-    list.push({ id, kind: 'building', at: [x, low, z], radius, height: high - low, poly });
+    list.push({ id, kind: 'building', at: [x, low, z], radius, height: high - low, poly, flat });
   };
   for (const k of hole.json.landmarks ?? []) {
     if (k.line) {
-      for (const b of blocks(k, hole.ground)) block(k.name, b.poly, b.low, b.high);
+      for (const b of blocks(k, hole.ground)) block(k.name, b.poly, b.low, b.high, b.rise);
       continue;
     }
     const foot = hole.ground.height(...k.at);
@@ -106,6 +110,17 @@ export function fixtures(hole: Hole, pin: V3 | null): Obstacle[] {
     const poly = [onDeck(d, l, -h), onDeck(d, l, h), onDeck(d, -l, h), onDeck(d, -l, -h)];
     block(TEE_DECK, poly, Math.min(...poly.map((p) => hole.ground.bare(...p)[0])) - 0.3, d.y - 0.02);
   }
+  // The rest lie in the water, where a shot is over.
+  (hole.json.boulders ?? []).forEach(([x, z, size], i) => {
+    if (size < BOULDER || isWater(hole.surfaceAt(x, z))) return;
+    list.push({
+      id: `boulder-${i}`,
+      kind: 'boulder',
+      at: [x, hole.ground.height(x, z) + 0.05 * size, z],
+      radius: 0.46 * size,
+      height: 0.46 * size,
+    });
+  });
   (hole.json.posts ?? []).forEach(([x, z], i) =>
     list.push({ id: `post-${i}`, kind: 'post', at: [x, hole.ground.height(x, z), z], ...POST }),
   );

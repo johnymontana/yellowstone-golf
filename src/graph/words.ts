@@ -96,7 +96,7 @@ const ENDED: Record<SurfaceName, string> = {
   sage: 'in the sagebrush',
   forest: 'in the trees',
   sand: 'in the sand',
-  gravel: 'on the trail',
+  gravel: 'on gravel',
   paved: 'on the road',
   boardwalk: 'on the boardwalk',
   rock: 'on bare rock',

@@ -303,6 +303,7 @@ export class Sim {
   /** The building, the pillar of rock or the aiming post next to a spot. */
   private beside(x: number, z: number): string | undefined {
     const near = this.walls
+      .filter((o) => o.kind !== 'boulder')
       .map((o) => ({ o, d: Math.hypot(x - o.at[0], z - o.at[2]) - o.radius }))
       .sort((a, b) => a.d - b.d)[0];
     if (!near || near.d > 3) return undefined;
