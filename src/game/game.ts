@@ -83,6 +83,12 @@ const closedWords = (line: string, by: string): string =>
 /** Time for a frame between two pieces of work. */
 const breathe = (): Promise<void> => sleep(0);
 
+/**
+ * How fast a ball is shown that came down `t` seconds ago: as it is at first, then faster and faster. One that tumbles down
+ * a canyon for half a minute is at the bottom in ten seconds.
+ */
+export const rollPace = (t: number): number => (t > 5 ? Math.min(4, 1.8 + (t - 5) * 0.3) : 1);
+
 export class Game {
   settings: Settings = loadSettings();
   cards: S.HoleCard[] = [];
@@ -1525,8 +1531,8 @@ export class Game {
     const v = Math.hypot(r.track[i + 5]! - b[0], r.track[i + 6]! - b[1], r.track[i + 7]! - b[2]) * 120;
     // Hold the breath near the hole; do not make anyone watch a long roll in full.
     const close = flat(b, this.pin) < 2 && v < 4 && b[1] - this.pin[1] < 0.3;
-    const roll = this.event > 0 && this.playT - (r.events[0]?.t ?? 0) > 5 && !close && !this.lastShot!.putt;
-    const pace = close && !this.rig.still ? 0.6 : roll ? 1.8 : 1;
+    const down = this.event > 0 && !this.lastShot!.putt ? this.playT - (r.events[0]?.t ?? 0) : 0;
+    const pace = close ? (this.rig.still ? 1 : 0.6) : rollPace(down);
     this.playT = Math.min(r.duration, this.playT + dt * pace);
     this.cast.ask('ball', (a) => a.show(r, this.playT));
     this.rig.setShotTime(this.playT);
