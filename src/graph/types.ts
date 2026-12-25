@@ -101,6 +101,8 @@ export interface PlayLine {
   closedBy: { text: string; ref: Ref } | null;
   /** Degrees right (+) or left to start it, for slope and wind. The game works it out. */
   lead?: number;
+  /** Struck straight at its spot the ball is lost: the aim comes with the lead in it. */
+  astray?: boolean;
 }
 
 export type FeatureKind =

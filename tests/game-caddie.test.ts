@@ -286,7 +286,7 @@ describe('the caddie', () => {
     const calm = { from: 0, speed: 0, gust: 0, seed: 1 };
     sim.set({ wind: calm, tempC: 15, stimp: 10, wet: 0.3 }, { herds: [], geysers: [], flag: true });
     const ball: V3 = [from[0], hole.ground.height(...from), from[1]];
-    const p = new Planner(sim, ball, 'standard', (aim) => sim.lie(ball, aim, 1, null, false));
+    const p = new Planner(sim, ball, 'standard', (aim) => sim.lie(ball, aim, 1, null, false)).studied();
     const end = sim.preview(p.own, ball, p.lie).end;
     return { sim, p, end: [end[0], end[2]] as XZ };
   };

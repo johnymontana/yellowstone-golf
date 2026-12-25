@@ -80,8 +80,15 @@ const named = (line: string, id: ClubId, by: ClubId): string =>
 /** "The 5-wood to the fairway is closed: the bison are standing there." */
 const closedWords = (line: string, by: string): string =>
   `The ${line.replace(/^\D/, (c) => c.toLowerCase()).replace(',', '')} is closed: ${by.replace(/^The /, 'the ')}.`;
-/** Time for a frame between two pieces of work. */
-const breathe = (): Promise<void> => sleep(0);
+/** Milliseconds of work after which the page gets a moment for a frame. */
+const SLICE = 6;
+let since = 0;
+/** Between two pieces of work: time for a frame, if the last one was some milliseconds ago. */
+const breathe = async (): Promise<void> => {
+  if (performance.now() - since < SLICE) return;
+  await sleep(0);
+  since = performance.now();
+};
 
 export class Game {
   settings: Settings = loadSettings();
@@ -809,11 +816,20 @@ export class Game {
     const r = this.round;
     if (!p || !r) return;
     const me = ++this.thought;
-    const late = () => this.planner !== p || this.thought !== me;
+    // Once the ball is away nobody needs the answer, and the flight needs the frames.
+    const late = () =>
+      this.planner !== p || this.thought !== me || this.stage === 'flight' || this.stage === 'rest';
     if (this.thinker !== p || !this.graph.ready) {
       this.thinker = p;
       this.advice = this.plainAdvice(p);
       this.lines = [];
+      this.dirty = true;
+    }
+    if (p.thinking) {
+      const moved = await p.study(breathe, () => p === this.planner && this.stage === 'aim', late);
+      if (late()) return;
+      if (moved) this.changed(false);
+      this.advice = this.plainAdvice(p);
       this.dirty = true;
     }
     if (!this.graph.ready) return;
@@ -892,7 +908,7 @@ export class Game {
     } else p.idea = idea;
     if (Math.hypot(a.target[0] - this.pin[0], a.target[1] - this.pin[2]) < 6)
       line = line.replace(/playing \d+/, `playing ${long(p.plays, this.settings.units).n}`);
-    line += this.lead(idea.lead, want);
+    line += this.lead(idea.lead, want, p.led);
     if (line !== a.line) this.graph.amend?.(a.ref, line, id === a.club ? null : id);
     return { ref: a.ref, line, club: id, type, target: a.target };
   }
@@ -959,6 +975,7 @@ export class Game {
         clubs: [f.id, ...l.clubs.slice(1)],
         expected,
         lead: played?.lead,
+        astray: played?.astray,
       });
     }
     // With the longer club two lines can turn out to be one; the open one is the one to talk about.
@@ -1039,10 +1056,10 @@ export class Game {
     return lines;
   }
 
-  /** "Start it 12 yd left." where slope or wind asks for it. On Casual the aim is on that line already. */
-  private lead(deg: number, d: number): string {
+  /** "Start it 12 yd left." where slope or wind asks for it. `led`: the aim is on that line already. */
+  private lead(deg: number, d: number, led: boolean): string {
     const off = Math.tan((deg * Math.PI) / 180) * d;
-    return this.settings.difficulty === 'casual' || Math.abs(off) < Math.max(3.5, d * 0.03)
+    return led || (Math.abs(off) < Math.max(3.5, d * 0.03) && Math.abs(deg) < 5)
       ? ''
       : ` Start it ${text(long(Math.abs(off), this.settings.units))} ${off > 0 ? 'right' : 'left'}.`;
   }
@@ -1100,7 +1117,7 @@ export class Game {
           : pinShot
             ? `${shot}. ${text(long(d, u))} to the flag.${why}`
             : `${shot} to the ${SURFACE_LABEL[surfaceName(this.hole!.surfaceAt(...target))].toLowerCase()}, ${text(long(d, u))}. ${text(long(flat(target, this.pin), u))} will be left.`) +
-        this.lead(p.lead, d),
+        this.lead(p.lead, d, p.led),
     };
   }
 
@@ -1334,10 +1351,11 @@ export class Game {
     // After the aim: a club that can be pitched looks at how far it has to go.
     if (l.clubs[0]) p.setClub(l.clubs[0]);
     const { idea } = p;
-    if (l.lead) p.take({ club: p.plan.club, type: p.plan.type, target: at, lead: l.lead });
+    if (l.lead) p.take({ club: p.plan.club, type: p.plan.type, target: at, lead: l.lead, astray: l.astray });
+    const { led } = p;
     p.idea = idea;
     this.changed();
-    return this.lead(l.lead ?? 0, flat(p.ball, at));
+    return this.lead(l.lead ?? 0, flat(p.ball, at), led);
   }
 
   /** Club back, 0-1. */

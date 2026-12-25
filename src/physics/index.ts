@@ -32,6 +32,8 @@ export { gauss, seeded } from './rng.ts';
 export { HOLE_R, MARGIN, RATE } from './sim.ts';
 export {
   carryOf,
+  finish,
+  planning,
   planTo,
   playsLike,
   puttLine,
