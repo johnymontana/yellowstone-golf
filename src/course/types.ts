@@ -168,6 +168,8 @@ export interface HoleJson {
   /** Line of play after the tee: landing areas, then the middle of the green. */
   path: XZ[];
   green: XZ[];
+  /** A gorge beside play: nobody climbs after a ball that lies `below` this elevation. `drop`: where play goes on then. */
+  canyon?: { below: number; drop?: XZ };
   bunkers: XZ[][];
   /** Turf runs out into the wild ground in tongues and bays, not along a line. */
   ragged?: boolean;
