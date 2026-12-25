@@ -844,7 +844,7 @@ export class Planner {
       const kind = kindOf(p);
       if (!kind || !this.open(p) || o.strokes > best + 0.6) return false;
       const s = this.sim.hole.surfaceAt(p[0], p[1]);
-      return kind === 'safe' ? o.risk < calm - 0.04 && s === Surface.fairway : TURF.has(s);
+      return kind === 'safe' ? o.risk < Math.max(0.03, calm - 0.04) && s === Surface.fairway : TURF.has(s);
     };
     // Downhill the ball flies on, uphill it stops short.
     const drop = (p: XZ) => (this.ball[1] - this.sim.hole.ground.height(p[0], p[1])) * 0.6;

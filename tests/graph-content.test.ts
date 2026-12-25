@@ -1,10 +1,24 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { Surface } from '../src/course/surfaces.ts';
+import { Hole } from '../src/course/hole.ts';
+import { isThermal, isWater, Surface } from '../src/course/surfaces.ts';
 import { Atlas, type Content } from '../src/graph/content.ts';
 import { canHit, fallGain, windCarry } from '../src/graph/model.ts';
 import { farWords, goal, puttWords, speak, standing, strokeWords, when } from '../src/graph/words.ts';
+import {
+  airFor,
+  CLUBS,
+  launchFor,
+  lieAt,
+  makeWind,
+  perfect,
+  planTo,
+  RADIUS,
+  simulate,
+} from '../src/physics/index.ts';
+import type { V3 } from '../src/physics/types.ts';
 import { askEngine, check } from '../tools/graph/check.ts';
+import { diskFetcher, holeIds } from './helpers.ts';
 
 vi.setConfig({ testTimeout: 120_000 });
 const wasm = readFileSync(new URL('../node_modules/@relate/relate-wasm/relate_bg.wasm', import.meta.url));
@@ -44,6 +58,38 @@ describe('the content', () => {
         for (let i = 6; i < h.plays.length; i += 7) h.plays[i] = 1;
       }),
     ).toMatch(/closes every way from tee/);
+  });
+});
+
+const ids = await holeIds();
+
+describe('strokes from a tee high above the hole', () => {
+  // The book of a level hole promises a run that a ball falling a hundred metres does not have.
+  it.each(ids)('%s: go to where a ball ends that is struck well', async (id) => {
+    const h = content.holes.find((q) => q.id === id)!;
+    const tee = h.zones.findIndex((z) => z[0] === 'tee-white');
+    const hole = await Hole.load(id, diskFetcher);
+    const { from, min, max } = hole.json.wind;
+    const [x, z] = hole.json.tees.white!.at;
+    const y = hole.json.tees.white!.y;
+    const ball: V3 = [x, y + RADIUS, z];
+    const lie = lieAt(hole, x, z, 0, () => 0.5);
+    const wind = makeWind({ from, speed: (min + max) / 2 }).steady;
+    const env = { air: airFor(y, 18), wind, obstacles: [], stimp: 10, wet: 0.4 };
+    for (let i = 0; i < h.plays.length; i += 7) {
+      const to = h.zones[h.plays[i + 1]!]!;
+      const way = Math.hypot(to[3] - x, to[4] - z);
+      if (h.plays[i] !== tee || y - to[5] < 30 || way < 60) continue;
+      const plan = planTo(hole, env, ball, [to[3], to[4]], lie, CLUBS[h.plays[i + 2]!]!.id);
+      const r = simulate(hole, env, ball, launchFor(plan, lie, perfect(plan)), { seed: 1 });
+      const off = Math.hypot(r.end[0] - to[3], r.end[2] - to[4]);
+      expect(off / way, `${plan.club} to ${to[9]} ends ${off.toFixed()} m off`).toBeLessThan(
+        to[0].startsWith('f') ? 0.11 : 0.06,
+      );
+      expect(isWater(r.endSurface) || isThermal(r.endSurface), `${plan.club} to ${to[9]} is lost`).toBe(
+        false,
+      );
+    }
   });
 });
 

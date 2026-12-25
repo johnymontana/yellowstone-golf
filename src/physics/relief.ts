@@ -27,6 +27,9 @@ const WALL = 1.5;
 const FAR_DROP = 140;
 /** A drop to the side of where a ball went into the water, metres: two lengths of a club and a stride. */
 const SIDE_DROP = 5;
+/** Footing that nobody walks away from, degrees, and how far a player looks round for it before dropping, metres. */
+const EVEN = 4;
+const LOOK_ROUND = 5;
 /** Room to swing beside an aiming post, metres. */
 const POST_ROOM = 1;
 /** The same beside a boulder: nobody is made to drop against one. */
@@ -120,6 +123,29 @@ function nearest(
   return null;
 }
 
+/**
+ * The brink of a bank is the ground nearest to where a ball went into the water, and the worst to stand on. The rules
+ * give a player room to choose: the evenest footing a few steps round, no nearer the hole.
+ */
+function even(hole: Hole, env: Env, from: V3, pin: XZ, least: number): V3 {
+  const tilt = (x: number, z: number): number => {
+    const { up, side } = stance(hole, x, z, 0);
+    return Math.hypot(up, side);
+  };
+  let best = from;
+  let low = tilt(from[0], from[2]);
+  for (let r = 1; r <= LOOK_ROUND && low > EVEN; r++)
+    for (let i = 0; i < 16; i++) {
+      const x = from[0] + r * Math.cos((i * Math.PI) / 8);
+      const z = from[2] + r * Math.sin((i * Math.PI) / 8);
+      if (Math.hypot(x - pin[0], z - pin[1]) < least) continue;
+      const t = tilt(x, z);
+      // A step for less than a degree is not worth it.
+      if (t < low - 1 && playable(hole, env, x, z)) [best, low] = [at(hole, x, z), t];
+    }
+  return best;
+}
+
 /** On the line from the hole through (x, z), as near behind it as the ground allows. */
 function behind(hole: Hole, env: Env, x: number, z: number, pin: XZ, reach: number): V3 | null {
   const d = Math.hypot(x - pin[0], z - pin[1]);
@@ -172,7 +198,8 @@ export function relief(hole: Hole, env: Env, r: Flown | ShotResult): Relief {
       nearest(hole, env, ex, ez, pin, SIDE_DROP) ??
       behind(hole, env, ex, ez, pin, 60) ??
       nearest(hole, env, ex, ez, pin, 60);
-    return give('water', drop, 'In the water: one stroke, dropped behind where it went in.');
+    const footing = drop && even(hole, env, drop, pin, Math.hypot(ex - pin[0], ez - pin[1]));
+    return give('water', footing, 'In the water: one stroke, dropped behind where it went in.');
   }
   const crowd = env.obstacles.find((o) => tooClose(o, x, z));
   if (has('herd')) {

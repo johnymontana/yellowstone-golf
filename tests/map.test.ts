@@ -3,7 +3,17 @@ import { crc32 } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { HoleJson, XZ } from '../src/course/types.ts';
 import { toSheet } from '../src/ui/map/geo.ts';
-import { holeReach, insetBox, insetCorner, leastZoom, wholeHole, type Plate } from '../src/ui/map/hole.ts';
+import {
+  atEdge,
+  famous,
+  holeReach,
+  insetBox,
+  insetCorner,
+  leastZoom,
+  wholeHole,
+  type Plate,
+  type Rect,
+} from '../src/ui/map/hole.ts';
 import { Hover, round125 } from '../src/ui/map/kit.ts';
 import { cross, leads, reaches, stands } from '../src/ui/map/leads.ts';
 import { clearView, type ParkSheet } from '../src/ui/map/park.ts';
@@ -431,6 +441,43 @@ describe.each([
           );
         }
       }
+  });
+});
+
+describe('what a hole is famous for', () => {
+  const label = (t: string, k = 'spring', r = 1): Plate['labels'][number] => ({ k, t, r, p: [100, -200] });
+  const names = (name: string, sight: HoleJson['sight'], labels: Plate['labels']) =>
+    famous({ name, sight }, labels).map((q) => q.t);
+  const see = (name: string, at: XZ): HoleJson['sight'] => ({ name, at: [...at, 2200] });
+
+  it('is its sight and what it is called after, and not the house or the road of the same name', () => {
+    expect(
+      names('Morning Glory', see('Riverside Geyser', [86, -52]), [
+        label('Firehole River', 'river'),
+        label('Morning Glory Pool'),
+        label('Riverside Geyser', 'geyser'),
+        label('Morning Glory Trail', 'trail', 4),
+      ]),
+    ).toEqual(['Morning Glory Pool', 'Riverside Geyser']);
+    expect(names('Midway', undefined, [label('Grand Prismatic Spring')])).toEqual([]);
+  });
+
+  it('points to a mountain that stands off the plate, but not to one beyond the horizon', () => {
+    expect(names('The Thunderer', see('The Thunderer', [1424, 848]), [])).toEqual(['The Thunderer']);
+    expect(names('Golden Gate', see('Golden Gate', [-8704, 7168]), [])).toEqual([]);
+  });
+
+  it('is written at the edge, on the way there, clear of everything else in the window', () => {
+    const size = [100, 24] as const;
+    const [w, h] = [390, 460];
+    const free = atEdge(w, h, [900, 230], size, [])!;
+    expect([free[2], (free[1] + free[3]) / 2]).toEqual([w - 6, h / 2]);
+    // The buttons of the map stand in the way: it gives way along the edge.
+    const tools: Rect = [w - 58, 190, w, 270];
+    const moved = atEdge(w, h, [900, 230], size, [tools])!;
+    expect(moved[1] > tools[3] || moved[3] < tools[1] || moved[2] < tools[0]).toBe(true);
+    expect(moved[0] >= 0 && moved[1] >= 0 && moved[2] <= w && moved[3] <= h).toBe(true);
+    expect(atEdge(w, h, [900, 230], size, [[0, 0, w, h]])).toBeNull();
   });
 });
 

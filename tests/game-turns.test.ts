@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Surface } from '../src/course/surfaces.ts';
 import type { GeyserClock } from '../src/game/geysers.ts';
+import { rollPace } from '../src/game/game.ts';
 import { noGraph } from '../src/game/graph-null.ts';
 import { rule } from '../src/game/rules.ts';
 import type { HudState } from '../src/game/view.ts';
@@ -159,6 +160,18 @@ describe('a full swing', () => {
     expect(a.line).toContain(` ${memory[a.club]}`);
     expect(a.line.match(/Your last/g)).toHaveLength(1);
     expect(told.at(-1)).toEqual([a.line, a.club]);
+  });
+});
+
+describe('a long way down', () => {
+  it('is shown as it is at first, then faster, and nobody waits half a minute for a ball in a canyon', () => {
+    // A 3-wood off the ridge at Washburn: down after 7.4 seconds, at rest after 43.
+    const [land, rest] = [7.4, 43.3];
+    let [t, seconds] = [0, 0];
+    for (; t < rest; seconds += 1 / 60) t += rollPace(t - land) / 60;
+    expect(seconds).toBeLessThan(22);
+    expect([-1, 0, 4.9].map(rollPace)).toEqual([1, 1, 1]);
+    for (let u = 0; u < 60; u++) expect(rollPace(u + 1)).toBeGreaterThanOrEqual(rollPace(u));
   });
 });
 

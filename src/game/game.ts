@@ -94,6 +94,12 @@ const breathe = async (): Promise<void> => {
   since = performance.now();
 };
 
+/**
+ * How fast a ball is shown that came down `t` seconds ago: as it is at first, then faster and faster. One that tumbles down
+ * a canyon for half a minute is at the bottom in ten seconds.
+ */
+export const rollPace = (t: number): number => (t > 5 ? Math.min(4, 1.8 + (t - 5) * 0.3) : 1);
+
 export class Game {
   settings: Settings = loadSettings();
   cards: S.HoleCard[] = [];
@@ -1050,13 +1056,15 @@ export class Game {
     const pin: XZ = [this.pin[0], this.pin[2]];
     const spot = (l: PlayLine): XZ => l.points[1] ?? pin;
     const order: PlayLine['kind'][] = ['safe', 'smart', 'bold', 'untried'];
-    for (let i = 0; i < 2 && lines.length < 4; i++) {
+    for (let i = 0; i < 2; i++) {
       const open = lines.filter((l) => l.open);
       const { idea } = p;
       const own = p.aside
         ? !i
         : (idea.type === 'full' || (idea.type !== 'putt' && !open.length)) &&
           open.every((l) => flat(spot(l), idea.target) > APART);
+      // Four are enough, but what the caddie says is never left out.
+      if (!own && lines.length >= 4) break;
       const alone = open.every((l) => flat(spot(l), spot(open[0]!)) < APART);
       const far = open.map((l) => flat(p.ball, spot(l)));
       const wild =
@@ -1598,8 +1606,8 @@ export class Game {
     const v = Math.hypot(r.track[i + 5]! - b[0], r.track[i + 6]! - b[1], r.track[i + 7]! - b[2]) * 120;
     // Hold the breath near the hole; do not make anyone watch a long roll in full.
     const close = flat(b, this.pin) < 2 && v < 4 && b[1] - this.pin[1] < 0.3;
-    const roll = this.event > 0 && this.playT - (r.events[0]?.t ?? 0) > 5 && !close && !this.lastShot!.putt;
-    const pace = close && !this.rig.still ? 0.6 : roll ? 1.8 : 1;
+    const down = this.event > 0 && !this.lastShot!.putt ? this.playT - (r.events[0]?.t ?? 0) : 0;
+    const pace = close ? (this.rig.still ? 1 : 0.6) : rollPace(down);
     this.playT = Math.min(r.duration, this.playT + dt * pace);
     this.cast.ask('ball', (a) => a.show(r, this.playT));
     this.rig.setShotTime(this.playT);

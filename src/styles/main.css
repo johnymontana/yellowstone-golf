@@ -1613,23 +1613,29 @@ p .text-button {
   text-align: center;
   color: var(--soft);
 }
+/* The lines scroll between the sentence about the stroke and the way back, which stay in sight. */
 .plate-foot {
   flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   max-height: 42%;
-  overflow: auto;
   padding: 12px calc(var(--gap) + var(--r)) calc(14px + var(--b)) calc(var(--gap) + var(--l));
   border-top: 1px solid var(--ink);
 }
+.plate-foot > * {
+  flex: none;
+}
 .plate-aim {
-  position: sticky;
-  top: 0;
-  z-index: 1;
   font-weight: 700;
   padding-bottom: 8px;
   text-wrap: balance;
-  background: var(--paper);
 }
-.line-list {
+.plate-foot > .line-list {
+  flex: 0 1 auto;
+  align-self: stretch;
+  min-height: calc(var(--touch) * 1.5);
+  overflow: auto;
   border-top: 1px solid var(--rule);
   margin-bottom: 14px;
 }
