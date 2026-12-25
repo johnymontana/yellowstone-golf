@@ -923,7 +923,7 @@ export function addGrounds(d, strokes, grounds, own, say = () => {}) {
   return keep;
 }
 
-/** For each ground: does it close a line shown from the usual tee, and how far is it from these lines? The nearest is for an animal that ought to be seen. */
+/** For each ground: does it stand on a line shown from the usual tee, does it close that line, and how far is it from these lines? The nearest is for an animal that ought to be seen. */
 export function inTheWay(d, strokes, grounds) {
   const { zones } = d;
   const tee = usualTee(zones);
@@ -933,7 +933,8 @@ export function inTheWay(d, strokes, grounds) {
     zones,
     lines.map((l) => places(zones, l)),
   );
-  const shuts = grounds.map((g) => lines.some((l) => places(zones, l).some(near(g))));
+  const on = grounds.map((g) => lines.some((l) => places(zones, l).some(near(g))));
+  const shuts = on.slice();
   // The game says that a line is closed only where none that is open begins with the same stroke. With everything beside
   // the way taken, too.
   for (let k = 0; k < grounds.length; k++) {
@@ -945,7 +946,7 @@ export function inTheWay(d, strokes, grounds) {
     // One less in the way is one more beside it.
     if (!shuts[k]) k = -1;
   }
-  return grounds.map((g, k) => ({ shuts: shuts[k], off: Math.round(to(g)) }));
+  return grounds.map((g, k) => ({ on: on[k], shuts: shuts[k], off: Math.round(to(g)) }));
 }
 
 export const kindIndex = (k) => ZONE_KINDS.indexOf(k);
