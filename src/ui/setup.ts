@@ -211,7 +211,7 @@ function board(
       const best = bestScore(c.id, teeFor(c, tee()), game.settings.difficulty);
       put(
         rows.get(c.id)!.querySelector<HTMLElement>('.hole-len')!,
-        `Par ${c.par}, ${holeLength(yards(c), u)}${best === null ? '' : `, best ${best}`}`,
+        `Par\u00a0${c.par}, ${holeLength(yards(c), u)}${best === null ? '' : `, best ${best}`}`,
       );
     }
     for (const [e, holes] of heads)

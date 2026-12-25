@@ -216,7 +216,7 @@ export class Hud {
 
     put(r.num!, String(s.hole.number));
     put(r.name!, s.hole.name);
-    put(r.par!, `Par ${s.hole.par}, ${holeLength(s.yards, u)}`);
+    put(r.par!, `Par\u00a0${s.hole.par}, ${holeLength(s.yards, u)}`);
     put(
       r.stroke!,
       s.stage === 'holed' ? `${s.stroke} ${s.stroke === 1 ? 'stroke' : 'strokes'}` : `Shot ${s.stroke}`,
@@ -292,7 +292,7 @@ export class Hud {
     if (s.stage === 'intro') {
       put(r.introNum!, String(s.hole.number));
       put(r.introName!, s.hole.name);
-      put(r.introPlace!, `${s.hole.place}. Par ${s.hole.par}, ${holeLength(s.yards, u, true)}`);
+      put(r.introPlace!, `${s.hole.place}. Par\u00a0${s.hole.par}, ${holeLength(s.yards, u, true)}`);
       put(r.introText!, prose(s.hole.blurb, u));
       // A caption that only says again what stands below it would be one too many.
       const said = [s.hole.name, s.hole.place].some((t) => t.includes(s.sight ?? ''));
