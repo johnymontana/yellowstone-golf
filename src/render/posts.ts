@@ -13,6 +13,8 @@ const LEAST = 2;
 const MOST = 7;
 /** The ball on top: wider than the line of the caddie, which runs right over a post that stands where one should aim. */
 const BALL = { radius: 0.3, least: 9, most: 5 };
+/** Metres from the lens: nearer than the first a post is gone, beyond the second it is all there. */
+const CLEAR = [13, 24] as const;
 
 /** One post, its foot at the origin, a little of it in the ground. */
 function shape(): THREE.BufferGeometry {
@@ -68,26 +70,30 @@ function ball(): THREE.BufferGeometry {
   return g;
 }
 
-export class Posts {
-  readonly group = new THREE.Group();
-  private readonly paint = attach(
+const enamel = () =>
+  attach(
     new THREE.MeshPhysicalMaterial({
       roughness: 0.45,
       vertexColors: true,
       clearcoat: 0.4,
       clearcoatRoughness: 0.3,
+      transparent: true,
     }),
     { key: 'enamel' },
   );
+
+export class Posts {
+  readonly group = new THREE.Group();
   private readonly geo = shape();
   private readonly ball = ball();
 
   constructor(hole: Hole) {
     for (const [x, z] of hole.json.posts ?? []) {
       const post = new THREE.Group();
+      const paint = enamel();
       post.position.set(x, hole.ground.height(x, z), z);
       for (const geo of [this.geo, this.ball]) {
-        const m = new THREE.Mesh(geo, this.paint);
+        const m = new THREE.Mesh(geo, paint);
         m.castShadow = m.receiveShadow = true;
         post.add(m);
       }
@@ -96,11 +102,18 @@ export class Posts {
     }
   }
 
-  /** Thinner than a pixel from the tee: drawn wider from afar. `view`: metres to a CSS pixel, one metre away. */
+  /**
+   * Thinner than a pixel from the tee: drawn wider from afar. `view`: metres to a CSS pixel, one metre away. A good
+   * drive ends beside the post it was aimed at, and the lens right behind it: there the post makes way.
+   */
   update(eye: THREE.Vector3, view: number): void {
     for (const post of this.group.children) {
       const [pole, top] = post.children as [THREE.Object3D, THREE.Object3D];
-      const half = (view * eye.distanceTo(post.position)) / 2;
+      const far = eye.distanceTo(post.position);
+      const half = (view * far) / 2;
+      const there = THREE.MathUtils.smoothstep(far, ...CLEAR);
+      ((pole as THREE.Mesh).material as THREE.Material).opacity = there;
+      post.visible = there > 0;
       const wide = THREE.MathUtils.clamp((LEAST * half) / POST.radius, 1, MOST);
       pole.scale.set(wide, 1, wide);
       top.scale.setScalar(THREE.MathUtils.clamp((BALL.least * half) / BALL.radius, 1, BALL.most));
@@ -110,6 +123,7 @@ export class Posts {
   dispose(): void {
     this.geo.dispose();
     this.ball.dispose();
-    this.paint.dispose();
+    for (const post of this.group.children)
+      ((post.children[0] as THREE.Mesh).material as THREE.Material).dispose();
   }
 }
