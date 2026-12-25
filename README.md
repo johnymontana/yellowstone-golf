@@ -121,7 +121,7 @@ The caddie looks at what you did from here, from ground like this, with this clu
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/screenshots/journal.webp" alt="The journal at Grand Prismatic Spring: the finds on the left, and on the right what the spring leads to, some of it &quot;Something not found yet&quot; with a clue"><br>One find points at the next</td>
+    <td width="50%" align="center"><img src="docs/screenshots/journal.webp" alt="The journal at Grand Prismatic Spring: the finds on the left, and on the right what the spring leads to, from the Firehole River to the microbes that colour it, each with a line that says why"><br>One find points at the next</td>
     <td width="50%" align="center"><img src="docs/screenshots/recap.webp" alt="The card after a round of 72, one over par. Beside it: it turned on the sand wedge on Tower Fall, a 3-wood moved the Riverside bison, and Beehive led to its Indicator"><br>After the last hole: what decided the round</td>
   </tr>
 </table>
@@ -155,7 +155,7 @@ The game chooses a quality for the device: low, medium or high. You can choose a
 
 A putt is the same movement without the rhythm: the pull sets the distance, the flick the line. A new player is offered hole 1 from the red tees. Two other ways to swing are in **Settings**:
 
-![A backswing on the tee of hole 5, with a meter across the picture: a scale in yards, a needle on its way up and a mark at 297 yards](docs/screenshots/three-taps.webp)
+![A backswing on the tee of hole 5, with a meter across the picture: a scale in yards, a needle on its way up and a mark at 317 yards](docs/screenshots/three-taps.webp)
 
 | Way | What you do |
 |---|---|
