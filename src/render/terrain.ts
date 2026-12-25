@@ -624,6 +624,15 @@ ${ROCK_HOLE}
     base = mix(base, mix(vec3(0.17, 0.132, 0.084), photo * 0.6, crust), lip * sandM);
     rake *= 1.0 - lip;
   }
+  if (sandM > 0.0) {
+    // Nobody rakes a river bed: far from the edge lie bars of paler sand and gravel as the last flood left them.
+    float open_ = smoothstep(3.0, 6.5, sd.b);
+    rake *= 1.0 - open_;
+    vec2 bar = vXZ + 9.0 * vec2(vnoise(vXZ * 0.05), vnoise(vXZ.yx * 0.05 + 7.3));
+    float pale = smoothstep(0.35, 0.6, vnoise(bar * 0.085) * 0.55 + vnoise(bar * 0.31) * 0.27 + hand * 0.18);
+    vec3 bars = mix(vec3(2.05, 1.92, 1.68), vec3(1.08), smoothstep(0.08, 0.25, uSand.g));
+    base *= mix(vec3(1.0), mix(vec3(0.84), bars, pale), open_ * sandM);
+  }
   if (rake > 0.0) rake *= smoothstep(0.25, 0.6, vnoise(vXZ * 1.3) * 0.6 + hand * 0.4) * 0.8 + 0.2;
   base *= 1.0 + 0.09 * rake * sin(ruts);
   float turf = max(mown, rough * 0.7) * (1.0 - sandM);
