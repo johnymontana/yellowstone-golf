@@ -74,12 +74,30 @@ export interface LayerOptions {
   material: THREE.Material;
 }
 
+/** Metres that a mesh of every `JUMP`th post may be off the ground before a chunk counts as crossed by a cliff. */
+const OFF = 3;
+const JUMP = 4;
+/** A chunk with a cliff in it is drawn as if it were this much nearer, or the brink becomes a row of teeth. */
+const CLIFF = 0.5;
+
+/** How far a coarse mesh is off the ground at most, on the square of `c` cells from post (i0, j0). */
+export function meshError(f: Pick<Heightfield, 'post'>, i0: number, j0: number, c: number): number {
+  let most = 0;
+  for (let j = 0; j < c; j += JUMP)
+    for (let i = 0; i < c; i += JUMP) {
+      const at = (u: number, v: number) => f.post(i0 + i + u, j0 + j + v);
+      // The middle lies on the diagonal of the cell: see chunkGeometry.
+      most = Math.max(most, Math.abs(at(JUMP / 2, JUMP / 2) - (at(JUMP, 0) + at(0, JUMP)) / 2));
+    }
+  return most;
+}
+
 /** A square height field drawn as instanced chunks: one draw call per level of detail. */
 export class TerrainLayer {
   readonly group = new THREE.Group();
   private readonly meshes: THREE.Mesh[] = [];
   private readonly attrs: THREE.InstancedBufferAttribute[] = [];
-  private readonly chunks: { x: number; z: number; box: THREE.Box3 }[] = [];
+  private readonly chunks: { x: number; z: number; box: THREE.Box3; near: number }[] = [];
   private readonly o: LayerOptions;
 
   constructor(o: LayerOptions) {
@@ -106,6 +124,7 @@ export class TerrainLayer {
         this.chunks.push({
           x,
           z,
+          near: f.cell <= 1 && meshError(f, i0, j0, c) > OFF ? CLIFF : 1,
           box: new THREE.Box3(
             new THREE.Vector3(x, lo - 1, z),
             new THREE.Vector3(x + o.chunk, hi + 1, z + o.chunk),
@@ -135,7 +154,7 @@ export class TerrainLayer {
     const p = cam.position;
     for (const c of this.chunks) {
       if (!frustum.intersectsBox(c.box)) continue;
-      const d = c.box.distanceToPoint(p);
+      const d = c.box.distanceToPoint(p) * c.near;
       let l = this.o.lods.findIndex((q) => d < q.reach * detail);
       if (l < 0) l = this.o.lods.length - 1;
       this.attrs[l]!.setXYZW(n[l]!++, c.x, c.z, this.o.chunk, this.o.chunk / this.o.lods[l]!.cells);
