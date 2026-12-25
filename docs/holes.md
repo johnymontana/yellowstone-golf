@@ -40,7 +40,7 @@ Only the river, the pools and the ground decide where a hole can go. Each routin
 
 `tools/geo/fetch.py --id <id> --lon <lon> --lat <lat>` gets the raw data and `derive.py --id <id>` sorts it into ground, trees, water and cover. `fetch.py --far` gets the 200 km around the park once, for the mountains on the skyline. The raw square is in `$YGOLF_CACHE/<id>/`, and `sheet.png` there is the drawing board: 1024 x 1024 m, grid every 100 m, contours, elevations and names. World frame: metres from the centre, x east, z **south**, compass headings.
 
-The design is one file, `tools/geo/holes/<id>.json` (`midway.json` is the model). Then `bake.py --id <id> --plan-only` (about 20 s) writes `plan.png` to the cache, and the full `bake.py --id <id>` (about 60 s) writes the playable hole to `public/holes/<id>/`.
+The design is one file, `tools/geo/holes/<id>.json` (`midway.json` is the model). Then `bake.py --id <id> --plan-only` (about 20 s) writes `plan.png` to the cache, and the full `bake.py --id <id>` (about 60 s) writes the playable hole to `public/holes/<id>/`. When only the name, the place or the blurb has changed, `bake.py --id <id> --words` takes them over and leaves the ground as it is.
 
 | Field | Meaning |
 |---|---|
@@ -51,6 +51,7 @@ The design is one file, `tools/geo/holes/<id>.json` (`midway.json` is the model)
 | `bunkers` | `{poly, depth, waste?}` 0.6-1.8 m. With `waste: true` the sand lies `depth` below the ground as it is, up its banks and over its humps, for a dry channel or a dune; without, it is a bowl with a level floor |
 | `sand` | `pale`, `black` (obsidian, geyser basins) or `ochre` (rhyolite) |
 | `raise` | [[x, z, radius, height]] broad landforms; use rarely and gently |
+| `shelves` | `[{poly, tilt, keep, blend}]`: a piece of bank eased toward a plane, for a place where a ball is dropped beside water and could not be stood to. `tilt` [compass direction it falls toward, percent]; the plane lies at the mean height of what it replaces, `keep` (0.2) is the share of the old relief that stays and `blend` (5) the metres over which it joins the ground |
 | `clear` | `[{line: [[x,z,halfWidth],...]}]` corridors without trees |
 | `rim` | height in metres of a low bank just outside fairways and green, built only where the ground falls away from them. For ridges, where a rolling ball would be lost |
 | `sight` | `{name, at:[x,z,y], from:[x,z,y], hold, turn, look, way}`: what people travel here to see. It has the first 3 seconds of the hole to itself (`hold`), seen from `from`, or from above the gold tee if that is missing. `look: [x,z,y]`: the opening looks there and not at `at`, for something at the start of the hole that play leaves behind. `way: [[x,z,y], ...]`: from the opening the lens goes on by these points and joins the line of play beside the last one, without a cut. Both need `from`. At the ball the lens turns by up to `turn` degrees (8 if missing) and tilts until it stands in the picture; where that is not enough it looks over at it once and comes back. It is behind the green when the ball is in |
