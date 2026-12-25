@@ -32,5 +32,5 @@ export default defineConfig({
   },
   // The engine loads its own .wasm by URL; pre-bundling breaks that URL.
   optimizeDeps: { exclude: ['@relate/relate-wasm'] },
-  test: { include: ['tests/**/*.test.ts'], environment: 'node', testTimeout: 30_000 },
+  test: { include: ['tests/**/*.test.ts'], environment: 'node', testTimeout: 60_000 },
 });

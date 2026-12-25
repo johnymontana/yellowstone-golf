@@ -184,7 +184,8 @@ describe.each(HOLES)('hole %s', async (id) => {
       simulate(hole, free, from, l, { pin, seed: i });
       best = Math.min(best, performance.now() - t0);
     }
-    expect(best, 'milliseconds a shot').toBeLessThan(5);
+    // 1.0 to 2.5 on the machine this was written on, up to 5.2 on a slow one of GitHub's. The limit is for a search gone wrong.
+    expect(best, 'milliseconds a shot').toBeLessThan(15);
     const calm = playsLike(hole, env, from, pin);
     expect(calm).toBeGreaterThan(0);
     expect(calm).toBeLessThan(2000);

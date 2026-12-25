@@ -5,7 +5,8 @@ const PORT = 4179;
 /** Runs against a production build, so relative URLs and lazy chunks are tested too. */
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 120_000,
+  // The longest takes 90 s on a slow machine of GitHub's.
+  timeout: 180_000,
   expect: { timeout: 15_000 },
   workers: 1,
   reporter: 'list',
