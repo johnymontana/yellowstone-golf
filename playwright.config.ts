@@ -12,7 +12,8 @@ export default defineConfig({
   outputDir: 'node_modules/.cache/e2e',
   use: { baseURL: `http://localhost:${PORT}/`, trace: 'retain-on-failure' },
   webServer: {
-    command: `npx vite build --logLevel error && npx vite preview --port ${PORT} --strictPort`,
+    // By number: where localhost means ::1 first, the server would not answer as 127.0.0.1, the other site of a test.
+    command: `npx vite build --logLevel error && npx vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}/`,
     reuseExistingServer: true,
     timeout: 180_000,
