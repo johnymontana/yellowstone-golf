@@ -511,10 +511,12 @@ ${ROCK_HOLE}
     na = mix(na, vec4(0.5, 0.5, on.b, on.a), cliff);
   }
   // The bank of a raised tee or green is turf and just as steep: grass from the side, or its blades run down it in streaks.
-  float bank = smoothstep(0.22, 0.40, 1.0 - groundN.y) * rough * (1.0 - max(mown, sandM)) * step(0.5, la);
+  // So it goes on where the rough ends beside them, in what grows there.
+  float beside = max(rough, smoothstep(-7.95, -7.7, max(sd.r, sd.g)));
+  float bank = smoothstep(0.10, 0.24, 1.0 - groundN.y) * beside * (1.0 - max(mown, sandM)) * (1.0 - cliff) * step(0.5, la);
   if (bank > 0.0 && near >= CLOSE) {
     vec4 side, ox, oz;
-    sideways(wp.zy, wp.xy, 2.6, 1.0, kx, side, ox, oz);
+    sideways(wp.zy, wp.xy, 2.6, la, kx, side, ox, oz);
     da = mix(da, side, bank);
     na = mix(na, vec4(0.5, 0.5, mix(oz.ba, ox.ba, kx)), bank);
   }
