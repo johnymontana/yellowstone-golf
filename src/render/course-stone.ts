@@ -1,6 +1,7 @@
 /** Rock and concrete that people shaped or that stands alone: pinnacles, the pillar at Golden Gate, its viaduct and guard walls. */
 import * as THREE from 'three';
 import { DETAIL, type GroundTextures } from './terrain.ts';
+import type { RockSheets } from './rock-sheets.ts';
 import { attach } from './shared.ts';
 
 /** Normal and place in the world, from what a built-in material knows in view space. */
@@ -53,6 +54,63 @@ export function rock(d: GroundTextures, tone: readonly [number, number, number])
           '#include <aomap_fragment>',
           `#include <aomap_fragment>
            reflectedLight.indirectDiffuse *= mix(1.0, fineN.a, near) * mix(1.0, wideN.a, 0.7);
+           reflectedLight.directSpecular *= 0.2;
+           reflectedLight.indirectSpecular *= 0.2;`,
+        );
+    },
+  });
+  m.color.setRGB(...tone);
+  return m;
+}
+
+/** Metres that a sheet of cliff covers on a pinnacle: half of what it does on a wall, as its blocks are smaller. */
+const PINNACLE = 15;
+
+/**
+ * Rock that stands free before a cliff, out of the very sheets the cliff is painted with (rock.ts), so that the two are one
+ * stone. `layer`: which of them. The colour of a vertex holds tone and hollows.
+ */
+export function pinnacle(
+  { walls }: RockSheets,
+  layer: number,
+  tone: readonly [number, number, number],
+): THREE.MeshStandardMaterial {
+  const m = attach(new THREE.MeshStandardMaterial({ roughness: 0.95, vertexColors: true }), {
+    key: 'pinnacle',
+    patch: (s) => {
+      s.uniforms.uWall = { value: walls };
+      s.uniforms.uSheet = { value: new THREE.Vector2(layer, layer + walls.image.depth / 2) };
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+           precision highp sampler2DArray;
+           uniform sampler2DArray uWall;
+           uniform vec2 uSheet;
+           // Seen from the south and from the east, one going over into the other.
+           vec4 fromSides(float layer, vec2 south, vec2 east, float k) {
+             return mix(texture(uWall, vec3(south, layer)), texture(uWall, vec3(east, layer)), k);
+           }`,
+        )
+        .replace(
+          '#include <map_fragment>',
+          /* glsl */ `${PLACE}
+          float kx = smoothstep(0.35, 0.65, abs(wn.x) / (abs(wn.x) + abs(wn.z) + 1e-4));
+          vec2 south = wp.xy * vec2(1.0, -1.0) / ${PINNACLE.toFixed(1)}, east = wp.zy * vec2(1.0, -1.0) / ${PINNACLE.toFixed(1)};
+          vec4 wide = fromSides(uSheet.x, south, east, kx), wideN = fromSides(uSheet.y, south, east, kx);
+          vec4 fine = fromSides(uSheet.x, south * 3.7, east * 3.7, kx), fineN = fromSides(uSheet.y, south * 3.7, east * 3.7, kx);
+          float near = exp(-far / 90.0);
+          diffuseColor.rgb *= wide.rgb * 2.0 * mix(vec3(1.0), fine.rgb * 2.0, 0.6 * near) * (0.55 + 0.75 * wide.a);`,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          /* glsl */ `
+          vec2 bump = (wideN.rg * 2.0 - 1.0) * 1.1 + (fineN.rg * 2.0 - 1.0) * near * 0.7;
+          normal = normalize((viewMatrix * vec4(normalize(wn + mix(vec3(bump.x, bump.y, 0.0), vec3(0.0, bump.y, bump.x), kx)), 0.0)).xyz);`,
+        )
+        .replace(
+          '#include <aomap_fragment>',
+          `#include <aomap_fragment>
            reflectedLight.directSpecular *= 0.2;
            reflectedLight.indirectSpecular *= 0.2;`,
         );
