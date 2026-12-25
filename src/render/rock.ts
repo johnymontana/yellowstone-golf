@@ -345,6 +345,7 @@ struct Stone { vec3 color; vec3 normal; float share; float lit; };
 Stone stoneAt(vec3 p, vec3 px, vec3 py, vec3 flat_, vec2 broad, float hollow, vec3 photo, vec3 low, float green, int id, float gap, float grow, float dist) {
   Stone s = Stone(vec3(0.0), vec3(0.0), 0.0, 1.0);
   int kind = int(uRock[id].x);
+  bool blocky = kind == ${KINDS.indexOf('tuff')};
   vec4 edge = ROCK_EDGE[kind], what = ROCK_SHEET[kind];
   float tilt = 1.0 - flat_.y;
   if (tilt < edge.z * 0.7) return s;
@@ -365,6 +366,9 @@ Stone stoneAt(vec3 p, vec3 px, vec3 py, vec3 flat_, vec2 broad, float hollow, ve
   if (bare > 0.02) {
     vec2 one = vec2(turned, 1.0) / (what.x * grow);
     q = (onWall(p, ta, 1.0) + vec2(0.0, bend)) * one; qx = onWall(px, ta, 1.0) * one; qy = onWall(py, ta, 1.0) * one;
+    // Tuff cools into blocks. Laid level and square the joints read as brickwork: here they wander, and rows break off.
+    float along = dot(p.xz, ta);
+    if (blocky) q += (vec2(vnoise(vec2(along, p.y) * 0.045 / grow), vnoise(vec2(along + 37.0, p.y) * 0.05 / grow)) - 0.5) * vec2(3.0, 5.0) * grow * one;
 #ifdef RELIEF
     // What stands out hides what lies behind it. From a blurred relief: a sharp one would tear the picture into swirls.
     float wide = float(textureSize(uWall, 0).x), level = log2(max(length(qx), length(qy)) * wide), deep = 1.4 * grow * what.y;
@@ -375,6 +379,12 @@ Stone stoneAt(vec3 p, vec3 px, vec3 py, vec3 flat_, vec2 broad, float hollow, ve
     }
 #endif
     c = sheet(uRockLay[id].x, q, qx, qy, n);
+    if (blocky) {
+      // From afar one sees bays and buttresses, not every joint.
+      float far = 0.45 * smoothstep(60.0, 220.0, dist);
+      c.rgb = mix(c.rgb, textureGrad(uWall, vec3(q * vec2(1.0, -1.0), uRockLay[id].x), qx * 9.0, qy * 9.0).rgb * 2.0, far);
+      n *= 1.0 - far;
+    }
 #ifdef RELIEF
     // And keeps the sun from it.
     float sunny = dot(uSunDir.xz, face);
@@ -401,8 +411,11 @@ Stone stoneAt(vec3 p, vec3 px, vec3 py, vec3 flat_, vec2 broad, float hollow, ve
       c = mix(d, c, mine); n = mix(m, n, mine); s.lit = mix(1.0, s.lit, mine);
     }
     // The same sheet again, much larger: no two bays of a wall are alike.
-    vec3 big = textureGrad(uWall, vec3(q * vec2(0.231, -0.231) + 0.37, uRockLay[id].x), qx * 0.12, qy * 0.12).rgb * 2.0;
-    c.rgb *= mix(vec3(1.0), big, 0.55);
+    // Of blocks only the broad light and dark of it: its joints, so large, would draw a grid of their own.
+    vec3 big = blocky
+      ? textureLod(uWall, vec3(q * vec2(0.231, -0.231) + 0.37, uRockLay[id].x), max(log2(float(textureSize(uWall, 0).x)) - 4.5, 0.0)).rgb * 2.0
+      : textureGrad(uWall, vec3(q * vec2(0.231, -0.231) + 0.37, uRockLay[id].x), qx * 0.12, qy * 0.12).rgb * 2.0;
+    c.rgb *= mix(vec3(1.0), big, blocky ? 1.0 : 0.55);
     // And smaller, for its stones from a stone's throw.
     float close = smoothstep(95.0, 30.0, dist) * uRockLay[id].z;
     if (close > 0.0) {
