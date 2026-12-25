@@ -1,6 +1,6 @@
 /** Rock and concrete that people shaped or that stands alone: pinnacles, the pillar at Golden Gate, its viaduct and guard walls. */
 import * as THREE from 'three';
-import type { GroundTextures } from './terrain.ts';
+import { DETAIL, type GroundTextures } from './terrain.ts';
 import { attach } from './shared.ts';
 
 /** Normal and place in the world, from what a built-in material knows in view space. */
@@ -17,12 +17,11 @@ export function rock(d: GroundTextures, tone: readonly [number, number, number])
   const m = attach(new THREE.MeshStandardMaterial({ roughness: 0.95, vertexColors: true }), {
     key: 'rock',
     patch: (s) => {
-      s.uniforms.uDetail = { value: d.color };
-      s.uniforms.uDetailN = { value: d.normal };
+      s.uniforms.uDetail = { value: d.sheets };
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <common>',
-          '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray uDetail, uDetailN;',
+          '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray uDetail;',
         )
         .replace(
           '#include <map_fragment>',
@@ -31,12 +30,12 @@ export function rock(d: GroundTextures, tone: readonly [number, number, number])
           vec2 su = wp.zy, sv = wp.xy;
           vec4 fine = mix(texture(uDetail, vec3(sv / 3.4, 5.0)), texture(uDetail, vec3(su / 3.4, 5.0)), kx);
           vec4 wide = mix(texture(uDetail, vec3(sv.yx / 19.0, 5.0)), texture(uDetail, vec3(su.yx / 19.0, 5.0)), kx);
-          vec4 fineN = mix(texture(uDetailN, vec3(sv / 3.4, 5.0)), texture(uDetailN, vec3(su / 3.4, 5.0)), kx);
-          vec4 wideN = mix(texture(uDetailN, vec3(sv.yx / 19.0, 5.0)), texture(uDetailN, vec3(su.yx / 19.0, 5.0)), kx);
+          vec4 fineN = mix(texture(uDetail, vec3(sv / 3.4, 5.0 + ${DETAIL.length}.0)), texture(uDetail, vec3(su / 3.4, 5.0 + ${DETAIL.length}.0)), kx);
+          vec4 wideN = mix(texture(uDetail, vec3(sv.yx / 19.0, 5.0 + ${DETAIL.length}.0)), texture(uDetail, vec3(su.yx / 19.0, 5.0 + ${DETAIL.length}.0)), kx);
           // A flat top seen from the side would show streaks.
           float ky = smoothstep(0.6, 0.85, abs(wn.y));
           fine = mix(fine, texture(uDetail, vec3(wp.xz / 3.4, 5.0)), ky);
-          fineN = mix(fineN, texture(uDetailN, vec3(wp.xz / 3.4, 5.0)), ky);
+          fineN = mix(fineN, texture(uDetail, vec3(wp.xz / 3.4, 5.0 + ${DETAIL.length}.0)), ky);
           wide = mix(wide, vec4(0.5), ky);
           wideN = mix(wideN, vec4(0.5, 0.5, 1.0, 1.0), ky);
           float near = exp(-far / 70.0);

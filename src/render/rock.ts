@@ -122,8 +122,7 @@ export function rockUniforms(
     uRockTint: {
       value: Array.from({ length: ROCK_MOST }, (_, k) => new THREE.Vector3(...(list[k]?.tint ?? [1, 1, 1]))),
     },
-    uWall: { value: sheets.tone },
-    uWallN: { value: sheets.form },
+    uWall: { value: sheets.walls },
   };
 }
 
@@ -305,7 +304,7 @@ uniform sampler2D uRockMap;
 uniform vec4 uRock[${ROCK_MOST}]; // kind, from, to, strength
 uniform vec3 uRockLay[${ROCK_MOST}]; // sheet of the wall, sheet of what lies below, 1 where the first is laid on itself in small
 uniform vec3 uRockTint[${ROCK_MOST}];
-uniform sampler2DArray uWall, uWallN;
+uniform sampler2DArray uWall; // see RockSheets
 ${row('ROCK_A', 'vec3', (l) => glsl(l.tones[0]))}${row('ROCK_B', 'vec3', (l) => glsl(l.tones[1]))}${row('ROCK_C', 'vec3', (l) => glsl(l.tones[2]))}${row('ROCK_D', 'vec3', (l) => glsl(l.tones[3]))}${row('ROCK_STAIN', 'vec4', (l) => `vec4(${glsl(l.stain)}, ${num(l.stained)})`)}${row('ROCK_FAN', 'vec4', (l) => `vec4(${glsl(l.fan)}, ${num(l.photo)})`)}${row('ROCK_EDGE', 'vec4', (l) => `vec4(${[...l.bare, ...l.loose].map(num).join(', ')})`)}${row('ROCK_SHEET', 'vec4', (l) => `vec4(${[l.sheet[1], l.sheet[2], l.below[1], l.below[2]].map(num).join(', ')})`)}${row('ROCK_BEDS', 'vec2', (l) => `vec2(${num(l.beds)}, ${num(l.runs ?? 0.12)})`)}
 /** The polygon this place belongs to: number, or -1. The edge between two is ragged, by \`ragged\` metres. \`gap\`: metres below the next. */
 int rockAt(vec3 p, float ragged, out float gap) {
@@ -329,7 +328,7 @@ vec4 sheet(float layer, vec2 q, vec2 qx, vec2 qy, out vec2 n) {
   // The files are stored top row first.
   const vec2 up = vec2(1.0, -1.0);
   vec3 uv = vec3(q * up, layer);
-  n = textureGrad(uWallN, uv, qx * up, qy * up).rg * 2.0 - 1.0;
+  n = textureGrad(uWall, vec3(uv.xy, layer + float(textureSize(uWall, 0).z / 2)), qx * up, qy * up).rg * 2.0 - 1.0;
   n /= sqrt(max(1.0 - dot(n, n), 0.06));
   vec4 c = textureGrad(uWall, uv, qx * up, qy * up);
   return vec4(c.rgb * 2.0, c.a);

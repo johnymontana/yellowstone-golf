@@ -134,7 +134,7 @@ function material(sheets: RockSheets): THREE.MeshStandardMaterial {
   return attach(new THREE.MeshStandardMaterial({ roughness: 0.95 }), {
     key: 'talus',
     patch: (s) => {
-      s.uniforms.uWall = { value: sheets.tone };
+      s.uniforms.uWall = { value: sheets.walls };
       s.uniforms.uLayer = { value: layer };
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vFace;')

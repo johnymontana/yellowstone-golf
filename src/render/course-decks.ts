@@ -335,7 +335,7 @@ function turf(d: GroundTextures, date: string): THREE.MeshStandardMaterial {
   return attach(new THREE.MeshStandardMaterial({ roughness: 0.92 }), {
     key: `deck:${date}`,
     patch: (s) => {
-      s.uniforms.uDetail = { value: d.color };
+      s.uniforms.uDetail = { value: d.sheets };
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec2 vAt;')
         .replace(

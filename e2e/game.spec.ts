@@ -203,6 +203,38 @@ test('a line on the hole map takes the club it names', async ({ page }) => {
   }
 });
 
+test('no shader asks for more pictures than a phone can bind', async ({ page }) => {
+  await open(page);
+  // A river between walls of rock: nothing asks more of the ground.
+  await teeOff(page, 'Red Rock');
+  const most = await page.evaluate(() => {
+    const { renderer } = window.__game.world;
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    const samplers = new Set<number>([
+      gl.SAMPLER_2D,
+      gl.SAMPLER_3D,
+      gl.SAMPLER_CUBE,
+      gl.SAMPLER_2D_ARRAY,
+      gl.SAMPLER_2D_SHADOW,
+      gl.SAMPLER_CUBE_SHADOW,
+      gl.SAMPLER_2D_ARRAY_SHADOW,
+    ]);
+    const counts = (renderer.info.programs ?? []).map(({ program }) => {
+      const p = program as unknown as WebGLProgram;
+      let n = 0;
+      for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
+        const u = gl.getActiveUniform(p, i)!;
+        if (samplers.has(u.type)) n += u.size;
+      }
+      return n;
+    });
+    return Math.max(...counts);
+  });
+  // Many bind sixteen, vertex and fragment shader together. One is kept free.
+  expect(most).toBeGreaterThan(8);
+  expect(most).toBeLessThanOrEqual(15);
+});
+
 test('runs without storage', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone');
   await page.addInitScript(() => {
