@@ -44,8 +44,8 @@ export function blocks(hole: Hole, most: number): Block[] {
       const [chance, size, rank] = [r(), r(), r()];
       const [y, gx, gz] = hole.ground.sample(px, pz);
       const slope = Math.hypot(gx, gz);
-      // On less than 25 degrees a ball may stop; from more than 60 a block falls.
-      if (slope < 0.47 || slope > 1.7) continue;
+      // On less than 25 degrees a ball may stop. From 35 on fewer and fewer blocks hold, and from 48 none does.
+      if (slope < 0.47 || slope > 0.7 + 0.4 * r()) continue;
       const s = hole.natural(px, pz);
       if (s === Surface.water || s === Surface.hotwater || s === Surface.boardwalk || s === Surface.paved)
         continue;
