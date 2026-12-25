@@ -3,7 +3,7 @@
  * Every method resolves; none throws for a missing engine. `ready` tells whether answers come from the
  * engine; before that, methods return their documented empty value.
  */
-import type { ClubId, Difficulty, Lie, ShotResult, ShotType, Swing, V3 } from '../physics/types.ts';
+import type { ClubId, Difficulty, Lie, Penalty, ShotResult, ShotType, Swing, V3 } from '../physics/types.ts';
 import type { SurfaceId } from '../course/surfaces.ts';
 import type { TeeId, XZ } from '../course/types.ts';
 
@@ -35,6 +35,8 @@ export interface ShotRecord {
   swing: Swing;
   wind: { speed: number; from: number };
   result: ShotResult;
+  /** What the rules made of it, where that cost a stroke: the physics knows nothing of a canyon out of reach. */
+  lost?: { by: Penalty | 'edge'; drop: V3 };
   /** Trail clock, seconds since the round began. */
   clock: number;
 }

@@ -7,7 +7,7 @@ import { loadCards } from '../src/game/course.ts';
 import * as S from '../src/game/state.ts';
 import { holesOf, roundName, sides, stretchOf } from '../src/game/stretch.ts';
 import { kept, keys, read, restore, write } from '../src/game/store.ts';
-import { comingUp, plain } from '../src/ui/recap.ts';
+import { comingUp, finds, plain } from '../src/ui/recap.ts';
 import { diskFetcher } from './helpers.ts';
 
 const setup = {
@@ -277,6 +277,8 @@ describe('the recap without the graph', () => {
     ]);
     expect(plain(scores([5]), name)).toEqual(['Bogey at A.']);
     expect(plain([], name)).toEqual([]);
+    expect(finds(['A', 'B'])).toBe('A, B.');
+    expect(finds(['A', 'B', 'C', 'D', 'E'])).toBe('5 entries, among them A, B and C.');
   });
   it('says what tomorrow brings after an Expedition, and what today does after an older one', async () => {
     const cards = await loadCards(diskFetcher);

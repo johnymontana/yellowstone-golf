@@ -20,7 +20,7 @@ import type {
   ShotRecord,
   Way,
 } from '../graph/types.ts';
-import type { ClubId, Lie, ShotPlan, ShotResult, ShotType, Swing, V3 } from '../physics/types.ts';
+import type { ClubId, Lie, Penalty, ShotPlan, ShotResult, ShotType, Swing, V3 } from '../physics/types.ts';
 import { landOf, type Land } from '../render/assets.ts';
 import type { Quality, Tier } from '../render/quality.ts';
 import { guessTier, QUALITY } from '../render/quality.ts';
@@ -38,7 +38,7 @@ import { graphModule, report } from './modules.ts';
 import { watchPicture } from './picture.ts';
 import { APART, Planner, SHOT_LABEL } from './plan.ts';
 import { clamp, hash, smooth } from './random.ts';
-import { herdGap, rule } from './rules.ts';
+import { herdGap, rule, type Ruling } from './rules.ts';
 import { sensible, tellApart, type Around } from './lines.ts';
 import { averse } from './scatter.ts';
 import { isStill, loadSettings, saveSettings, type Settings } from './settings.ts';
@@ -1690,7 +1690,7 @@ export class Game {
       S.settle(before, { holed: r.holed, end: r.end, endSurface: r.endSurface, ruling }),
       flat(r.start, r.end),
     );
-    this.record(r, stroke, before.clock);
+    this.record(r, stroke, before.clock, ruling);
     if (this.nearGreen(this.round.ball)) this.geysers?.arrive(this.round.clock);
     if (ruling?.herd) this.herdMovesOff(ruling.herd, r.end);
     this.walked = false;
@@ -1744,7 +1744,7 @@ export class Game {
     this.emit({ type: 'found', entries });
   }
 
-  private record(r: ShotResult, stroke: number, clock: number): void {
+  private record(r: ShotResult, stroke: number, clock: number, ruling: Ruling | null): void {
     const p = this.planner;
     if (!p) return;
     const rec: ShotRecord = {
@@ -1759,6 +1759,7 @@ export class Game {
       swing: this.lastSwing!,
       wind: { speed: this.wind.speed, from: this.wind.from },
       result: { ...r, side: this.side },
+      ...(ruling?.strokes && { lost: { by: ruling.kind as Penalty | 'edge', drop: ruling.drop } }),
       clock,
     };
     const me = this.entered;

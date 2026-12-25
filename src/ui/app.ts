@@ -370,6 +370,7 @@ export class App {
       { quest, next },
       {
         why: (ref, title) => this.why(ref, title),
+        journal: () => this.journal(),
         home: () => {
           this.screens.clear();
           this.game.leave();
