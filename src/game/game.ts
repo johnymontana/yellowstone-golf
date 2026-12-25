@@ -986,13 +986,15 @@ export class Game {
     const pin: XZ = [this.pin[0], this.pin[2]];
     const spot = (l: PlayLine): XZ => l.points[1] ?? pin;
     const order: PlayLine['kind'][] = ['safe', 'smart', 'bold', 'untried'];
-    for (let i = 0; i < 2 && lines.length < 4; i++) {
+    for (let i = 0; i < 2; i++) {
       const open = lines.filter((l) => l.open);
       const { idea } = p;
       const own = p.aside
         ? !i
         : (idea.type === 'full' || (idea.type !== 'putt' && !open.length)) &&
           open.every((l) => flat(spot(l), idea.target) > APART);
+      // Four are enough, but what the caddie says is never left out.
+      if (!own && lines.length >= 4) break;
       const alone = open.every((l) => flat(spot(l), spot(open[0]!)) < APART);
       const far = open.map((l) => flat(p.ball, spot(l)));
       const wild =
