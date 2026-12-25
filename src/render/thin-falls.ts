@@ -49,6 +49,11 @@ vec4 way(float t, float u) {
   return mix(mix(texelFetch(uPath, i, 0), texelFetch(uPath, i + ivec2(1, 0), 0), f.x),
              mix(texelFetch(uPath, i + ivec2(0, 1), 0), texelFetch(uPath, i + ivec2(1, 1), 0), f.x), f.y);
 }
+/** Across the view, on the side where the strands of that sign lie: a strip that turned over on its way would pinch shut. */
+vec3 across(vec3 c) {
+  vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - c));
+  return dot(side, way(uLast, 1.0).xyz - way(uLast, -1.0).xyz) < 0.0 ? -side : side;
+}
 vec4 along(float t) {
   float q = clamp(t / uLast, 0.0, 1.0) * ${MOMENTS - 1}.0;
   int i = int(min(q, ${MOMENTS - 2}.0));
@@ -72,11 +77,11 @@ ${WAY}
 void main() {
   float t = aAt.y * uLast;
   vec4 a = along(t);
-  float touch = smoothstep(0.0, 2.5, a.y);
+  float touch = smoothstep(0.0, 9.0, a.y);
   vec4 mid = way(t, 0.0);
   vec3 c = uLip + mid.xyz;
   // In the air the water is round: its strip always turns its face to the eye. On rock it lies as it lies.
-  vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - c));
+  vec3 side = across(c);
   vec3 out0 = normalize(vec3(way(uLast, 0.0).x, 0.0, way(uLast, 0.0).z) + 1e-4);
   vec3 lies = uLip + way(t, aAt.x).xyz + vec3(0.0, 0.12, 0.0) + out0 * 0.15;
   vec3 p = mix(c + side * aAt.x * a.x, lies, touch) + sway(uTime - t, mid.w);
@@ -105,34 +110,35 @@ void main() {
   vec3 a = texture2D(uFall, vec2(x / 7.0, when * 0.42)).rgb;
   vec3 b = texture2D(uFall, vec2(x / 2.9 + 0.3, when * 0.85)).rgb;
   float thread = a.r * 0.5 + b.r * 0.5, clump = a.g * 0.6 + b.g * 0.4;
-  float body = mix(0.72 + 0.28 * thread, clump, smoothstep(0.04, 0.5, tear));
-  float side = smoothstep(1.02, 0.5, u + (clump - 0.5) * (0.3 + 0.9 * tear) + (thread - 0.5) * 0.35);
-  float cut = mix(0.12, 0.46, smoothstep(0.0, 0.6, tear));
-  float air = side * smoothstep(cut, cut + 0.5, body) * mix(1.0, 0.7, tear);
+  float body = mix(0.42 + 0.58 * thread, clump, smoothstep(0.02, 0.5, tear));
+  // Frayed from the lip on: threads stand apart at the sides, and rock shows between them.
+  float side = smoothstep(1.05, 0.25, u + (clump - 0.5) * (0.35 + 0.8 * tear) + (thread - 0.5) * 0.7);
+  float cut = mix(0.3, 0.46, smoothstep(0.0, 0.5, tear));
+  float air = side * smoothstep(cut, cut + 0.5, body) * mix(0.9, 0.74, tear);
   // On rock: runnels keep their places, and the water pulses down through them from ledge to ledge.
   float rockA = 0.0, shine = 0.0;
   if (touch > 0.0) {
-    float bend = (texture2D(uFall, vec2(x / 19.0, rock / 27.0)).g - 0.5) * 2.2;
+    float bend = (texture2D(uFall, vec2(x / 37.0, rock / 60.0)).g - 0.5) * 0.9;
     float run = rock - uTime * mix(3.4, 2.4, uSteps);
-    float still = texture2D(uFall, vec2((x + bend) / 6.5, rock / 41.0)).r * 0.6 + texture2D(uFall, vec2((x + bend * 1.6) / 2.3 + 0.4, rock / 19.0)).r * 0.4;
-    float flow = texture2D(uFall, vec2((x + bend) / 3.1, -run / 9.0)).b * 0.55 + texture2D(uFall, vec2((x - bend) / 5.3 + 0.7, -run / 14.0)).g * 0.45;
+    float still = texture2D(uFall, vec2((x + bend) / 8.0, rock / 70.0)).r * 0.55 + texture2D(uFall, vec2((x + bend) / 3.1 + 0.4, rock / 33.0)).r * 0.45;
+    float flow = texture2D(uFall, vec2((x + bend) / 5.3, -run / 21.0)).r * 0.5 + texture2D(uFall, vec2((x - bend) / 9.0 + 0.7, -run / 26.0)).g * 0.5;
     // Ledges a man high, never level across: water curls over smooth, falls white, and lands in foam.
     float ledge = rock / mix(3.4, 1.9, uSteps) + (texture2D(uFall, vec2(x / 31.0, rock / 90.0)).g - 0.5) * 3.0 + bend * 0.35;
     float k = fract(ledge), odd = fract(sin(floor(ledge) * 12.9) * 43758.5);
-    float white = smoothstep(0.0, 0.16, k) * mix(1.0, 0.5, smoothstep(0.75, 1.0, k)) * mix(0.6, 1.0, odd);
-    white = mix(white, 0.72, smoothstep(0.25, 1.4, foot));
-    float thick = mix(1.0, 0.62, smoothstep(0.4, 1.0, vAt.w / uWide)) * (1.05 - 0.55 * u * u);
-    float cover = still * 0.62 + flow * 0.5 + 0.09 * uSteps;
-    float edge = mix(0.52, 0.72, 1.0 - thick);
-    rockA = smoothstep(edge - 0.16, edge + 0.2, cover) * (0.35 + 0.75 * white) * smoothstep(1.0, 0.8, u + (still - 0.5) * 0.7);
-    rockA = min(1.0, rockA * mix(0.75, 1.25, vMore.y));
+    float white = smoothstep(0.0, 0.2, k) * mix(1.0, 0.45, smoothstep(0.7, 1.0, k)) * mix(0.55, 1.0, odd);
+    white = mix(white, 0.68, smoothstep(0.25, 1.4, foot));
+    float thick = mix(1.0, 0.66, smoothstep(0.4, 1.0, vAt.w / uWide)) * (1.05 - 0.5 * u * u);
+    float cover = still * 0.62 + flow * 0.5 + 0.07 * uSteps;
+    float edge = mix(0.5, 0.68, 1.0 - thick);
+    rockA = smoothstep(edge - 0.2, edge + 0.3, cover) * (0.4 + 0.6 * white) * smoothstep(1.0, 0.45, u + (still - 0.5) * 1.1);
+    rockA = min(0.92, rockA * mix(0.75, 1.2, vMore.y));
     shine = (1.0 - white) * 0.35;
   }
   float alpha = mix(air, rockA, touch);
   // The brook's own surface shows until the water has left it; at the foot it is lost in what it throws up.
   alpha *= smoothstep(0.0, 0.5, t + (thread - 0.5) * 0.3) * (1.0 - 0.4 * smoothstep(0.93, 1.0, tear));
   // Between the threads the rock is black with water.
-  float black = 0.62 * touch * smoothstep(1.02, 0.7, u) * smoothstep(0.1, 0.6, t);
+  float black = 0.5 * touch * smoothstep(1.02, 0.4, u + (thread - 0.5) * 0.5) * smoothstep(0.1, 0.6, t);
   if (max(alpha, black) < 0.01) discard;
   vec3 rd = normalize(vRay);
   float dense = clamp(mix(0.5 + 0.5 * body, 0.75, touch) * (1.0 - 0.5 * u), 0.0, 1.0);
@@ -168,7 +174,7 @@ void main() {
     float u = aSeed.y * (0.35 + 0.4 * r);
     vec4 q = mix(way(t, 0.0), way(t, u), touch), ahead = mix(way(t + 0.12, 0.0), way(t + 0.12, u), touch);
     c = uLip + q.xyz;
-    vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - c));
+    vec3 side = across(c);
     float light = kind > 0.5 ? 2.2 + r2 : 0.8 + 0.5 * r2;
     c += side * u * a.x * (1.0 - touch) + sway(born, q.w) * light;
     axis = ahead.xyz - q.xyz + vec3(0.0, -0.05, 0.0);
@@ -176,7 +182,7 @@ void main() {
     if (kind < 0.5) {
       wide = uWidth * mix(0.55, 1.15, tear) * (0.7 + 0.6 * r) * mix(1.0, 0.8, touch);
       tall = wide * mix(1.6, 2.7, tear) * mix(1.0, 0.75, touch);
-      alpha = smoothstep(0.02, 0.14, k) * mix(0.5, 1.0, surge) * mix(0.95, 0.34, touch);
+      alpha = smoothstep(0.04, 0.45, k) * mix(0.35, 0.9, surge) * mix(0.8, 0.3, touch);
       erode = mix(0.05, 0.3, tear) + 0.2 * (1.0 - surge);
       tile = floor(r2 * 4.0);
     } else {

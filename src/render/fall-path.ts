@@ -41,6 +41,8 @@ export function fallPath(g: Heightfield, f: FallsDef): FallPath {
   const stepped = f.style === 'stepped';
   // A thin stream breaks into spray and falls no faster than its largest drops; a thick one hardly feels the air.
   const most = Math.min(30, 9 + 5 * f.width);
+  // A thread of water comes apart in the air, a river stays together. Metres to each side for each metre down.
+  const loose = 0.012 + 0.02 / Math.max(1, f.width);
   const ground = (s: number, u: number) =>
     g.height(tx + dir[0] * s + across[0] * u, tz + dir[1] * s + across[1] * u);
 
@@ -96,7 +98,7 @@ export function fallPath(g: Heightfield, f: FallsDef): FallPath {
       const way = Math.hypot(s1 - s, y1 - y);
       if (met) rock += way;
       else air += dt;
-      half += way * (met ? spread : 0.012);
+      half += way * (met ? spread : loose);
       s = s1;
       y = Math.max(by, y1);
     }

@@ -32,7 +32,8 @@ varying vec3 vRay;
 void main() {
   vFlow = aFlow;
   vRay = position - cameraPosition;
-  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+  // Far ground is drawn coarser than the water knows it, and would come through: the sheet is drawn a little nearer.
+  gl_Position = projectionMatrix * viewMatrix * vec4(position - vRay * 0.011, 1.0);
 }`;
 /**
  * The pattern is indexed by the moment each drop left the lip. Water that left a second apart is metres
@@ -72,7 +73,7 @@ void main() {
   alpha *= 1.0 - 0.55 * smoothstep(0.75, 1.0, k);
   if (alpha < 0.01) discard;
   vec3 rd = normalize(vRay);
-  vec2 l = textureLod(uLightMap, (cameraPosition + vRay).xz / uHoleSize + 0.5, 1.5).rg;
+  vec2 l = textureLod(uLightMap, (cameraPosition + vRay).xz / uHoleSize + 0.5, 3.5).rg;
   float lit = (0.66 + 0.5 * body) * (0.8 + 0.1 * sheet);
   vec3 c = whitewater(rd, lit, 0.85 * body, l.r) * vec3(0.98, 1.0, 1.0);
   // Smooth deep water at the lip lets green light through before it breaks up.
@@ -157,31 +158,56 @@ function sheets(
   const flow: number[] = [];
   const idx: number[] = [];
   const foot = new THREE.Vector3();
+  /**
+   * The way out from the wall for each row of a column. Where rock comes forward the water has been thrown clear of it
+   * from the lip on: the least path that nowhere turns outward again, so that no ledge shows as a fold in the sheet.
+   */
+  const thrown = (rock: Float32Array): Float32Array => {
+    const need = Float32Array.from(rock, (at, r) =>
+      Math.max(lip + (LIP * last * r) / ROWS, Math.min(at, mid[r]! + 4) + 0.8),
+    );
+    need[0] = lip - 0.6;
+    const out = new Float32Array(ROWS + 1);
+    for (let r = 0; r < ROWS;) {
+      let to = r + 1;
+      for (let k = r + 2; k <= ROWS; k++)
+        if ((need[k]! - need[r]!) * (to - r) >= (need[to]! - need[r]!) * (k - r)) to = k;
+      for (let k = r; k <= to; k++) out[k] = need[r]! + ((need[to]! - need[r]!) * (k - r)) / (to - r);
+      r = to;
+    }
+    return out;
+  };
+  const main = thrown(mid);
   const half = [-1, 1].map((side) => {
     const wide = new Float32Array(ROWS + 1);
     for (let r = 0; r <= ROWS; r++) {
       const k = (r / ROWS) ** 2;
-      const s = Math.max(lip + (LIP * last * r) / ROWS, mid[r]! + 0.8) + 1.5;
+      const s = main[r]! + 1.5;
       const open = f.width * 0.5 * (1 + 0.95 * k ** 0.8);
       const want = THREE.MathUtils.clamp(room(s, ty - drop * k, side) + 0.5, f.width * 0.42, open);
       // It leaves the lip as wide as the river and never jumps sideways.
       wide[r] = r ? THREE.MathUtils.clamp(want, wide[r - 1]! - 0.25, wide[r - 1]! + 0.35) : f.width * 0.5;
     }
+    // The rock beside it is rough, the edge of falling water is not.
+    for (let pass = 0; pass < 12; pass++)
+      for (let r = 1; r < ROWS; r++) wide[r] = (wide[r - 1]! + 2 * wide[r]! + wide[r + 1]!) / 4;
     return wide;
   });
+  // Neighbouring strands hold together: what pushes one out takes the next ones along.
+  const way = Array.from({ length: COLS + 1 }, (_, c) => thrown(bed((c / COLS - 0.5) * f.width)));
+  for (let pass = 0; pass < 6; pass++)
+    for (let c = 0; c <= COLS; c++)
+      for (let r = 0; r <= ROWS; r++)
+        way[c]![r] = (way[Math.max(0, c - 1)]![r]! + 2 * way[c]![r]! + way[Math.min(COLS, c + 1)]![r]!) / 4;
   for (let layer = 0; layer < SHEETS; layer++) {
     const base = pos.length / 3;
     for (let c = 0; c <= COLS; c++) {
       const u = c / COLS - 0.5;
-      const rock = bed(u * f.width);
-      let s = lip - 0.6;
       for (let r = 0; r <= ROWS; r++) {
         // Rows are even in time, so they are dense at the lip where the curve is.
         const k = (r / ROWS) ** 2;
         const t = last * (r / ROWS);
-        const rockAt = Math.min(rock[r]!, mid[r]! + 4);
-        s = Math.max(s, lip + LIP * t, rockAt + 0.8);
-        const out = s + layer * (0.25 + 0.9 * (r / ROWS));
+        const out = way[c]![r]! + layer * (0.25 + 0.9 * (r / ROWS));
         const wide = 2 * u * half[u < 0 ? 0 : 1]![r]! * (1 + layer * 0.03);
         const x = tx + dir[0] * out - dir[1] * wide;
         const z = tz + dir[1] * out + dir[0] * wide;
