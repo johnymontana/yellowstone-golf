@@ -219,6 +219,9 @@ export function finish<T>(work: Generator<unknown, T>): T {
   }
 }
 
+/** What a club should have to spare over the way to the target: an ordinary strike gets 96 to 97 % of what a perfect one does. */
+export const SPARE = 0.025;
+
 /** Club and power that finish at the target. Give `club` to keep the player's choice. */
 export const planTo = (hole: Hole, env: Env, from: V3, target: XZ, lie: Lie, club?: ClubId): ShotPlan =>
   finish(planning(hole, env, from, target, lie, club));
@@ -231,6 +234,7 @@ export function* planning(
   target: XZ,
   lie: Lie,
   club?: ClubId,
+  more = SPARE,
 ): Generator<void, ShotPlan> {
   const calm = quiet(env);
   const want = Math.hypot(target[0] - from[0], target[1] - from[2]);
@@ -268,7 +272,7 @@ export function* planning(
     const s = yield* solving(hole, calm, from, target, lie, id, type);
     if (s.over >= 0) return s.plan;
   }
-  // The shortest club that gets there. Start from the yardage book and look on either side.
+  // The shortest club that gets there with something to spare. Start from the yardage book and look on either side.
   const bag = BAG.filter((c) => usable(c.id, lie));
   const drop = from[1] - hole.ground.height(target[0], target[1]);
   const tries = new Map<number, number>();
@@ -278,13 +282,14 @@ export function* planning(
       tries.set(i, (o = (yield* solving(hole, calm, from, target, lie, bag[i]!.id, 'full', true)).over));
     return o;
   };
+  const spare = want * more;
   let i = bag.length - 1;
   while (i > 0 && carryOf(bag[i]!.id, env.air) * lie.speed + drop < want) i--;
-  if ((yield* over(i)) >= 0) while (i < bag.length - 1 && (yield* over(i + 1)) >= 0) i++;
+  if ((yield* over(i)) >= spare) while (i < bag.length - 1 && (yield* over(i + 1)) >= spare) i++;
   else {
-    while (i > 0 && (yield* over(i)) < 0) i--;
+    while (i > 0 && (yield* over(i)) < spare) i--;
     // A bank in front may stop the long clubs and let a lofted one through.
-    if ((yield* over(i)) < 0)
+    if ((yield* over(i)) < spare)
       for (let k = 0; k < bag.length; k++) if ((yield* over(k)) > (yield* over(i))) i = k;
   }
   return (yield* solving(hole, calm, from, target, lie, bag[i]!.id, 'full')).plan;
@@ -304,7 +309,8 @@ export function playsLike(hole: Hole, env: Env, from: V3, pin: V3): number {
   const plain = want + (pin[1] - from[1]) / Math.tan(40 * RAD);
   // Far out of reach there is no swing to compare with, and no need to try them all.
   if (carryOf('dr', env.air) * 1.2 + Math.max(0, from[1] - pin[1]) * 1.2 + 20 < want) return plain;
-  const plan = planTo(hole, env, from, target, LEVEL);
+  // The yardage is that of the club that just gets there, whatever the caddie leaves to spare.
+  const plan = finish(planning(hole, env, from, target, LEVEL, undefined, 0));
   if (plan.type === 'putt') return want;
   const l = launchFor(plan, LEVEL, perfect(plan));
   const level = flat(l, env.air).carry;

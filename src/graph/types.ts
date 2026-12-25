@@ -103,6 +103,8 @@ export interface PlayLine {
   lead?: number;
   /** Struck straight at its spot the ball is lost: the aim comes with the lead in it. */
   astray?: boolean;
+  /** Share of an ordinary player's balls that this stroke loses, by the trial of the caddie. */
+  lost?: number;
 }
 
 export type FeatureKind =

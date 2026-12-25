@@ -35,6 +35,7 @@ export {
   carryOf,
   finish,
   planning,
+  SPARE,
   planTo,
   playsLike,
   puttLine,

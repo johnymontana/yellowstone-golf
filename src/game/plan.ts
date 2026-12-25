@@ -2,7 +2,7 @@
 import { along, heading } from '../course/hole.ts';
 import { Surface, isThermal, isWater, type SurfaceId } from '../course/surfaces.ts';
 import type { XZ } from '../course/types.ts';
-import { perfect } from '../physics/index.ts';
+import { perfect, SPARE } from '../physics/index.ts';
 import type { Club, ClubId, Difficulty, Lie, ShotPlan, ShotResult, ShotType, V3 } from '../physics/types.ts';
 import { clamp } from './random.ts';
 import { averse, FAN, LOOSE, ragged, SURE, THIN, TRIAL, type Spread, type Trial } from './scatter.ts';
@@ -44,6 +44,8 @@ export interface Idea {
   lead: number;
   /** Struck straight at the target the ball is lost, and with the lead it is not. */
   astray?: boolean;
+  /** Share of the balls that were lost when it was played out. */
+  stray?: number;
 }
 /** A stroke at a spot, and what becomes of it. */
 interface Choice {
@@ -82,6 +84,8 @@ const TURF: ReadonlySet<SurfaceId> = new Set([
 ]);
 /** Two ways that begin nearer to each other than this are the same, metres. */
 export const APART = 25;
+/** Degrees of loft: with more nobody begins a hole that takes two strokes, unless the ground asks for it. */
+export const WEDGE = 44;
 
 export class Planner {
   plan: ShotPlan = { club: '7i', type: 'full', aimDeg: 0, power: 1, shape: 0, height: 0 };
@@ -193,7 +197,7 @@ export class Planner {
     const [here, straight] = [this.ball, heading([this.ball[0], this.ball[2]], at)];
     const lead = ((plan.aimDeg - straight + 540) % 360) - 180;
     this.own = plan;
-    this.idea = { club: plan.club, type: plan.type, target: at, lead, astray };
+    this.idea = { club: plan.club, type: plan.type, target: at, lead, astray, stray: trial?.stray };
     if (give) {
       this.target = at;
       this.plan = { ...plan, aimDeg: this.aimFor(this.idea) };
@@ -292,8 +296,11 @@ export class Planner {
     const think = this.toPin < 40 ? this.chips() : this.shots();
     // Out of patience: the best that was found so far.
     for (let n = 0; n < PATIENCE && !think.next().done; n++) yield;
-    const { first } = this;
+    const { before } = this;
+    const first =
+      before && !(this.first && this.first.trial.value < before.trial.value - 0.1) ? before : this.first;
     if (!first) return;
+    this.first = first;
     first.astray = yield* this.strays(first.plan, first.at, first.trial);
     this.settle(first, !this.touched && this.free());
   }
@@ -316,18 +323,22 @@ export class Planner {
   }
 
   private *shots(): Generator<void, void> {
-    const pin: XZ = [this.pin[0], this.pin[2]];
-    yield* this.pick(this.spots(this.range, false));
+    const near = this.spots(this.range, false);
+    yield* this.pick(near);
     const { first } = this;
     // Nobody lays up from the tee of a par 3 whose flag is in reach.
     if (first && this.oneShot) return;
     // At the flag one ball in four is lost, or a tree or a house stands in the way: is there a way to lay up, or round it?
-    if (first && first.trial.stray <= 0.25 && !this.stopped(first.trial, pin)) return;
+    if (first && first.trial.stray <= 0.25 && !this.stopped(first.trial, first.at)) return;
+    const all = this.spots(this.range, true);
+    // With the flag out of reach these are the same.
+    if (all.length === near.length) return yield* this.choose(near.slice(4, 8));
+    this.before = first;
     this.first = null;
-    yield* this.pick(this.spots(this.range, true));
-    const other = this.first as Tried | null;
-    if (first && (!other || other.trial.value > first.trial.value - 0.1)) this.first = first;
+    yield* this.pick(all);
   }
+  /** What was best before another way was looked for: it is still there if that comes to nothing, or patience ends on the way. */
+  private before: Tried | null = null;
 
   /** From close by: at the flag, or where that is a risk, to a side to miss on, or back to level ground first. */
   private *chips(): Generator<void, void> {
@@ -782,8 +793,8 @@ export class Planner {
   }
 
   /**
-   * The club itself if a full swing with it gets to the spot today, or else the next longer one that does, with the
-   * share of the way it gets: under 0.95 there is no club here that does.
+   * The club itself if a full swing with it gets to the spot today with a little to spare, or else the next longer one that
+   * does, with the share of the way it gets: under 0.95 there is no club here that does.
    */
   async fit(id: ClubId, target: XZ, rest: Rest): Promise<{ id: ClubId; share: number }> {
     const list = this.clubs.filter((c) => c.id !== 'pt');
@@ -802,7 +813,7 @@ export class Planner {
       );
       await rest();
       if (r / want > most.share) most = { id: c.id, share: r / want };
-      return r / want >= 0.98;
+      return r / want >= 1 + SPARE;
     };
     for (let i = at; i >= 0; i--) if (await gets(list[i]!)) return most;
     // A bank in front may stop the long clubs and let a lofted one through.
@@ -818,19 +829,20 @@ export class Planner {
     spots: readonly XZ[],
     safer: boolean,
     rest: Rest,
-  ): Promise<{ club: ClubId; at: XZ; lead: number } | null> {
+  ): Promise<{ club: ClubId; at: XZ; lead: number; stray: number } | null> {
     const pin: XZ = [this.pin[0], this.pin[2]];
     const bag = this.clubs.filter((c) => c.id !== 'pt');
     const short = Math.min(...spots.map((s) => to(this.ball, s)));
     const left = Math.min(...spots.map((s) => to(this.pin, s)));
     const known = spots.map((s) => this.odds(s));
+    const start = this.lie.surface === Surface.tee && !this.oneShot;
     const best = Math.min(...known.map((o) => o.strokes));
     const calm = Math.min(...known.map((o) => o.risk));
     const kindOf = (p: XZ): 'safe' | 'bold' | null =>
       to(this.ball, p) < short - APART ? 'safe' : !safer && to(this.pin, p) < left - APART ? 'bold' : null;
     const good = (p: XZ, o = this.odds(p)): boolean => {
       const kind = kindOf(p);
-      if (!kind || !this.open(p) || o.strokes > best + (kind === 'safe' ? 1.1 : 0.6)) return false;
+      if (!kind || !this.open(p) || o.strokes > best + 0.6) return false;
       const s = this.sim.hole.surfaceAt(p[0], p[1]);
       return kind === 'safe' ? o.risk < calm - 0.04 && s === Surface.fairway : TURF.has(s);
     };
@@ -852,6 +864,7 @@ export class Planner {
         [...bag].reverse().find((c) => this.sim.carry(c.id) * this.lie.speed * 1.08 + drop(at) > d) ??
         bag[0]!;
       const f = await this.fit(book.id, at, rest);
+      if (start && club(f.id).loft >= WEDGE) continue;
       const k = f.share < 0.98 ? f.share : 1;
       const spot: XZ =
         k < 1 ? [this.ball[0] + (at[0] - this.ball[0]) * k, this.ball[2] + (at[1] - this.ball[2]) * k] : at;
@@ -879,7 +892,7 @@ export class Planner {
         );
       }
       if (!held) continue;
-      return { club: f.id, at: spot, lead: idea.lead };
+      return { club: f.id, at: spot, lead: idea.lead, stray: idea.stray };
     }
     return null;
   }
