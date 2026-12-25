@@ -11,6 +11,7 @@ import { lodge, plainLog, type LodgeKit } from './course-lodges.ts';
 import { tower } from './course-tower.ts';
 import { Builder, material, part, postFoot, rand, untile, type P3 } from './course-parts.ts';
 import { benches } from './course-benches.ts';
+import { coarse } from './course-coarse.ts';
 import { placeDecks } from './course-decks.ts';
 import { placeInn } from './course-inn.ts';
 import { placeLandmarks } from './course-landmarks.ts';
@@ -818,6 +819,13 @@ export async function create(w: World): Promise<CourseActor> {
   if (landmarks) group.add(own(landmarks).group);
 
   // ---------------------------------------------------------------- buildings
+  const play = Object.values(j.tees).flatMap((t) => stations([t.at, ...j.path], 15));
+  /** Placed in the world, and on the lowest level without what is too small to be seen. */
+  const lean = (m: THREE.Mesh): THREE.Mesh => {
+    m.updateMatrixWorld();
+    if (w.quality.tier === 'low') m.geometry = own(coarse(m.geometry, m.matrixWorld, play));
+    return m;
+  };
   const shadeMat = own(
     new THREE.ShaderMaterial({
       vertexShader: SHADE_VERT,
@@ -842,7 +850,6 @@ export async function create(w: World): Promise<CourseActor> {
       log: part(kit, 'log'),
     };
     const far: LodgeKit = { ...k, log: own(plainLog()) };
-    const play = Object.values(j.tees).flatMap((t) => stations([t.at, ...j.path], 15));
     j.buildings.forEach((b, i) => {
       const near = play.some((s) => b.poly.some((p) => Math.hypot(p[0] - s.x, p[1] - s.z) < 90));
       if (/lookout/i.test(b.name ?? '')) tower(k, hole, b);
@@ -868,9 +875,11 @@ export async function create(w: World): Promise<CourseActor> {
       mats[n] = m;
     }
     for (const n of ['logs', 'shingle', 'stone', 'window', 'wood'] as const)
-      if (!k[n].empty) group.add(k[n].mesh(mats[n]!));
+      if (!k[n].empty) group.add(lean(k[n].mesh(mats[n]!)));
     if (innModel) {
       const house = placeInn(innModel, hole, j.buildings[inn]!.poly, mats);
+      house.group.updateMatrixWorld(true);
+      house.walls.forEach(lean);
       owned.push(house);
       group.add(house.group);
     }
@@ -904,7 +913,7 @@ export async function create(w: World): Promise<CourseActor> {
   group.add(posts.group);
   group.add(shades.mesh(shadeMat));
 
-  if (!props.empty) group.add(props.mesh(painted));
+  if (!props.empty) group.add(lean(props.mesh(painted)));
   if (!disc.empty) {
     const m = own(
       attach(

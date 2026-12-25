@@ -150,7 +150,7 @@ export function placeInn(
   hole: Hole,
   poly: XZ[],
   mats: Record<string, THREE.Material>,
-): { group: THREE.Group; dispose(): void } {
+): { group: THREE.Group; walls: THREE.Mesh[]; dispose(): void } {
   const xs = poly.map((p) => p[0]);
   const zs = poly.map((p) => p[1]);
   const x = (Math.min(...xs) + Math.max(...xs)) / 2;
@@ -168,10 +168,12 @@ export function placeInn(
     m.castShadow = m.receiveShadow = true;
     group.add(m);
   });
+  const walls = group.children.slice() as THREE.Mesh[];
   const cloth = flags();
   group.add(cloth);
   return {
     group,
+    walls,
     dispose() {
       shingles?.dispose();
       cloth.geometry.dispose();
