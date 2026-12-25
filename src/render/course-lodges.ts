@@ -198,7 +198,7 @@ export function lodge(
   ];
   const hue = 0.86 + 0.28 * rand(seed, 1);
   const shingles: P3 = known
-    ? [0.98, 0.97, 0.95]
+    ? [0.6, 0.5, 0.42]
     : style === 'stone'
       ? [0.57, 0.23, 0.14]
       : [0.48 * hue, 0.34 * hue, 0.24 * hue];

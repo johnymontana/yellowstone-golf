@@ -863,7 +863,7 @@ export async function create(w: World): Promise<CourseActor> {
       for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = w.quality.anisotropy;
       if (n === 'window') m.envMapIntensity = 1.1;
       // A century of sun and creosote: the sheets are new wood.
-      else if (n === 'shingle') m.color.setRGB(0.86, 0.9, 0.97);
+      else if (n === 'shingle') m.color.setRGB(0.92, 0.89, 0.86);
       else if (n === 'logs') m.color.setRGB(0.68, 0.54, 0.43);
       mats[n] = m;
     }

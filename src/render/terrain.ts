@@ -641,6 +641,10 @@ const RING_COLOR = /* glsl */ `
   vec2 nt = texture2D(uNormals, (fuv * (uField.x - 1.0) + 0.5) / uField.x).rg;
   vec3 groundN = vec3(nt.x, sqrt(max(1.0 - dot(nt, nt), 0.0)), nt.y);
   vec3 photo = texture2D(uPhoto, vec2(fuv.x, 1.0 - fuv.y)).rgb;
+  // Seen from the side, the shadows of single trees on an open slope draw out to the teeth of a comb: the photo gives its colour there, no more.
+  float slope = 1.0 - groundN.y;
+  vec3 wash = texture2D(uPhoto, vec2(fuv.x, 1.0 - fuv.y), 3.5).rgb;
+  photo = mix(photo, wash, 0.8 * smoothstep(0.08, 0.18, slope) * smoothstep(0.1, 0.22, wash.g));
   photo = pow(photo, vec3(uGrade.z)) * uGrade.x;
   photo = max(mix(vec3(dot(photo, vec3(0.2126, 0.7152, 0.0722))), photo, chroma(photo)), 0.0);
   photo = cured(photo, 1.0);
@@ -648,12 +652,18 @@ const RING_COLOR = /* glsl */ `
   float lift = clamp(photo.g / 0.24, 0.016, 1.0);
   photo = mix(photo, vec3(0.274, 0.24, 0.182) * pow(lift, 0.35),
     smoothstep(0.62, 0.92, (photo.b + 0.006) / (photo.g + 0.006)) * (1.0 - smoothstep(0.4, 1.0, lift)) * smoothstep(0.16, 0.26, 1.0 - groundN.y));
-  // On a wall the grain is read from the side and runs down it in gullies; from above it would only smear.
-  float gs = uField.y / 700.0, steep = smoothstep(0.20, 0.32, 1.0 - groundN.y);
+  // A slope that faced the sun of the photo is bright in it already, and the sun of the hour comes on top.
+  float bright = dot(photo, vec3(0.2126, 0.7152, 0.0722));
+  photo *= mix(1.0, (0.13 + 0.4 * (bright - 0.13)) / max(bright, 0.13), smoothstep(0.13, 0.2, bright) * smoothstep(0.04, 0.16, slope));
+  // On a wall the grain is read from the side and wanders down it in gullies; from above it would only smear.
+  float gs = uField.y / 700.0, steep = smoothstep(0.20, 0.32, slope);
   vec2 an = abs(groundN.xz), gq = vXZ / gs;
-  if (steep > 0.5) gq = vec2((an.x > an.y ? vXZ.y : vXZ.x) / gs, (cameraPosition.y + vRay.y) / (gs * 2.6));
+  if (steep > 0.5) {
+    float up = (cameraPosition.y + vRay.y) / gs;
+    gq = vec2((an.x > an.y ? vXZ.y : vXZ.x) / gs * 1.6 + 1.5 * vnoise(vec2(up * 0.5, dot(vXZ, vec2(0.13)) / gs)), up * 0.9);
+  }
   float grain = 0.5 + (fbm(gq) - 0.5) * mix(1.0, smoothstep(0.0, 0.2, abs(an.x - an.y) / (an.x + an.y + 1e-4)), steep) * abs(steep * 2.0 - 1.0);
-  diffuseColor.rgb = photo * (1.0 + (grain - 0.5) * mix(0.36, 1.3, steep * exp(-length(vRay) / (gs * 250.0))));
+  diffuseColor.rgb = photo * (1.0 + (grain - 0.5) * mix(0.36, 0.9, steep * exp(-length(vRay) / (gs * 250.0))));
   vec4 rl = texture2D(uRingLight, fuv), rw = texture2D(uRingWater, fuv);
   vec2 ringL = vec2(dot(vec3(rl.rb, rw.a), uRing), dot(vec3(rl.ga, 0.95), uRing));
   float waterM = smoothstep(0.35, 0.65, dot(rw.rgb, uRing)), thermalNear = 0.0;

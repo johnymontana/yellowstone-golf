@@ -15,6 +15,8 @@ const NONE = [0, 40, 0] as const;
 export const MOODS: Record<string, Mood> = {
   clear: { cover: 0.12, cirrus: 0.25, haze: 0.8, mist: NONE, exposure: 1 },
   fair: { cover: 0.38, cirrus: 0.3, haze: 1, mist: NONE, exposure: 1 },
+  /** A cold morning on a basin with houses round it: steam over the springs, the far side still sharp. */
+  crisp: { cover: 0.25, cirrus: 0.45, haze: 0.7, mist: [0.00022, 22, 1], exposure: 1.05 },
   steamy: { cover: 0.25, cirrus: 0.45, haze: 0.9, mist: [0.0007, 26, 1], exposure: 1.05 },
   dramatic: { cover: 0.62, cirrus: 0.35, haze: 1.2, mist: NONE, exposure: 1.1 },
   golden: { cover: 0.32, cirrus: 0.6, haze: 1.7, mist: [0.0003, 40, 0], exposure: 1.1 },

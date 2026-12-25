@@ -835,7 +835,7 @@ export function coldness(hole: Hole): number {
   const [hour = 12] = hole.json.light.time.split(':').map(Number);
   const season = (Math.cos(((m - 1) / 6) * Math.PI) + 1) / 2;
   const early = Math.max(0, 1 - Math.abs(hour - 6) / 6);
-  const mood = hole.json.light.mood === 'steamy' ? 0.3 : 0;
+  const mood = /^(steamy|crisp)$/.test(hole.json.light.mood ?? '') ? 0.3 : 0;
   return Math.min(1.5, 0.62 + 0.42 * early + 0.3 * season + mood);
 }
 
