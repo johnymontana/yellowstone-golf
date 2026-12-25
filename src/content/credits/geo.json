@@ -1,0 +1,104 @@
+[
+  {
+    "what": "Ground of every hole: 1 m elevation model, Yellowstone 2020 lidar survey",
+    "author": "U.S. Geological Survey, 3D Elevation Program",
+    "license": "Public domain (US government work)",
+    "url": "https://www.usgs.gov/3d-elevation-program"
+  },
+  {
+    "what": "Every tree: placed and sized from the 2020 lidar point cloud",
+    "author": "U.S. Geological Survey, 3D Elevation Program",
+    "license": "Public domain (US government work)",
+    "url": "https://registry.opendata.aws/usgs-lidar/"
+  },
+  {
+    "what": "Photographs of the ground: National Agriculture Imagery Program, 60 cm, 2019 to 2024",
+    "author": "U.S. Department of Agriculture",
+    "license": "Public domain (US government work)",
+    "url": "https://planetarycomputer.microsoft.com/dataset/naip"
+  },
+  {
+    "what": "Skyline to 65 km: elevation, 1/3 arc-second",
+    "author": "U.S. Geological Survey, 3D Elevation Program",
+    "license": "Public domain (US government work)",
+    "url": "https://www.usgs.gov/3d-elevation-program"
+  },
+  {
+    "what": "Skyline to 65 km: Sentinel-2 satellite images. Contains modified Copernicus Sentinel data 2022 to 2025",
+    "author": "European Union, European Space Agency",
+    "license": "Copernicus Sentinel terms",
+    "url": "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a"
+  },
+  {
+    "what": "Rivers, lakes, hot springs, boardwalks, roads and buildings: © OpenStreetMap contributors",
+    "author": "OpenStreetMap",
+    "license": "Open Database License",
+    "url": "https://www.openstreetmap.org/copyright"
+  },
+  {
+    "what": "Close-up ground: turf (\"Grass 004\") and wild grass (\"Grass 001\")",
+    "author": "ambientCG",
+    "license": "CC0 1.0",
+    "url": "https://ambientcg.com/view?id=Grass004"
+  },
+  {
+    "what": "Close-up ground: dry grass (\"Grass Path 3\"), white sinter (\"Coral Mud 01\") and gravel (\"Gravel Ground 01\")",
+    "author": "Rob Tuytel / Poly Haven",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/grass_path_3"
+  },
+  {
+    "what": "Close-up ground: forest litter (\"Forest Ground 04\")",
+    "author": "Rob Tuytel, Rico Cilliers / Poly Haven",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/forest_ground_04"
+  },
+  {
+    "what": "Close-up ground: rock (\"Lichen Rock\")",
+    "author": "Rico Cilliers / Poly Haven",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/lichen_rock"
+  },
+  {
+    "what": "Close-up ground: sand (\"Gravelly Sand\")",
+    "author": "Dario Barresi / Poly Haven",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/gravelly_sand"
+  },
+  {
+    "what": "Rock of Tower Fall and The Narrows, from the photograph \"Absaroka volcanic rock near Tower Fall\"",
+    "author": "National Park Service / Diane Renkin",
+    "license": "Public domain (US government work)",
+    "url": "https://npgallery.nps.gov/AssetDetail/c4f35484-f199-4b56-b0ed-1657b00bb95e"
+  },
+  {
+    "what": "Basalt columns, and the sand and stones on steep slopes, from the photograph \"Columnar basalt\"",
+    "author": "National Park Service",
+    "license": "Public domain (US government work)",
+    "url": "https://commons.wikimedia.org/wiki/File:Columnar_basalt_(27672013955).jpg"
+  },
+  {
+    "what": "Crust of Calcite Springs, from the photograph \"Calcite Springs viewed from the east side of the Yellowstone River\"",
+    "author": "National Park Service",
+    "license": "Public domain (US government work)",
+    "url": "https://commons.wikimedia.org/wiki/File:Calcite_Springs_viewed_from_the_east_side_of_the_Yellowstone_River_(50015951258).jpg"
+  },
+  {
+    "what": "Canyon walls and cliffs: breaks and grain (\"Marble Cliff 02\", \"03\", \"04\" and \"06\")",
+    "author": "Amal Kumar / Poly Haven",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/marble_cliff_03"
+  },
+  {
+    "what": "Canyon walls and cliffs: breaks and grain (\"Cliff Side\")",
+    "author": "James Ray Cock, Jenelle van Heerden, Dario Barresi / Poly Haven",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/cliff_side"
+  },
+  {
+    "what": "Canyon walls and cliffs: breaks and grain (\"Rock Face 03\")",
+    "author": "Dario Barresi, Rico Cilliers / Poly Haven",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/rock_face_03"
+  }
+]

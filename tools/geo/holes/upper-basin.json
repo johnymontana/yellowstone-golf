@@ -1,0 +1,451 @@
+{
+ "id": "upper-basin",
+ "number": 1,
+ "name": "Firehole",
+ "place": "Upper Geyser Basin",
+ "par": 4,
+ "blurb": "The Firehole River bends twice between tee and green. Keep to the meadow on the right and Old Faithful stands behind the flag, or follow the bends closely for a shorter second.",
+ "tees": {
+  "gold": {
+   "at": [
+    -60,
+    -303
+   ],
+   "yaw": 187,
+   "w": 8,
+   "l": 8.5,
+   "lift": 0.5,
+   "blend": 6
+  },
+  "blue": {
+   "at": [
+    -78,
+    -291
+   ],
+   "yaw": 184,
+   "w": 7.5,
+   "l": 8.5,
+   "lift": 0.4,
+   "blend": 5
+  },
+  "white": {
+   "at": [
+    -97,
+    -277
+   ],
+   "yaw": 181,
+   "w": 7,
+   "l": 8,
+   "lift": 0.4,
+   "blend": 5
+  },
+  "red": {
+   "at": [
+    -113,
+    -267
+   ],
+   "yaw": 177,
+   "w": 7,
+   "l": 7.5,
+   "lift": 0.5,
+   "blend": 4
+  }
+ },
+ "path": [
+  [
+   -106,
+   -70
+  ],
+  [
+   4,
+   -4
+  ]
+ ],
+ "fairways": [
+  {
+   "line": [
+    [
+     -143,
+     -150,
+     14
+    ],
+    [
+     -133,
+     -112,
+     22
+    ],
+    [
+     -113,
+     -66,
+     20.5
+    ],
+    [
+     -76,
+     -30,
+     17.5
+    ],
+    [
+     -43,
+     -14,
+     14.5
+    ],
+    [
+     -20,
+     -6,
+     11
+    ]
+   ]
+  },
+  {
+   "line": [
+    [
+     -22,
+     -47.5,
+     5
+    ],
+    [
+     -9,
+     -46.5,
+     7
+    ],
+    [
+     11,
+     -46.5,
+     7
+    ]
+   ]
+  }
+ ],
+ "green": {
+  "poly": [
+   [
+    -9,
+    -9
+   ],
+   [
+    -3,
+    -16
+   ],
+   [
+    7,
+    -17.5
+   ],
+   [
+    15,
+    -12
+   ],
+   [
+    17.5,
+    -2
+   ],
+   [
+    13,
+    7
+   ],
+   [
+    4,
+    11
+   ],
+   [
+    -5,
+    8
+   ],
+   [
+    -10,
+    0
+   ]
+  ],
+  "tilt": [
+   252,
+   2.0
+  ],
+  "lift": 0.1,
+  "pins": [
+   [
+    4,
+    -4
+   ],
+   [
+    -2,
+    -9
+   ],
+   [
+    11,
+    -8
+   ],
+   [
+    6,
+    4
+   ]
+  ],
+  "blend": 13
+ },
+ "bunkers": [
+  {
+   "poly": [
+    [
+     -22,
+     -24
+    ],
+    [
+     -14,
+     -26.5
+    ],
+    [
+     -8.5,
+     -24
+    ],
+    [
+     -12,
+     -18.5
+    ],
+    [
+     -20,
+     -17.5
+    ]
+   ],
+   "depth": 1.1
+  },
+  {
+   "poly": [
+    [
+     -14,
+     12
+    ],
+    [
+     -7,
+     14
+    ],
+    [
+     -3,
+     18
+    ],
+    [
+     -9,
+     22
+    ],
+    [
+     -17,
+     18
+    ]
+   ],
+   "depth": 1.0
+  },
+  {
+   "poly": [
+    [
+     -141,
+     -66
+    ],
+    [
+     -134,
+     -70
+    ],
+    [
+     -128,
+     -62
+    ],
+    [
+     -129,
+     -53
+    ],
+    [
+     -137,
+     -55
+    ]
+   ],
+   "depth": 1.0
+  }
+ ],
+ "sand": "black",
+ "clear": [
+  {
+   "line": [
+    [
+     -61,
+     -305,
+     10
+    ],
+    [
+     -66,
+     -292,
+     20
+    ],
+    [
+     -76,
+     -268,
+     34
+    ],
+    [
+     -82,
+     -245,
+     40
+    ]
+   ]
+  },
+  {
+   "line": [
+    [
+     -60,
+     -300,
+     12
+    ],
+    [
+     -34,
+     -262,
+     24
+    ],
+    [
+     -8,
+     -222,
+     24
+    ]
+   ]
+  },
+  {
+   "line": [
+    [
+     -113,
+     -267,
+     9
+    ],
+    [
+     -113,
+     -248,
+     18
+    ]
+   ]
+  },
+  {
+   "line": [
+    [
+     -67,
+     -194,
+     10
+    ],
+    [
+     -52,
+     -207,
+     9
+    ]
+   ]
+  }
+ ],
+ "geysers": [
+  {
+   "id": "old-faithful",
+   "name": "Old Faithful",
+   "at": [
+    283,
+    226
+   ],
+   "height": 42,
+   "style": "cone"
+  },
+  {
+   "id": "beehive",
+   "name": "Beehive",
+   "at": [
+    135.1,
+    -12.5
+   ],
+   "height": 50,
+   "style": "cone"
+  },
+  {
+   "id": "beehives-indicator",
+   "name": "Beehive's Indicator",
+   "at": [
+    137,
+    -15.7
+   ],
+   "height": 3,
+   "style": "cone"
+  },
+  {
+   "id": "castle",
+   "name": "Castle",
+   "at": [
+    -380.2,
+    -127.6
+   ],
+   "height": 23,
+   "style": "cone"
+  },
+  {
+   "id": "grand",
+   "name": "Grand",
+   "at": [
+    -423.6,
+    -461
+   ],
+   "height": 50,
+   "style": "fountain"
+  },
+  {
+   "id": "lion",
+   "name": "Lion",
+   "at": [
+    58.2,
+    -172.7
+   ],
+   "height": 20,
+   "style": "cone"
+  },
+  {
+   "id": "anemone",
+   "name": "Anemone",
+   "at": [
+    213.3,
+    -27.5
+   ],
+   "height": 3,
+   "style": "fountain"
+  },
+  {
+   "id": "sawmill",
+   "name": "Sawmill",
+   "at": [
+    -392.8,
+    -333
+   ],
+   "height": 9,
+   "style": "fountain"
+  }
+ ],
+ "wildlife": [
+  {
+   "species": "bison",
+   "at": [
+    -205,
+    -30
+   ],
+   "radius": 35,
+   "count": 9
+  }
+ ],
+ "light": {
+  "date": "06-20",
+  "time": "08:40",
+  "mood": "clear"
+ },
+ "wind": {
+  "from": 120,
+  "min": 1,
+  "max": 4
+ },
+ "max_trees": 24000,
+ "landmarks": [
+  {
+   "model": "beehive",
+   "name": "Beehive",
+   "at": [
+    135.1,
+    -12.5
+   ],
+   "yaw": 0,
+   "radius": 1.1,
+   "height": 1.2
+  }
+ ]
+}

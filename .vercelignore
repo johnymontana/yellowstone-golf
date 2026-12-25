@@ -1,0 +1,19 @@
+# Only what `npm run build` reads. This matters for uploads with the Vercel CLI, see docs/deploy.md.
+/*
+!vercel.json
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!index.html
+!public
+!src
+!tools
+tools/*
+!tools/stamp.ts
+!tools/check-dist.mjs
+
+# Development pages.
+src/dev
+**/.DS_Store
+**/.env*

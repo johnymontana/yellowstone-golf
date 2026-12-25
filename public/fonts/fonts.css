@@ -1,0 +1,36 @@
+/* Built by tools/maps/fonts.py. SIL Open Font License 1.1: see the *-OFL.txt files. */
+@font-face {
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("noto-sans.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Noto Sans";
+  font-style: italic;
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("noto-sans-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "National Park";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("national-park.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Source Serif 4";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("source-serif-4.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Source Serif 4";
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("source-serif-4-italic.woff2") format("woff2");
+}
