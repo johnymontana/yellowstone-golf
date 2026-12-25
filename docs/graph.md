@@ -123,7 +123,7 @@ These tables were measured with nine holes. With eighteen the questions about a 
 | `content.json`, and packed | 378 KB, 115 KB | 782 KB, 238 KB |
 | WebAssembly memory after the first round and after 950 strokes | 50, 74 MB | 90, 117 MB |
 
-The last two rows were taken with rough versions of holes 10 to 18. Since then places where no ball stays were left out, and `content.json` has 598 KB, 178 KB packed. The answers come from a worker, so none of this holds up a picture.
+The last two rows were taken with rough versions of holes 10 to 18. Since then places where no ball stays were left out, and `content.json` has 598 KB, 183 KB packed. The answers come from a worker, so none of this holds up a picture.
 
 "Graph?" is an honest answer: **yes** where the question is about how things hang together and would be painful otherwise; **handy** where it is easier here because the rest is here; **no** where a table or an array would do as well, and it is asked here only because the data already lives here.
 

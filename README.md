@@ -13,7 +13,7 @@
 
 <p align="center">
   <strong>Golf on the real ground of Yellowstone, in the browser.</strong><br>
-  Nine holes along the Grand Loop Road, on land measured by lidar, for a phone or a desktop.
+  Eighteen holes along the Grand Loop Road, on land measured by lidar, for a phone or a desktop.
 </p>
 
 <p align="center">
@@ -42,7 +42,7 @@
 
 > **A work of fiction.** Golf is not allowed in Yellowstone. Leaving the boardwalk in a thermal area is dangerous and illegal, and so is throwing or hitting anything into a hot spring or a canyon: it does lasting harm. This game is not affiliated with or endorsed by the National Park Service or any Tribe. The course's local rules are the park's safety rules turned into golf rules.
 
-You tee off near Old Faithful, play across the Firehole River to Grand Prismatic Spring, down to a terrace in the Grand Canyon of the Yellowstone, and out to a headland in Yellowstone Lake. The ground is the public elevation survey of the park, with a height for every metre. Every tree stands where the lidar found it. Geysers keep the intervals that the park publishes. Bison have the right of way.
+You tee off near Old Faithful, play across the Firehole River to Grand Prismatic Spring, over the Grand Canyon of the Yellowstone, along the lake and under Tower Fall, and finish with Old Faithful itself behind the last flag. The ground is the public elevation survey of the park, with a height for every metre. Every tree stands where the lidar found it. Geysers keep the intervals that the park publishes. Bison have the right of way.
 
 Under it runs [Relate](https://github.com/relatedb/relate), an embedded graph database, on the player's own device. It remembers your shots and ties them to the park. That is how the caddie knows your 8-iron, how the map finds a way round a herd on the fairway, and how the game can tell you why the bison stand somewhere else this time.
 
@@ -62,9 +62,9 @@ Every hole has one date and one hour. The sun stands where it really stands then
 
 ![A golfer putts on the green of hole 1 while the white column of Beehive Geyser stands high behind the flag, and other vents steam along the hill](docs/screenshots/firehole-putt.webp)
 
-Old Faithful runs about every 90 minutes and Grand about every six and a half hours, as the park says. Beehive follows its Indicator, the small vent beside it, some minutes later. Steamboat goes up on about one visit in six hundred. One thing is arranged: a geyser that the park predicts is due within half an hour of your arrival. You may always wait for it, because waiting moves the clock and not the score. A ball that flies into the column is thrown about. The strip at the top says what is coming:
+Old Faithful runs about every 90 minutes and Grand about every six and a half hours, as the park says. Beehive follows its Indicator, the small vent beside it, some minutes later. Steamboat goes up on about one visit in six hundred. Three things are arranged. A geyser that the park predicts is due within half an hour of your arrival, Riverside plays while you are at hole 17, and Old Faithful goes up while you are at the last. You may always wait for it, because waiting moves the clock and not the score. A ball that flies into the column is thrown about. The strip at the top says what is coming:
 
-![On the fairway of hole 1 a strip says "Beehive's Indicator is running. Beehive follows a few minutes later", with a link to wait for it, while Old Faithful goes up behind the trees](docs/screenshots/geyser-forecast.webp)
+![On the fairway of hole 1 a strip says "Beehive's Indicator is running. Beehive follows a few minutes later", with a link to wait for it, while a vent steams behind the flag](docs/screenshots/geyser-forecast.webp)
 
 ### Wildlife has the right of way
 
@@ -95,14 +95,14 @@ Wind blows weaker near the ground and behind trees. Slopes tilt the shot, sand s
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/screenshots/map-survey.webp" alt="The park map before the first round: grey pencil relief on cream paper, the roads, and nine yellow numbers along them"><br>Pencil and paper, until you have been there</td>
-    <td width="50%" align="center"><img src="docs/screenshots/map-park.webp" alt="The same map after two rounds: green, blue and brown have soaked in round the nine holes and the finds, and the rest is still pencil"><br>Colour, along the road you have played</td>
+    <td width="50%" align="center"><img src="docs/screenshots/map-survey.webp" alt="The park map before the first round: grey pencil relief on cream paper, the roads, and eighteen yellow numbers along them"><br>Pencil and paper, until you have been there</td>
+    <td width="50%" align="center"><img src="docs/screenshots/map-park.webp" alt="The same map after two rounds: green, blue and brown have soaked in round the holes and the finds, and the rest is still pencil"><br>Colour, along the road you have played</td>
   </tr>
 </table>
 
 The park map follows the work of Tom Patterson for the National Park Service: quiet relief, cool shadows, one blue for all water, and type without outlines. It begins as a survey sheet drawn in about a million pencil strokes. Colour soaks in around the holes you have played and the things you have found.
 
-![The map of hole 8 beside the Yellowstone River, with a circle round the bison and another round the elk, three lines of play, and one of them struck out: "The Hayden bison are too close to it"](docs/screenshots/map-hole.webp)
+![The map of hole 8 beside the Yellowstone River, with a circle round the bison, four lines of play, and one of them struck out: "The Hayden bison are too close to it"](docs/screenshots/map-hole.webp)
 
 Each hole has a yardage map of its own, made from the same ground and the same trees. It shows up to four lines of play from the ball: safe, sensible, bold, and one you have never tried. Tap the map to aim.
 
@@ -110,8 +110,8 @@ Each hole has a yardage map of its own, made from the same ground and the same t
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/screenshots/caddie-remembers.webp" alt="The tee of hole 3 at Norris, 174 yards from the flag. The caddie says: &quot;7-iron. 174 yards to the flag. Your last three from here flew 167&quot;"><br>The caddie quotes your own shots</td>
-    <td width="50%" align="center"><img src="docs/screenshots/why.webp" alt="A panel, &quot;Why this club&quot;, lists the three shots with the 7-iron on this hole: the day, the length and where each came to rest"><br>Ask why, and it names them</td>
+    <td width="50%" align="center"><img src="docs/screenshots/caddie-remembers.webp" alt="The tee of hole 3 at Norris, 174 yards from the flag. The caddie says: &quot;7-iron. 174 yards to the flag. Your last five from here flew 167&quot;"><br>The caddie quotes your own shots</td>
+    <td width="50%" align="center"><img src="docs/screenshots/why.webp" alt="A panel, &quot;Why this club&quot;, lists the five shots with the 7-iron on this hole: the day, the length and where each came to rest"><br>Ask why, and it names them</td>
   </tr>
 </table>
 
@@ -122,7 +122,7 @@ The caddie looks at what you did from here, from ground like this, with this clu
 <table>
   <tr>
     <td width="50%" align="center"><img src="docs/screenshots/journal.webp" alt="The journal at Grand Prismatic Spring: the finds on the left, and on the right what the spring leads to, some of it &quot;Something not found yet&quot; with a clue"><br>One find points at the next</td>
-    <td width="50%" align="center"><img src="docs/screenshots/recap.webp" alt="The card after a round of 35, level par. Beside it: it turned on the 7-iron on Braids, a drive moved the Lamar bison, and Mount Washburn led to the caldera"><br>After the last hole: what decided the round</td>
+    <td width="50%" align="center"><img src="docs/screenshots/recap.webp" alt="The card after a round of 72, one over par. Beside it: it turned on the sand wedge on Tower Fall, a 3-wood moved the Riverside bison, and Beehive led to its Indicator"><br>After the last hole: what decided the round</td>
   </tr>
 </table>
 
@@ -174,7 +174,7 @@ A putt is the same movement without the rhythm: the pull sets the distance, the 
   <tr>
     <td width="33%" align="center"><img src="docs/screenshots/phone-map.webp" alt="The map of hole 8 on a phone, with the lines of play listed under it"><br>Map of the hole</td>
     <td width="33%" align="center"><img src="docs/screenshots/phone-journal.webp" alt="The entry for Beehive Geyser on a phone, with three links and its source"><br>Journal</td>
-    <td width="33%" align="center"><img src="docs/screenshots/phone-card.webp" alt="The scorecard of nine holes on a phone: 44 strokes, par 35"><br>Scorecard</td>
+    <td width="33%" align="center"><img src="docs/screenshots/phone-card.webp" alt="The scorecard of eighteen holes on a phone: 76 strokes, par 71"><br>Scorecard</td>
   </tr>
 </table>
 
@@ -207,9 +207,9 @@ The mouse does what a thumb does. The menu and Settings show this list too.
 
 | Mode | What it is |
 |---|---|
-| **Grand Loop** | Every hole. Start where you like and go round either way; after each hole the road offers up to three places to drive to |
+| **Grand Loop** | All eighteen, the front nine, the back nine, or any holes you pick. Start where you like and go round either way; after each hole the road offers up to three places to go on to |
 | **One hole** | Any hole from any tee, in three to five minutes |
-| **Expedition** | A new one every day, the same for everybody: three holes joined by road, the herds in the same places, one thing to find, and one condition, such as a cold front, the elk rut or three weeks without rain |
+| **Expedition** | A new one every day, the same for everybody: three holes joined by road or trail, the herds in the same places, one thing to find, and one condition, such as a cold front, the elk rut or three weeks without rain |
 
 You can stop anywhere. The round is kept, and the title offers to go on with it.
 
@@ -233,7 +233,7 @@ You can stop anywhere. The round is kept, and the title offers to go on with it.
 
 ## The holes
 
-Par 35, and 3,464 yards from the gold tees. The last column is the date and the hour of the light.
+Par 71, and 7,168 yards from the gold tees. The last column is the date and the hour of the light.
 
 | | Hole | Place | Par | Gold | Blue | White | Red | Light |
 |---:|---|---|:---:|---:|---:|---:|---:|---|
@@ -245,7 +245,16 @@ Par 35, and 3,464 yards from the gold tees. The last column is the date and the 
 | 6 | Lookout | Mount Washburn | 4 | 427 | 405 | 391 | 377 | 24 September, 17:40 |
 | 7 | Red Rock | Grand Canyon of the Yellowstone | 3 | 161 | 156 | 152 | 147 | 10 July, 9:45 |
 | 8 | Slow Water | Hayden Valley | 5 | 581 | 570 | 547 | 411 | 1 October, 17:40 |
-| 9 | Home Water | West Thumb, Yellowstone Lake | 3 | 202 | 174 | 141 | 121 | 5 September, 18:15 |
+| 9 | Home Water | West Thumb Geyser Basin | 3 | 202 | 174 | 141 | 121 | 5 September, 18:15 |
+| 10 | Lake Butte | Yellowstone Lake | 4 | 566 | 553 | 535 | 392 | 20 October, 16:45 |
+| 11 | Artist's Rim | Grand Canyon of the Yellowstone | 4 | 430 | 420 | 411 | 401 | 10 June, 10:15 |
+| 12 | Tower Fall | Tower Creek | 3 | 135 | 126 | 122 | 103 | 10 July, 12:30 |
+| 13 | The Narrows | Yellowstone River at Calcite Springs | 4 | 433 | 428 | 423 | 408 | 5 June, 15:15 |
+| 14 | The Thunderer | Soda Butte Creek | 5 | 544 | 512 | 463 | 425 | 28 September, 17:50 |
+| 15 | Golden Gate | Golden Gate Canyon and Swan Lake Flat | 5 | 544 | 534 | 522 | 492 | 22 September, 10:30 |
+| 16 | Fairy Falls | Fairy Falls, below the Madison Plateau | 3 | 189 | 163 | 129 | 113 | 2 July, 8:35 |
+| 17 | Morning Glory | Riverside Geyser and Morning Glory Pool | 4 | 395 | 374 | 354 | 335 | 14 August, 17:45 |
+| 18 | Old Faithful | Observation Point to the Firehole | 4 | 468 | 425 | 393 | 364 | 15 September, 8:45 |
 
 | 1 Firehole | 2 Prismatic |
 |---|---|
@@ -260,10 +269,21 @@ Par 35, and 3,464 yards from the gold tees. The last column is the date and the 
 | **7 Red Rock** | **8 Slow Water** |
 | ![Hole 7: a putt on the terrace in the canyon, with the Lower Falls behind](docs/screenshots/red-rock-green.webp) | ![Hole 8: the low sun on the Yellowstone River in Hayden Valley, with the green on its bank](docs/screenshots/slow-water-evening.webp) |
 | 71 m down from Lookout Point to a terrace on the canyon wall, with the Lower Falls behind the flag. The sand on the right holds a careful shot. | Two crossings of the Yellowstone. The line over the cape gives a chance at the green in two. |
-
-![Hole 9: the ball in the air over a blue-green pool at West Thumb, with the green at the edge of Yellowstone Lake](docs/screenshots/home-water-pools.webp)
-
-*9 Home Water: between Abyss Pool and Black Pool to a headland in the lake, or to the turf short and left.*
+| **9 Home Water** | **10 Lake Butte** |
+| ![Hole 9: the ball in the air over a blue-green pool at West Thumb, with the green at the edge of Yellowstone Lake](docs/screenshots/home-water-pools.webp) | ![Hole 10: a drive high over the plain, with the fairway split by a ridge of sand, burnt trees around it, and a path of gold light on Yellowstone Lake](docs/screenshots/lake-butte-shore.webp) |
+| Between Abyss Pool and Black Pool to a headland in the lake, or to the turf short and left. | From the butte, 150 m down to a plain beside the lake. A ridge of dune sand splits the fairway: along the bluff the next iron is shorter, on the wide side the water is farther away. |
+| **11 Artist's Rim** | **12 Tower Fall** |
+| ![Hole 11: on the tee at the edge of the canyon, with the brink of the Lower Falls and the wall of yellow and red rock ahead](docs/screenshots/artists-rim-canyon.webp) | ![Hole 12: the tee on its wooden deck, the green far below in a bend of the creek, and Tower Fall between dark needles of rock behind it](docs/screenshots/tower-fall-tee.webp) |
+| Over a bay of the canyon to a meadow on its edge, then a wedge over sand to a green on the brink. Right and long belong to the canyon. | A wedge, 40 m down to a shelf in the bend of Tower Creek. The bank on the left feeds a ball back to the turf; the creek gives nothing back. |
+| **13 The Narrows** | **14 The Thunderer** |
+| ![Hole 13: the tee on the canyon rim. Far below, the blue-green Yellowstone bends round the white slope of Calcite Springs, and the fairway and the green lie on its banks](docs/screenshots/narrows-rim.webp) | ![Hole 14: the tee beside a wooden sign, golden aspens across the valley, and the banded cliffs of The Thunderer with new snow](docs/screenshots/thunderer-tee.webp) |
+| From the rim, 130 m down to a long meadow on the bank of the Yellowstone. Stop short on it and the river is a long carry; go far up it and the flag is close, but so is the bank. | A dry channel of dark sand crosses in front of the green. Carry it with the second, or lay up in its bend, under a wall that stands a kilometre above you. |
+| **15 Golden Gate** | **16 Fairy Falls** |
+| ![Hole 15: the road on its concrete viaduct along the cliff of the Golden Gate, with Glen Creek in the shadow below](docs/screenshots/golden-gate-viaduct.webp) | ![Hole 16: a putt on the green under Fairy Falls, a thin white fall down the middle of a high wall of rock](docs/screenshots/fairy-falls-green.webp) |
+| Up the canyon beside the road on its viaduct, past Rustic Falls, to a shelf in the gap of pale rock, and out onto the high plain. | All carry, over a wet meadow to a terrace under a waterfall 60 m high. The low tongue in front is the safe part. |
+| **17 Morning Glory** | **18 Old Faithful** |
+| ![Hole 17: on the tee beside a wooden sign, with Riverside Geyser throwing its arch of water and steam over the Firehole River](docs/screenshots/riverside-tee.webp) | ![Hole 18: a putt on the last green while Old Faithful stands at full height behind it, with the Old Faithful Inn to the right of the flag](docs/screenshots/old-faithful-last.webp) |
+| Riverside Geyser leans over the Firehole beside the line. A full drive past it cuts the bend of the river; the shorter way goes over to the old loop road and back. | The last tee shot falls from Observation Point toward Old Faithful, which goes up behind the flag, with the Inn to its right. |
 
 Only turf, tees, greens and bunkers are added to the ground. Nothing is built on Obsidian Cliff or at Mud Volcano, and [the record](docs/adr/ADR/0009.md) says why. [docs/holes.md](docs/holes.md) has the design notes and shows how to make a hole.
 
@@ -291,9 +311,9 @@ A round of golf is linked, and so is the park. A stroke follows the stroke befor
 | **The road.** Which places are next, and how far | Shortest paths over holes and junctions | 0.9 ms |
 | **A check on every change** | From every tee the cup can be reached with any one thing in the way, every entry can be found, every claim has a source | in CI |
 
-A geyser closes strokes in the same way as a herd, but on these nine holes hardly any stroke passes close to one.
+A geyser closes strokes in the same way as a herd. It matters at hole 17, where Riverside stands beside the line; on most holes hardly any stroke passes close to one.
 
-Times are medians in Node.js on one shared server with 28 rounds in the save, from [docs/graph.md](docs/graph.md), which has every question with its worst case. No phone has been measured. All of this is asked while nothing moves: on arriving, at the ball, after a stroke, when a panel opens.
+Times are medians in Node.js on one shared server with 28 rounds of nine holes in the save, from [docs/graph.md](docs/graph.md), which has every question with its worst case. Questions about a hole take as long with eighteen, because each starts from that hole; the journal and the road take about 1.6 times as long. No phone has been measured. All of this is asked while nothing moves: on arriving, at the ball, after a stroke, when a panel opens.
 
 ![When the graph is asked: arriving at a hole, at the ball, after the stroke, holing out, at the end of the round, and when the journal or a "Why?" is opened. While the ball flies nothing is asked.](docs/diagrams/decision-points.nifdi.svg)
 
@@ -350,7 +370,7 @@ RETURN u.id AS id, count(l) AS leads,
 ORDER BY leads DESC, id
 ```
 
-The grizzly came first, with four leads: it hunts the cutthroat trout, the elk and the bison, and it eats the seeds of the whitebark pine. The player reads "Something hunts the cutthroat trout" and has to find out what.
+The rock on both sides of the Golden Gate came first, with four leads: the painter Thomas Moran, Bunsen Peak, Rustic Falls and the viaduct. The player reads "Thomas Moran came here with a paintbox. One side is much older than the other." and has to find out where.
 
 To ask in the game, press <kbd>&#96;</kbd> and type. It takes no parameters, so put a value such as `'hayden-bison'` in place of `$id`. It only reads.
 
@@ -360,7 +380,7 @@ To ask in the game, press <kbd>&#96;</kbd> and type. It takes no parameters, so 
 
 ![What the graph holds. The park's part: holes, zones, clubs, grounds, herds, journal entries and reasons. The player's part: player, rounds, cards, shots, events and eruptions. Shots lead from zone to zone, events are about herds and caused by shots, and the player has found journal entries.](docs/diagrams/graph-model.nifdi.svg)
 
-The park's part is made when a hole is made: its ground is cut into pieces, and each club that suits the ground is tried 72 times from each piece with the flight model of the game. That gives about 1,400 pieces of ground and 7,500 strokes for the nine holes. Written by hand are the 87 entries of the journal, 112 links between them, each with its source or the mark that the game made it up, and the ranges of the herds. The player's part grows by about 1 KB for a stroke and is kept to 1,000 strokes, some 30 rounds; older ones are folded into averages.
+The park's part is made when a hole is made: its ground is cut into pieces, and each club that suits the ground is tried 72 times from each piece with the flight model of the game. From a high tee the stroke is flown, not taken from a table. That gives about 2,300 pieces of ground and 12,300 strokes for the eighteen holes. Written by hand are the 126 entries of the journal, 177 links between them, each with its source or the mark that the game made it up, and the ranges of the herds. The player's part grows by about 1 KB for a stroke and is kept to 1,000 strokes, some 14 rounds of eighteen; older ones are folded into averages.
 
 ### What the graph is not for
 
@@ -382,7 +402,7 @@ That comparison, with queries and timings, is in [embedded graph databases in ga
 | [Copernicus](https://dataspace.copernicus.eu) Sentinel-2 | The country around, to 16 km | Summer pictures of 2022 to 2025 |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Rivers, pools, boardwalks, roads, buildings | Moved onto the bed or the edge that the lidar shows |
 
-Four steps make a hole, in Python: `fetch.py` gets the data, `derive.py` sorts it into ground, trees, water and cover, `bake.py` lays the designed hole into it and works out sun, shadow and open sky for its date and hour, and `hole.py` draws its map. The design is one JSON file with tees, landing spots, green and bunkers. The result is a folder of 4 to 7 MB under `public/holes`.
+Four steps make a hole, in Python: `fetch.py` gets the data, `derive.py` sorts it into ground, trees, water and cover, `bake.py` lays the designed hole into it and works out sun, shadow and open sky for its date and hour, and `hole.py` draws its map. The design is one JSON file with tees, landing spots, green and bunkers. The result is a folder of 4 to 8 MB under `public/holes`.
 
 The ball rolls on the same heights that you see. A tree that stops it is a tree in the picture. A square keeps up to 24,000 of them; where the lidar found more, as at Norris, those farthest from play are left out. The survey gives a tree its place, height and crown, but not its species: that is chance, and the game does not pretend otherwise. [docs/holes.md](docs/holes.md) shows every field of a design file, and [CONTRIBUTING.md](CONTRIBUTING.md#add-a-hole) the steps from a place to a hole.
 
@@ -390,7 +410,7 @@ The ball rolls on the same heights that you see. A tree that stops it is a tree 
 
 The style was measured, not guessed. [Patterson's cartography](docs/research/patterson-cartography.md) describes how the park maps of the National Park Service are made, with colours, light and type read from the published sheets. The game's maps are drawn anew from that:
 
-![The park map with all its colour: green relief with cool shadows, blue lakes, purple names for the thermal basins, and nine holes along the red road](docs/screenshots/map-painted.webp)
+![The park map with all its colour: green relief with cool shadows, blue lakes, purple names for the thermal basins, and eighteen holes along the red road](docs/screenshots/map-painted.webp)
 
 - **The painted park map** has relief from the elevation survey, natural colours of the land cover, a light veil outside the park, and lakes with darker margins.
 - **The survey sheet** is the same relief in pencil hachures, with engraved water lines.
@@ -454,7 +474,7 @@ The results of the pipelines are in the repository. You need Python and Blender 
 
 ## Put it on the web
 
-`npm run build` writes static files with relative addresses, about 98 MB for all nine holes. Any web server will do. The repository is set up for [Vercel](https://vercel.com):
+`npm run build` writes static files with relative addresses, about 162 MB for all eighteen holes. Any web server will do. The repository is set up for [Vercel](https://vercel.com):
 
 1. Import the repository at [vercel.com/new](https://vercel.com/new). [vercel.json](vercel.json) has the build command, the folder, the caching and the security headers, so leave the form as it is. No environment variables are needed.
 2. From then on each push to `main` becomes the public site, and every other branch gets a preview of its own.
@@ -462,7 +482,7 @@ The results of the pipelines are in the repository. You need Python and Blender 
 
 ![From the repository to the player. A push is checked on GitHub and built on Vercel. Files with a mark of their contents in the name are kept by the browser for a year, the page itself is asked about on every visit. The browser loads the page, the hole, the title, then golfer and animals, and last the graph.](docs/diagrams/delivery.nifdi.svg)
 
-A visitor with an empty cache fetches 27 to 34 MB for one hole and 64 to 71 MB for nine; the next visit costs less than a kilobyte. Vercel's free plan has 100 GB a month and is for personal, non-commercial use. That is enough for about 1,400 people who play all nine holes, or 2,900 who play one. [docs/deploy.md](docs/deploy.md) has the measurements, domains, rolling back, and what the free plan does when it runs out.
+A visitor with an empty cache fetches 27 to 34 MB for one hole and about 120 MB for all eighteen; the next visit costs less than a kilobyte. Vercel's free plan has 100 GB a month and is for personal, non-commercial use. That is enough for about 800 people who play every hole, or 2,900 who play one. [docs/deploy.md](docs/deploy.md) has the measurements, domains, rolling back, and what the free plan does when it runs out.
 
 The game has not been deployed yet. It does not start without a network.
 

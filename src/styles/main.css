@@ -461,6 +461,10 @@ p .text-button {
     bottom: 28px;
     max-height: calc(100% - 56px);
   }
+  /* A long answer scrolls: the hole and the stroke in the band above stay in view. */
+  .sheet-slip {
+    max-height: calc(100% - 42px - var(--band-h) - var(--t));
+  }
 }
 @media (min-width: 760px) and (max-height: 520px) {
   .sheet-slip,

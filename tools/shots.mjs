@@ -168,6 +168,79 @@ const SHOTS = [
     ui: false,
   },
   {
+    file: 'lake-butte-shore',
+    size: 'wide',
+    hole: 'lake-butte',
+    swing: 4200,
+    camera: [[352, -104, 34], [5, 256, 60], 46],
+    ui: false,
+  },
+  {
+    file: 'artists-rim-canyon',
+    size: 'wide',
+    hole: 'south-rim',
+    camera: [[219, 173.4, 2.3], [-487, 119, 34], 32],
+    ui: false,
+  },
+  {
+    file: 'tower-fall-tee',
+    size: 'wide',
+    hole: 'tower-fall',
+    ui: false,
+  },
+  {
+    file: 'narrows-rim',
+    size: 'wide',
+    hole: 'narrows',
+    camera: [[-73, 147, 8.5], [-128, -150, 45], 46],
+    ui: false,
+  },
+  {
+    file: 'thunderer-tee',
+    size: 'wide',
+    hole: 'thunderer',
+    camera: [[-61, -173, 2], [60, -100, 14], 46],
+    ui: false,
+  },
+  {
+    file: 'golden-gate-viaduct',
+    size: 'wide',
+    hole: 'golden-gate',
+    camera: [[268, -208, 15], [196, -190, 2.5], 50],
+    ui: false,
+    player: false,
+  },
+  {
+    file: 'fairy-falls-green',
+    size: 'wide',
+    hole: 'fairy-falls',
+    ball: [-60, -52],
+    camera: [[-54, -66, 1.8], [-90, 70, 20], 50],
+    ui: false,
+  },
+  {
+    file: 'riverside-tee',
+    size: 'wide',
+    hole: 'riverside',
+    camera: [[128, 31, 2.4], [40, -110, 8], 46],
+    ui: false,
+  },
+  {
+    file: 'old-faithful-last',
+    size: 'wide',
+    hole: 'old-faithful-inn',
+    // The geyser goes when the ball comes to the green, and needs half a minute to its full height.
+    ball: [92.5, 49],
+    run: (page) =>
+      page.evaluate(() => {
+        const { game, advance } = window.__game;
+        game.geysers.arrive(game.round.clock);
+        advance(38_000);
+      }),
+    camera: [[100, 36, 2.4], [-5, 141, 13], 37],
+    ui: false,
+  },
+  {
     file: 'bison-calf',
     size: 'wide',
     hole: 'lamar',
@@ -267,6 +340,8 @@ const SHOTS = [
     file: 'map-hole',
     size: 'sheet',
     hole: 'hayden',
+    // A day on which the bison stand beside the longest line.
+    seed: 10,
     past: true,
     async run(page) {
       await page.evaluate(() => window.shots.advised());
@@ -302,6 +377,7 @@ const SHOTS = [
   {
     file: 'why',
     size: 'sheet',
+    fit: 660,
     hole: 'norris',
     past: true,
     async run(page) {
@@ -520,6 +596,8 @@ function helpers() {
         window.__game.advance(100);
         await new Promise((r) => setTimeout(r, 100));
       }
+      // The strip is written in the step after the answer has come.
+      window.__game.advance(100);
     },
     /** A stroke at this place, true and of the right length, and what comes of it. */
     at(place) {

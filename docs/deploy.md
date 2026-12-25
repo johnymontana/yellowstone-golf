@@ -41,7 +41,7 @@ npx vercel --prod   # the public site
 
 The first run asks for a login and for the project; its answers go to `.vercel/`, which stays out of Git.
 
-**On the free plan this way is closed.** The CLI may upload at most 100 MB of source files there (1 GB on Pro), and a larger upload fails. With eighteen holes the upload is about 142 MB, and each hole more adds 4 to 8. The limit is written down for the CLI; for a repository on GitHub, which Vercel clones, the documentation names none. `--archive=tgz` is no way round it: the files are compressed already.
+**On the free plan this way is closed.** The CLI may upload at most 100 MB of source files there (1 GB on Pro), and a larger upload fails. With eighteen holes the upload is about 145 MB, and each hole more adds 4 to 8. The limit is written down for the CLI; for a repository on GitHub, which Vercel clones, the documentation names none. `--archive=tgz` is no way round it: the files are compressed already.
 
 `.vercelignore` lets through only what the build reads. When the build needs a new file outside `public/` and `src/`, add it there. Tests, documents and the pipelines never leave the machine.
 
