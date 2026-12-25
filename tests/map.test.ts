@@ -3,9 +3,20 @@ import { crc32 } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { HoleJson, XZ } from '../src/course/types.ts';
 import { toSheet } from '../src/ui/map/geo.ts';
-import { holeReach, insetBox, insetCorner, leastZoom, wholeHole, type Plate } from '../src/ui/map/hole.ts';
+import {
+  atEdge,
+  famous,
+  holeReach,
+  insetBox,
+  insetCorner,
+  leastZoom,
+  wholeHole,
+  type Plate,
+  type Rect,
+} from '../src/ui/map/hole.ts';
 import { Hover, round125 } from '../src/ui/map/kit.ts';
-import { clearView, spread, type ParkSheet } from '../src/ui/map/park.ts';
+import { cross, leads, reaches, stands } from '../src/ui/map/leads.ts';
+import { clearView, type ParkSheet } from '../src/ui/map/park.ts';
 import { lengthOf, RoadNet, upTo } from '../src/ui/map/roads.ts';
 import { Lettering, type Label, type Pt, type TypeStyle } from '../src/ui/map/type.ts';
 import { MapView, type Camera, type ViewHooks } from '../src/ui/map/view.ts';
@@ -74,40 +85,66 @@ describe('park sheet', () => {
       const b = toSheet(sheet.frame, hole.lon, hole.lat);
       const way = net.route(a, b);
       const direct = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      expect(way.length, `${last.id} to ${hole.id}`).toBeGreaterThan(5);
+      expect(way.length, `${last.id} to ${hole.id}`).toBeGreaterThan(direct > 100 ? 5 : 1);
       expect(lengthOf(way)).toBeGreaterThanOrEqual(direct);
-      expect(lengthOf(way), `${last.id} to ${hole.id}`).toBeLessThan(direct * 2.5);
+      // Neighbours a few minutes' walk apart (17, 18 and 1; 7 and 11) may be farther by road.
+      expect(lengthOf(way), `${last.id} to ${hole.id}`).toBeLessThan(direct * 2.5 + 60);
     }
   });
 });
 
 describe('marks', () => {
+  const holes = read<{ id: string; number: number; lon: number; lat: number }[]>(
+    'public/holes/index.json',
+  ).sort((a, b) => a.number - b.number);
+  const at = holes.map((h) => toSheet(sheet.frame, h.lon, h.lat));
+
   it('parts holes that lie on one another, and leaves the others where they are', () => {
-    const m = [
-      { x: 100, y: 100 },
-      { x: 100, y: 109 },
-      { x: 118, y: 120 },
-      { x: 200, y: 100 },
+    const places: Pt[] = [
+      [100, 100],
+      [100, 109],
+      [118, 120],
+      [300, 100],
+      [500, 100],
+      [500, 100],
     ];
-    spread(m, 28);
-    for (let i = 0; i < m.length; i++)
+    const o = leads(places, 13, 34);
+    const p = places.map(([x, y], i): Pt => [x + o[i]![0], y + o[i]![1]]);
+    for (let i = 0; i < p.length; i++)
       for (let j = 0; j < i; j++)
-        expect(Math.hypot(m[i]!.x - m[j]!.x, m[i]!.y - m[j]!.y)).toBeGreaterThan(27);
-    expect(m[3]).toEqual({ x: 200, y: 100 });
-    // The same place twice is no reason to divide by nothing.
-    const two = [
-      { x: 5, y: 5 },
-      { x: 5, y: 5 },
-    ];
-    spread(two, 28);
-    expect(Math.abs(two[0]!.y - two[1]!.y)).toBeCloseTo(28, 1);
+        expect(Math.hypot(p[i]![0] - p[j]![0], p[i]![1] - p[j]![1]), `${i} and ${j}`).toBeGreaterThan(33.9);
+    expect(o[3]).toEqual([0, 0]);
+    expect(leads(places, 13, 34)).toEqual(o);
+    expect(leads([[5, 5]], 13, 34)).toEqual([[0, 0]]);
   });
 
+  // From the whole park on a small phone to a close look, for half of the holes and for all.
+  it.each([
+    ['nine', at.slice(0, 9)],
+    ['all', at],
+  ] as const)(
+    '%s marks can be read and touched at every scale, with lines that do not cross',
+    (_, places) => {
+      for (const k of [0.075, 0.086, 0.11, 0.15, 0.2, 0.3, 0.6, 1.4])
+        for (const [r, gap] of [
+          [13, 34],
+          [15, 38],
+        ] as const) {
+          const px = places.map(([x, y]): Pt => [x * k, y * k]);
+          const p = stands(places, k, r, gap).map(([x, y]): Pt => [x * k, y * k]);
+          for (const w of reaches(p, 44)) expect(w, `scale ${k}`).toBeGreaterThanOrEqual(gap - 0.1);
+          p.forEach((a, i) => {
+            expect(Math.hypot(a[0] - px[i]![0], a[1] - px[i]![1]), `hole ${i + 1} at ${k}`).toBeLessThan(
+              r * 5,
+            );
+            for (let j = 0; j < i; j++)
+              expect(cross(px[i]!, a, px[j]!, p[j]!), `lines of ${i + 1} and ${j + 1} at ${k}`).toBe(false);
+          });
+        }
+    },
+  );
+
   it('opens an expedition with its holes clear of the buttons and the compass, on a phone', () => {
-    const holes = read<{ id: string; number: number; lon: number; lat: number }[]>(
-      'public/holes/index.json',
-    ).sort((a, b) => a.number - b.number);
-    const at = holes.map((h) => toSheet(sheet.frame, h.lon, h.lat));
     for (const [w, h] of [
       [390, 337],
       [360, 260],
@@ -123,14 +160,21 @@ describe('marks', () => {
         minZoom: () => Math.min(w / 3900, h / 4000),
         maxZoom: () => 1.5,
       });
-      for (let i = 0; i < 9; i++)
+      for (let i = 0; i < at.length; i++)
         for (const step of [1, 2]) {
-          const stops = [0, 1, 2].map((n) => at[(i + n * step) % 9]!);
+          const three = [0, 1, 2].map((n) => (i + n * step) % at.length);
+          const near = v.fit(
+            three.map((n) => at[n]!),
+            [52, 48, 100, 48],
+            0.5,
+          );
+          const p = stands(at, near.k, 13, 34);
+          const stops = three.map((n) => p[n]!);
           const c = clearView(
             v,
-            v.fit(stops, [52, 48, 100, 48], 0.5),
+            near,
             stops,
-            at.filter((p) => !stops.includes(p)),
+            p.filter((q) => !stops.includes(q)),
             17,
             blocks,
             (q) => v.clampTo(q),
@@ -296,6 +340,24 @@ describe('lettering', () => {
     expect(shown([label('A long river name', 0, { line })], 3)).toHaveLength(1);
   });
 
+  it('moves the name of a river along it when something lies on its middle', () => {
+    const line: Pt[] = [
+      [20, 150],
+      [380, 150],
+    ];
+    const river = label('Firehole River', 1, { line });
+    const [free] = shown([river]);
+    expect(free!.boxes[0]![0]).toBeGreaterThan(120);
+    const s = shown([label('block', 0, { at: [200, 150] }), river]);
+    const moved = s.find((q) => q.id === 'Firehole River');
+    expect(moved, 'found another stretch').toBeTruthy();
+    const block = s.find((q) => q.id === 'block')!.boxes[0]!;
+    expect(moved!.boxes.every((b) => b[2] < block[0] || b[0] > block[2])).toBe(true);
+    // Something along all of it: no name.
+    const wall = Array.from({ length: 12 }, (_, i) => label(`wall ${i}`, 0, { at: [20 + i * 33, 150] }));
+    expect(shown([...wall, river]).map((q) => q.id)).not.toContain('Firehole River');
+  });
+
   it('cuts no name at the edge of the window, except for a moment while the map moves', () => {
     const v = view() as MapView & { moving: boolean };
     const names = new Lettering(v);
@@ -379,6 +441,43 @@ describe.each([
           );
         }
       }
+  });
+});
+
+describe('what a hole is famous for', () => {
+  const label = (t: string, k = 'spring', r = 1): Plate['labels'][number] => ({ k, t, r, p: [100, -200] });
+  const names = (name: string, sight: HoleJson['sight'], labels: Plate['labels']) =>
+    famous({ name, sight }, labels).map((q) => q.t);
+  const see = (name: string, at: XZ): HoleJson['sight'] => ({ name, at: [...at, 2200] });
+
+  it('is its sight and what it is called after, and not the house or the road of the same name', () => {
+    expect(
+      names('Morning Glory', see('Riverside Geyser', [86, -52]), [
+        label('Firehole River', 'river'),
+        label('Morning Glory Pool'),
+        label('Riverside Geyser', 'geyser'),
+        label('Morning Glory Trail', 'trail', 4),
+      ]),
+    ).toEqual(['Morning Glory Pool', 'Riverside Geyser']);
+    expect(names('Midway', undefined, [label('Grand Prismatic Spring')])).toEqual([]);
+  });
+
+  it('points to a mountain that stands off the plate, but not to one beyond the horizon', () => {
+    expect(names('The Thunderer', see('The Thunderer', [1424, 848]), [])).toEqual(['The Thunderer']);
+    expect(names('Golden Gate', see('Golden Gate', [-8704, 7168]), [])).toEqual([]);
+  });
+
+  it('is written at the edge, on the way there, clear of everything else in the window', () => {
+    const size = [100, 24] as const;
+    const [w, h] = [390, 460];
+    const free = atEdge(w, h, [900, 230], size, [])!;
+    expect([free[2], (free[1] + free[3]) / 2]).toEqual([w - 6, h / 2]);
+    // The buttons of the map stand in the way: it gives way along the edge.
+    const tools: Rect = [w - 58, 190, w, 270];
+    const moved = atEdge(w, h, [900, 230], size, [tools])!;
+    expect(moved[1] > tools[3] || moved[3] < tools[1] || moved[2] < tools[0]).toBe(true);
+    expect(moved[0] >= 0 && moved[1] >= 0 && moved[2] <= w && moved[3] <= h).toBe(true);
+    expect(atEdge(w, h, [900, 230], size, [[0, 0, w, h]])).toBeNull();
   });
 });
 

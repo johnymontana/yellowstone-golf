@@ -9,9 +9,11 @@ import { Surface, isThermal, isWater } from '../../src/course/surfaces.ts';
 import { along, heading } from '../../src/course/hole.ts';
 import { LIE, SKILL, canHit, fallGain, gauss, hash, rng, worth } from '../../src/graph/model.ts';
 import { CLUBS } from '../../src/physics/clubs.ts';
-import { airFor } from '../../src/physics/flight.ts';
+import { airFor, RADIUS } from '../../src/physics/flight.ts';
 import { launchFor, perfect } from '../../src/physics/launch.ts';
 import { play } from '../../src/physics/sim.ts';
+import { planTo } from '../../src/physics/solve.ts';
+import { makeWind } from '../../src/physics/wind.ts';
 import { ZONE_KINDS } from '../../src/graph/content.ts';
 
 const CELL = 20;
@@ -22,10 +24,25 @@ const SAMPLES = 72;
 const KEEP_BISON = 23;
 const MAX_GROUNDS = 5;
 const GROUND_RADIUS = 18;
+/** Steeper than this no ball stays where it comes down: rise over a metre, 20 degrees. */
+const HOLDS = 0.364;
 /** The tee a new player is given, and so the line most people see. */
 const USUAL_TEE = 'white';
 /** Strokes a line may cost more and still be a good one. */
 const GOOD = 0.5;
+/**
+ * From a tee this high over the target, metres, the yardage book promises too much, for the ball falls too steeply to
+ * run. Such a stroke is flown over the ground of the game instead.
+ */
+const HIGH = 25;
+/**
+ * If the perfect stroke misses the place by more than this share of the way, or ends in water, nobody is sent there. Twice
+ * as much from fairway to fairway: there it only stops a little short.
+ */
+const ASTRAY = 0.05;
+/** Nor where two in five of so many balls of the reference player are lost, tried where the book sees this much trouble. */
+const TRIES = 12;
+const DOUBT = 0.25;
 
 const hyp = Math.hypot;
 const round1 = (v) => Math.round(v * 10) / 10;
@@ -94,6 +111,9 @@ function rasters(hole) {
   };
 }
 
+/** Rise of the ground over the size of a zone. */
+const slopeAt = (R, x, z) =>
+  hyp(R.ground(x + 5, z) - R.ground(x - 5, z), R.ground(x, z + 5) - R.ground(x, z - 5)) / 10;
 const hot = (s) => isThermal(s) || isWater(s);
 const mown = (s) => s === Surface.fairway || s === Surface.tee || s === Surface.fringe || s === Surface.green;
 
@@ -214,7 +234,7 @@ export function deriveZones(hole) {
       const best = q.most((c) => !hot(c) && c !== Surface.sand);
       if (!best || best[1].length < 4) continue;
       const [x, z] = centroid(best[1]);
-      if (hot(R.surface(x, z))) continue;
+      if (hot(R.surface(x, z)) || slopeAt(R, x, z) > HOLDS) continue;
       const kind = mown(best[0]) ? 'fringe' : best[0] === Surface.forest ? 'trees' : 'rough';
       add(
         `r${r}_${s * 45}`,
@@ -250,7 +270,7 @@ export function deriveZones(hole) {
         fairway >= 0.3 ? q.most((s) => s === Surface.fairway) : q.most((s) => !hot(s) && s !== Surface.sand);
       if (!best || best[1].length < 5) continue;
       const [x, z] = centroid(best[1]);
-      if (hot(R.surface(x, z))) continue;
+      if (hot(R.surface(x, z)) || slopeAt(R, x, z) > HOLDS) continue;
       const kind = best[0] === Surface.fairway ? 'fairway' : best[0] === Surface.forest ? 'trees' : 'rough';
       // Left or right of the line of play, seen from the tee.
       let side = '';
@@ -339,21 +359,23 @@ const zoneIndex = (zones, x, z) => {
   return best;
 };
 
+const LEVEL = {
+  surface: Surface.fairway,
+  quality: 'clean',
+  up: 0,
+  side: 0,
+  speed: 1,
+  launch: 0,
+  spin: 1,
+  error: 1,
+  blocked: false,
+  label: '',
+};
+
 /** What each full club does here on level ground, from the game's own simulation: carry, run on fairway and green, apex. */
 export function clubTable(elevation, tempC = 18) {
   const air = airFor(elevation, tempC);
-  const lie = {
-    surface: Surface.fairway,
-    quality: 'clean',
-    up: 0,
-    side: 0,
-    speed: 1,
-    launch: 0,
-    spin: 1,
-    error: 1,
-    blocked: false,
-    label: '',
-  };
+  const lie = LEVEL;
   const on = (surface) => ({
     surfaceAt: () => surface,
     ground: { sample: () => [elevation, 0, 0], max: elevation, size: 1200 },
@@ -375,20 +397,85 @@ export function clubTable(elevation, tempC = 18) {
   });
 }
 
-/** The shortest club that gets there from this ground, and its full numbers. */
-function clubFor(dist, drop, surface, table) {
+/**
+ * The shortest club that gets there from this ground, and its full numbers. `flown`: a trial of each that should; `first`:
+ * where to begin.
+ */
+function clubFor(dist, drop, surface, table, flown = null, first = CLUBS.length - 2) {
   const lie = LIE_BY_ID[surface];
   let pick = null;
-  for (let k = CLUBS.length - 2; k >= 0; k--) {
+  for (let k = first; k >= 0; k--) {
     const { id } = CLUBS[k];
     if (!canHit(id, surface)) continue;
     const t = table[k];
     const carry = t.carry * lie.carry;
     const fall = fallGain(drop, t.land);
     pick = { k, carry, fall, run: t.run, runGreen: t.runGreen, total: carry + fall + t.run, apex: t.apex };
+    if (flown && pick.total >= dist * 0.96) {
+      const shot = flown(id);
+      // One ball may race on down a slope: no more run than on the level is counted on.
+      const run = Math.min(t.run, Math.max(0, shot.total - shot.carry));
+      const runGreen = Math.min(run, t.runGreen);
+      pick = { ...pick, fall: shot.carry - carry, run, runGreen, total: shot.carry + run };
+    }
     if (pick.total >= dist * 0.985) break;
   }
   return pick;
+}
+
+/** The winds that a high tee is tried in: half the usual one, so that no day is far from the book, and the usual one itself. */
+function windsOf(hole) {
+  const { from, min, max } = hole.json.wind;
+  const usual = makeWind({ from, speed: (min + max) / 2 });
+  const half = makeWind({ from, speed: (min + max) / 4 });
+  return { half: half.steady.over(hole), steady: usual.steady.over(hole), gusts: usual.over(hole) };
+}
+
+/**
+ * The stroke from a high tee to a place, flown: the club for it with its full numbers, or null if none gets there or it
+ * comes to nothing in the usual wind.
+ */
+function fromTee(hole, winds, from, to, dist, table) {
+  const { y } = hole.json.tees[from.id.slice(from.id.indexOf('tee-') + 4)];
+  const ball = [from.x, y + RADIUS, from.z];
+  const lie = { ...LEVEL, surface: Surface.tee };
+  const env = { air: airFor(y, 18), wind: winds.steady, obstacles: [], stimp: 10, wet: 0.4 };
+  const fly = (plan, wind, seed = 1) =>
+    play(hole, hole, { ...env, wind }, ball, launchFor(plan, lie, perfect(plan)), { seed });
+  const aimDeg = heading([from.x, from.z], [to.x, to.z]);
+  const drop = y - hole.ground.height(to.x, to.z);
+  const full = (club) => fly({ club, type: 'full', aimDeg, power: 1, shape: 0, height: 0 }, winds.half);
+  let c, plan;
+  for (let first; ; first = c.k - 1) {
+    c = clubFor(dist, drop, from.surface, table, full, first);
+    if (!c || c.total < dist * (1 - 2 * ASTRAY)) return null;
+    plan = planTo(hole, env, ball, [to.x, to.z], lie, CLUBS[c.k].id);
+    const { end, endSurface, carry, total } = fly(plan, winds.steady);
+    const miss = hyp(end[0] - to.x, end[2] - to.z) / dist;
+    if (hot(endSurface) || miss > ASTRAY * (to.kind === 'fairway' && endSurface === Surface.fairway ? 2 : 1))
+      continue;
+    c.flight = { carry, run: Math.min(c.run, Math.max(0, total - carry)) };
+    break;
+  }
+  let hopeless;
+  c.hopeless = () => {
+    if (hopeless !== undefined) return hopeless;
+    const r = rng(hash(`${hole.json.id}/${from.id}/${to.id}/flown`));
+    let lost = 0;
+    for (let i = 1; i <= TRIES; i++) {
+      const bad = r() < SKILL.bad ? SKILL.badFactor : 1;
+      const aim = plan.aimDeg + gauss(r) * SKILL.angle * bad;
+      const power = plan.power * (1 - Math.abs(gauss(r)) * SKILL.long * bad);
+      const { endSurface: on } = fly(
+        { ...plan, aimDeg: aim, power },
+        (px, py, pz, t) => winds.gusts(px, py, pz, t + i * 9),
+        i,
+      );
+      if (hot(on)) lost++;
+    }
+    return (hopeless = lost >= TRIES * 0.4);
+  };
+  return c;
 }
 
 /** Strokes between zones: sample the shot, find out where it ends, value that by iteration, keep the useful ones. */
@@ -398,9 +485,22 @@ export function deriveStrokes(hole, d, closers) {
   const table = clubTable(Math.min(...Object.values(h.tees).map((t) => t.y)));
   const pinAt = zones.at(-1);
   const cup = zones.length - 1;
+  // Nobody climbs down a canyon for a ball.
+  const gone = (x, z) => hot(R.surface(x, z)) || R.ground(x, z) < (h.canyon?.below ?? -Infinity);
   const V = zones.map((z) => (z.kind === 'cup' ? 0 : worth(z.surface, z.pin)));
   const base = V.slice();
   const cand = zones.map(() => []);
+  // Asked once for each place: the closers do not change the answer.
+  d.book ??= new Map();
+  const book = (from, to, drop, dist) => {
+    if (from.kind !== 'tee' || drop < HIGH) return clubFor(dist, drop, from.surface, table);
+    const key = `${from.id}/${to.id}`;
+    if (!d.book.has(key)) {
+      d.winds ??= windsOf(hole);
+      d.book.set(key, fromTee(hole, d.winds, from, to, dist, table));
+    }
+    return d.book.get(key);
+  };
 
   for (let a = 0; a < cup; a++) {
     const from = zones[a];
@@ -428,12 +528,14 @@ export function deriveStrokes(hole, d, closers) {
       if (gain < (from.kind === 'trees' ? -30 : Math.min(8, dist * 0.35))) continue;
       if (to.kind === 'trees' && from.kind !== 'trees') continue;
       if (to.kind === 'rough' && dist > 40 && gain < dist * 0.8 && from.kind !== 'trees') continue;
-      const c = clubFor(dist, y0 - R.ground(to.x, to.z), from.surface, table);
-      if (!c || c.total < dist * 0.96) continue;
+      const c = book(from, to, y0 - R.ground(to.x, to.z), dist);
+      if (!c || (!c.flight && c.total < dist * 0.96)) continue;
       const az = heading([from.x, from.z], [to.x, to.z]);
       const share = Math.min(1, Math.max(0.05, (dist - c.fall) / (c.total - c.fall)));
-      const carry = Math.max(4, c.carry * share + c.fall);
-      const run = c.run * share;
+      const { carry, run } = c.flight ?? {
+        carry: Math.max(4, c.carry * share + c.fall),
+        run: c.run * share,
+      };
       const apex = c.apex * Math.max(0.12, share ** 1.4);
       const r = rng(hash(`${h.id}/${from.id}/${to.id}`));
       const out = new Map();
@@ -475,6 +577,16 @@ export function deriveStrokes(hole, d, closers) {
             sf = R.surface(x, z);
             if (hot(sf) || sf === Surface.sand) break;
           }
+          // On a steep slope it does not stay, wherever it came from.
+          for (let k = 0; k < 150 && !hot(sf) && sf !== Surface.sand && R.inMap(x, z); k++) {
+            const gx = (R.ground(x + 2, z) - R.ground(x - 2, z)) / 4;
+            const gz = (R.ground(x, z + 2) - R.ground(x, z - 2)) / 4;
+            const g = hyp(gx, gz);
+            if (g < HOLDS) break;
+            x -= gx / g;
+            z -= gz / g;
+            sf = R.surface(x, z);
+          }
         }
         let penalty = 0;
         if (!R.inMap(x, z)) {
@@ -482,11 +594,11 @@ export function deriveStrokes(hole, d, closers) {
           x = from.x;
           z = from.z;
           sf = from.surface;
-        } else if (hot(sf)) {
+        } else if (gone(x, z)) {
           penalty = 1;
           // Back along the line to ground that can be played from.
           let k = 0;
-          while (k++ < 120 && hot(R.surface(x, z))) {
+          while (k++ < 120 && gone(x, z)) {
             x -= dir[0] * 2;
             z -= dir[1] * 2;
           }
@@ -505,6 +617,7 @@ export function deriveStrokes(hole, d, closers) {
         )
           trouble += 1 / SAMPLES;
       }
+      if (trouble > DOUBT && c.hopeless?.()) continue;
       let by = 0;
       closers.forEach((q, bit) => {
         if (q.closes(from, to, apex, dist, R)) by |= 1 << bit;
@@ -571,6 +684,13 @@ export function deriveStrokes(hole, d, closers) {
       .filter((e) => e.q < best + 0.6)
       .reduce((p, e) => (e.risk < p.risk - 0.01 ? e : p), es[0]);
     keep.add(far).add(safe);
+    // The furthest is often a gamble: off a tee, also the furthest that is worth it.
+    if (zones[a].kind === 'tee')
+      keep.add(
+        es
+          .filter((e) => e.q < best + 0.35)
+          .reduce((p, e) => (zones[e.to].pin < zones[p.to].pin - 1 ? e : p), es[0]),
+      );
     // Whatever closes, a way round stays in the graph.
     cases.forEach((closed, i) => {
       const n = steps[i];
@@ -595,6 +715,28 @@ export function deriveStrokes(hole, d, closers) {
     .filter((_, i) => zones.some((z, a) => z.kind === 'tee' && steps[singles.length + i][a] === Infinity))
     .map((p) => closers.filter((_, k) => p & (1 << k)).map((c) => c.id));
   return { V, kept, cand, stuck, tight, table };
+}
+
+/**
+ * Keeps the best way from every tee for things that are closed together: a stroke on it may be so much worse than
+ * the rest that it was not worth keeping on an ordinary day. `days`: for each such day the ids of what is closed.
+ */
+export function keepWays(zones, strokes, closers, days) {
+  const { cand, kept } = strokes;
+  for (const ids of days) {
+    const closed = closers.reduce((m, c, i) => (ids.includes(c.id) ? m | (1 << i) : m), 0);
+    const left = cand.map((es) => es.filter((e) => !(e.by & closed)));
+    zones.forEach((z, tee) => {
+      if (z.kind !== 'tee') return;
+      let a = tee;
+      for (const b of route(zones, left, tee).path) {
+        const e = left[a].find((q) => q.to === b);
+        if (!kept[a].includes(e)) kept[a].push(e);
+        a = b;
+      }
+    });
+  }
+  for (const es of kept) es.sort((p, q) => p.q - q.q);
 }
 
 /** The best line from a zone to the hole over these strokes: its cost, its risk and the zones it goes through. `shut`: places that cannot be played to. */
@@ -624,26 +766,43 @@ export function route(zones, strokes, from, shut = () => false) {
   return { cost: cost[cup], risk: risk[cup], path };
 }
 
-/** The sensible, the safe and the bold line from a tee on an ordinary day, chosen as the game chooses them (Park.choose): the places each goes through. */
-export function usualLines(zones, strokes, tee) {
-  const all = strokes[tee]
+/** Every way to begin from a tee, each with the best way on, best first. */
+const ways = (zones, strokes, tee, shut) =>
+  strokes[tee]
+    .filter((e) => !shut?.(zones[e.to]))
     .map((e) => {
-      const r = route(zones, strokes, e.to);
+      const r = route(zones, strokes, e.to, shut);
       return { cost: e.w + r.cost, risk: e.risk + r.risk, path: [e.to, ...r.path], left: zones[e.to].pin };
     })
     .filter((l) => l.cost < Infinity)
     .sort((a, b) => a.cost - b.cost);
+
+/** Do these begin with a really different stroke? As Park.apart. */
+const apart = (zones, f, others) =>
+  others.every((o) => {
+    const [p, q] = [zones[f.path[0]], zones[o.path[0]]];
+    return hyp(p.x - q.x, p.z - q.z) > 17 || (o.path.length !== f.path.length && f.path.length < 3);
+  });
+
+/** The sensible, the safe and the bold line among these, chosen as the game chooses them (Park.choose). */
+function choose(zones, all) {
   const smart = all[0];
+  if (!smart) return [];
   const calm = all
     .filter((l) => l.cost <= smart.cost + 0.45)
     .reduce((p, l) => (l.risk < p.risk - 0.04 ? l : p), smart);
   const bold = all
     .filter((l) => l.cost <= smart.cost + 0.6)
     .reduce((p, l) => (l.left < p.left - 12 ? l : p), smart);
-  return [...new Set([smart, calm, bold])].map((l) =>
-    l.path.map((i) => zones[i]).filter((z) => z.kind !== 'cup'),
-  );
+  const out = [smart];
+  for (const l of [calm, bold]) if (l !== smart && apart(zones, l, out)) out.push(l);
+  return out;
 }
+const places = (zones, l) => l.path.map((i) => zones[i]).filter((z) => z.kind !== 'cup');
+
+/** The lines a player is shown from a tee on an ordinary day: the places each goes through. */
+export const usualLines = (zones, strokes, tee) =>
+  choose(zones, ways(zones, strokes, tee)).map((l) => places(zones, l));
 
 /**
  * An eruption closes a stroke that would fly through the column or land in its spray. The steam of a
@@ -877,11 +1036,30 @@ export function addGrounds(d, strokes, grounds, own, say = () => {}) {
   return keep;
 }
 
-/** For each ground: does it close a line shown from the usual tee, and how far is it from these lines? The nearest is for an animal that ought to be seen. */
+/** For each ground: does it stand on a line shown from the usual tee, does it close that line, and how far is it from these lines? The nearest is for an animal that ought to be seen. */
 export function inTheWay(d, strokes, grounds) {
-  const lines = usualLines(d.zones, strokes.kept, usualTee(d.zones));
-  const to = away(d.zones, lines);
-  return grounds.map((g) => ({ shuts: lines.some((l) => l.some(near(g))), off: Math.round(to(g)) }));
+  const { zones } = d;
+  const tee = usualTee(zones);
+  const all = ways(zones, strokes.kept, tee);
+  const lines = choose(zones, all);
+  const to = away(
+    zones,
+    lines.map((l) => places(zones, l)),
+  );
+  const on = grounds.map((g) => lines.some((l) => places(zones, l).some(near(g))));
+  const shuts = on.slice();
+  // The game says that a line is closed only where none that is open begins with the same stroke. With everything beside
+  // the way taken, too.
+  for (let k = 0; k < grounds.length; k++) {
+    if (!shuts[k]) continue;
+    const there = grounds.filter((_, i) => i === k || !shuts[i]);
+    const shut = (z) => there.some((g) => near(g)(z));
+    const open = choose(zones, ways(zones, strokes.kept, tee, shut));
+    shuts[k] = lines.some((l) => places(zones, l).some(shut) && (l === all[0] || apart(zones, l, open)));
+    // One less in the way is one more beside it.
+    if (!shuts[k]) k = -1;
+  }
+  return grounds.map((g, k) => ({ on: on[k], shuts: shuts[k], off: Math.round(to(g)) }));
 }
 
 export const kindIndex = (k) => ZONE_KINDS.indexOf(k);

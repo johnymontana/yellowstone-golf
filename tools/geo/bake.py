@@ -12,7 +12,8 @@ cache. Writes public/holes/<id>/:
   light.bin    3 planes, 1 m: sun visibility (terrain + canopy), sky visibility, water
   surface.bin  1 plane, 1 m: physics surface ids (SURFACE below), for everything the masks do not cover
   albedo.webp  ground photo without trees or their shadows, 0.5 m
-  trees.bin    gzip; 8 bytes a tree: i16 x*50, i16 z*50, u8 height*5, u8 crown radius*50, u8 kind, u8 tint
+  trees.bin    gzip; 8 bytes a tree: i16 x*50, i16 z*50, u8 height*5, u8 crown radius*50, u8 kind, u8 tint; after the
+               trees come fallen trunks and handfuls of trees that nobody sees singly (woods.py)
   ring4.*, ring32.*, ring128.*  the country around the hole (4, 33, 131 km): height.bin-coded DEM + webp photo
   canopy4.bin  1 plane, 8 m: share of ring4 under trees
   ringlight.bin  4 planes, 512^2: ring4 sun, ring4 sky, ring32 sun, ring32 sky
@@ -36,6 +37,10 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 from scipy.interpolate import splev, splprep
 
+import pave
+import rocks
+import structures
+import woods
 from common import CACHE, ROOT, load_json, proper, save_json, survey
 from derive import COVER, fill_nearest
 
@@ -43,7 +48,6 @@ HOLES = ROOT / "tools" / "geo" / "holes"
 OUT = ROOT / "public" / "holes"
 # Physics surface ids. Keep in step with src/course/surfaces.ts.
 SURFACE = dict(meadow=0, sage=1, forest=2, sinter=3, mat=4, rock=5, water=6, paved=7, gravel=8, boardwalk=9, hotwater=10, scree=11)
-KIND = dict(lodgepole=0, spruce=1, snag=2, young=3)
 
 
 # ---------------------------------------------------------------- shapes
@@ -170,6 +174,16 @@ def sculpt(dem, d, g, masks):
         for x, y, r, h in d["raise"]:
             z += h * np.exp(-((X - x) ** 2 + (Z - y) ** 2) / (2 * (r / 2) ** 2))
 
+    for k in d.get("shelves", []):  # ground drawn toward a plane, so that a ball dropped there can be played: {poly, tilt, keep, blend}
+        one = post(g.polys([k["poly"]]))
+        on = one > 0
+        az, pct = k["tilt"]  # falls toward azimuth az by pct percent, at the mean height of the ground it replaces
+        run = (X * math.sin(math.radians(az)) - Z * math.cos(math.radians(az))) * pct / 100
+        flat = np.mean((soft + run)[on]) - run
+        flat += (z - flat) * k.get("keep", 0.2)  # some of its own relief stays
+        w = smooth(-k.get("blend", 5), 0, one)
+        z = z * (1 - w) + flat * w
+
     G = d["green"]
     m = post(gr)
     poly = closed_spline(G["poly"])
@@ -210,11 +224,17 @@ def sculpt(dem, d, g, masks):
         lip = np.median(z[(one > -2) & (one < 0)])
         floor = lip - depth
         bowl = floor + depth * (1 - smooth(-0.2, min(3.2, max(1.4, one.max() * 0.8)), one)) ** 1.6
+        if s.get("waste"):  # a dry channel or a dune: sand over the ground as it lies, not a bowl with a level floor
+            bowl = z - depth * smooth(-0.2, 2.6, one)
         w = smooth(-0.4, 0.5, one)
         ridge = 0.22 * np.exp(-((one + 1.2) ** 2) / 1.1)
         z = np.where(near, (z + ridge) * (1 - w) + np.minimum(bowl, z) * w, z)
 
+    decked = [t for t in d["tees"].values() if t.get("deck")]
+    z = structures.decks(z, z, decked, X, Z)
     for t in d["tees"].values():
+        if t in decked:
+            continue
         x, y = t["at"]
         half, long, a = t.get("w", 7) / 2, t.get("l", 10) / 2, math.radians(t["yaw"])
         u = (X - x) * math.sin(a) - (Z - y) * math.cos(a)  # along the line of play
@@ -364,13 +384,56 @@ def simplify(pts, tol):
     return [[round(x, 1), round(y, 1)] for x, y in LineString(pts).simplify(tol).coords]
 
 
+def brook(line, size):
+    """A stream that runs down its bed, from [[x, z, halfWidth, y], ...]: metres inside its banks and the height of its
+    water, both at every 0.5 m, NaN far from it."""
+    c = (np.arange(2 * size) + 0.5) / 2 - size / 2
+    inside, level = np.full((2 * size, 2 * size), np.nan, "f4"), np.full((2 * size, 2 * size), np.nan, "f4")
+    for a, b in zip(line, line[1:]):
+        reach = max(a[2], b[2]) + 4
+        i = slice(*np.searchsorted(c, [min(a[0], b[0]) - reach, max(a[0], b[0]) + reach]))
+        j = slice(*np.searchsorted(c, [min(a[1], b[1]) - reach, max(a[1], b[1]) + reach]))
+        zz, xx = np.meshgrid(c[j], c[i], indexing="ij")
+        ex, ez = b[0] - a[0], b[1] - a[1]
+        t = np.clip(((xx - a[0]) * ex + (zz - a[1]) * ez) / (ex * ex + ez * ez), 0, 1)
+        d = a[2] + (b[2] - a[2]) * t - np.hypot(xx - a[0] - ex * t, zz - a[1] - ez * t)
+        near = (d > -4) & ~(inside[j, i] >= d)
+        inside[j, i] = np.where(near, d, inside[j, i])
+        level[j, i] = np.where(near, a[3] + (b[3] - a[3]) * t, level[j, i])
+    return inside, level
+
+
+def boulders(rows, seed, water, turf):
+    """Loose rocks along a line: [{line: [[x, z, half], ...], per_100m, size: [least, most]}] -> [[x, z, across], ...]. The
+    large ones lie only in the water, where no ball is played from."""
+    r, out = np.random.default_rng(seed), []
+    half = water.shape[0] / 2
+    for k in rows:
+        p = np.array(k["line"], float)
+        s = np.r_[0, np.cumsum(np.hypot(*np.diff(p[:, :2], axis=0).T))]
+        for u in np.sort(r.uniform(0, s[-1], round(s[-1] * k["per_100m"] / 100))):
+            x, z, reach = (np.interp(u, s, p[:, i]) for i in range(3))
+            x, z = x + r.uniform(-reach, reach), z + r.uniform(-reach, reach)
+            size = k["size"][0] + (k["size"][1] - k["size"][0]) * r.random() ** 2.2
+            j, i = int(z + half), int(x + half)
+            if turf[j, i] > -1.5 or (size > 0.9 and water[j, i] < 0.5):
+                continue
+            if all(math.hypot(x - a, z - b) > (size + c) * 0.45 for a, b, c in out):
+                out.append([round(float(v), 2) for v in (x, z, size)])
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--id", required=True)
     ap.add_argument("--preview", action="store_true", help="also write CACHE/<id>/plan.png")
     ap.add_argument("--plan-only", action="store_true", help="sculpt and write plan.png, skip the exports")
+    ap.add_argument("--words", action="store_true", help="only take name, place and blurb over from the design: the ground stays as it was baked")
     a = ap.parse_args()
     d = load_json(HOLES / f"{a.id}.json")
+    if a.words:
+        save_json(OUT / a.id / "hole.json", load_json(OUT / a.id / "hole.json") | {k: d[k] for k in ("name", "place", "blurb")})
+        return write_index()
     c = CACHE / a.id
     site = load_json(c / "site.json")
     size = site["size"]
@@ -382,12 +445,26 @@ def main():
     q = dict(np.load(c / "derived.npz"))
     dem = q.get("dem", dem)
     fine = lambda poly: draw(poly, 2 * size, 2, size / 2)
-    for k in d.get("fill", []):  # water the survey cut short: [{poly, y}]
+    for k in d.get("fill", []):  # water the survey cut short: [{poly, y}], or [{line}] for one that runs downhill
+        if "line" in k:
+            within, top = brook(k["line"], size)
+            m = within > 0
+            q["water"] = np.maximum(q["water"], m)
+            q["cover"] = np.where(m, COVER["water"], q["cover"])
+            structures.cobbles(q, m)
+            within, top = within[::2, ::2], top[::2, ::2]
+            bed = dem[:-1, :-1]
+            bank = smooth(-2.5, 0.5, np.nan_to_num(within, nan=-9))  # its water lies level from bank to bank
+            dem[:-1, :-1] = np.where(bank > 0, bed + (np.nan_to_num(top) - bed) * bank, bed)
+            continue
         m = fine(k["poly"]) > 0
         q["water"] = np.maximum(q["water"], m)
         q["cover"] = np.where(m, COVER["water"], q["cover"])
         p = nd.maximum_filter(m, 3)[::2, ::2]
         dem[:-1, :-1][p] = k["y"]
+    structures.mend(q, d.get("landmarks", []))
+    if d.get("asphalt"):
+        pave.lay(q, dem, d_osm(c), d.get("landmarks", []))
     hotground = np.isin(q["cover"], [COVER["sinter"], COVER["mat"]])
     if d.get("thermal") in ("none", False):  # pale silt, gravel and canyon rock are no hot crust
         gy, gx = np.gradient(dem)
@@ -400,17 +477,24 @@ def main():
     fw = g.ribbons([f["line"] for f in d.get("fairways", [])]) if d.get("fairways") else np.full((size,) * 2, -99.0, "f4")
     gr = g.polys([d["green"]["poly"]])
     sand = g.polys([b["poly"] for b in d.get("bunkers", [])])
-    boxes = []
-    for t in d["tees"].values():
-        x, y = t["at"]
-        h, l, r = t.get("w", 7) / 2, t.get("l", 10) / 2, math.radians(t["yaw"])
-        boxes.append([(x + u * math.sin(r) + v * math.cos(r), y - u * math.cos(r) + v * math.sin(r)) for u, v in ((-l, -h), (l, -h), (l, h), (-l, h))])
-    im = g.blank()
-    for b in boxes:
-        ImageDraw.Draw(im).polygon(g.px(b), fill=255)
-    tee = g.sdf(im)
-    masks = fw, gr, sand, tee
+    # A mower follows the ground, not an ellipse: the edge wanders by up to 40 cm. The first nine holes keep their edges.
+    ragged = d["number"] > 9
+    if ragged:
+        cz, cx = np.mgrid[0:size, 0:size] - size / 2
+        wander = 0.5 * (woods.noise(cx, cz, 8, 41) - 0.5) + 0.3 * (woods.noise(cx, cz, 2.6, 42) - 0.5)
+        fw, sand = fw + wander, sand + 0.6 * wander
+    def tees_of(some):
+        im = g.blank()
+        for t in some:
+            ImageDraw.Draw(im).polygon(g.px(structures.outline(t)), fill=255)
+        return g.sdf(im)
+    tee = tees_of(d["tees"].values())
+    # Turf on a deck is no turf on the ground: what the renderer paints leaves it out.
+    masks = fw, gr, sand, tees_of(t for t in d["tees"].values() if not t.get("deck"))
     z = sculpt(dem, d, g, masks)
+    roofs = np.load(c / "points.npz")["top"]
+    post = np.arange(size + 1) - size / 2
+    z = structures.stumps(z, d.get("landmarks", []), roofs, *np.meshgrid(post, post)).astype("f4")
     ring = {}
     for k in ("ring4", "ring32"):
         r = np.load(c / f"{k}_dem.npy")
@@ -457,7 +541,6 @@ def main():
     inside = lambda p: abs(p[0]) < half and abs(p[1]) < half
     springs, walks, roads, houses, streams = [], [], [], [], []
     hot = Image.new("L", (size, size))
-    roofs = np.load(c / "points.npz")["top"]
     zat = lambda x, y: float(nd.map_coordinates(z, [[y + half], [x + half]], order=1, mode="nearest")[0])
     vents = [f["pts"][0] for f in d_osm(c) if f["geom"] == "point" and f["tags"].get("natural") in ("geyser", "hot_spring", "spring")]
     for f in d_osm(c):
@@ -472,11 +555,14 @@ def main():
             if f["geom"] == "area":
                 ImageDraw.Draw(hot).polygon([(k[0] + half, k[1] + half) for k in p], fill=1)
         elif t.get("surface") in ("wood", "boardwalk") or t.get("bridge") == "boardwalk":
-            if f["geom"] == "line":
+            if f["geom"] == "line" and not structures.is_platform(f):
                 walks.append(simplify(p, 0.3))
         elif t.get("highway") and f["geom"] == "line" and any(inside(k) for k in p):
             for run in outside(simplify(p, 0.5), np.maximum.reduce([fw, gr, sand, tee]), half):
                 roads.append(dict(kind=t["highway"], pts=run, bridge="bridge" in t))
+                for k in d.get("bridges", []):  # an old road that only walkers use now keeps the bridge of a road
+                    if "bridge" in t and structures.near_line(k["at"], [run])[0] < 8:
+                        roads[-1]["width"] = k["width"]
         elif t.get("waterway") in ("river", "stream") and f["geom"] == "line" and any(inside(k) for k in p):
             streams.append(dict(kind=t["waterway"], name=proper(t.get("name")), pts=[k for k in simplify(p, 1.0) if max(map(abs, k)) < half + 60]))
         elif "building" in t and f["geom"] == "area" and inside(np.mean(p, 0)):
@@ -484,7 +570,15 @@ def main():
             up = (roofs - nd.zoom(dem, 2 * size / dem.shape[0], order=1)[: 2 * size, : 2 * size])[m]
             up = up[np.isfinite(up) & (up > 1.5) & (up < 45)]
             tall = round(float(np.percentile(up, 97)), 1) if len(up) > 20 else 4.5
+            if not t.get("name") and m.sum() < 1600:  # a cabin under trees: the highest echoes are theirs
+                tall = min(tall, round(3 + 0.35 * math.sqrt(m.sum() / 4), 1))
             houses.append(dict(name=proper(t.get("name")), poly=simplify(p, 0.3), height=tall))
+    wide = structures.platforms(d_osm(c), walks, d.get("walks", []))
+    benches = structures.seats(d_osm(c), half) + d.get("benches", [])
+    # Feet have worn the ground bare where people sit: no brush grows through a bench.
+    for k in benches:
+        worn = structures.below(k, 0.9, *np.meshgrid(post[:-1] + 0.5, post[:-1] + 0.5))
+        surf[worn & np.isin(surf, [SURFACE["meadow"], SURFACE["sage"]])] = SURFACE["gravel"]
     surf[(np.asarray(hot) > 0) & (surf == SURFACE["water"])] = SURFACE["hotwater"]
     # The outline on the map is rarely the shore: a pool that is mostly hot is hot to its edge.
     lab, k = nd.label((surf == SURFACE["water"]) | (surf == SURFACE["hotwater"]))
@@ -494,35 +588,34 @@ def main():
     steep = np.hypot(gx, gy)[:-1, :-1]
     surf[(steep > 0.85) & (surf != SURFACE["water"])] = SURFACE["rock"]
 
-    # Trees: keep lidar positions, drop those on the hole, name a kind.
+    # Trees: keep lidar positions, drop those on the hole, name a kind (woods.py).
     T = q["trees"]
     ix, iy = np.clip((T[:, 0] + half).astype(int), 0, size - 1), np.clip((T[:, 1] + half).astype(int), 0, size - 1)
     clear = open_
     keep = (clear[iy, ix] < 0) & (water[iy, ix] < 0.5) & ~np.isin(surf[iy, ix], [SURFACE["paved"], SURFACE["boardwalk"]])
+    keep &= ~structures.taken(d.get("landmarks", []), T[:, 0], T[:, 1])
     T = T[keep]
     ix, iy = ix[keep], iy[keep]
     rng = np.random.default_rng(11)
-    x, y, h, r, nv, rd = T.T
-    slender = r / np.maximum(h, 1)
-    kind = np.where(slender < 0.14, KIND["lodgepole"], np.where(rng.random(len(T)) < 0.35, KIND["spruce"], KIND["lodgepole"]))
-    kind = np.where(h < 5.5, KIND["young"], kind)
-    kind = np.where((nv < 0.02) & (rd > 1.02) & (h > 4) | ((slender < 0.07) & (h > 7)), KIND["snag"], kind)
-    rest = np.zeros((0, 6), "f4")
-    if len(T) > d.get("max_trees", 24000):  # farthest from play go first
-        far = clear[iy, ix]
-        s = np.sort(np.argsort(-far)[: d.get("max_trees", 24000)])
-        rest = np.delete(np.c_[x, y, h, r, kind, np.arange(len(x)) * 97 % 256], s, 0).astype("f4")
-        x, y, h, r, kind = x[s], y[s], h[s], r[s], kind[s]
-    rec = np.zeros(len(x), dtype=[("x", "<i2"), ("z", "<i2"), ("h", "u1"), ("r", "u1"), ("k", "u1"), ("t", "u1")])
-    rec["x"], rec["z"] = np.round(x * 50), np.round(y * 50)
-    rec["h"], rec["r"] = np.clip(np.round(h * 5), 1, 255), np.clip(np.round(r * 50), 5, 255)
-    rec["k"], rec["t"] = kind, rng.integers(0, 256, len(x))
+    wood = woods.Wood(d, c, size, q, z, clear, (water < 0.5) & ~np.isin(surf, [SURFACE["paved"], SURFACE["boardwalk"]]), fine, survey(a.id).get("warp"))
+    kind = wood.kinds(T, rng)
+    x, y, h, r, kind = np.vstack([np.c_[T[:, :4], kind], wood.more]).astype("f4").T
+    x, y = wood.ledges(x, y)
+    q["chm"] = wood.shade(q["chm"])
+    s, hands = wood.choose(x, y, h, r, kind, q["chm"], d.get("max_trees", 24000))
+    rest = np.delete(np.c_[x, y, h, r, kind, np.arange(len(x)) * 97 % 256], s, 0).astype("f4")
+    rec = woods.records(x[s], y[s], h[s], r[s], kind[s], rng.integers(0, 256, len(s)))
     rec = rec[np.lexsort((rec["x"], rec["z"] // 1600))]
+    standing, down = len(rec), woods.lying(wood.fallen())
+    rec = np.concatenate([rec, down, woods.handfuls(hands, rng)])
+    pools = wood.pools()  # standing water in wet meadow: the ball meets what the eye sees
+    water = np.maximum(water, pools)
+    surf[pools >= 0.5] = SURFACE["water"]
 
     if a.preview or a.plan_only:
         plan(c, d, g, z, q["ground"], masks, rec, water)
     if a.plan_only:
-        print(f"{a.id}: plan.png, {len(rec)} trees kept")
+        print(f"{a.id}: plan.png, {standing} trees kept, {len(rest)} left out, {len(down)} trunks on the ground")
         return
 
     # Light: canopy surface casts shadows; the sun direction is real for the hole's date and time.
@@ -554,7 +647,7 @@ def main():
     (out / "surface.bin").write_bytes(pack8(surf))
     np.save(c / "far_trees.npy", rest)  # the game leaves these out, the map does not
     (out / "trees.bin").write_bytes(gzip.compress(rec.tobytes(), 9, mtime=0))
-    ground = q["ground"].astype("f4")
+    ground = wood.scoured(wood.swept(q["ground"].astype("f4")))
     litter = nd.zoom(sown, 2, order=1)[..., None]  # the same for the photo: keep its light and dark, change its hue
     grass = (nd.zoom(wt["meadow"] - sown, 2, order=1) > 0.8) & (q["cover"] == COVER["meadow"])
     if grass.sum() > 2000 and litter.max() > 0.2:
@@ -583,6 +676,7 @@ def main():
             w = (smooth(reach, 0, r) * m)[..., None]
             pictures[k] = im * (1 - w) + near * w
             near = np.median(pictures[k][m & (r > reach * 0.4)], 0) if (m & (r > reach * 0.4)).any() else near
+    near = rocks.sector(d, c, out, ring, pictures, (az, alt)) if "sector" in d else None  # changes the rings' posts too
     rings = {}
     for k, s, step in (("ring4", 4096, 0.05), ("ring32", 32768, 0.1), ("ring128", 131072, 0.5))[: 3 if beyond else 2]:
         rings[k] = dict(size=s, **write_height(out / f"{k}.bin", ring[k], step))
@@ -592,6 +686,8 @@ def main():
     ndvi4, lum4 = (t4[3] - t4[0]) / np.maximum(t4[3] + t4[0], 1), t4[:3].mean(0)
     tree4 = nd.uniform_filter(((lum4 < 92) & (ndvi4 > -0.05)).astype("f4"), 4)[2::4, 2::4]
     tree4 = tree4 * (wet["ring4"] < 0.5)  # deep water is as dark as a wood
+    if "snow" in d:
+        tree4 = rocks.treeline(tree4, ring["ring4"])
     (out / "canopy4.bin").write_bytes(pack8(q8(tree4)))
 
     # Shadows and sky exposure of the surrounding country, so ranges shade each other at low sun.
@@ -608,25 +704,30 @@ def main():
 
     pins = [[*p, round(zat(*p), 3)] for p in d["green"]["pins"]]
     tees = {k: dict(at=t["at"], yaw=t["yaw"], y=round(zat(*t["at"]), 3)) for k, t in d["tees"].items()}
+    for k, t in d["tees"].items():
+        if t.get("deck"):
+            tees[k] |= dict(y=t["level"], deck=list(structures.size(t)))
     path = [list(p) for p in d["path"]]
     length = lambda t: sum(math.dist(p, q_) for p, q_ in zip([t["at"], *path], path))
     for t in tees.values():
         t["yards"] = round(length(t) * 1.09361)
-    skip = {"green", "tees", "fairways", "bunkers", "clear", "path", "raise", "max_trees", "tree_margin", "fairway_smooth", "rim", "fill", "thermal", "survey"}
+    skip = {"green", "tees", "fairways", "bunkers", "clear", "path", "raise", "shelves", "max_trees", "tree_margin", "fairway_smooth", "rim", "fill", "boulders", "thermal", "survey", "walks", "bridges", "driftwood", "trees_first"}
     save_json(out / "hole.json", {
         **{k: v for k, v in d.items() if k not in skip},
+        **({"sector": near} if near else {}), **({"ragged": True} if ragged else {}),
         "lon": site["lon"], "lat": site["lat"], "e0": site["e0"], "n0": site["n0"], "size": size,
         "height": write_height(out / "height.bin", *steps(z, np.maximum.reduce([fw, gr, sand, tee]))), "rings": rings,
         "sun": dict(azimuth=round(az, 2), altitude=round(alt, 2)),
         "tees": tees, "pins": pins, "path": path,
         "green": [[round(float(x), 2), round(float(y), 2)] for x, y in closed_spline(d["green"]["poly"], 2.0)],
         "bunkers": [[[round(float(x), 2), round(float(y), 2)] for x, y in closed_spline(b["poly"], 1.5)] for b in d.get("bunkers", [])],
-        "trees": len(rec), "springs": springs, "boardwalks": walks, "roads": roads, "streams": streams, "buildings": houses,
+        "trees": standing, "springs": springs, "boardwalks": walks, **({"platforms": wide} if wide else {}), **({"benches": benches} if benches else {}),
+        **({"boulders": boulders(d["boulders"], d["number"], water, built)} if "boulders" in d else {}), "roads": roads, "streams": streams, "buildings": houses,
         "sources": {k: v for k, v in site.get("sources", {}).items()},
     })
     write_index()
     kb = {p.name: round(p.stat().st_size / 1024) for p in sorted(out.iterdir())}
-    print(f"{a.id}: sun az {az:.0f} alt {alt:.0f}, {len(rec)} trees, {sum(kb.values()) / 1024:.1f} MB {kb}")
+    print(f"{a.id}: sun az {az:.0f} alt {alt:.0f}, {standing} trees, {len(down)} fallen, {sum(kb.values()) / 1024:.1f} MB {kb}")
 
 
 def write_index():

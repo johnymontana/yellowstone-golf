@@ -81,6 +81,16 @@
   "min": 2,
   "max": 7
  },
+ "sector": {
+  "at": [
+   -512,
+   2560
+  ],
+  "size": 3072,
+  "base": 1998,
+  "scale": 0.15,
+  "n": 1025
+ },
  "lon": -110.2258,
  "lat": 44.8827,
  "e0": 561143,
@@ -2195,6 +2205,24 @@
    "S2B_MSIL2A_20240817T181919_R127_T12TWQ_20240817T222639"
   ],
   "ring4": [
+   "wy_m_4411015_nw_12_060_20240801",
+   "wy_m_4411014_ne_12_060_20240801",
+   "wy_m_4411007_sw_12_060_20240801",
+   "wy_m_4411006_se_12_060_20240801",
+   "wy_m_4411015_nw_12_060_20220719",
+   "wy_m_4411007_sw_12_060_20220719",
+   "wy_m_4411014_ne_12_060_20220717",
+   "wy_m_4411006_se_12_060_20220717",
+   "wy_m_4411015_nw_12_060_20190805_20191030",
+   "wy_m_4411014_ne_12_060_20190805_20191030",
+   "wy_m_4411006_se_12_060_20190805_20191030",
+   "wy_m_4411007_sw_12_060_20190720_20191030"
+  ],
+  "sector": [
+   "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/WY_YellowstoneNP_2020_D20/TIFF/USGS_1M_12_x55y497_WY_YellowstoneNP_2020_D20.tif",
+   "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/WY_YellowstoneNP_2020_D20/TIFF/USGS_1M_12_x56y497_WY_YellowstoneNP_2020_D20.tif",
+   "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/WY_GrandTetonNP_D22/TIFF/USGS_1M_12_x55y497_WY_GrandTetonNP_D22.tif",
+   "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/WY_GrandTetonNP_D22/TIFF/USGS_1M_12_x56y497_WY_GrandTetonNP_D22.tif",
    "wy_m_4411015_nw_12_060_20240801",
    "wy_m_4411014_ne_12_060_20240801",
    "wy_m_4411007_sw_12_060_20240801",

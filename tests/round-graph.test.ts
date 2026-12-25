@@ -401,4 +401,40 @@ describe('the herds', () => {
     v.stroke(0.6);
     expect(v.game.herds.map((h) => h.id)).toEqual(['new']);
   });
+
+  it('close a line only where they can be seen', async () => {
+    let answer = (_: HerdState[]) => {};
+    const asked: string[][] = [];
+    const v = await visit('norris');
+    scribe({
+      arrive: () =>
+        new Promise((r) => (answer = (herds) => r({ known: true, herds, forecasts: [], traces: [] }))),
+      lines: async (_hole, _from, closed) => {
+        asked.push((closed.herds ?? []).map((h) => h.id));
+        return [];
+      },
+    });
+    await v.game.bootGraph();
+    await v.game.begin(setup('hole', ['norris']));
+    v.settle();
+    answer([herd('new')]);
+    await flush();
+    await (v.game as unknown as { think(): Promise<void> }).think();
+    expect(v.game.herds.map((h) => h.id)).not.toContain('new');
+    expect(asked.flat()).not.toContain('new');
+  });
+
+  it('stand where they stood when a round is carried on', async () => {
+    const v = await visit('norris');
+    scribe({ arrive: async () => ({ known: true, herds: [herd('new')], forecasts: [], traces: [] }) });
+    await v.game.bootGraph();
+    await v.game.begin(setup('hole', ['norris']));
+    await flush();
+    v.settle();
+    v.stroke(0.6);
+    const w = await visit('norris');
+    await w.game.resume(w.game.saved()!);
+    expect(w.game.herds).toEqual(v.game.herds);
+    expect(w.game.herds.map((h) => h.id)).toEqual(['new']);
+  });
 });

@@ -18,8 +18,9 @@ import type {
   Ref,
   RoundSetup,
   ShotRecord,
+  Way,
 } from '../graph/types.ts';
-import type { ClubId, Lie, ShotPlan, ShotResult, ShotType, Swing, V3 } from '../physics/types.ts';
+import type { ClubId, Lie, Penalty, ShotPlan, ShotResult, ShotType, Swing, V3 } from '../physics/types.ts';
 import { landOf, type Land } from '../render/assets.ts';
 import type { Quality, Tier } from '../render/quality.ts';
 import { guessTier, QUALITY } from '../render/quality.ts';
@@ -28,15 +29,18 @@ import { World } from '../render/world.ts';
 import { CameraRig } from './camera.ts';
 import { Cast, PARTS } from './cast.ts';
 import { loadCards } from './course.ts';
-import { GeyserClock, notice, splashRadius } from './geysers.ts';
+import { GeyserClock, NEAR_GREEN, notice, splashRadius } from './geysers.ts';
 import { countLoss, liftCeiling, lower, told, tooMuch, under, untold } from './ceiling.ts';
 import { Governor, idleFrame } from './governor.ts';
+import { Glances } from './glances.ts';
 import { Diary, nearby, type Entry } from './diary.ts';
 import { graphModule, report } from './modules.ts';
 import { watchPicture } from './picture.ts';
 import { APART, Planner, SHOT_LABEL } from './plan.ts';
 import { clamp, hash, smooth } from './random.ts';
-import { herdGap, rule } from './rules.ts';
+import { herdGap, rule, type Ruling } from './rules.ts';
+import { sensible, tellApart, type Around } from './lines.ts';
+import { averse } from './scatter.ts';
 import { isStill, loadSettings, saveSettings, type Settings } from './settings.ts';
 import { club, Sim, type Conditions } from './sim.ts';
 import { Ears } from './ears.ts';
@@ -78,8 +82,23 @@ const named = (line: string, id: ClubId, by: ClubId): string =>
 /** "The 5-wood to the fairway is closed: the bison are standing there." */
 const closedWords = (line: string, by: string): string =>
   `The ${line.replace(/^\D/, (c) => c.toLowerCase()).replace(',', '')} is closed: ${by.replace(/^The /, 'the ')}.`;
-/** Time for a frame between two pieces of work. */
-const breathe = (): Promise<void> => sleep(0);
+/** With more of its balls than this among the animals a line is closed. */
+const AMONG = 0.25;
+/** Milliseconds of work after which the page gets a moment for a frame. */
+const SLICE = 6;
+let since = 0;
+/** Between two pieces of work: time for a frame, if the last one was some milliseconds ago. */
+const breathe = async (): Promise<void> => {
+  if (performance.now() - since < SLICE) return;
+  await sleep(0);
+  since = performance.now();
+};
+
+/**
+ * How fast a ball is shown that came down `t` seconds ago: as it is at first, then faster and faster. One that tumbles down
+ * a canyon for half a minute is at the bottom in ten seconds.
+ */
+export const rollPace = (t: number): number => (t > 5 ? Math.min(4, 1.8 + (t - 5) * 0.3) : 1);
 
 export class Game {
   settings: Settings = loadSettings();
@@ -380,7 +399,7 @@ export class Game {
   }
 
   private save(): void {
-    if (this.round) putAside(this.round);
+    if (this.round) putAside(this.known ? { ...this.round, herds: this.herds } : this.round);
   }
 
   /* Holes */
@@ -494,7 +513,12 @@ export class Game {
     this.clean();
     this.herds = this.usualHerds();
     this.cast.herds(this.herds);
-    this.geysers = new GeyserClock(this.hole!.json.geysers ?? [], hash(S.dayOf(new Date())), 0);
+    this.geysers = new GeyserClock(
+      this.hole!.json.geysers ?? [],
+      hash(S.dayOf(new Date())),
+      this.world.time,
+      true,
+    );
     this.rig.vista();
     // The stage first: whoever waits for a fade that this one replaces must see that the round is over.
     this.setStage('title');
@@ -578,21 +602,30 @@ export class Game {
       await this.cast.recast(this.settings.golfer);
       if (gone()) return;
     }
-    const r = this.round!;
+    const { herds, ...r } = this.round!;
+    this.round = r;
     const j = this.hole!.json;
     const card = this.cardMap.get(cur.hole)!;
     this.clean();
     this.setPin(hash(`${r.setup.seed}/${j.id}`) % j.pins.length);
     this.rig.setHole(this.hole!, this.pinIndex);
+    this.glances.reset();
     this.lefty();
     this.weather();
-    this.geysers = new GeyserClock(j.geysers ?? [], (r.setup.seed ^ hash(j.id)) >>> 0, r.clock);
+    this.geysers = new GeyserClock(
+      j.geysers ?? [],
+      (r.setup.seed ^ hash(j.id)) >>> 0,
+      r.clock,
+      r.phase === 'arrive',
+    );
     this.forecasts = [];
     this.lines = [];
     this.advice = null;
     this.closedNow.clear();
-    this.herds = this.usualHerds();
-    this.known = false;
+    // Carried on in the middle of a hole: the animals are where they were, and nothing has to move once the graph has spoken.
+    const stood = r.phase !== 'arrive' && herds?.every((h) => h.hole === cur.hole) ? herds : null;
+    this.herds = stood ?? this.usualHerds();
+    this.known = stood !== null;
     this.cast.herds(this.herds);
     this.explored(cur.hole);
 
@@ -600,6 +633,8 @@ export class Game {
       const tee = j.tees[S.teeFor(card, r.setup.tee)] ?? Object.values(j.tees)[0]!;
       this.round = S.teeUp(r, [tee.at[0], this.hole!.ground.height(...tee.at), tee.at[1]]);
     }
+    const at = this.round!.ball;
+    if (this.nearGreen(at)) this.geysers.arrive(r.clock);
     this.cast.place(this.round!.ball);
     this.world.focus.set(...this.round!.ball);
     this.save();
@@ -607,7 +642,7 @@ export class Game {
     if (r.phase === 'arrive') {
       this.stand();
       this.setStage('intro');
-      this.rig.flyover(this.round!.ball);
+      if (!this.rig.overture()) this.rig.flyover(this.round!.ball);
       this.fadeTo(1, 0.6);
       return;
     }
@@ -794,30 +829,45 @@ export class Game {
     const r = this.round;
     if (!p || !r) return;
     const me = ++this.thought;
-    const late = () => this.planner !== p || this.thought !== me;
+    // Once the ball is away nobody needs the answer, and the flight needs the frames.
+    const { hole } = this;
+    const late = () =>
+      this.planner !== p ||
+      this.hole !== hole ||
+      this.thought !== me ||
+      this.stage === 'flight' ||
+      this.stage === 'rest';
     if (this.thinker !== p || !this.graph.ready) {
       this.thinker = p;
       this.advice = this.plainAdvice(p);
       this.lines = [];
       this.dirty = true;
     }
+    if (p.thinking) {
+      const moved = await p.study(breathe, () => p === this.planner && this.stage === 'aim', late);
+      if (late()) return;
+      if (moved) this.changed(false);
+      this.advice = this.plainAdvice(p);
+      this.dirty = true;
+    }
     if (!this.graph.ready) return;
     try {
-      const hole = this.hole!.json.id;
+      const { id } = hole!.json;
       const [a, lines] = await Promise.all([
         p.putting && !p.onGreen
           ? null
           : this.graph.advise({
-              hole,
+              hole: id,
               at: p.ball,
               surface: p.lie.surface,
               toPin: p.toPin,
               wind: { speed: this.wind.speed, from: this.wind.from },
               lie: p.lie,
             }),
-        this.graph.lines(hole, [p.ball[0], p.ball[2]], {
+        this.graph.lines(id, [p.ball[0], p.ball[2]], {
           geysers: this.erupting().map((g) => g.id),
-          ...(this.known && { herds: this.due ?? this.herds }),
+          // Those that can be seen: the stroke is ruled by them, too.
+          ...(this.known && { herds: this.herds }),
         }),
       ]);
       if (late()) return;
@@ -873,11 +923,11 @@ export class Game {
     if (!p.touched && p === this.planner && this.stage === 'aim') {
       const moved = p.plan.club !== id || p.plan.type !== type || flat(p.target, a.target) > 1;
       p.take(idea);
-      if (moved) this.changed();
+      if (moved) this.changed(false);
     } else p.idea = idea;
     if (Math.hypot(a.target[0] - this.pin[0], a.target[1] - this.pin[2]) < 6)
       line = line.replace(/playing \d+/, `playing ${long(p.plays, this.settings.units).n}`);
-    line += this.lead(idea.lead, want);
+    line += this.lead(idea.lead, want, p.led);
     if (line !== a.line) this.graph.amend?.(a.ref, line, id === a.club ? null : id);
     return { ref: a.ref, line, club: id, type, target: a.target };
   }
@@ -904,7 +954,21 @@ export class Game {
   private async playable(p: Planner, lines: PlayLine[]): Promise<PlayLine[]> {
     const out: PlayLine[] = [];
     const ground = (at: XZ) => surfaceName(this.hole!.surfaceAt(...at));
+    const { units } = this.settings;
+    const far = (at: XZ) => long(flat(p.ball, at), units).n;
     const pin: XZ = [this.pin[0], this.pin[2]];
+    const { idea } = p;
+    // The line that comes down where the caddie sends the ball is his: with his club, his very spot and his lead.
+    const his = lines.reduce<PlayLine | null>((n, l) => {
+      const at = l.points[1];
+      const same = at && ground(at) === ground(idea.target) && ground(at) !== 'green';
+      return same &&
+        l.open &&
+        idea.type === 'full' &&
+        flat(at, idea.target) < (n ? flat(n.points[1]!, idea.target) : APART)
+        ? l
+        : n;
+    }, null);
     for (const l of lines) {
       const id = l.clubs[0];
       let at = l.points[1];
@@ -914,11 +978,15 @@ export class Game {
       }
       let { name, expected } = l;
       let f = { id, share: 1 };
-      // At the green is at today's flag, and with the caddie's club if that is where the caddie sends you.
-      if (ground(at) === 'green') {
+      if (l === his) {
+        at = idea.target;
+        f.id = idea.club;
+        name = name.replace(/, \d+ /, `, ${far(at)} `);
+      } else if (ground(at) === 'green') {
+        // At the green is at today's flag, and with the caddie's club if that is where the caddie sends you.
         at = pin;
         name = `${nameOf(id)}, straight at the green`;
-        if (p.idea.type !== 'putt' && flat(p.idea.target, pin) < 1) f.id = p.idea.club;
+        if (idea.type !== 'putt' && flat(idea.target, pin) < 1) f.id = idea.club;
         else f = await p.fit(id, pin, breathe);
       } else f = await p.fit(id, at, breathe);
       if (f.share < 0.95) {
@@ -929,31 +997,54 @@ export class Game {
         if (f.share < 0.8 || ground(near) !== ground(at) || (l.open && !p.open(near))) continue;
         expected += p.odds(near).strokes - p.odds(at).strokes;
         at = near;
+        name = name.replace(/, \d+ /, `, ${far(at)} `);
       }
-      const played = l.open ? await p.appraise(f.id, 'full', at, breathe) : null;
-      if (played?.lost) continue;
-      // The graph counts from the yardage book: where the ground of today asks for more, that is the number. And no line with trouble about it is a safe one.
+      const played = l.open && l !== his ? await p.appraise(f.id, 'full', at, breathe) : null;
+      if (played?.lost && played.herd <= AMONG) continue;
+      // The graph counts from the yardage book: where the ground of today asks for more, that is the number.
       const o = p.odds(at);
       expected = Math.max(expected, o.strokes);
-      const kind = l.kind === 'safe' && Math.max(played?.stray ?? 0, o.lost) > 0.1 ? 'bold' : l.kind;
+      // It ends in the open, but too many of its balls run on to the animals or fall short among them.
+      const by = played && played.herd > AMONG ? this.closestHerd(at) : null;
+      if (played?.stray && !by) expected = Math.max(expected, 1 + played.value - averse(played.stray));
       out.push({
         ...l,
-        kind,
+        ...(by && {
+          open: false,
+          closedBy: {
+            text: `${by.name.replace(/^./, (c) => c.toUpperCase())} are too close to it`,
+            ref: { label: 'Herd' as const, id: by.id },
+          },
+        }),
         name: named(name, id, f.id),
         points: [l.points[0]!, at, ...l.points.slice(2)],
         clubs: [f.id, ...l.clubs.slice(1)],
         expected,
-        lead: played?.lead,
+        lead: played?.lead ?? (l === his ? idea.lead : undefined),
+        astray: played?.astray ?? (l === his && idea.astray),
+        lost: l === his ? (idea.stray ?? o.lost) : Math.max(played?.stray ?? 0, o.lost),
       });
     }
-    // With the longer club two lines can turn out to be one; the open one is the one to talk about.
-    const real = out.filter(
-      (l, i) => !out.some((x, k) => x.name === l.name && (k < i ? x.open || !l.open : x.open && !l.open)),
-    );
+    const real = tellApart(out, (l) => `${far(l.points[1] ?? pin)} ${units}`);
+    const start = p.lie.surface === Surface.tee && this.hole!.json.par > 3;
+    const around: Around = {
+      ball: [p.ball[0], p.ball[2]],
+      pin,
+      surfaceAt: (q) => this.hole!.surfaceAt(...q),
+      idea: idea.type === 'putt' ? null : idea.target,
+      start,
+    };
+    const some = sensible(real, around);
     // From far off the course none of the graph's lines may be left: then what the caddie says is one.
-    return p.aside || !real.some((l) => l.open) || (p.lie.surface === Surface.tee && this.hole!.json.par > 3)
-      ? this.another(p, real, lines)
-      : real;
+    return p.aside || !some.some((l) => l.open) || start
+      ? sensible(await this.another(p, some, lines), around)
+      : some;
+  }
+  private closestHerd(at: XZ): HerdState | null {
+    return this.herds.reduce<HerdState | null>(
+      (n, h) => (n && herdGap(n, ...at) <= herdGap(h, ...at) ? n : h),
+      null,
+    );
   }
 
   /**
@@ -965,24 +1056,26 @@ export class Game {
     const pin: XZ = [this.pin[0], this.pin[2]];
     const spot = (l: PlayLine): XZ => l.points[1] ?? pin;
     const order: PlayLine['kind'][] = ['safe', 'smart', 'bold', 'untried'];
-    for (let i = 0; i < 2 && lines.length < 4; i++) {
+    for (let i = 0; i < 2; i++) {
       const open = lines.filter((l) => l.open);
       const { idea } = p;
       const own = p.aside
         ? !i
         : (idea.type === 'full' || (idea.type !== 'putt' && !open.length)) &&
           open.every((l) => flat(spot(l), idea.target) > APART);
+      // Four are enough, but what the caddie says is never left out.
+      if (!own && lines.length >= 4) break;
       const alone = open.every((l) => flat(spot(l), spot(open[0]!)) < APART);
       const far = open.map((l) => flat(p.ball, spot(l)));
       const wild =
         Math.min(...far) > Math.max(...far) * 0.8 && open.every((l) => p.odds(spot(l)).lost > 0.05);
       const way = own
-        ? { club: idea.club, at: idea.target, lead: idea.lead }
+        ? { club: idea.club, at: idea.target, lead: idea.lead, stray: idea.stray }
         : open.length && !p.aside && (alone || wild)
           ? await p.other(open.map(spot), !alone, breathe)
           : null;
       if (!way) break;
-      const { club: id, at, lead } = way;
+      const { club: id, at, lead, stray } = way;
       const left = flat(at, pin);
       const beside = (l: PlayLine) =>
         flat(p.ball, spot(l)) < flat(p.ball, at) ? ('safe' as const) : ('bold' as const);
@@ -1010,6 +1103,7 @@ export class Game {
         open: true,
         closedBy: null,
         lead,
+        lost: stray,
       };
       // Sensible is what the caddie says, safe the shorter one. What was called so before is the safer or the bolder of the two today.
       const others = lines.map((l) =>
@@ -1024,10 +1118,10 @@ export class Game {
     return lines;
   }
 
-  /** "Start it 12 yd left." where slope or wind asks for it. On Casual the aim is on that line already. */
-  private lead(deg: number, d: number): string {
+  /** "Start it 12 yd left." where slope or wind asks for it. `led`: the aim is on that line already. */
+  private lead(deg: number, d: number, led: boolean): string {
     const off = Math.tan((deg * Math.PI) / 180) * d;
-    return this.settings.difficulty === 'casual' || Math.abs(off) < Math.max(3.5, d * 0.03)
+    return led || (Math.abs(off) < Math.max(3.5, d * 0.03) && Math.abs(deg) < 5)
       ? ''
       : ` Start it ${text(long(Math.abs(off), this.settings.units))} ${off > 0 ? 'right' : 'left'}.`;
   }
@@ -1085,7 +1179,7 @@ export class Game {
           : pinShot
             ? `${shot}. ${text(long(d, u))} to the flag.${why}`
             : `${shot} to the ${SURFACE_LABEL[surfaceName(this.hole!.surfaceAt(...target))].toLowerCase()}, ${text(long(d, u))}. ${text(long(flat(target, this.pin), u))} will be left.`) +
-        this.lead(p.lead, d),
+        this.lead(p.lead, d, p.led),
     };
   }
 
@@ -1146,6 +1240,7 @@ export class Game {
     this.rig.address(r.ball, this.planner.plan.aimDeg, this.planner.putting);
     this.planner.update(true);
     this.save();
+    this.glances.touch();
     this.setStage('aim');
     this.draw();
     void this.think();
@@ -1169,6 +1264,7 @@ export class Game {
     }
   }
   private readonly seen = new Set<string>();
+  private readonly glances = new Glances();
 
   private async note(
     feature: string,
@@ -1248,9 +1344,10 @@ export class Game {
     return [p.ball, [p.ball[0] + Math.sin(a) * l, p.ball[1], p.ball[2] - Math.cos(a) * l]];
   }
 
-  private changed(): void {
+  private changed(byHand = true): void {
     const p = this.planner;
     if (!p) return;
+    if (byHand) this.attend();
     this.lastTouch = performance.now();
     if (!this.isFree) this.rig.address(p.ball, p.plan.aimDeg, p.plan.type === 'putt');
     this.cast.ask('golfer', (g) => g.address(p.ball, p.plan.aimDeg, p.plan.club, p.plan.type));
@@ -1273,7 +1370,8 @@ export class Game {
 
   /** Aim at what is under a point of the screen. */
   aimAtScreen(nx: number, ny: number): void {
-    const at = this.stage === 'aim' && !this.isFree ? this.rig.pick(nx, ny) : null;
+    // A tap while the lens looks elsewhere only calls it back.
+    const at = this.stage === 'aim' && !this.isFree && !this.rig.away ? this.rig.pick(nx, ny) : null;
     if (at && this.hole!.ground.contains(at[0], at[1], 8)) this.aimAt(at);
   }
 
@@ -1315,10 +1413,11 @@ export class Game {
     // After the aim: a club that can be pitched looks at how far it has to go.
     if (l.clubs[0]) p.setClub(l.clubs[0]);
     const { idea } = p;
-    if (l.lead) p.take({ club: p.plan.club, type: p.plan.type, target: at, lead: l.lead });
+    if (l.lead) p.take({ club: p.plan.club, type: p.plan.type, target: at, lead: l.lead, astray: l.astray });
+    const { led } = p;
     p.idea = idea;
     this.changed();
-    return this.lead(l.lead ?? 0, flat(p.ball, at));
+    return this.lead(l.lead ?? 0, flat(p.ball, at), led);
   }
 
   /** Club back, 0-1. */
@@ -1326,6 +1425,7 @@ export class Game {
     if (this.busy) return;
     if (this.stage === 'aim') this.setStage('swing');
     if (this.stage !== 'swing') return;
+    this.attend();
     this.rig.lean = k;
     this.cast.ask('golfer', (g) => g.backswing(Math.min(1, k)));
   }
@@ -1417,15 +1517,45 @@ export class Game {
       this.playT = Math.max(this.playT, this.result.duration - 0.05);
   }
 
-  private afterIntro(): void {
-    if (this.stage !== 'intro') return;
-    this.fadeTo(0, 0.22, () => {
-      if (this.stage !== 'intro') return;
-      this.rig.cut();
-      this.toBall();
-      this.fadeTo(1, 0.4);
+  /** The sight has been seen: now the way to the green. */
+  private overHole(): void {
+    if (this.fade.then) return;
+    // Where the design leads from the opening view into the hole, nothing comes between the two.
+    if (this.rig.leads) {
+      this.rig.flyover(this.round!.ball);
+      this.dirty = true;
+      return;
+    }
+    this.fadeTo(0, 0.3, () => {
+      // Skipped meanwhile: another fade is on its way to the ball.
+      if (this.stage !== 'intro' || this.fade.then) return;
+      this.rig.flyover(this.round!.ball);
+      this.dirty = true;
+      this.fadeTo(1, 0.45);
     });
   }
+
+  /** Asked for again at every step until the ball is there: one that is under way is left to end. */
+  private afterIntro(): void {
+    if (this.stage === 'intro' && this.fade.then !== this.toTee) this.fadeTo(0, 0.22, this.toTee);
+  }
+  private readonly toTee = (): void => {
+    if (this.stage !== 'intro') return;
+    // Old Faithful has been seen from the tee. The hole is played toward its next time.
+    const later = this.geysers?.meanwhile(this.round!.clock);
+    if (later) {
+      this.round = S.pass(this.round!, later.seconds);
+      this.tickGeysers(true);
+    }
+    this.rig.cut();
+    this.toBall();
+    if (later)
+      this.emit({
+        type: 'say',
+        text: `${duration(later.seconds)} later. ${later.name} goes again while you play.`,
+      });
+    this.fadeTo(1, 0.4);
+  };
 
   replay(): void {
     if (this.stage !== 'aim' || !this.lastShot) return;
@@ -1476,8 +1606,8 @@ export class Game {
     const v = Math.hypot(r.track[i + 5]! - b[0], r.track[i + 6]! - b[1], r.track[i + 7]! - b[2]) * 120;
     // Hold the breath near the hole; do not make anyone watch a long roll in full.
     const close = flat(b, this.pin) < 2 && v < 4 && b[1] - this.pin[1] < 0.3;
-    const roll = this.event > 0 && this.playT - (r.events[0]?.t ?? 0) > 5 && !close && !this.lastShot!.putt;
-    const pace = close && !this.rig.still ? 0.6 : roll ? 1.8 : 1;
+    const down = this.event > 0 && !this.lastShot!.putt ? this.playT - (r.events[0]?.t ?? 0) : 0;
+    const pace = close ? (this.rig.still ? 1 : 0.6) : rollPace(down);
     this.playT = Math.min(r.duration, this.playT + dt * pace);
     this.cast.ask('ball', (a) => a.show(r, this.playT));
     this.rig.setShotTime(this.playT);
@@ -1568,7 +1698,8 @@ export class Game {
       S.settle(before, { holed: r.holed, end: r.end, endSurface: r.endSurface, ruling }),
       flat(r.start, r.end),
     );
-    this.record(r, stroke, before.clock);
+    this.record(r, stroke, before.clock, ruling);
+    if (this.nearGreen(this.round.ball)) this.geysers?.arrive(this.round.clock);
     if (ruling?.herd) this.herdMovesOff(ruling.herd, r.end);
     this.walked = false;
     this.save();
@@ -1621,7 +1752,7 @@ export class Game {
     this.emit({ type: 'found', entries });
   }
 
-  private record(r: ShotResult, stroke: number, clock: number): void {
+  private record(r: ShotResult, stroke: number, clock: number, ruling: Ruling | null): void {
     const p = this.planner;
     if (!p) return;
     const rec: ShotRecord = {
@@ -1636,6 +1767,7 @@ export class Game {
       swing: this.lastSwing!,
       wind: { speed: this.wind.speed, from: this.wind.from },
       result: { ...r, side: this.side },
+      ...(ruling?.strokes && { lost: { by: ruling.kind as Penalty | 'edge', drop: ruling.drop } }),
       clock,
     };
     const me = this.entered;
@@ -1680,6 +1812,7 @@ export class Game {
     const s = S.current(r);
     // On Casual it stays while the ball rolls.
     this.cast.ask('guides', (g) => g.grid(null));
+    this.rig.farewell();
     this.setStage('holed');
     this.emit({
       type: 'holed',
@@ -1715,7 +1848,7 @@ export class Game {
   }
 
   /** Where the road leads from the hole just played: hole ids, nearest first. */
-  async ways(): Promise<{ hole: string; miles: number | null; via: string[] }[]> {
+  async ways(): Promise<(Omit<Way, 'miles'> & { miles: number | null })[]> {
     const r = this.round!;
     const left = r.setup.holes.slice(r.index + 1);
     if (!left.length) return [];
@@ -1734,7 +1867,7 @@ export class Game {
         report('the road map', e);
       }
     }
-    return left.map((hole) => ({ hole, miles: null, via: [] }));
+    return left.map((hole) => ({ hole, miles: null, via: [], feet: [] }));
   }
 
   pickUp(): void {
@@ -1770,6 +1903,10 @@ export class Game {
   private busy = false;
 
   /* Time */
+
+  private nearGreen(at: V3): boolean {
+    return this.hole!.surfaceAt(at[0], at[2]) === Surface.green || flat(at, this.pin) < NEAR_GREEN;
+  }
 
   private erupting(): GeyserDef[] {
     return this.geysers && this.round ? this.geysers.erupting(this.round.clock) : [];
@@ -1829,7 +1966,7 @@ export class Game {
           .catch((x: unknown) => report('the graph', x));
         if (e.kind === 'began') {
           void this.note(e.id, this.hole.json.id, 'eruption');
-          if (!quiet) void this.goingUp(def, told);
+          if (!quiet && this.stage !== 'intro') void this.goingUp(def, told);
         }
         if (this.stage === 'aim') void this.think();
       }
@@ -1839,7 +1976,7 @@ export class Game {
       const power = g.power(def.id, t);
       const splashes = g.preplay(def.id, t);
       this.cast.ask('geysers', (a) => (a.setPower(def.id, power), a.setPreplay(def.id, splashes)));
-      this.ears.geyser(def.id, [def.at[0], this.hole.ground.height(...def.at), def.at[1]], power);
+      this.ears.geyser(def.id, [def.at[0], this.hole.ground.height(...def.at), def.at[1]], power, splashes);
     }
   }
 
@@ -1872,6 +2009,7 @@ export class Game {
   freeLook(on: boolean): void {
     if (this.stage !== 'aim' || !this.planner || on === this.isFree) return;
     this.isFree = on;
+    this.attend();
     if (on) {
       this.rig.free(this.planner.ball, this.planner.plan.aimDeg);
       if (this.planner.putting) this.walked = true;
@@ -1930,6 +2068,7 @@ export class Game {
     const base: HudState = {
       stage: this.stage,
       hole: card ?? null,
+      sight: (this.rig?.mode === 'sight' && h?.json.sight?.name) || null,
       yards: 0,
       tee: r?.setup.tee ?? 'white',
       stroke: r ? (r.phase === 'holed' || r.phase === 'finished' ? S.current(r).strokes : S.strokeNo(r)) : 1,
@@ -1950,6 +2089,8 @@ export class Game {
       geyser: null,
       result: null,
       free: this.isFree,
+      away: this.rig?.away ?? false,
+      ballAt: this.rig?.ballAt ?? [0.5, 0.75],
       canReplay: this.lastShot !== null,
       teach: read('swung') === null && this.settings.swing === 'flick',
     };
@@ -2011,11 +2152,20 @@ export class Game {
     // Rare geysers with nothing to say stay out of the way.
     if (!on && !splashing && !f && !g.forecast(n.id, t)) return null;
     return {
-      text: notice(g, n.id, n.name, t, f),
+      text: notice(g, n.id, n.name, t, f, this.aside(n.vent)),
       state: on ? 'erupting' : splashing ? 'preplay' : 'quiet',
       ref: f?.ref ?? { label: 'Feature', id: n.id },
       wait: this.busy ? null : (this.waiting()?.label ?? null),
     };
+  }
+
+  /** Where to turn to see a geyser that is not in the picture. */
+  private aside(at: XZ): string {
+    const { position: eye, fov, aspect } = this.world.camera;
+    const [dx, dz] = [at[0] - eye.x, at[1] - eye.z];
+    const off = Math.atan2(this.facing.x * dz - this.facing.z * dx, this.facing.x * dx + this.facing.z * dz);
+    if (Math.abs(off) < Math.atan(Math.tan((fov * Math.PI) / 360) * aspect)) return '';
+    return Math.abs(off) > 2.4 ? 'behind you' : off > 0 ? 'to your right' : 'to your left';
   }
 
   private resultText(r: ShotResult): HudState['result'] {
@@ -2033,6 +2183,16 @@ export class Game {
       big: text(long(flat(r.start, r.end), u)),
       small: `Carry ${text(long(r.carry || 0, u))}, ${r.endSurface === Surface.green ? `${text(short(flat(r.end, this.pin), u))} from the hole` : `in the ${where}`}`,
     };
+  }
+
+  /** A look up from the ball at the sight of the hole, when there is a moment for it. */
+  private glance(dt: number): void {
+    const p = this.planner;
+    const { vent, still } = this.rig;
+    if (!p) return;
+    const jet = vent ? (this.geysers?.power(vent, this.round!.clock) ?? 0) : null;
+    const place = p.putting ? 'green' : S.current(this.round!).strokes === 0 ? 'tee' : null;
+    this.glances.step(dt, place, jet, still, this.rig);
   }
 
   /* Loop */
@@ -2077,11 +2237,16 @@ export class Game {
     )
       this.round = S.pass(this.round, dt);
     if (!this.paused || this.stage === 'title') this.tickGeysers();
-    if (this.stage === 'intro' && this.rig.progress >= 1) this.afterIntro();
-    else if (this.stage === 'flight') this.fly(dt);
+    if (this.stage === 'intro' && this.rig.progress >= 1) {
+      if (this.rig.mode === 'sight') this.overHole();
+      else this.afterIntro();
+    } else if (this.stage === 'flight') this.fly(dt);
     else if (this.stage === 'rest') this.rest(dt);
     if (this.stage === 'aim' && this.planner?.update(performance.now() - this.lastTouch > 160)) this.draw();
+    if (this.stage === 'aim' && !this.paused && !this.isFree && !this.busy && this.fade.t >= 1)
+      this.glance(dt);
     this.rig.update(dt);
+    if (this.rig.away !== this.hud.away) this.dirty = true;
     this.clearing();
     this.world.update(dt);
     const c = this.world.camera;
@@ -2126,6 +2291,7 @@ export class Game {
       const idle =
         (this.stage === 'aim' || this.stage === 'title') &&
         now - this.lastTouch > 1500 &&
+        !this.rig.away &&
         this.world.quality.tier !== 'high';
       this.acc += Math.min(0.1, ms / 1000);
       if (idle && !idleFrame(this.acc)) return;
@@ -2187,5 +2353,12 @@ export class Game {
 
   touched(): void {
     this.lastTouch = performance.now();
+    this.attend();
+  }
+
+  /** The hand is at work: the lens stays with the ball, or comes back to it. */
+  attend(): void {
+    this.glances.touch();
+    this.rig.lookBack();
   }
 }

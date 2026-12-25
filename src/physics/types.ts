@@ -97,12 +97,14 @@ export type WindField = (x: number, y: number, z: number, t: number) => V3;
 /** Something solid or living that is not terrain or a lidar tree. */
 export interface Obstacle {
   id: string;
-  kind: 'flagstick' | 'herd' | 'building' | 'geyser' | 'post';
-  /** Upright cylinder standing at `at`. Buildings may give `poly` instead of a radius. */
+  kind: 'flagstick' | 'herd' | 'building' | 'geyser' | 'post' | 'boulder';
+  /** Upright cylinder standing at `at`. Buildings may give `poly` instead of a radius. A boulder is a ball about `at`. */
   at: V3;
   radius: number;
   height: number;
   poly?: [number, number][];
+  /** A road or a wall that is flat on top, and how much its top rises for each metre east and south. */
+  flat?: [number, number];
   /** Herds: the distance the rules ask for, metres. 23 if missing. */
   keep?: number;
 }

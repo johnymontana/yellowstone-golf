@@ -20,7 +20,7 @@ import type {
 import { clamp } from './random.ts';
 import { herdGap, type Found } from './rules.ts';
 
-/** Metres below both the player and the green from which a ball is not fetched. */
+/** Metres below both the player and the green from which a ball is not fetched, where the hole does not say itself how far down. */
 const EDGE = 30;
 const BALL = 0.02135;
 const DEG = Math.PI / 180;
@@ -45,6 +45,8 @@ export class Sim {
   readonly difficulty: Difficulty;
   private env!: Env;
   private calm!: Env;
+  /** The same without the flagstick: how far a club goes does not depend on what it happens to hit. */
+  private bare!: Env;
   private herds: readonly HerdState[] = [];
   private readonly walls: Obstacle[];
 
@@ -87,6 +89,7 @@ export class Sim {
       wet: c.wet,
     };
     this.calm = P.steady(this.env);
+    this.bare = { ...this.calm, obstacles: obstacles.filter((o) => o.kind !== 'flagstick') };
   }
 
   lie(at: V3, aimDeg: number, seed: number, last: ShotResult | null, lefty: boolean): Lie {
@@ -145,7 +148,7 @@ export class Sim {
    * physics/solve.ts: otherwise a tap over the edge of a canyon goes farther than a full swing.
    */
   private endOf(plan: ShotPlan, from: V3, lie: Lie): V3 {
-    const f = play(this.hole, this.hole, this.calm, from, P.launchFor(plan, lie, P.perfect(plan)), {
+    const f = play(this.hole, this.hole, this.bare, from, P.launchFor(plan, lie, P.perfect(plan)), {
       trees: false,
     });
     return this.ranAway(plan, f) ? f.events[0]!.at : f.end;
@@ -185,6 +188,24 @@ export class Sim {
     return this.herds.some((h) => herdGap(h, at[0], at[1]) < h.keep);
   }
 
+  /** A house stands there. */
+  built(at: XZ): boolean {
+    return this.walls.some(
+      (o) => o.kind === 'building' && Math.hypot(at[0] - o.at[0], at[1] - o.at[2]) < o.radius,
+    );
+  }
+
+  /** A house stands close in front of who plays from here to there. */
+  shut(at: XZ, to: XZ): boolean {
+    const d = Math.hypot(to[0] - at[0], to[1] - at[1]) || 1;
+    const [x, z] = [(to[0] - at[0]) / d, (to[1] - at[1]) / d];
+    return this.walls.some((o) => {
+      const [a, b] = [o.at[0] - at[0], o.at[2] - at[1]];
+      const on = a * x + b * z;
+      return o.kind === 'building' && on > 0 && on < Math.min(d, 30) && Math.abs(a * z - b * x) < o.radius;
+    });
+  }
+
   /**
    * Power that brings this shot to rest `want` metres away, and what a full swing would reach. On broken ground several
    * powers may do; `near` is one that did before, and is kept if it still does, so that the mark does not jump about.
@@ -197,11 +218,7 @@ export class Sim {
     rounds: number,
     near?: number,
   ): { power: number; reach: number } {
-    const s = this.solving(plan, from, lie, want, rounds, near);
-    for (;;) {
-      const n = s.next();
-      if (n.done) return n.value;
-    }
+    return P.finish(this.solving(plan, from, lie, want, rounds, near));
   }
 
   /** The same with a stop after every flight, for work that must not hold up a frame. */
@@ -250,8 +267,12 @@ export class Sim {
   }
 
   /** The club, shot and power a good player would take to a target. */
-  best(from: V3, target: XZ, lie: Lie): ShotPlan {
-    return P.planTo(this.hole, this.calm, from, target, lie);
+  best(from: V3, target: XZ, lie: Lie, club?: ClubId): ShotPlan {
+    return P.finish(this.planning(from, target, lie, club));
+  }
+  /** The same with a stop after every flight. */
+  planning(from: V3, target: XZ, lie: Lie, club?: ClubId): Generator<void, ShotPlan> {
+    return P.planning(this.hole, this.calm, from, target, lie, club);
   }
 
   playsLike(from: V3, to: V3): number {
@@ -271,7 +292,7 @@ export class Sim {
     return P.carryOf(id, this.env.air);
   }
 
-  spread(plan: ShotPlan, lie: Lie): { along: number; across: number } {
+  spread(plan: ShotPlan, lie: Lie): P.Scatter {
     return P.spread(plan.club, lie, this.difficulty, plan);
   }
 
@@ -279,44 +300,55 @@ export class Sim {
     return P.usable(id, lie);
   }
 
-  /** The building or the pillar of rock next to a spot. */
+  /** The building, the pillar of rock or the aiming post next to a spot. */
   private beside(x: number, z: number): string | undefined {
     const near = this.walls
+      .filter((o) => o.kind !== 'boulder')
       .map((o) => ({ o, d: Math.hypot(x - o.at[0], z - o.at[2]) - o.radius }))
       .sort((a, b) => a.d - b.d)[0];
     if (!near || near.d > 3) return undefined;
+    if (near.o.kind === 'post') return 'the aiming post';
+    if (near.o.id === P.TEE_DECK) return P.TEE_DECK;
     return this.hole.json.landmarks?.find((k) => k.name === near.o.id)?.name ?? 'a building';
   }
 
   /** The rules, asked after the fact. */
   relief(r: ShotResult): Found {
     const [x, y, z] = r.end;
-    const floor = Math.min(r.start[1], this.pin[1]);
-    if (r.holed || y > floor - EDGE || r.events.some((e) => e.kind === 'out'))
+    const { canyon } = this.hole.json;
+    const level = Math.min(r.start[1], this.pin[1]);
+    if (r.holed || y > (canyon?.below ?? level - EDGE) || r.events.some((e) => e.kind === 'out'))
       return { ...P.relief(this.hole, this.env, r), herds: this.herds, beside: this.beside(x, z) };
     // Down the canyon wall or off the mountain: nobody climbs after it. Dropped on the fairway beside its way, or else on
     // the last level ground it passed over.
+    if (canyon?.drop) {
+      const [dx, dz] = canyon.drop;
+      const next: V3 = [dx, this.hole.ground.height(dx, dz) + BALL, dz];
+      return { penalty: 'unplayable', strokes: 1, free: false, next, edge: true };
+    }
+    const over = (next: V3): Found => ({ penalty: 'unplayable', strokes: 1, free: false, next, edge: true });
+    const brink = canyon ? canyon.below + 2 : level - EDGE / 3;
+    const teed = this.hole.surfaceAt(r.start[0], r.start[2]) === Surface.tee;
     const t = r.track;
     let asked = false;
     for (let o = t.length - 4; o >= 0; o -= 12) {
       const [px, pz] = [t[o + 1]!, t[o + 3]!];
       const g = this.hole.ground.contains(px, pz, 8) ? this.hole.ground.height(px, pz) : -Infinity;
-      if (g > floor - EDGE / 3 && !asked) {
-        asked = true;
-        const turf = this.turfNear(px, pz);
-        if (turf) return { penalty: 'unplayable', strokes: 1, free: false, next: turf, edge: true };
-      }
+      if (g <= brink) continue;
+      // Still beside the tee: from there it is teed up again.
+      if (teed && Math.hypot(px - r.start[0], pz - r.start[2]) < 40) break;
+      const turf = asked ? null : this.turfNear(px, pz);
+      asked = true;
+      if (turf) return over(turf);
       if (
-        g > floor - EDGE / 3 &&
         Math.hypot(px - x, pz - z) > 3 &&
         Math.hypot(px - this.pin[0], pz - this.pin[2]) > 4 &&
         this.hole.surfaceAt(px, pz) !== Surface.green &&
         P.playable(this.hole, this.env, px, pz)
-      ) {
-        return { penalty: 'unplayable', strokes: 1, free: false, next: [px, g + BALL, pz], edge: true };
-      }
+      )
+        return over([px, g + BALL, pz]);
     }
-    return { penalty: 'unplayable', strokes: 1, free: false, next: r.start, edge: true };
+    return { ...over(r.start), again: teed };
   }
 
   /** Fairway nearest to a point: half a metre inside its edge, where the ground is level enough to stand on. */

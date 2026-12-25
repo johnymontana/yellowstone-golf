@@ -600,6 +600,21 @@ describe('rules (design 3)', () => {
     expect(r.duration).toBeCloseTo(r.events[r.events.length - 1]!.t, 1);
   });
 
+  it('water: the drop is on even ground, not on the brink of the bank', () => {
+    // The ground falls to a river from z = 84 on, by a fifth.
+    const bank = (z: number) => 100 - Math.max(0, Math.min(0.8, (84 - z) * 0.2));
+    const river = site(
+      (_, z) => (z < 80 && z > 40 ? Surface.water : Surface.meadow),
+      (_, z) => bank(z),
+    );
+    const r = hit(river, env, plan('sw', { power: 0.9 }), [3, 100, 150]);
+    expect(r.penalty).toBe('water');
+    const lie = lieAt(river, r.next[0], r.next[2], 0, () => 0);
+    expect(Math.hypot(lie.up, lie.side)).toBeLessThan(4);
+    expect(r.next[2]).toBeGreaterThan(80);
+    expect(r.next[2]).toBeLessThan(90);
+  });
+
   it('hot ground: a stroke, and the nearest safe place no nearer the hole', () => {
     const basin = site((x, z) =>
       Math.hypot(x - 5, z - 60) < 25
@@ -640,6 +655,15 @@ describe('rules (design 3)', () => {
     const q = unplayable(turf, env, [0, 100, 50], [0, 100, 200]);
     expect(q).toMatchObject({ penalty: 'unplayable', strokes: 1 });
     expect(toHole(q.next)).toBeGreaterThanOrEqual(50 - 1e-6);
+  });
+
+  it('a drop away from a trunk leaves it behind, however thin it is', () => {
+    // A young pine a metre from the ball, on the way to the hole.
+    const wood = site(Surface.forest, () => 100, [{ x: 0, z: 49, h: 6, r: 0.6, kind: 1 }]);
+    expect(lieAt(wood, 0, 50, 0, () => 0.1).blocked).toBe(true);
+    const { next } = unplayable(wood, env, [0, 100, 50], [0, 100, 200]);
+    for (let aim = 0; aim < 360; aim += 10)
+      expect(lieAt(wood, next[0], next[2], aim, () => 0.1).blocked, `toward ${aim}`).toBe(false);
   });
 });
 
@@ -803,4 +827,59 @@ describe('planning', () => {
 
 it('green speeds follow the stimpmeter', () => {
   expect(greenRoll(10)).toBeCloseTo(0.056, 6);
+});
+
+describe('a fallen trunk', () => {
+  // Kind 8 is a trunk on the ground: 20 m long, 0.4 m thick, across the way to the hole.
+  const log = { x: 0, z: 280, h: 20, r: 0.2 * 5, kind: 8 };
+  const across = site(Surface.fairway, () => 100, [log]);
+
+  it('is not counted as a standing tree', () => {
+    expect(across.trees.count).toBe(0);
+    expect(across.trees.fallen).toHaveLength(1);
+  });
+
+  it('stops a rolling ball in front of it, from either side', () => {
+    const putt = (from: V3, aimDeg: number) =>
+      hit(across, still(), plan('pt', { power: 0.9, aimDeg }), from, { putt: true });
+    const open = hit(turf, still(), plan('pt', { power: 0.9 }), [0, 100, 283], { putt: true });
+    expect(open.end[2]).toBeLessThan(279);
+    expect(putt([0, 100, 283], 0).end[2]).toBeGreaterThan(280.2);
+    expect(putt([0, 100, 277], 180).end[2]).toBeLessThan(279.8);
+    expect(putt([0, 100, 283], 0).events.some((e) => e.kind === 'trunk')).toBe(true);
+  });
+
+  it('holds a ball that rolls down a slope against it', () => {
+    const slope = site(Surface.fairway, (_, z) => 100 + z * 0.3, [log]);
+    const r = hit(slope, still(), plan('pt', { power: 0.2 }), [0, 185, 283], { putt: true });
+    expect(r.end[2]).toBeGreaterThan(280.1);
+    expect(r.end[2]).toBeLessThan(280.5);
+    expect(r.duration).toBeLessThan(8);
+  });
+
+  it('lets a ball roll along it at the speed it has', () => {
+    // Down the slope and against the bark at once.
+    const slope = site(Surface.fairway, (x, z) => 100 + x * 0.27 + z * 0.47, [log]);
+    const from: V3 = [9, slope.ground.height(9, 280.3), 280.3];
+    const { track, end } = hit(slope, still(), plan('pt', { power: 1, aimDeg: 270 }), from, { putt: true });
+    const steps: number[] = [];
+    for (let o = 4; o < track.length && track[o + 1]! > -8; o += 4)
+      if (track[o + 1]! < 8) steps.push(track[o - 3]! - track[o + 1]!);
+    expect(end[2]).toBeGreaterThan(280);
+    // One knock when they meet, and then friction bit by bit: it never waits for a moment and goes on.
+    const knocks = steps.slice(1).filter((d, i) => Math.abs(d - steps[i]!) > 4e-3);
+    expect(knocks).toHaveLength(1);
+  });
+
+  it('lets a ball fly over it', () => {
+    const over = hit(across, still(), plan('7i'), [0, 100, 300]);
+    const free = hit(turf, still(), plan('7i'), [0, 100, 300]);
+    expect(over.end[2]).toBeLessThan(200);
+    expect(over.end).toEqual(free.end);
+  });
+
+  it('does not hold a ball that lies against it', () => {
+    const away = hit(across, still(), plan('7i'), [0, 100, 280.25]);
+    expect(280 - away.end[2]).toBeGreaterThan(80);
+  });
 });

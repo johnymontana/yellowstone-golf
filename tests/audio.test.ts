@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { BANK } from '../src/audio/bank.ts';
 import { chorus, singers } from '../src/audio/calls.ts';
 import { hear, places, type Heard } from '../src/audio/places.ts';
-import { createSound } from '../src/audio/sound.ts';
+import { createSound, roar } from '../src/audio/sound.ts';
 import { synth, variants, type Synth } from '../src/audio/synth.ts';
 import { Hole } from '../src/course/hole.ts';
 
@@ -30,6 +30,7 @@ const KINDS: Synth[] = [
   'holed',
   'herd',
   'hooves',
+  'wash',
   'geyser',
   'building',
   'ui-tick',
@@ -60,6 +61,15 @@ describe('sounds made in code', () => {
     };
     expect(share('strike-wood')).toBeGreaterThan(0.9);
     expect(share('splash')).toBeLessThan(0.3);
+  });
+});
+
+describe('an eruption', () => {
+  test('fills the ear at the green, carries to the tee, and never overdrives', () => {
+    expect(roar(1, 1, 127)).toBeGreaterThan(1.2);
+    expect(roar(1, 1, 560)).toBeGreaterThan(0.3);
+    expect(roar(1, 1.5, 20)).toBeLessThan(2.1);
+    expect(roar(0.1, 1, 127)).toBeLessThan(roar(1, 1, 127) / 3);
   });
 });
 
@@ -204,6 +214,19 @@ describe('the player', () => {
     expect(started.map((q) => q.at)).toEqual([expect.closeTo(0.003, 3), expect.closeTo(1, 3)]);
     s.play('rest', [0, 0, 0], 1);
     expect(started).toHaveLength(2);
+  });
+
+  test('an eruption begins with a rush of water, but not for one who comes while it plays', () => {
+    const { ctx, started } = stage();
+    const s = createSound(() => ctx);
+    s.unlock();
+    s.listener([0, 0, 0], 0);
+    const at: [number, number, number] = [0, 0, -100];
+    s.geyser('early', at, 0.9);
+    s.geyser('faithful', at, 0, true);
+    expect(started).toHaveLength(0);
+    for (const power of [0.01, 0.04, 0.09, 0.2, 0.6]) s.geyser('faithful', at, power);
+    expect(started).toHaveLength(1);
   });
 
   test('loads a loop only where it can be heard', async () => {

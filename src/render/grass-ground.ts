@@ -3,42 +3,15 @@
  * below it. A square window of these answers follows the camera as a texture, so that blades are placed on the GPU.
  */
 import * as THREE from 'three';
+import { deckAt } from '../course/decks.ts';
 import type { Hole } from '../course/hole.ts';
 import { Surface } from '../course/surfaces.ts';
+import { DAMP, moisture, soak } from './marsh.ts';
+import { cure, Meadow } from './meadow.ts';
+import { fbm, step, vnoise } from './noise.ts';
+import { cutAt, rimAt, rimEnd } from './rim.ts';
 import { TURF, season } from './terrain.ts';
 
-const fract = (v: number) => v - Math.floor(v);
-/** The value noise of the ground shader, so that blades and ground share their patches. */
-export function hash12(x: number, y: number): number {
-  let a = fract(x * 0.1031);
-  let b = fract(y * 0.1031);
-  let c = a;
-  const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33);
-  a += d;
-  b += d;
-  c += d;
-  return fract((a + b) * c);
-}
-export function vnoise(x: number, y: number): number {
-  const i = Math.floor(x);
-  const j = Math.floor(y);
-  let f = x - i;
-  let g = y - j;
-  f = f * f * (3 - 2 * f);
-  g = g * g * (3 - 2 * g);
-  return (
-    (hash12(i, j) * (1 - f) + hash12(i + 1, j) * f) * (1 - g) +
-    (hash12(i, j + 1) * (1 - f) + hash12(i + 1, j + 1) * f) * g
-  );
-}
-export const fbm = (x: number, y: number) =>
-  vnoise(x, y) * 0.55 +
-  vnoise(x * 2.13 + 7.1, y * 2.13 + 7.1) * 0.28 +
-  vnoise(x * 4.7 + 3.3, y * 4.7 + 3.3) * 0.17;
-export const step = (a: number, b: number, v: number) => {
-  const t = Math.min(Math.max((v - a) / (b - a), 0), 1);
-  return t * t * (3 - 2 * t);
-};
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** The aerial photo, small, in memory; colours linear and graded like the ground shader does (uGrade of terrain.ts). */
@@ -92,7 +65,7 @@ export interface Growth {
   dry: number;
   /** Linear colour of the ground below. */
   rgb: [number, number, number];
-  /** Mowing stripe: -1 or 1 on the fairway, 0 elsewhere. */
+  /** Mowing stripe: -1 or 1 on the fairway. In wild ground how much is in flower: white above 0, yellow below. */
   stripe: number;
 }
 
@@ -114,11 +87,17 @@ export class Ground {
   /** Direction of play. */
   readonly mow: [number, number];
   private readonly season: ReturnType<typeof season>;
+  /** Plants of particular places, where the hole names them. */
+  readonly meadow: Meadow | null;
+  /** How wet every metre is, where there is wet meadow. */
+  private readonly marsh: Uint8Array | null;
 
   constructor(hole: Hole, photo: Photo) {
     this.hole = hole;
     this.photo = photo;
     this.season = season(hole.json.light.date);
+    this.meadow = Meadow.of(hole);
+    this.marsh = moisture(hole);
     const tee = Object.values(hole.json.tees)[0]!.at;
     const pin = hole.json.pins[0]!;
     const l = Math.hypot(pin[0] - tee[0], pin[1] - tee[1]) || 1;
@@ -133,37 +112,48 @@ export class Ground {
     const green = h.distance('green', x, z);
     const sand = h.distance('sand', x, z);
     const tee = h.distance('tee', x, z);
+    // Boards round the turf of a deck: what lies between two points of the window must not grow in the air.
+    const boards = tee <= 0 && deckAt(h.ground.decks, x, z);
+    if (boards) g.y = h.ground.bare(x, z)[0];
     const c = g.rgb;
     this.photo.at(x, z, c);
-    const plane = (k: number) => h.plane(h.cover[k]!, x, z) / 255;
+    const { meadow, marsh } = this;
+    const wet = marsh ? h.plane(marsh, x, z) / 255 : 0;
+    const sodden = step(0.08, 0.35, wet);
+    const plane = (k: number) => (h.plane(h.cover[k]!, x, z) / 255) * (1 - sodden);
     const litter = plane(0);
-    const lush = plane(1);
+    const lush = plane(1) + sodden;
     const thermal = plane(2);
     const rock = plane(3);
     const bare = Math.max(0, 1 - litter - lush - thermal - rock);
     const water = h.plane(h.light[2]!, x, z) / 255;
+    if (meadow?.cured)
+      cure(c, meadow.cured * (1 - thermal) * (1 - 0.9 * litter) * (1 - 0.6 * rock) * (1 - water));
     const hand = fbm(x * 2.7, z * 2.7);
     const place = vnoise(x * 0.55, z * 0.55);
+    const patchy = fbm(x * 0.09, z * 0.09) - 0.5;
+    if (wet > 0) soak(c, wet, meadow!.cured, hand, place, patchy);
     const jit = (hand - 0.5) * 0.35;
     const crust = step(0.3, 0.6, thermal);
+    const bays = h.json.ragged ? rimAt(x, z) : 0;
+    const end = h.json.ragged ? rimEnd(Math.max(fair, green)) : 1;
     const rough =
       Math.max(
-        step(-7.6, -3.2, fair + jit * 3),
-        step(-7.6, -2.5, green + jit * 3),
+        step(-7.6, -3.2, fair + jit * 3 + bays) * end,
+        step(-7.6, -2.5, green + jit * 3 + bays) * end,
         step(-6.5, -2.5, tee + jit * 5) * 0.9,
       ) *
       (1 - crust);
     const moist = Math.max(
-      step(-5.5, -2.9, fair + jit * 3),
-      step(-3.6, -1.2, green + jit * 3),
+      step(-5.5, -2.9, fair + jit * 3 + bays * 0.6),
+      step(-3.6, -1.2, green + jit * 3 + bays * 0.6),
       step(-2.6, -0.3, tee + jit * 3),
     );
-    const cut = step(-3.1, -2.7, fair + jit);
+    const cut = h.json.ragged ? step(-3.5, -2.3, fair + jit + cutAt(x, z)) : step(-3.1, -2.7, fair + jit);
     const mown = Math.max(step(-0.14, 0.14, fair), step(-1.3, -1.1, green), step(-0.07, 0.07, tee));
 
     // The same layers of colour, in the same order, as HOLE_COLOR in terrain.ts.
     const f = fbm(x * 0.21, z * 0.21);
-    const patchy = fbm(x * 0.09, z * 0.09) - 0.5;
     const { tint } = this.season;
     const thirst =
       (step(0.42, 0.92, place * 0.55 + hand * 0.65) * 0.42 + Math.max(patchy, 0) * 0.5) * this.season.thirst;
@@ -175,7 +165,7 @@ export class Ground {
       let v = mix(
         c[k]!,
         mix(mix(TURF.rough[k]!, TURF.roughDry[k]!, f), TURF.rough[k]! * 0.92, moist) * tint[k]!,
-        rough * mix(0.8, 0.98, moist),
+        rough * mix(0.8 - 0.25 * (meadow?.cured ?? 0), 0.98, moist),
       );
       v = mix(v, STRAW[k]!, soil * 0.9);
       v = mix(v, mix(TURF.firstCut[k]!, TURF.fairwayDry[k]! * 0.9, rim) * tint[k]!, cut);
@@ -187,9 +177,10 @@ export class Ground {
         mown,
       );
     }
-    if (green > -0.12 || sand > -0.08 || water > 0.35) return;
+    if (green > -0.12 || sand > -0.08 || water > 0.35 || boards) return;
     const under = h.natural(x, z);
-    if (mown < 0.5 && cut < 0.5 && (thermal > 0.45 || BARE.has(under))) {
+    const thin = !!meadow?.thin(x, z);
+    if (mown < 0.5 && cut < 0.5 && !thin && (thermal > 0.45 || BARE.has(under))) {
       // Mown turf is laid over anything, even sinter; nothing else grows there but dry bunches in the soil round it.
       if (soil < 0.3 || under !== Surface.sinter) return;
       g.density = soil * step(0.3, 0.6, hand);
@@ -214,16 +205,50 @@ export class Ground {
       (1 - 0.8 * moist * rough) *
       (1 - cut) *
       (1 - mown);
+    if (meadow && mown < 0.5 && cut < 0.5)
+      this.place(meadow, x, z, g, tall, rough, wet, Math.min(bare + lush, 1) * (thin ? 0.7 : 1));
     if (fair > 0) {
       const s = Math.sin(((x * -this.mow[1] + z * this.mow[0] + (place - 0.5) * 0.4) * Math.PI) / 5.5);
       g.stripe = step(-0.12, 0.12, s) * 2 - 1;
     }
   }
+
+  /** Sedge stands thick and tall in wet ground, moss low in its hollows; elsewhere the grass dries as the summer goes. */
+  private place(
+    m: Meadow,
+    x: number,
+    z: number,
+    g: Growth,
+    tall: number,
+    rough: number,
+    wet: number,
+    open: number,
+  ): void {
+    const damp = step(0.05, DAMP, wet) * (1 - rough);
+    if (m.cured) {
+      // Bunchgrass stands on the driest slope, a stride from one tuft to the next.
+      const bunch = open * (1 - rough) * (1 - damp);
+      g.density = Math.max(g.density, (0.36 + 0.5 * tall) * bunch);
+      g.length = Math.max(g.length, (0.17 + 0.22 * tall) * bunch);
+    }
+    if (damp > 0) {
+      const moss = step(0.72, 0.95, wet);
+      g.density = mix(g.density, 1 - 0.45 * moss, damp);
+      g.length = mix(g.length, mix(0.2 + 0.26 * tall, 0.1, moss), damp);
+      g.dry *= 1 - 0.85 * damp;
+      g.stripe = m.bloom(x, z, wet) * damp;
+    }
+    const grove = m.grove(x, z) * step(0.3, 0.55, tall) * (1 - rough);
+    g.density = Math.max(g.density, 0.75 * grove);
+    g.length = Math.max(g.length, (0.14 + 0.16 * tall) * grove);
+    g.dry = Math.max(g.dry, m.cured * (1 - 0.3 * damp) * (1 - 0.75 * rough));
+  }
 }
 
 /** The window: a square of Growth around the camera whose texels wrap, so a move only fills the new edge. */
 export class Lay {
-  static readonly CELL = 0.5;
+  /** Metres from one texel to the next. */
+  readonly cell: number;
   readonly n: number;
   /** Per texel: height, blade length, density, dryness. */
   readonly data: Float32Array<ArrayBuffer>;
@@ -235,9 +260,10 @@ export class Lay {
   private j0 = NaN;
   private readonly g: Growth = { y: 0, length: 0, density: 0, dry: 0, rgb: [0, 0, 0], stripe: 0 };
 
-  constructor(ground: Ground, reach: number) {
+  constructor(ground: Ground, reach: number, cell = 0.5) {
     this.ground = ground;
-    const n = (this.n = Math.ceil((reach * 2 + 10) / Lay.CELL / 8) * 8);
+    this.cell = cell;
+    const n = (this.n = Math.ceil((reach * 2 + cell * 20) / cell / 8) * 8);
     this.data = new Float32Array(n * n * 4);
     this.tone = new Uint8Array(n * n * 4);
     this.texture = new THREE.DataTexture(this.data, n, n, THREE.RGBAFormat, THREE.FloatType);
@@ -249,8 +275,8 @@ export class Lay {
   /** Keep the window around (x, z); true when its contents changed. */
   centre(x: number, z: number): boolean {
     const n = this.n;
-    const i0 = Math.round(x / Lay.CELL / 8) * 8 - n / 2;
-    const j0 = Math.round(z / Lay.CELL / 8) * 8 - n / 2;
+    const i0 = Math.round(x / this.cell / 8) * 8 - n / 2;
+    const j0 = Math.round(z / this.cell / 8) * 8 - n / 2;
     if (i0 === this.i0 && j0 === this.j0) return false;
     const [a, b] = [this.i0, this.j0];
     for (let j = j0; j < j0 + n; j++) {
@@ -270,7 +296,7 @@ export class Lay {
 
   private fill(i: number, j: number): void {
     const { g, data, tone } = this;
-    this.ground.at(i * Lay.CELL, j * Lay.CELL, g);
+    this.ground.at(i * this.cell, j * this.cell, g);
     const o = this.slot(i, j);
     data[o] = g.y;
     data[o + 1] = g.length;
@@ -285,8 +311,8 @@ export class Lay {
     out.lo = Infinity;
     out.hi = -Infinity;
     out.length = 0;
-    const k = size / Lay.CELL;
-    const [a, b] = [Math.round(x / Lay.CELL), Math.round(z / Lay.CELL)];
+    const k = size / this.cell;
+    const [a, b] = [Math.round(x / this.cell), Math.round(z / this.cell)];
     for (let j = b; j <= b + k; j++) {
       for (let i = a; i <= a + k; i++) {
         const o = this.slot(i, j);

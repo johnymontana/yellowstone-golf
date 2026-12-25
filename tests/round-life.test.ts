@@ -271,3 +271,19 @@ describe('leaving and changing at the wrong moment', () => {
     expect(v.game.saved()!.setup.seed).toBe(11);
   });
 });
+
+describe('the way over the hole', () => {
+  // The fade was begun anew at every step, and each new one ended the one before it: a hard cut.
+  it.each([false, true])('ends in the dark before the ball is there, skipped: %s', async (skipped) => {
+    const a = await visit();
+    await a.game.begin(setup('hole', ['norris']));
+    let last = 1;
+    for (let i = 0; i < 6000 && a.game.stage === 'intro'; i++) {
+      if (skipped && i % 3 === 0 && i > 60) a.game.skip();
+      last = a.game.world.post.fade;
+      a.game.step(1 / 60);
+    }
+    expect(a.game.stage).toBe('aim');
+    expect(last).toBeLessThan(0.1);
+  });
+});

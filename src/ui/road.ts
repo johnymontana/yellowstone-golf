@@ -1,7 +1,8 @@
 /** Between holes: the camera draws back to the park map and the road is inked in. */
 import type { Game } from '../game/game.ts';
 import { isStill } from '../game/settings.ts';
-import { byRoad, prose } from '../game/units.ts';
+import { forks } from '../game/state.ts';
+import { byRoad, onFoot, prose, wayWords } from '../game/units.ts';
 import { button, h } from './dom.ts';
 import { parkView } from './maps.ts';
 import type { Screens } from './screens.ts';
@@ -25,6 +26,7 @@ export function openRoad(screens: Screens, game: Game, go: (hole: string) => voi
       const blurb = h('div', { class: 'setup-blurb' });
       const next = button(`Drive to ${game.cardMap.get(chosen)!.name}`, () => go(chosen));
       let ids: string[] = [];
+      const walks = new Set<string>();
       const ink = () => {
         cancelAnimationFrame(raf);
         void map.ready.then((m) => {
@@ -48,7 +50,7 @@ export function openRoad(screens: Screens, game: Game, go: (hole: string) => voi
         for (const b of list.querySelectorAll('button'))
           b.setAttribute('aria-pressed', String(b.dataset.id === id));
         const c = game.cardMap.get(id)!;
-        next.textContent = `Drive to ${c.name}`;
+        next.textContent = `${walks.has(id) ? 'Walk' : 'Drive'} to ${c.name}`;
         blurb.replaceChildren(
           h('h3', null, h('span', { class: 'num' }, String(c.number)), ' ', c.name),
           h('p', { class: 'reading' }, prose(c.blurb, game.settings.units)),
@@ -56,9 +58,10 @@ export function openRoad(screens: Screens, game: Game, go: (hole: string) => voi
         ink();
       };
       void game.ways().then((ways) => {
-        // The road forks: the nearest three are enough to choose from.
-        const some = r.setup.mode === 'loop' ? ways.slice(0, 3) : ways.slice(0, 1);
-        ids = some.map((w) => w.hole);
+        const near = ways.map((w) => w.hole);
+        ids = r.setup.mode === 'loop' ? forks(r.setup.holes.slice(r.index + 1), near) : near.slice(0, 1);
+        const some = ids.map((id) => ways.find((w) => w.hole === id)!);
+        for (const w of some) if (onFoot(w.feet)) walks.add(w.hole);
         list.replaceChildren(
           h(
             'ol',
@@ -76,7 +79,7 @@ export function openRoad(screens: Screens, game: Game, go: (hole: string) => voi
                     'span',
                     { class: 'hole-text' },
                     h('strong', null, c.name),
-                    h('span', null, w.via.length ? `By ${w.via.slice(0, 2).join(' and ')}` : c.place),
+                    h('span', null, wayWords(w.via, w.feet) || c.place),
                   ),
                   h(
                     'span',
@@ -93,7 +96,7 @@ export function openRoad(screens: Screens, game: Game, go: (hole: string) => voi
             }),
           ),
         );
-        pick(ids.includes(chosen) ? chosen : ids[0]!);
+        pick(ids[0]!);
       });
       return {
         el: h(

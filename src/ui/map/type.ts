@@ -244,28 +244,35 @@ export class Lettering {
         s.part &&
         s.part.every((q) => this.inside(q, slack ? 0 : 12)) &&
         Math.abs(Math.log(cam.k / this.placedAt.k)) < 1e-4;
-      if (!kept) s.part = this.visible(l);
-      if (!s.part) return 'out';
+      const parts = kept ? [s.part!] : this.stretches(l, was ? s.part : null);
+      if (!parts.length) {
+        s.part = null;
+        return 'out';
+      }
+      for (const part of parts) {
+        const b = this.boxes(l, 0, part);
+        if (!b) continue;
+        const n = b.filter((q) => q[0] > 0 && q[2] < w && q[1] > 0 && q[3] < h).length;
+        if (n < b.length * (slack ? 0.75 : 1)) out = true;
+        else if (l.loose || b.every((q) => taken.every((t) => !hits(q, t, was ? 2 : 4)))) {
+          s.part = part;
+          return { side: 0, boxes: b };
+        }
+      }
+      s.part = parts[0]!;
+      return out ? 'out' : null;
     }
     for (const side of tries) {
-      const b = this.boxes(l, side, s.part);
+      const b = this.boxes(l, side, null);
       if (!b) return null;
-      if (l.line) {
-        const n = b.filter((q) => q[0] > 0 && q[2] < w && q[1] > 0 && q[3] < h).length;
-        if (n < b.length * (slack ? 0.75 : 1)) {
-          out = true;
-          continue;
-        }
-      } else {
-        const q = b[0]!;
-        const seen =
-          Math.max(0, Math.min(q[2], w) - Math.max(q[0], 0)) *
-          Math.max(0, Math.min(q[3], h) - Math.max(q[1], 0));
-        const whole = q[0] >= EDGE && q[1] >= EDGE && q[2] <= w - EDGE && q[3] <= h - EDGE;
-        if (!whole && !(slack && seen > (q[2] - q[0]) * (q[3] - q[1]) * 0.85)) {
-          out = true;
-          continue;
-        }
+      const q = b[0]!;
+      const seen =
+        Math.max(0, Math.min(q[2], w) - Math.max(q[0], 0)) *
+        Math.max(0, Math.min(q[3], h) - Math.max(q[1], 0));
+      const whole = q[0] >= EDGE && q[1] >= EDGE && q[2] <= w - EDGE && q[3] <= h - EDGE;
+      if (!whole && !(slack && seen > (q[2] - q[0]) * (q[3] - q[1]) * 0.85)) {
+        out = true;
+        continue;
       }
       if (l.loose || b.every((q) => taken.every((t) => !hits(q, t, was ? 2 : 4)))) return { side, boxes: b };
       out = false;
@@ -278,37 +285,67 @@ export class Lettering {
     return x > edge && y > edge && x < this.view.w - edge && y < this.view.h - edge;
   }
 
-  /** The longest stretch of a line in the window, no longer than the name can use. Null if there is next to none. */
-  private visible(l: Label): readonly Pt[] | null {
+  /**
+   * Stretches of a line in the window that the name can be set on, no longer than it can use: the middle of the longest one
+   * first, or the one nearest to where the name stood. Then those beside it, for something may lie on the first.
+   */
+  private stretches(l: Label, stood: readonly Pt[] | null): (readonly Pt[])[] {
     const line = l.line!;
-    if (line.every((q) => this.inside(q, 6))) return line;
     const { k } = this.view.cam;
     const fine: Pt[] = [];
     for (let i = 1; i < line.length; i++) {
       const a = line[i - 1]!;
       const b = line[i]!;
-      const n = Math.min(60, Math.max(1, Math.ceil((Math.hypot(b[0] - a[0], b[1] - a[1]) * k) / 12)));
+      const d = Math.hypot(b[0] - a[0], b[1] - a[1]) * k;
+      const n = Math.min(60, Math.max(1, Math.ceil(d / 12)));
       for (let j = i === 1 ? 0 : 1; j <= n; j++)
         fine.push([a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n]);
     }
-    let best: Pt[] = [];
-    let run: Pt[] = [];
+    const runs: Pt[][] = [[]];
     for (const q of fine) {
-      if (this.inside(q, 14)) run.push(q);
-      else run = [];
-      if (run.length > best.length) best = run;
+      if (this.inside(q, 14)) runs.at(-1)!.push(q);
+      else if (runs.at(-1)!.length) runs.push([]);
     }
-    if (best.length < 3) return null;
-    // Keep to the middle of a long stretch.
+    const out: Pt[][] = [];
     const px = this.px(l.style);
-    const room = this.widthOf(l.text[0]!, l.style, px) * (l.style.spread ?? 1.06) * 1.12 + px * 2;
-    const step = Math.hypot(best[1]![0] - best[0]![0], best[1]![1] - best[0]![1]) * k || 12;
-    const keep = Math.max(3, Math.ceil(room / Math.min(step, 12)));
-    if (best.length > keep * 1.5) {
-      const from = (best.length - keep) >> 1;
-      best = best.slice(from, from + keep);
+    const width = this.widthOf(l.text[0]!, l.style, px);
+    const room = width * (l.style.spread ?? 1.06) * 1.12 + px * 2;
+    for (const run of runs.sort((a, b) => b.length - a.length)) {
+      if (run.length < 3) break;
+      // How far along each point is, pixels.
+      const at = [0];
+      for (let i = 1; i < run.length; i++)
+        at.push(at[i - 1]! + Math.hypot(run[i]![0] - run[i - 1]![0], run[i]![1] - run[i - 1]![1]) * k);
+      const all = at.at(-1)!;
+      if (all < room * 1.5) {
+        out.push(run);
+        continue;
+      }
+      // Steps of a third of the name to both sides of the middle.
+      const mid = (all - room) / 2;
+      const starts = [mid];
+      for (let d = room / 3; d <= mid + 1 && starts.length < 13; d += room / 3) starts.push(mid - d, mid + d);
+      for (const s of starts) {
+        const i = Math.min(
+          Math.max(
+            0,
+            at.findLastIndex((d) => d <= s),
+          ),
+          run.length - 3,
+        );
+        const j = at.findIndex((d) => d >= at[i]! + room);
+        out.push(run.slice(i, j < 0 ? undefined : Math.max(j, i + 2) + 1));
+      }
     }
-    return best;
+    const was = stood?.[stood.length >> 1];
+    if (was && this.inside(was, 12)) {
+      const far = (q: readonly Pt[]) => {
+        const m = q[q.length >> 1]!;
+        return Math.hypot(m[0] - was[0], m[1] - was[1]);
+      };
+      out.sort((a, b) => far(a) - far(b));
+    }
+    return out;
   }
 
   private widthOf(t: string, s: TypeStyle, px: number, light = false): number {

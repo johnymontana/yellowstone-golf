@@ -1,3 +1,4 @@
+import { deckAt, decksOf, turfOf } from './decks.ts';
 import { load } from './files.ts';
 import { Heightfield } from './heightfield.ts';
 import { planes8 } from './planes.ts';
@@ -70,6 +71,7 @@ export class Hole {
   ) {
     this.json = json;
     this.ground = ground;
+    ground.decks = decksOf(json);
     this.trees = trees;
     this.n = json.size;
     this.masks = Object.fromEntries(MASKS.map((k, i) => [k, masks[i]!])) as Record<MaskName, Uint8Array>;
@@ -117,7 +119,10 @@ export class Hole {
 
   /** Signed distance to the edge of a mown or built shape in metres, positive inside. Saturates near ±8 m. */
   distance(m: MaskName, x: number, z: number): number {
-    return (this.plane(this.masks[m], x, z) - 128) / 16;
+    const s = (this.plane(this.masks[m], x, z) - 128) / 16;
+    if (m !== 'tee') return s;
+    // The masks paint the ground; turf on a deck lies above it.
+    return this.ground.decks.reduce((a, d) => Math.max(a, turfOf(d, x, z)), s);
   }
 
   natural(x: number, z: number): SurfaceId {
@@ -133,6 +138,7 @@ export class Hole {
     if (this.distance('sand', x, z) > 0) return Surface.sand;
     if (g > -FRINGE) return Surface.fringe;
     if (this.distance('tee', x, z) > 0) return Surface.tee;
+    if (deckAt(this.ground.decks, x, z)) return Surface.boardwalk;
     const f = this.distance('fairway', x, z);
     if (f > 0) return Surface.fairway;
     const s = this.natural(x, z);

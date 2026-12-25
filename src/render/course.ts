@@ -1,17 +1,24 @@
 /** Everything people have built on a hole: pin, tees, signs, bunkers' edges, boardwalks, bridges and lodges. */
 import * as THREE from 'three';
+import { deckAt } from '../course/decks.ts';
 import type { Hole } from '../course/hole.ts';
+import { stations } from '../course/spans.ts';
 import { along } from '../course/hole.ts';
 import { Surface } from '../course/surfaces.ts';
 import type { TeeId, XZ } from '../course/types.ts';
 import { holeLength, type Units } from '../game/units.ts';
-import { lodge, type LodgeKit } from './course-lodges.ts';
+import { lodge, plainLog, type LodgeKit } from './course-lodges.ts';
 import { tower } from './course-tower.ts';
-import { Builder, material, part, rand, untile, type P3 } from './course-parts.ts';
+import { Builder, material, part, postFoot, rand, untile, type P3 } from './course-parts.ts';
+import { benches } from './course-benches.ts';
+import { coarse } from './course-coarse.ts';
+import { placeDecks } from './course-decks.ts';
 import { placeInn } from './course-inn.ts';
-import { fit, stroke } from './course-sign.ts';
+import { placeLandmarks } from './course-landmarks.ts';
+import { fit, signColumns, stroke } from './course-sign.ts';
 import { Walks, layDecks } from './course-walks.ts';
 import { loadModel } from './models.ts';
+import { Posts } from './posts.ts';
 import { COMMON_GLSL, attach, shared } from './shared.ts';
 import type { CourseActor, World } from './types.ts';
 
@@ -37,8 +44,11 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vRay = mv.xyz * mat3(viewMatrix);
   gl_Position = projectionMatrix * mv;
-  // The ground mesh is coarser than these strips: hold them just in front of it.
-  gl_Position.z -= gl_Position.w * 0.0009;
+  // The ground mesh is coarser than these strips: they are held in front of it, by centimetres near by and more far
+  // away. A fixed step of depth will not do: at 15 m it is over a metre, and the shade lies on the deck above it.
+  float far = length(mv.xyz);
+  vec4 n = projectionMatrix * vec4(mv.xyz * (1.0 - min((0.03 + 0.004 * far) / far, 0.3)), 1.0);
+  gl_Position.z = n.z / n.w * gl_Position.w;
 }`;
 /** Darkens the ground: x = contact shade, y = sun blocked where the live shadow map does not reach. */
 const SHADE_FRAG = /* glsl */ `
@@ -451,14 +461,15 @@ function signTextures(
   h.fillStyle = '#fff';
   h.fillRect(0, 0, W, H);
   const k = W / 1024;
+  const col = signColumns(lines.n);
   const text = (ink: OffscreenCanvasRenderingContext2D, grow: number) => {
     ink.lineCap = 'round';
-    stroke(ink, String(lines.n), 128 * k, 130 * k, 190 * k, 27 * k + grow, true);
-    const nh = fit(lines.name, 700 * k, 104 * k);
-    stroke(ink, lines.name, 262 * k, (130 + 52) * k - nh / 2, nh, nh * 0.155 + grow);
+    stroke(ink, String(lines.n), col.number * k, (225 - col.high / 2) * k, col.high * k, 27 * k + grow, true);
+    const nh = fit(lines.name, (962 - col.name) * k, 104 * k);
+    stroke(ink, lines.name, col.name * k, (130 + 52) * k - nh / 2, nh, nh * 0.155 + grow);
     const facts = `Par ${lines.par}   ${lines.length}`;
-    const fh = fit(facts, 660 * k, 56 * k);
-    stroke(ink, facts, 262 * k, 314 * k - fh / 2, fh, fh * 0.165 + grow);
+    const fh = fit(facts, (922 - col.name) * k, 56 * k);
+    stroke(ink, facts, col.name * k, 314 * k - fh / 2, fh, fh * 0.165 + grow);
     ink.lineWidth = 7 * k + grow;
     ink.beginPath();
     ink.roundRect(26 * k, 26 * k, W - 52 * k, H - 52 * k, 26 * k);
@@ -568,7 +579,7 @@ export async function create(w: World): Promise<CourseActor> {
     loadModel('course-kit'),
     j.buildings.length || laid.roads.length ? loadModel('course-lodge') : null,
     inn >= 0 ? loadModel('course-inn') : null,
-    j.landmarks?.length ? loadModel('landmarks') : null,
+    placeLandmarks(hole, w),
   ]);
   const ground = hole.ground;
   const group = new THREE.Group();
@@ -757,6 +768,9 @@ export async function create(w: World): Promise<CourseActor> {
       for (const k of [-0.835, 0.835]) {
         v3.set(k, 0, 0).applyMatrix4(m);
         shades.foot(hole, v3.x, v3.z, 0.085);
+        // On a slope the post of the lower side goes on down to the ground.
+        const gap = v3.y - ground.height(v3.x, v3.z);
+        if (gap > -0.05) props.add(own(postFoot(gap + 0.25)), m4.makeTranslation(v3.x, v3.y, v3.z));
       }
       const seat = stand(
         hole,
@@ -776,6 +790,14 @@ export async function create(w: World): Promise<CourseActor> {
     }
   }
 
+  if (j.benches)
+    benches(props, j.benches, (x, z) => {
+      const y = deck.find(x, z);
+      return Number.isNaN(y) ? ground.height(x, z) : y;
+    });
+  const stage = placeDecks(hole, props, shades, w.detail);
+  if (stage) group.add(own(stage).mesh);
+
   // ---------------------------------------------------------------- bunkers
   const lips: { mesh: THREE.InstancedMesh; at: XZ; r: number }[] = [];
   const sod = new Builder(props.origin);
@@ -784,33 +806,29 @@ export async function create(w: World): Promise<CourseActor> {
   const sparse = w.quality.tier === 'low' ? 2 : 1;
   j.bunkers.forEach((poly, bi) => {
     const l = lip(hole, poly, bi, sparse, sod);
-    if (l.count) {
-      const mesh = own(new THREE.InstancedMesh(blade, grass, l.count));
-      mesh.instanceMatrix = new THREE.InstancedBufferAttribute(l.matrices, 16);
-      mesh.instanceColor = new THREE.InstancedBufferAttribute(l.colors, 3);
+    for (const { matrices, colors } of l.tufts) {
+      const mesh = own(new THREE.InstancedMesh(blade, grass, matrices.length / 16));
+      mesh.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(matrices), 16);
+      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(colors), 3);
       mesh.receiveShadow = true;
       mesh.computeBoundingSphere();
       group.add(mesh);
-      lips.push({ mesh, at: l.middle, r: l.radius });
+      const { center, radius } = mesh.boundingSphere!;
+      lips.push({ mesh, at: [center.x, center.z], r: radius });
     }
     if (l.rake) props.add(part(kit, 'rake'), l.rake);
   });
 
-  // ---------------------------------------------------------------- landmarks
-  if (landmarks)
-    for (const k of j.landmarks!) {
-      const m = own(attach(material(landmarks, k.model), { key: 'sheet' }));
-      for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = w.quality.anisotropy;
-      const src = landmarks.scene.getObjectByName(k.model) as THREE.Mesh;
-      const mesh = new THREE.Mesh(src.geometry.clone(), m);
-      mesh.applyMatrix4(src.matrixWorld);
-      mesh.position.add(new THREE.Vector3(k.at[0], hole.ground.height(...k.at), k.at[1]));
-      mesh.rotation.y = (-(k.yaw ?? 0) * Math.PI) / 180;
-      mesh.castShadow = mesh.receiveShadow = true;
-      group.add(mesh);
-    }
+  if (landmarks) group.add(own(landmarks).group);
 
   // ---------------------------------------------------------------- buildings
+  const play = Object.values(j.tees).flatMap((t) => stations([t.at, ...j.path], 15));
+  /** Placed in the world, and on the lowest level without what is too small to be seen. */
+  const lean = (m: THREE.Mesh): THREE.Mesh => {
+    m.updateMatrixWorld();
+    if (w.quality.tier === 'low') m.geometry = own(coarse(m.geometry, m.matrixWorld, play));
+    return m;
+  };
   const shadeMat = own(
     new THREE.ShaderMaterial({
       vertexShader: SHADE_VERT,
@@ -834,28 +852,37 @@ export async function create(w: World): Promise<CourseActor> {
       wood: new Builder(o),
       log: part(kit, 'log'),
     };
+    const far: LodgeKit = { ...k, log: own(plainLog()) };
     j.buildings.forEach((b, i) => {
+      const near = play.some((s) => b.poly.some((p) => Math.hypot(p[0] - s.x, p[1] - s.z) < 90));
       if (/lookout/i.test(b.name ?? '')) tower(k, hole, b);
-      else if (i !== inn) lodge(k, hole, b, i + j.number * 40);
-      skirt(shades, hole, b.poly, b.height ?? 7);
+      else if (i !== inn) lodge(near ? k : far, hole, b, i + j.number * 40, near);
+      skirt(shades, hole, b.poly);
     });
     const mats: Record<string, THREE.Material> = { wood: painted };
     for (const n of ['logs', 'shingle', 'stone', 'window'] as const) {
       const m = own(
-        attach(material(sheets, n), n === 'window' ? { key: 'sheet' } : { key: 'untiled', patch: untile }),
+        attach(
+          material(sheets, n),
+          n === 'window'
+            ? { key: 'sheet' }
+            : { key: n === 'stone' ? 'masonry' : 'untiled', patch: untile(n === 'stone') },
+        ),
       );
       m.vertexColors = true;
       for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = w.quality.anisotropy;
       if (n === 'window') m.envMapIntensity = 1.1;
       // A century of sun and creosote: the sheets are new wood.
-      else if (n === 'shingle') m.color.setRGB(0.5, 0.4, 0.33);
+      else if (n === 'shingle') m.color.setRGB(0.92, 0.89, 0.86);
       else if (n === 'logs') m.color.setRGB(0.68, 0.54, 0.43);
       mats[n] = m;
     }
     for (const n of ['logs', 'shingle', 'stone', 'window', 'wood'] as const)
-      if (!k[n].empty) group.add(k[n].mesh(mats[n]!));
+      if (!k[n].empty) group.add(lean(k[n].mesh(mats[n]!)));
     if (innModel) {
       const house = placeInn(innModel, hole, j.buildings[inn]!.poly, mats);
+      house.group.updateMatrixWorld(true);
+      house.walls.forEach(lean);
       owned.push(house);
       group.add(house.group);
     }
@@ -884,9 +911,12 @@ export async function create(w: World): Promise<CourseActor> {
       shades.strip(mid, r, [0.75, 0.9], [0, 0]);
     }
   }
+  const posts = own(new Posts(hole));
+  for (const m of posts.group.children) shades.foot(hole, m.position.x, m.position.z, 0.1);
+  group.add(posts.group);
   group.add(shades.mesh(shadeMat));
 
-  if (!props.empty) group.add(props.mesh(painted));
+  if (!props.empty) group.add(lean(props.mesh(painted)));
   if (!disc.empty) {
     const m = own(
       attach(
@@ -937,7 +967,9 @@ export async function create(w: World): Promise<CourseActor> {
       // A 2 cm stick is thinner than a pixel beyond about 40 m: keep both it and the flag readable.
       const dist = c.position.distanceTo(pin.position);
       const css = Math.max(world.renderer.domElement.clientHeight, 1);
-      const px = (2 * dist * Math.tan((c.fov * Math.PI) / 360)) / Math.max(world.post.target.height, 1);
+      const tan = Math.tan((c.fov * Math.PI) / 360);
+      posts.update(c.position, (2 * tan) / css);
+      const px = (2 * dist * tan) / Math.max(world.post.target.height, 1);
       const thick = Math.min(Math.max((1.5 * px) / 0.016, 1), 6);
       pole.scale.set(thick, 1, thick);
       const big = Math.min(Math.max((9 * px) / FLY, 1), 2.4);
@@ -974,7 +1006,7 @@ function inView(eye: XZ, to: XZ, p: XZ): number {
 }
 
 /** Level ground beside the tee, out of the way of every tee's view of the landing ground and the green. */
-function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: number } | null {
+export function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: number } | null {
   const [fx, fz] = along(yaw);
   const j = hole.json;
   const targets: XZ[] = [j.path[0]!, [j.pins[0]![0], j.pins[0]![1]]];
@@ -985,9 +1017,13 @@ function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: n
   const hides = (p: XZ) => Math.max(...eyes.flatMap((e) => targets.map((t) => inView(e, t, p))));
   let best = Infinity;
   let hit: { at: XZ; bench: XZ; side: number } | null = null;
+  const { ground } = hole;
+  const { decks } = ground;
+  // The rail of a deck needs room beside it.
+  const rail = deckAt(decks, ...at) ? 0.9 : 0;
   for (const side of [-1, 1]) {
     for (const f of [3.4, 2.2, 1, -0.5, -2]) {
-      for (const s of [4.7, 5.6, 6.6]) {
+      for (const s of [4.7 + rail, 5.6 + rail, 6.6 + rail]) {
         const p = (a: number, b: number): XZ => [
           at[0] + fx * a - fz * side * b,
           at[1] + fz * a + fx * side * b,
@@ -1003,10 +1039,22 @@ function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: n
             (n === Surface.water || n === Surface.hotwater ? 50 : 0) +
             (n === Surface.paved || n === Surface.boardwalk ? 8 : 0) +
             (hole.distance('tee', ...r) > -0.3 ? 4 : 0) +
+            (deckAt(decks, ...r) ? 50 : 0) +
             Math.abs(hole.ground.height(...r) - y) * 1.6
           );
         }, 0);
-        const score = bad + hides(q) * 34 + (s - 4.7) * 0.3 + (3.4 - f) * 0.4 + (side > 0 ? 0.1 : 0);
+        // Not over an edge: each of its two posts wants ground under it.
+        const turn = 0.85 / Math.hypot(s, f + 2.2);
+        const drop = [-turn, turn].map((d) =>
+          Math.abs(ground.height(...p(f + s * d, s - (f + 2.2) * d)) - ground.height(...q)),
+        );
+        const score =
+          bad +
+          Math.max(...drop) * 14 +
+          hides(q) * 34 +
+          (s - rail - 4.7) * 0.3 +
+          (3.4 - f) * 0.4 +
+          (side > 0 ? 0.1 : 0);
         if (score < best) {
           best = score;
           hit = { at: q, bench: b, side };
@@ -1017,8 +1065,8 @@ function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: n
   return best < 60 ? hit : null;
 }
 
-/** Shade where walls meet the ground, and the sun a building takes from the ground beyond the live shadows. */
-function skirt(s: Shades, hole: Hole, poly: XZ[], height: number): void {
+/** Shade where walls meet the ground. */
+function skirt(s: Shades, hole: Hole, poly: XZ[]): void {
   const p =
     poly.length > 1 && poly[0]![0] === poly.at(-1)![0] && poly[0]![1] === poly.at(-1)![1]
       ? poly.slice(0, -1)
@@ -1029,8 +1077,6 @@ function skirt(s: Shades, hole: Hole, poly: XZ[], height: number): void {
   for (let i = 0; i < n; i++) a += p[i]![0] * p[(i + 1) % n]![1] - p[(i + 1) % n]![0] * p[i]![1];
   const sg = a > 0 ? 1 : -1;
   const g = (x: number, z: number): P3 => [x, hole.ground.height(x, z) + 0.03, z];
-  const sun = shared.uSunDir.value;
-  const reach = Math.min((height * 0.75) / Math.max(sun.y, 0.15), 40);
   for (let i = 0; i < n; i++) {
     const [ax, az] = p[i]!;
     const [bx, bz] = p[(i + 1) % n]!;
@@ -1041,17 +1087,13 @@ function skirt(s: Shades, hole: Hole, poly: XZ[], height: number): void {
     const m = Math.max(1, Math.ceil(l / 3));
     const inner: P3[] = [];
     const outer: P3[] = [];
-    const cast: P3[] = [];
     for (let k = 0; k <= m; k++) {
       const x = ax + ((bx - ax) * k) / m;
       const z = az + ((bz - az) * k) / m;
       inner.push(g(x - nx * 0.1, z - nz * 0.1));
       outer.push(g(x + nx * 1.3, z + nz * 1.3));
-      cast.push(g(x - sun.x * reach, z - sun.z * reach));
     }
     s.strip(inner, outer, [0.6, 0], [0, 0]);
-    // Only walls facing away from the sun throw their shade outward.
-    if (nx * sun.x + nz * sun.z < -0.05) s.strip(inner, cast, [0, 1], [0, 1]);
   }
 }
 
@@ -1148,18 +1190,24 @@ function soil(s: THREE.WebGLProgramParametersWithUniforms): void {
       float rough = crumb(vec2(far * 2.3, down * 1.5)) * 0.6 + crumb(vec2(far * 13.0, down * 5.0)) * 0.4;
       float fine = 1.0 - smoothstep(0.01, 0.05, fwidth(far));
       float grit = mix(0.5, crumb(vec2(far * 90.0, down * 9.0)), fine);
-      diffuseColor.rgb = mix(vec3(0.050, 0.042, 0.026), vec3(0.150, 0.116, 0.074), smoothstep(0.0, 0.75, down + (rough - 0.5) * 0.9)) * (0.6 + 0.8 * grit);`,
+      diffuseColor.rgb = mix(vec3(0.085, 0.068, 0.044), vec3(0.210, 0.165, 0.110), smoothstep(0.0, 0.75, down + (rough - 0.5) * 0.9)) * (0.6 + 0.8 * grit);`,
+    )
+    // It faces bright sand: turned away from the sun it stands in the light of that, not in the dark.
+    .replace(
+      '#include <aomap_fragment>',
+      `#include <aomap_fragment>
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * max(uSunDir.y, 0.0) * 0.1 * bakedL.r * cloudL;`,
     );
 }
 
 interface Lip {
-  matrices: Float32Array;
-  colors: Float32Array;
-  count: number;
-  middle: XZ;
-  radius: number;
+  /** Grass along the edge, piece by piece: the bank of a wash is longer than the eye sees tufts. */
+  tufts: { matrices: number[]; colors: number[] }[];
   rake: THREE.Matrix4 | null;
 }
+/** A bunker with an edge up to this long is one piece, a longer one goes in pieces, metres. */
+const LIP_WHOLE = 75;
+const LIP_PIECE = 25;
 
 /** A hand-cut edge: a face of sod, grass hanging over it, and a rake left on the sand. */
 export function lip(hole: Hole, poly: XZ[], seed: number, sparse: number, sod: Builder): Lip {
@@ -1183,18 +1231,16 @@ export function lip(hole: Hole, poly: XZ[], seed: number, sparse: number, sod: B
     for (let s = 0; s < l; s += step)
       pts.push({ x: ax + ((bx - ax) * s) / l, z: az + ((bz - az) * s) / l, nx, nz });
   }
-  const mats: number[] = [];
-  const cols: number[] = [];
+  const long = pts.length * step;
+  const pieces = long > LIP_WHOLE ? Math.round(long / LIP_PIECE) : 1;
+  const tufts = Array.from({ length: pieces }, () => ({ matrices: [] as number[], colors: [] as number[] }));
   const g = hole.ground;
-  let cx = 0;
-  let cz = 0;
   let prev = -1;
   let bestRake = Infinity;
   let rake: THREE.Matrix4 | null = null;
   const pin = hole.json.pins[0]!;
   pts.forEach((p, i) => {
-    cx += p.x;
-    cz += p.z;
+    const { matrices, colors } = tufts[Math.floor((i / pts.length) * pieces)]!;
     const s = hole.surfaceAt(p.x + p.nx * 0.45, p.z + p.nz * 0.45);
     const green = TURF.has(s);
     if (i % (4 / sparse) === 0) {
@@ -1246,22 +1292,13 @@ export function lip(hole: Hole, poly: XZ[], seed: number, sparse: number, sod: B
       quat.setFromAxisAngle(v3.set(0, 1, 0), yaw);
       m4.compose(v3.set(x, g.height(x, z) - 0.006, z), quat, one.set(h * 1.1, h, h * 1.1));
       one.set(1, 1, 1);
-      mats.push(...m4.elements);
+      matrices.push(...m4.elements);
       const t = 0.7 + 0.5 * rand(k, 14);
       const dry = rand(k, 15) < (wild ? 0.6 : rows === 2 ? 0.28 : 0.08);
-      if (dry) cols.push(0.15 * t, 0.127 * t, 0.068 * t);
-      else if (rows === 1) cols.push(0.104 * t, 0.14 * t, 0.055 * t);
-      else cols.push(0.098 * t, 0.114 * t, 0.049 * t);
+      if (dry) colors.push(0.15 * t, 0.127 * t, 0.068 * t);
+      else if (rows === 1) colors.push(0.104 * t, 0.14 * t, 0.055 * t);
+      else colors.push(0.098 * t, 0.114 * t, 0.049 * t);
     }
   });
-  cx /= pts.length;
-  cz /= pts.length;
-  return {
-    matrices: new Float32Array(mats),
-    colors: new Float32Array(cols),
-    count: mats.length / 16,
-    middle: [cx, cz],
-    radius: Math.max(...pts.map((p) => Math.hypot(p.x - cx, p.z - cz)), 1),
-    rake,
-  };
+  return { tufts: tufts.filter((t) => t.colors.length), rake };
 }

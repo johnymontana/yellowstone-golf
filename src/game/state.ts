@@ -4,7 +4,7 @@
  */
 import { Surface, type SurfaceId } from '../course/surfaces.ts';
 import type { TeeId } from '../course/types.ts';
-import type { RoundSetup } from '../graph/types.ts';
+import type { HerdState, RoundSetup } from '../graph/types.ts';
 import type { Difficulty, V3 } from '../physics/types.ts';
 import { hash, pick, rng } from './random.ts';
 import type { Ruling } from './rules.ts';
@@ -67,6 +67,8 @@ export interface Round {
   ruling: Ruling | null;
   /** When it was put aside, ms. */
   at?: number;
+  /** Where the animals of this hole stood then. Rounds from before this was kept have none. */
+  herds?: HerdState[];
 }
 
 /** Strokes over par at which the hole ends, so that no hole can trap a player. */
@@ -250,11 +252,24 @@ export function choose(r: Round, hole: string, par: number): Round {
   const holes = [...r.setup.holes];
   const j = holes.indexOf(hole, at);
   if (j < 0) return r;
-  [holes[at], holes[j]] = [holes[j]!, holes[at]!];
+  // Put in here. What was to come next still comes next after it.
+  holes.splice(at, 0, ...holes.splice(j, 1));
   const scores = [...r.scores];
-  [scores[at], scores[j]] = [scores[j]!, scores[at]!];
+  scores.splice(at, 0, ...scores.splice(j, 1));
   scores[at] = { ...scores[at]!, par };
   return { ...r, setup: { ...r.setup, holes }, scores };
+}
+
+/**
+ * Where the road may lead from a hole: first on along the round as it was laid out, then to the two nearest others.
+ * `left`: the holes to come in the order of the round, `near`: the same by distance. The one that the round ends on is
+ * kept for the end, or Old Faithful would be offered from the first green.
+ */
+export function forks(left: readonly string[], near: readonly string[]): string[] {
+  const next = left.find((h) => near.includes(h));
+  const last = left.at(-1);
+  if (next === undefined) return near.slice(0, 3);
+  return [next, ...near.filter((h) => h !== next && h !== last).slice(0, 2)];
 }
 
 export const pass = (r: Round, seconds: number): Round => ({ ...r, clock: r.clock + Math.max(0, seconds) });
@@ -409,8 +424,8 @@ export const dayOf = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /**
- * Three holes in a row along the loop road, in one direction, with one condition: the same for everyone on that day, and
- * none of them from the day before.
+ * Three holes in a row by number, upwards or downwards, with one condition: the same for everyone on that day, and none of
+ * them from the day before.
  */
 export function expedition(day: string, holes: Pick<HoleCard, 'id' | 'number'>[]): Expedition {
   const seed = hash(`grand-loop/${day}`);
@@ -435,7 +450,7 @@ function stage(day: string, ring: number, n: number): number {
   return at % ring;
 }
 
-/** Order of the full loop from a starting hole, clockwise by number or the other way round. */
+/** Order of these holes from a starting hole, by number or the other way round, the last joined to the first. */
 export function loopOrder(holes: Pick<HoleCard, 'id' | 'number'>[], start: string, dir: 1 | -1): string[] {
   const ring = [...holes].sort((a, b) => a.number - b.number).map((h) => h.id);
   const i = Math.max(0, ring.indexOf(start));
@@ -444,6 +459,9 @@ export function loopOrder(holes: Pick<HoleCard, 'id' | 'number'>[], start: strin
 
 /** Phases a round can be put aside in. On `holed` the card is still to be answered. */
 const SAVED = new Set<Phase>(['arrive', 'address', 'flight', 'holed']);
+
+const isHerd = (h: HerdState): boolean =>
+  typeof h.id === 'string' && h.at.length === 2 && [...h.at, h.radius, h.keep].every(Number.isFinite);
 
 /** A saved round is only trusted if it has the right shape. */
 export function parseRound(json: string | null, known: Set<string>): Round | null {
@@ -458,7 +476,8 @@ export function parseRound(json: string | null, known: Set<string>): Round | nul
       r.scores[r.index] &&
       r.setup.holes.every((h) => known.has(h)) &&
       r.ball.length === 3 &&
-      r.ball.every(Number.isFinite);
+      r.ball.every(Number.isFinite) &&
+      (r.herds === undefined || r.herds.every(isHerd));
     if (!ok) return null;
     // A ball in the air when the tab closed: play that stroke again.
     if (r.phase === 'flight')

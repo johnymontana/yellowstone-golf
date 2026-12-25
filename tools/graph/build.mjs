@@ -23,6 +23,7 @@ import {
   geyserCloser,
   herdCloser,
   inTheWay,
+  keepWays,
   kindIndex,
 } from './zones.mjs';
 
@@ -71,6 +72,8 @@ const bare = (s) =>
   slug(s)
     .replace(/-(geyser|spring|pool|river|falls?)$/, '')
     .replace(/^(the|american|common|gray|grey|yellowstone)-/, '');
+/** A text of park.json is a sentence, or a pair of the same one with feet and with metres. */
+const both = (said) => (Array.isArray(said) ? { text: said[0], metric: said[1] } : { text: said });
 const round = (v, k = 10) => Math.round(v * k) / k;
 const hyp = Math.hypot;
 const km = (a, b) => hyp((a[0] - b[0]) * 111.32 * Math.cos((a[1] * Math.PI) / 180), (a[1] - b[1]) * 110.57);
@@ -201,7 +204,9 @@ export async function build(ids) {
       let at = onMap(hole, f);
       if (!at && f.at) {
         const p = local(hole, f.at);
-        if (Math.max(Math.abs(p[0]), Math.abs(p[1])) < hole.json.size / 2 + 150) at = p;
+        // A mountain is met from as far away as its entry says.
+        if (Math.max(Math.abs(p[0]), Math.abs(p[1])) < hole.json.size / 2 + 150 || hyp(...p) < (f.r ?? 0))
+          at = p;
       }
       const wild = (hole.json.wildlife ?? []).find((w) => species(w.species) === f.id && !HERDS.has(f.id));
       if (wild) at = wild.at;
@@ -223,6 +228,7 @@ export async function build(ids) {
       kind: f.kind,
       hint: f.hint,
       text: f.text,
+      metric: f.metric,
       source: park.sources[f.source],
       seen,
       on: f.on?.map((n) => Surface[n]),
@@ -235,11 +241,11 @@ export async function build(ids) {
   const known = new Set(features.map((f) => f.id));
   const links = park.links
     .filter(([a, , b]) => known.has(a) && known.has(b))
-    .map(([from, type, to, text, source, key, lag]) => ({
+    .map(([from, type, to, said, source, key, lag]) => ({
       from,
       to,
       type,
-      text,
+      ...both(said),
       source,
       url: park.sources[key][1] || undefined,
       title: type === 'INDICATES' || type === 'SHARES_WATER_WITH' ? park.sources[key][0] : undefined,
@@ -320,26 +326,33 @@ export async function build(ids) {
     const d = deriveZones(hole);
     const visits = herds.filter((h) => h.home.startsWith(`${j.id}/`)).length;
     const guest = herds.some((h) => !h.home.startsWith(`${j.id}/`) && h.range.some((r) => r.hole === j.id));
+    const own = wild.get(j.id).length;
     let grounds = visits || guest ? deriveGrounds(hole, d, wild.get(j.id)) : [];
     if (grounds.length)
-      grounds = addGrounds(d, deriveStrokes(hole, d, []), grounds, wild.get(j.id).length, (t) =>
-        say(`${j.id}: ${t}`),
-      );
+      grounds = addGrounds(d, deriveStrokes(hole, d, []), grounds, own, (t) => say(`${j.id}: ${t}`));
     // An eruption may close a good deal, but never the only way to the green.
     let scale = 1;
     let strokes;
+    let closers;
     for (;;) {
-      const closers = [
+      closers = [
         ...(j.geysers ?? []).map((g) => geyserCloser(g, scale, j.wind)),
         ...grounds.map((g, i) => herdCloser(`${j.id}/h${i}`, g.at, g.radius, 23)),
       ];
       strokes = deriveStrokes(hole, d, closers);
       strokes.closers = closers.map((c) => c.id);
       const tees = strokes.stuck.filter((s) => s.zones.some((z) => z.startsWith('tee')));
-      if (!tees.length || scale < 0.3) break;
+      if (!tees.length || scale < 0.3) {
+        // On a line without closing it: it would count as beside the way, and stand there together with one that does close it.
+        const k = inTheWay(d, strokes, grounds).findLastIndex((w, i) => w.on && !w.shuts && i >= own);
+        if (k < 0) break;
+        say(`${j.id}: no ground at ${grounds[k].name}, which only narrows the way`);
+        grounds.splice(k, 1);
+        continue;
+      }
       const herd = tees
         .map((s) => grounds.findIndex((_, i) => s.closed === `${j.id}/h${i}`))
-        .filter((i) => i >= wild.get(j.id).length);
+        .filter((i) => i >= own);
       if (herd.length) for (const i of herd.sort((a, b) => b - a)) grounds.splice(i, 1);
       else scale -= 0.2;
       say(
@@ -347,7 +360,19 @@ export async function build(ids) {
       );
     }
     const { V, kept, stuck, tight, table } = strokes;
-    const way = inTheWay(d, strokes, grounds);
+    let way = inTheWay(d, strokes, grounds);
+    // Herds stand where the seed puts them: one in the way, and all the others beside it. What is kept for such a day
+    // may be a line of its own to show, so look again.
+    for (let i = 0; i < 3; i++) {
+      const ids = (shuts) => grounds.flatMap((_, k) => (way[k].shuts === shuts ? [`${j.id}/h${k}`] : []));
+      keepWays(
+        d.zones,
+        strokes,
+        closers,
+        ids(true).map((id) => [id, ...ids(false)]),
+      );
+      way = inTheWay(d, strokes, grounds);
+    }
     if (tight.length)
       say(`${j.id}: no way from a tee while both are closed: ${tight.map((p) => p.join(' + ')).join('; ')}`);
     if (stuck.length)
@@ -422,10 +447,10 @@ export async function build(ids) {
   const isPlace = new Map(park.places);
   const places = park.places.map(([id, name]) => ({ id, name }));
   for (const [s, { name }] of Object.entries(park.sites)) if (!siteOf.has(s)) places.push({ id: s, name });
-  const roads = park.roads.map(([a, b, miles]) => {
+  const roads = park.roads.map(([a, b, miles, ...foot]) => {
     for (const e of [a, b])
       if (!isPlace.has(e) && !park.sites[e]) throw new Error(`road to an unknown place: ${e}`);
-    return [node(a), node(b), miles];
+    return [node(a), node(b), miles, ...foot];
   });
   for (const h of holes)
     if (![...siteOf.values()].includes(h.json.id)) {
@@ -439,9 +464,9 @@ export async function build(ids) {
   const kinds = Object.fromEntries(
     Object.entries(park.kinds).filter(([k]) => links.some((l) => l.type === k)),
   );
-  const reasons = park.reasons.map(([id, text, key, because]) => ({
+  const reasons = park.reasons.map(([id, said, key, because]) => ({
     id,
-    text,
+    ...both(said),
     source: park.sources[key],
     because,
   }));

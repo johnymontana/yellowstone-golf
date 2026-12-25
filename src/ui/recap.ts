@@ -12,6 +12,7 @@ import {
   type HoleScore,
   type Round,
 } from '../game/state.ts';
+import { roundName } from '../game/stretch.ts';
 import { button, h } from './dom.ts';
 import { cardTable, statLine } from './scorecard.ts';
 import type { Screens } from './screens.ts';
@@ -35,6 +36,12 @@ export function plain(scores: HoleScore[], name: (hole: string) => string): stri
   return lines;
 }
 
+/** Up to four finds by name. Of more, how many there are and the first three: a Grand Loop can end with forty. */
+export function finds(names: string[]): string {
+  if (names.length <= 4) return `${names.join(', ')}.`;
+  return `${names.length} entries, among them ${names.slice(0, 2).join(', ')} and ${names[2]}.`;
+}
+
 /** What waits after an Expedition: tomorrow's, or today's when this one was from an earlier day. */
 export function comingUp(day: string | undefined, cards: HoleCard[], now = new Date()): string {
   const late = day !== undefined && day !== dayOf(now);
@@ -51,16 +58,16 @@ export function openRecap(
   round: Round,
   recap: Recap | null,
   notes: { quest: string | null; next: string | null },
-  act: { why: (r: Ref, title: string) => void; home: () => void; again: () => void },
+  act: {
+    why: (r: Ref, title: string) => void;
+    journal: () => void;
+    home: () => void;
+    again: () => void;
+  },
 ): void {
   const t = totals(round.scores);
   const c = conditionOf(round.condition);
-  const mode =
-    round.setup.mode === 'loop'
-      ? 'The Grand Loop'
-      : round.setup.mode === 'expedition'
-        ? 'Expedition'
-        : (game.cardMap.get(round.setup.holes[0]!)?.name ?? 'One hole');
+  const mode = roundName(round.setup, game.cards);
   screens.open(
     {
       title: 'The round',
@@ -75,7 +82,6 @@ export function openRecap(
       const lines = told?.length
         ? told
         : plain(round.scores, (id) => game.cardMap.get(id)?.name ?? id).map((text) => ({ text, ref: null }));
-      const names = (ids: string[]) => ids.join(', ');
       return {
         el: h(
           'div',
@@ -102,7 +108,16 @@ export function openRecap(
             recap?.firsts.length
               ? h('p', null, h('strong', null, 'New: '), recap.firsts.map((t) => `${t}.`).join(' '))
               : null,
-            recap?.found.length ? h('p', null, h('strong', null, 'Found: '), names(recap.found)) : null,
+            recap?.found.length
+              ? h(
+                  'p',
+                  null,
+                  h('strong', null, 'Found: '),
+                  finds(recap.found),
+                  ' ',
+                  button('In the journal', act.journal, 'text-button'),
+                )
+              : null,
             notes.next ? h('p', { class: 'quiet' }, notes.next) : null,
           ),
           h('div', { class: 'recap-card' }, cardTable(round, game.cardMap), statLine(round)),

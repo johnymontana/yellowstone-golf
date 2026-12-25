@@ -15,7 +15,7 @@ The game keeps the park and everything the player does in it as one graph, in an
 | `tools/graph/validate.mjs` | Is that file fit to ship? |
 
 ```
-node tools/graph/build.mjs       # after any change to a hole or to content/park.json; about half a minute
+node tools/graph/build.mjs       # after any change to a hole or to content/park.json; about a minute for eighteen holes
 node tools/graph/validate.mjs    # fails when the file is stale, a hole cannot be played, an entry cannot be found, a claim has no source
 npx vitest run tests/graph       # the same code on the real engine, in Node
 ```
@@ -52,11 +52,11 @@ The park, loaded from `content.json`:
 |---|---|
 | `(Zone)-[:PLAYS_TO]->(Zone)` | club, carry, `w` (cost for the reference player: `SKILL` in `src/graph/model.ts`), `mine` (cost for this player), `now` (the same, or null while closed), risk, by (what can close it) |
 | `(Zone)-[:NEXT_TO]->(Zone)`, `(Hole)-[:HAS_ZONE]->(Zone)` | |
-| `(Feature)-[:INDICATES, SHARES_WATER_WITH, EATS, ...]->(Feature)` | text, source, url, lagMin and lagMax for `INDICATES`; the 28 kinds and their wording are in `park.json` under `kinds` |
+| `(Feature)-[:INDICATES, SHARES_WATER_WITH, EATS, ...]->(Feature)` | text, source, url, lagMin and lagMax for `INDICATES`; the 34 kinds and their wording are in `park.json` under `kinds` |
 | `(Feature)-[:SEEN_AT]->(Hole)` | x, z, r (how near counts as seen) |
 | `(Herd)-[:RANGES]->(Hole)` | seasons |
 | `(Herd)-[:HOME]->(Ground)`, `(Herd)-[:OF_SPECIES]->(Feature)`, `(Ground)-[:ON_HOLE]->(Hole)` | |
-| `(Hole or Place)-[:ROAD]->(Hole or Place)` | miles |
+| `(Hole or Place)-[:ROAD]->(Hole or Place)` | miles, foot (true where only a path goes) |
 | `(Feature)-[:BECAUSE]->(Reason)-[:BECAUSE]->(Reason)` | why a geyser runs when it does, and what is behind that |
 | `(Feature)-[:HABIT]->(Reason)` | why animals of this kind stand where they do: rank, and where given seasons, holes, lands, rut |
 
@@ -83,18 +83,18 @@ Ids are stable text. A zone's id comes from its place on the ground, not from th
 
 `tools/graph/zones.mjs` works on any baked hole; no hole is known by name.
 
-1. **Zones.** The corridor of play is cut into cells by surface, the ground round the green into rings and compass sectors.
-2. **Strokes.** From each zone, for each club that suits the lie, the shot model is sampled 72 times with the flight model the game plays with. Where the balls end gives the cost and the chance of trouble.
+1. **Zones.** The corridor of play is cut into cells by surface, the ground round the green into rings and compass sectors. Ground steeper than 20 degrees gets none, because no ball stays there.
+2. **Strokes.** From each zone, for each club that suits the lie, the shot model is sampled 72 times with the flight model the game plays with. Where the balls end gives the cost and the chance of trouble. A ball in the water or below the `canyon` of the hole costs a stroke, as in the game. One that comes down on ground steeper than 20 degrees rolls on to where it is flatter. From a tee 25 m or more above the target the club and its numbers come from the flight itself (`fromTee`), because a ball that falls that far flies further, comes down steeply and hardly runs. If the perfect stroke misses the place by more than a twentieth of the way in the usual wind of the hole (a tenth from fairway to fairway), or ends in water, a longer club is tried; where none does better, or five of twelve strokes of the reference player are lost, the place is left out.
 3. **Value iteration** settles what each zone is worth, and from that each stroke's `w`.
-4. **Closers.** A stroke is tagged with each geyser and each grazing ground that can close it. On the present holes the herds do nearly all of it: of 7,542 strokes only two pass a geyser, both of them Beehive, and neither is part of a line that starts on a fairway or a tee.
-5. **Grounds for herds.** Besides those the hole's designer drew, up to three are added where a herd is in the way of a line shown from the white tee: the sensible one first, then the safe one. A place is taken only if a line within half a stroke of the best is left from every tee, also with herds on all the grounds beside the way. No ground reaches a green, or a tee with the distance the park asks for.
-6. **A way is kept open.** Only the best strokes from each zone are kept, but always enough of them that a way to the cup is left with any one thing closed, and with any two where the ground allows it. The validator fails if one closure can block a tee. Pairs that would are listed by the build.
+4. **Closers.** A stroke is tagged with each geyser and each grazing ground that can close it. On the present holes the herds do most of it: of some 12,300 strokes fewer than 60 pass a geyser, two of them Beehive on hole 1 and all others Riverside on hole 17.
+5. **Grounds for herds.** Besides those the hole's designer drew, up to three are added where a herd is in the way of a line shown from the white tee: the sensible one first, then the safe one. The lines are chosen as the game chooses them, and a ground that stands on one without closing it is left out: the player would see an animal in the way and an open line. A place is taken only if a line within half a stroke of the best is left from every tee, also with herds on all the grounds beside the way. No ground reaches a green, or a tee with the distance the park asks for.
+6. **A way is kept open.** Only the best strokes from each zone are kept, but always enough of them that a way to the cup is left with any one thing closed, and with any two where the ground allows it. The validator fails if one closure can block a tee. Pairs that would are listed by the build. A tee also keeps its best way for the worst day that the rule for grounds allows: a herd in the way and others on all the grounds beside it (`keepWays`). Those strokes may be among the best on no other day, and without them the check would find a hole that cannot be finished.
 
 At play time `mine` moves `w` by how each club has done for this player, and `now` is `mine` or null. Dijkstra over `now` therefore gives this player's best line around whatever is in the way at the moment.
 
 ### Where the herds stand
 
-`src/graph/herds.ts` puts every herd on one of these grounds when a round begins. The round's seed decides, so the Expedition is the same for everyone. A hole that can have a herd in the way has one about half the time. Midway has no herd of its own: one of its neighbours comes by on three days in four. Over the nine holes a line from the white tee is closed on arrival on about one in three (a test measures it over 600 seeds). On days of the elk rut the elk stand in the way, or as near to it as their holes allow.
+`src/graph/herds.ts` puts every herd on one of these grounds when a round begins. The round's seed decides, so the Expedition is the same for everyone. Nine of the eighteen holes have a ground in the way of the usual line. `herds.ts` works out how often a herd stands there, so that over the whole course a line from the white tee is closed on arrival on about one hole in three, however many holes there are (a test measures it over 600 seeds). Midway has no herd of its own: one of its neighbours comes by on three days in four. Norris, both holes at the canyon, Tower Fall and Lake Butte have no herd at all, because no page puts one there or because there is no room. On days of the elk rut the elk stand in the way, or as near to it as their holes allow.
 
 A herd that a ball came near goes to another ground of the hole, and to another hole of its range when the round is over. It is still there when the next round begins, whatever the seed says, and until a round with a card has been played; then it goes by the seed again. Going on with a round that was left puts the herds back where they were in it.
 
@@ -106,13 +106,32 @@ A herd that a ball came near goes to another ground of the hole, and to another 
 
 Median and worst engine time in milliseconds of processor time, measured in Node 22 on one shared 4-core x86 server, with a save of 878 strokes after 28 full rounds unless marked. **No phone has been measured.** Plan for about four times these numbers, plus roughly a millisecond each way to the worker, and look at the real ones in the graph lens (`graph.timings` keeps the latest statements).
 
+These tables were measured with nine holes. With eighteen the questions about a hole take as long as before, because each of them starts from that hole:
+
+| Median in milliseconds, the same 950 strokes, both runs side by side on a busy server | 9 holes | 18 holes |
+|---|---|---|
+| Build the store (first start, or new content) | 1,280 | 1,690 |
+| Arrive at a hole | 22 | 23 |
+| Advice at the ball | 9 | 9 |
+| Write a stroke down | 6 | 7 |
+| Everything after a hole, most of it the checkpoint | 193 | 317 |
+| Everything after a round | 210 | 337 |
+| Open the journal | 7 | 11 |
+| Roads to all other holes | 1.8 | 3.0 |
+| "Why?" | 2.7 | 2.5 |
+| Worst: the first arrival at a hole, which loads its zones and strokes | 977 | 1,119 |
+| `content.json`, and packed | 378 KB, 115 KB | 782 KB, 238 KB |
+| WebAssembly memory after the first round and after 950 strokes | 50, 74 MB | 90, 117 MB |
+
+The last two rows were taken with rough versions of holes 10 to 18. Since then places where no ball stays were left out, and `content.json` has 598 KB, 183 KB packed. The answers come from a worker, so none of this holds up a picture.
+
 "Graph?" is an honest answer: **yes** where the question is about how things hang together and would be painful otherwise; **handy** where it is easier here because the rest is here; **no** where a table or an array would do as well, and it is asked here only because the data already lives here.
 
 ### Arriving at a hole
 
 | Question | Median | Worst | Graph? |
 |---|---|---|---|
-| `mapPlays`, `mapNear`: load the hole's strokes and neighbours, once per save (1) | 58, 15 | 230, 76 | It is the graph |
+| `mapZones`, `mapPlays`, `mapNear`: load the hole's zones, strokes and neighbours, once per save (1) | 40, 58, 15 | 250, 230, 76 | It is the graph |
 | `clubForm`: how each club does for this player | 2.1 | 9.8 | No. An average per club |
 | `weigh`: what each stroke costs this player | 6.2 | 9.4 | No. A pass over the edges, done here so that Dijkstra can use the result |
 | `herdsOn`: who is here | 0.6 | 1.5 | Handy |
@@ -155,7 +174,7 @@ Median and worst engine time in milliseconds of processor time, measured in Node
 | `why`: from the newest thing that happened, back to the first cause (2) | 1.4 | 3.5 | **Yes.** A chain of unknown length through different kinds of things |
 | `whyEruption`, `whyVent`, `shotById` (2) | 1.1, 0.6 | 14, 3.3 | **Yes**, **yes**, no |
 | `whyHere`, `whyGeyser`, `reasons`: what the park says about it | not timed | | **Yes**, small: species, habit, ground and hole, then reasons of unknown number |
-| `roads`: the way to every other hole | 0.9 | 1.2 | **Yes**, but it is a very small graph. Nine holes and eight junctions could be a table |
+| `roads`: the way to every other hole | 0.9 | 1.2 | **Yes**, but it is a very small graph. Eighteen holes and ten junctions could be a table |
 | `around`, `node`: the lens (2) | 1.0, 0.1 | 16, 0.4 | It shows the graph |
 
 ### End of a hole and of a round
@@ -201,11 +220,11 @@ Checked in headless Chromium against a production build: OPFS start, reload, tak
 
 ## 6. Keeping it small
 
-- At most 1,000 strokes are kept one by one, some 30 full rounds. Then the oldest rounds are folded into `TALLY` (count and average per zone, ground and club) and their strokes deleted, except those that explain something still told. Cards and discoveries stay.
+- At most 1,000 strokes are kept one by one: some 14 rounds of eighteen, or twice as many of nine. Then the oldest rounds are folded into `TALLY` (count and average per zone, ground and club) and their strokes deleted, except those that explain something still told. Cards and discoveries stay.
 - Eruptions are kept for one round.
 - A save is close to 1 KB per stroke: 796 KB at 878 strokes.
-- Strokes between zones are the big part of the park, so a hole's are loaded the first time the player gets there.
-- WebAssembly memory never shrinks. It was 70 MB after those 28 rounds on nine holes. Two things keep it there: `weigh` writes only what differs, and there is a checkpoint after every hole, in memory mode too. Without them 300 arrivals took it from 30 to 306 MB.
+- Zones and the strokes between them are the big part of the park, so a hole's are loaded the first time the player gets there. Building a store, at the first start and after every change of the content, costs about the same for eighteen holes as for nine.
+- WebAssembly memory never shrinks. A hole that has been visited takes about 3 MB. It was 74 MB after 26 rounds on nine holes and 117 MB after 13 on eighteen. Two things keep it there: `weigh` writes only what differs, and there is a checkpoint after every hole, in memory mode too. Without them 300 arrivals took it from 30 to 306 MB.
 
 ## 7. Adding content
 
@@ -224,21 +243,25 @@ Everything is in `content/park.json`.
 ```
 
 - `source` is a key of `sources`; add the page there first, with its title and address. Read the page. If it does not give a figure, neither do we.
+- `metric` is the same text for players who have chosen metres. It is needed as soon as `text` holds feet, miles, yards, inches, pounds, acres, gallons or degrees Fahrenheit, and takes the source's own metric figure where the page gives one. A test fails without it. The hint, the first clue and the note of a geyser have no twin, so keep measures out of them.
 - `sites` are the places it can be met, by the names under `sites` at the top of the file. A site belongs to the nearest hole within 6 km, so holes can be added, moved or renamed without touching this file.
+- `r` is how near counts as seen, in metres. For a mountain it is how far away it can be met: one outside the square of a hole belongs to it while the middle of the hole lies within `r`.
 - `starter` is for things a new player can meet without a lead: its text is the first clue. Everything else must be linked to something.
 - Give a geyser a `geyser` block. `every: null` means nobody can predict it, and the game will say so.
 
-**A link.** Add to `links`: `[from, kind, to, text, tag, source, lag?]`. The text is what the journal says once both ends are known. The tag is `usgs`, `nps`, `paper` or `game`. `lag` is `[least, most]` minutes, for `INDICATES`.
+**A link.** Add to `links`: `[from, kind, to, text, tag, source, lag?]`. The text is what the journal says once both ends are known; as a pair `["… 9 feet …", "… 3 metres …"]` where it needs both measures. The tag is `usgs`, `nps`, `paper` or `game`. `lag` is `[least, most]` minutes, for `INDICATES`.
 
 **A kind of link.** Add to `kinds`: `rel` and `back` are the words read forwards and backwards; `clue` and `clueBack` are what a player reads who has only one end. `{a}` is the end they know. A clue must be true of every link of its kind, and wherever the player happened to meet the end they know: elk are met in Hayden too, so "not far from the elk" would be false for a building in Mammoth. Read it with each link before keeping it.
 
 **A herd.** Add to `herds`, with a source for its range. Ranges name sites and seasons, as published. Every species needs a line in `habits` that fits wherever its herds can stand.
 
+**A road.** `roads` are `[from, to, miles]` between sites and `places`, measured along the road on OpenStreetMap; `places` are the junctions the road page names. A fourth value `"foot"` marks a path: when all of the way to the next hole is walked, the game says "Walk to" and not "Drive to".
+
 **A reason.** Add to `reasons`: `[id, text, source, reason behind it?]`. The text is one step of a "Why?" and follows the word "because"; leave out the last full stop. Then point to it: with `because` in an entry, in `vents` for a geyser that has no entry, or with a line in `habits` (`species`, `reason`, and where it is not always so `sites`, `seasons`, `lands`, `rut`). The first line that fits is the answer, so put the special ones first. Where no page says why, leave it out: the game then offers no "Why?".
 
 Then build, validate, and run the tests. The build refuses to write a file with a problem in it.
 
-**Left out on purpose**, because the sources disagree, are old, or are not ours to tell in a sentence: links between Splendid, Bonita and Daisy and between Grotto and Giant; Obsidian Cliff; the history of the Tribes connected with the park. These deserve their own words from better sources. The Credits say in the park's words that 27 Tribes are associated with it, and link to its page about them.
+**Left out on purpose**, because the sources disagree, are old, or are not ours to tell in a sentence: links between Splendid, Bonita and Daisy and between Grotto and Giant; Obsidian Cliff; almost all of the history of the Tribes associated with the park. These deserve their own words from better sources. The journal tells of one ford, one trail and one camp and names the peoples in the text, as the park does. It sends the player to the Heritage Center at Old Faithful, where people of the Tribes speak for themselves, and it takes back the old tale that they feared the geysers. No entry is called after a Tribe: entries are found and counted, and a people is not a find. The Credits say in the park's words that 27 Tribes are associated with it, and link to its page about them.
 
 **One soft spot.** Beehive's Indicator has a `lag` of 2 to 30 minutes. The USGS page says only "a few minutes", and so does the journal; the wider range decides only whether the game links two eruptions it has seen.
 

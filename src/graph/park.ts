@@ -8,7 +8,7 @@ import type { XZ } from '../course/types.ts';
 import type { ClubId, ShotType, V3 } from '../physics/types.ts';
 import type { Db, Timing } from './client.ts';
 import { Atlas, type Content, type FeatureRow, type How, type LinkRow, type Zone } from './content.ts';
-import { type Save, holeSteps, parseSave, rebuild, saveSteps, step, writeSave } from './load.ts';
+import { type Save, holeSteps, parseSave, rebuild, saveSteps, step, writeSave, zonesFor } from './load.ts';
 import { canHit, fallGain, hash, lieOf, windCarry, worth } from './model.ts';
 import { type Envelope, GraphError, type Step } from './protocol.ts';
 import { LABELS, Q } from './queries.ts';
@@ -30,6 +30,7 @@ import type {
   ShotRecord,
   Sight,
   Storage,
+  Way,
 } from './types.ts';
 import { placeHerds } from './herds.ts';
 import {
@@ -41,6 +42,7 @@ import {
   ended,
   far,
   farWords,
+  inMetres,
   goal,
   groundKind,
   leaning,
@@ -117,7 +119,7 @@ interface ClubPast {
   shots: PastShot[];
 }
 
-/** Shots kept one by one. More than twenty full loops; older rounds are folded into averages (research: cap history from day one). */
+/** Shots kept one by one: some fourteen rounds of eighteen, or twice as many of nine. Older rounds are folded into averages (research: cap history from day one). */
 const MAX_SHOTS = 1000;
 /** Weight of the yardage book against the player's own shots. */
 const PRIOR = 8;
@@ -290,7 +292,7 @@ export class Park implements GraphApi {
       }
       if (where === 'memory') {
         this.last = text;
-        for (const s of this.since) await db.query(s);
+        for (const s of [...zonesFor(this.since, this.atlas), ...this.since]) await db.query(s);
       }
     }
     if (where === 'opfs') this.storage = 'opfs';
@@ -471,10 +473,10 @@ export class Park implements GraphApi {
     });
   }
 
-  /** Strokes and neighbours of a hole go into the store the first time the player gets there. */
+  /** Zones, strokes and neighbours of a hole go into the store the first time the player gets there. */
   private async map(hole: string): Promise<void> {
     if (this.mapped.has(hole)) return;
-    await this.db.tx(holeSteps(this.atlas.holes.get(hole)!, this.atlas.content.clubs));
+    await this.db.tx(holeSteps(this.atlas.holes.get(hole)!, this.atlas));
     this.mapped.add(hole);
   }
 
@@ -586,7 +588,7 @@ export class Park implements GraphApi {
       if (running && running.last !== null) {
         next = running.last + ((running.lagMin + running.lagMax) / 2) * 60;
         window = ((running.lagMax - running.lagMin) / 2) * 60;
-        text = `${running.name} is running. ${running.text}`;
+        text = `${running.name} is running. ${this.said(running.text)}`;
       } else if (last !== undefined && g.every !== null) {
         next = last + g.every * 60;
         window = (g.spread ?? g.every * 0.2) * 60;
@@ -600,7 +602,11 @@ export class Park implements GraphApi {
         next,
         window,
         text,
-        signs: mine.map((s) => ({ geyser: s.sign, name: s.name, text: `${s.name} is running. ${s.text}` })),
+        signs: mine.map((s) => ({
+          geyser: s.sign,
+          name: s.name,
+          text: `${s.name} is running. ${this.said(s.text)}`,
+        })),
         ref: { label: 'Feature', id: f.id },
       });
     }
@@ -759,17 +765,32 @@ export class Park implements GraphApi {
       ? `${club} at the green, a touch ${lean.replace('behind', 'long')}`
       : `${club} to ${goal(z.name)}`;
   }
-  /** Two lines of one name say how far the first stroke goes, or if that is the same, where the second one does. */
+  /** Lines of one name say how far the first stroke goes, or if that is the same, where the second one does. */
   private tellApart(out: PlayLine[], kept: Found[]): void {
     const names = out.map((l) => l.name);
+    // Over zero where `l` starts to the right of `o`.
+    const turn = (l: PlayLine, o: PlayLine) => {
+      const [[x, z], [ax, az], [bx, bz]] = [l.points[0]!, o.points[1]!, l.points[1]!];
+      return (ax - x) * (bz - z) - (az - z) * (bx - x);
+    };
     out.forEach((l, i) => {
       const same = out.filter((_, k) => names[k] === names[i]);
       if (same.length < 2 || l.points.length < 2) return;
       const long = (o: PlayLine) =>
         farWords(dist(o.points[0]![0], o.points[0]![1], o.points[1]![0], o.points[1]![1]));
-      const next = this.places(kept[i]!)[1];
-      if (same.every((o) => o === l || long(o) !== long(l))) l.name += `, ${long(l)}`;
-      else if (next) l.name += `, then ${next.name}`;
+      const then = (o: PlayLine) => this.places(kept[out.indexOf(o)]!)[1]?.name;
+      const alone = (say: (o: PlayLine) => string | undefined) =>
+        same.every((o) => o === l || say(o) !== say(l));
+      const next = then(l);
+      if (alone(long)) l.name += `, ${long(l)}`;
+      else if (next && alone(then)) l.name += `, then ${next}`;
+      else {
+        // Alike in both: one goes further left. Otherwise there are three, and it takes both to tell them apart.
+        const twin = same.find((o) => o !== l && long(o) === long(l) && then(o) === next);
+        l.name += twin
+          ? `, further ${turn(l, twin) > 0 ? 'right' : 'left'}`
+          : `, ${long(l)}${next ? `, then ${next}` : ''}`;
+      }
     });
   }
 
@@ -810,9 +831,11 @@ export class Park implements GraphApi {
       const h = this.atlas.holes.get(r.hole);
       const { result } = r;
       const from = this.atlas.zoneAt(r.hole, r.from[0], r.from[2]);
-      const rest = result.penalty ? result.next : result.end;
+      const penalty = r.lost?.by ?? result.penalty;
+      const rest = r.lost?.drop ?? (penalty ? result.next : result.end);
       const to = result.holed ? this.atlas.cup(r.hole) : this.atlas.zoneAt(r.hole, rest[0], rest[2]);
       if (!h || !from || !to) throw new GraphError(`no zones on ${r.hole}`);
+      await this.map(r.hole);
 
       const pin = h.pins.reduce((p, q) =>
         Math.abs(dist(q[0], q[1], r.from[0], r.from[2]) - r.toPin) <
@@ -825,9 +848,9 @@ export class Park implements GraphApi {
       const along =
         ((result.end[0] - r.from[0]) * aim[0] + (result.end[2] - r.from[2]) * aim[1]) / aimed - aimed;
       const kind = KIND_OF[r.type] ?? 'full';
-      const restSurface = result.penalty ? Surface.rough : result.endSurface;
+      const restSurface = penalty ? Surface.rough : result.endSurface;
       const after = result.holed ? 0 : worth(restSurface, dist(rest[0], rest[2], pin[0], pin[1]));
-      const sg = worth(r.lie.surface, Math.max(0.3, r.toPin)) - after - 1 - (result.penalty ? 1 : 0);
+      const sg = worth(r.lie.surface, Math.max(0.3, r.toPin)) - after - 1 - (penalty ? 1 : 0);
       const book = this.book(r.hole, r.club) * lieOf(r.lie.surface).carry;
       const wind = (r.wind.speed *
         -Math.cos(((r.wind.from - (Math.atan2(aim[0], -aim[1]) * 180) / Math.PI) * Math.PI) / 180)) as number;
@@ -871,7 +894,7 @@ export class Park implements GraphApi {
             power: Math.round(r.swing.power * 100) / 100,
             toPin: Math.round(r.toPin * 10) / 10,
             holed: result.holed,
-            penalty: result.penalty ?? undefined,
+            penalty: penalty ?? undefined,
             clock: Math.round(r.clock),
             wind: r.wind.speed,
             windFrom: r.wind.from,
@@ -1048,6 +1071,11 @@ export class Park implements GraphApi {
     });
   }
 
+  /** A text about the park as this player reads it: with metres for those who have chosen them. */
+  private said(text: string): string {
+    return (inMetres() && this.atlas.metric.get(text)) || text;
+  }
+
   /** A link as the journal words it, seen from the end that is known. */
   private linkText(l: LinkRow, known: string): { rel: string; clue: string } {
     const k = this.atlas.content.kinds[l.type]!;
@@ -1102,7 +1130,7 @@ export class Park implements GraphApi {
           {
             to,
             rel: w.rel,
-            text: known ? l.text : again ? this.atlas.features.get(to)!.hint : w.clue,
+            text: known ? this.said(l.text) : again ? this.atlas.features.get(to)!.hint : w.clue,
             kind: l.source === 'game' ? ('game' as const) : ('science' as const),
           },
         ];
@@ -1112,7 +1140,7 @@ export class Park implements GraphApi {
         hole: r.hole || (f.seen[0]?.hole ?? null),
         state: 'found',
         clue: null,
-        text: f.text,
+        text: this.said(f.text),
         source: { title: f.source[0], url: f.source[1] },
         links,
         foundAt: r.at,
@@ -1535,7 +1563,7 @@ export class Park implements GraphApi {
     return chain.map((p) => ({
       how: 'because',
       step: {
-        text: String(p['text']).replace(/\.$/, ''),
+        text: this.said(String(p['text'])).replace(/\.$/, ''),
         ref: { label: 'Reason', id: String(p['id']) },
         rel: null,
         source: { title: String(p['sourceTitle']), url: String(p['source']) },
@@ -1557,11 +1585,12 @@ export class Park implements GraphApi {
       .slice(0, 2)
       .map((r) => {
         const k = this.atlas.content.kinds[r.type]!;
+        const said = this.said(r.text);
         const title = this.atlas.content.links.find((l) => l.url === r.url)?.title;
         return {
           how: r.out ? k.rel : k.back,
           step: {
-            text: (r.text.startsWith(r.name) ? r.text : `${r.name}. ${r.text}`).replace(/\.$/, ''),
+            text: (said.startsWith(r.name) ? said : `${r.name}. ${said}`).replace(/\.$/, ''),
             ref: { label: 'Feature', id: r.id },
             rel: null,
             ...(r.url && title && { source: { title, url: r.url } }),
@@ -1613,7 +1642,7 @@ export class Park implements GraphApi {
     if (p['kind'] === 'putt')
       return `Your putt from ${puttWords(num(p['toPin']))} on ${hole}, ${day}, ${p['holed'] ? 'went in' : `finished ${puttWords(Math.abs(num(p['along'])))} ${num(p['along']) < 0 ? 'short' : 'past'}`}`;
     const lean = leaning(num(p['side']), num(p['carry']));
-    return `Your ${club} on ${hole}, ${day}: ${farWords(num(p['carry']))}${lean ? `, ${lean}` : ''}, ${p['holed'] ? 'and in' : `to rest ${ended(p['surface2'] as SurfaceId)}`}`;
+    return `Your ${club} on ${hole}, ${day}: ${farWords(num(p['carry']))}${lean ? `, ${lean}` : ''}, ${p['holed'] ? 'and in' : `${p['penalty'] === 'edge' ? '' : 'to rest '}${ended(p['surface2'] as SurfaceId, p['penalty'])}`}`;
   }
 
   // Results
@@ -1702,7 +1731,7 @@ export class Park implements GraphApi {
           ? `the putt from ${puttWords(num(p['toPin']))}`
           : `the ${clubName(p['club'] as ClubId)}`;
       lines.push({
-        text: `It turned on ${what} on ${String(d['hole'])}. ${p['holed'] ? 'It went in' : `It finished ${ended(p['surface2'] as SurfaceId)}`}, worth ${strokeWords(Math.abs(num(p['sg'])))} ${good ? 'to you' : 'against you'}.`,
+        text: `It turned on ${what} on ${String(d['hole'])}. ${p['holed'] ? 'It went in' : `It ${p['penalty'] === 'edge' ? 'went' : 'finished'} ${ended(p['surface2'] as SurfaceId, p['penalty'])}`}, worth ${strokeWords(Math.abs(num(p['sg'])))} ${good ? 'to you' : 'against you'}.`,
         ref: { label: 'Shot', id: String(p['id']) },
       });
     }
@@ -1773,9 +1802,9 @@ export class Park implements GraphApi {
       ]);
   }
 
-  roads(from: string): Promise<{ hole: string; miles: number; via: string[] }[]> {
+  roads(from: string): Promise<Way[]> {
     return this.ask([], async () =>
-      (await this.rows<{ hole: string; miles: number; via: string[] }>('roads', { from })).map((r) => ({
+      (await this.rows<Way>('roads', { from })).map((r) => ({
         ...r,
         miles: Math.round(r.miles * 10) / 10,
       })),

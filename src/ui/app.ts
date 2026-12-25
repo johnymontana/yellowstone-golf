@@ -101,13 +101,17 @@ export class App {
     this.input = new Input(canvas, game, this.swing);
     this.input.onKey = (k) => this.key(k);
     this.large();
+    const bar = this.hud.el.querySelector('.hud-foot')!.lastElementChild!;
     game.listen((e) => {
       switch (e.type) {
         case 'hud':
           this.hud.render();
+          layers.classList.toggle('is-away', game.hud.away);
           // The movement alone for the first stroke. After that the caddie speaks too, and on a small phone in its place.
           this.swing.teach(
             game.hud.teach && game.stage === 'aim' && !game.free && (game.hud.stroke === 1 || !SMALL.matches),
+            game.hud.ballAt,
+            bar,
           );
           break;
         case 'stage':
@@ -251,8 +255,8 @@ export class App {
       this.title.render();
       this.hud.hush();
     }
-    this.compose();
     if (s !== 'loading') this.hud.render();
+    this.compose();
     if (s === 'aim') {
       const c = this.game.hud;
       if (c.hole)
@@ -276,6 +280,7 @@ export class App {
     if (!rig) return;
     const sheet = document.querySelector<HTMLElement>('.sheet-holed');
     if (this.game.stage === 'title') rig.middle = this.title.middle;
+    else if (this.game.stage === 'intro') rig.middle = this.hud.middle;
     else if (sheet && sheet.offsetWidth >= innerWidth - 2)
       rig.middle = Math.max(0.22, sheet.offsetTop / 2 / innerHeight + 0.03);
     else rig.middle = 0.5;
@@ -367,6 +372,7 @@ export class App {
       { quest, next },
       {
         why: (ref, title) => this.why(ref, title),
+        journal: () => this.journal(),
         home: () => {
           this.screens.clear();
           this.game.leave();

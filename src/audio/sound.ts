@@ -24,8 +24,8 @@ export interface Sound {
   listener(pos: V3, forwardDeg: number): void;
   /** One sound. `at` null = inside the head (interface). `strength` 0..1: how hard. */
   play(kind: SoundKind, at: V3 | null, strength: number): void;
-  /** How strongly a geyser of the hole is throwing, 0..1. Every tick, or when it changes. */
-  geyser(id: string, at: V3, power: number): void;
+  /** How strongly a geyser of the hole is throwing, 0..1, or that it splashes. Every tick, or when it changes. */
+  geyser(id: string, at: V3, power: number, splashing?: boolean): void;
   /** An animal or herd is disturbed, or simply speaks. */
   herd(species: string, at: V3): void;
   update(dt: number): void;
@@ -38,6 +38,19 @@ export interface Sound {
 }
 
 const SPEED = 335;
+/** Splashes before an eruption are heard near the vent, as this share of its power. */
+const SPLASH = 0.1;
+
+/**
+ * Level of an eruption `d` metres off: `power` 0-1, `loud` 1 for a column of 45 m. Its recording is nearly all low
+ * rumble, which the ear hears 7 to 10 dB below wind or river at the same level, so it plays that much above them: the
+ * full column of Old Faithful stands over a breeze at the last green, and Riverside beside its river.
+ */
+export function roar(power: number, loud: number, d: number): number {
+  const l = (4.6 * power ** 0.7 * loud * 60) / (60 + d);
+  return l > 1 ? 1 + (l - 1) / (1 + (l - 1) * 0.8) : l;
+}
+
 /** Seconds between looks at the scene: gains glide in between. */
 const TICK = 0.12;
 
@@ -59,6 +72,7 @@ const KIND: Record<Synth, [gain: number, half: number]> = {
   holed: [0.75, 18],
   herd: [0.6, 25],
   hooves: [0.55, 30],
+  wash: [0.42, 24],
   geyser: [0.9, 90],
   building: [0.8, 40],
   'ui-tick': [0.22, 1],
@@ -209,6 +223,7 @@ export function createSound(
   let voices: { s: Singer; due: number }[] = [];
   let birds = 0;
   let quiet = 0;
+  let nextWave = 0;
   const layers = new Map<string, Voicing>();
   const vents = new Map<string, Vent>();
   const ear: V3 = [0, 0, 0];
@@ -320,6 +335,7 @@ export function createSound(
       'geyser',
       'scald',
       'hooves',
+      ...(hole?.json.surf ? (['wash'] as const) : []),
     ];
     for (let v = 0; v < VARIANTS; v++) {
       for (const k of often) {
@@ -479,7 +495,7 @@ export function createSound(
       const x = v.at[0] - ear[0];
       const z = v.at[2] - ear[2];
       const d = Math.hypot(x, v.at[1] - ear[1], z);
-      const level = 2.1 * v.power ** 0.7 * v.loud * (60 / (60 + d));
+      const level = roar(v.power, v.loud, d);
       if (!v.voicing) {
         if (level < 0.012) continue;
         const loop: LoopName = v.fountain ? 'fountain' : 'cone';
@@ -525,6 +541,33 @@ export function createSound(
     }
   }
 
+  /** Waves come in one by one along the nearest stretch of shore, now here, now there. */
+  function waves(dt: number): void {
+    if (!hole?.json.surf || !spots?.lake.length || (nextWave -= dt) > 0) return;
+    nextWave = 1.1 + 2.4 * random();
+    const s = spots.lake;
+    let best = -1;
+    let least = 160;
+    for (let i = 0; i < s.length; i += 4) {
+      const d = Math.hypot(s[i]! - ear[0], s[i + 2]! - ear[2]) * (0.75 + 0.7 * random());
+      if (d < least) [least, best] = [d, i];
+    }
+    const b = best < 0 ? null : sample('wash');
+    if (!b) return;
+    const [gain, half] = KIND.wash;
+    const w = shared.uWind.value;
+    shoot(
+      b,
+      [s[best]!, s[best + 1]!, s[best + 2]!],
+      gain * Math.min(1.4, 0.55 + 0.1 * Math.hypot(w.x, w.z)) * (0.6 + 0.6 * random()),
+      half,
+      {
+        rate: 0.82 + random() * 0.3,
+        bus: ambience,
+      },
+    );
+  }
+
   function clear(): void {
     for (const v of layers.values()) v.stop();
     layers.clear();
@@ -555,6 +598,8 @@ export function createSound(
       birds = h ? chorus(h) : 0;
       // The first calls come soon, in no fixed order.
       voices = h ? singers(h).map((s) => ({ s, due: 4 + random() * Math.min(60, s.every) })) : [];
+      // The waves of a lake are made for the hole that has one.
+      if (h?.json.surf) ready = null;
       quiet = 3;
       heardFrom = false;
       // Recordings that this hole has no use for give their memory back.
@@ -594,10 +639,11 @@ export function createSound(
       });
     },
 
-    geyser(id, at, power) {
+    geyser(id, at, power, splashing = false) {
+      const p = clamp(splashing ? Math.max(power, SPLASH) : power, 0, 1);
       let v = vents.get(id);
       if (!v) {
-        if (power <= 0) return;
+        if (p <= 0) return;
         const def = hole?.json.geysers?.find((g) => g.id === id);
         v = {
           at: [at[0], at[1], at[2]],
@@ -610,10 +656,10 @@ export function createSound(
         vents.set(id, v);
       }
       const last = v.coming.length ? v.coming[v.coming.length - 1]![1] : v.power;
-      const p = clamp(power, 0, 1);
       if (p === last || (p > 0 && p < 1 && Math.abs(p - last) < 0.015)) return;
       const d = Math.hypot(at[0] - ear[0], at[1] - ear[1], at[2] - ear[2]);
-      if (last === 0 && ctx?.state === 'running') {
+      // The first rush of water. Whoever comes to a geyser at work has missed it.
+      if (last <= SPLASH && p > SPLASH && p < 0.5 && ctx?.state === 'running') {
         const b = sample('geyser');
         if (b)
           shoot(b, at, KIND.geyser[0] * v.loud * (0.4 + 0.6 * p), KIND.geyser[1], {
@@ -656,7 +702,10 @@ export function createSound(
       // The place changes slowly: walk its thousands of points every other look.
       if (turn++ % 2 === 0) ambient();
       erupting();
-      if (hole && heardFrom) animals(step);
+      if (hole && heardFrom) {
+        animals(step);
+        waves(step);
+      }
     },
 
     mute(on) {

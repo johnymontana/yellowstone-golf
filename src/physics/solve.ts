@@ -105,7 +105,7 @@ export const RUN: Record<ShotType, number> = {
  * Aim and power of one club that finish at the target, as near as it can. A ball that runs away down a slope is
  * judged by where it landed, which is all a golfer can choose there. `once`: only see whether full power gets there.
  */
-function solve(
+function* solving(
   hole: Hole,
   env: Env,
   from: V3,
@@ -114,7 +114,7 @@ function solve(
   id: ClubId,
   type: ShotType,
   once = false,
-): Solution {
+): Generator<void, Solution> {
   const want = Math.hypot(target[0] - from[0], target[1] - from[2]);
   const bearing = heading([from[0], from[2]], target);
   const tol = Math.max(0.25, 0.004 * want);
@@ -147,6 +147,7 @@ function solve(
   }).azDeg;
   aim = wrap(bearing - start);
   const over = shoot(1);
+  yield;
   if (!once && over > 0) {
     let lo = 0;
     let hi = 1;
@@ -159,6 +160,7 @@ function solve(
           ? (lo + hi) / 2
           : lo + (hi - lo) * Math.min(0.92, Math.max(0.08, -below / (above - below)));
       const e = shoot(p);
+      yield;
       if (e < 0) {
         lo = p;
         below = e;
@@ -167,7 +169,11 @@ function solve(
         above = e;
       }
     }
-  } else if (!once) for (let i = 0; i < 2 && best!.miss > tol; i++) shoot(1);
+  } else if (!once)
+    for (let i = 0; i < 2 && best!.miss > tol; i++) {
+      shoot(1);
+      yield;
+    }
   best!.over = over;
   return best!;
 }
@@ -205,8 +211,31 @@ function typeFor(id: ClubId, lie: Lie, want: number, air: Air): ShotType {
   return 'full';
 }
 
+/** The result of work that could have been done in slices. */
+export function finish<T>(work: Generator<unknown, T>): T {
+  for (;;) {
+    const n = work.next();
+    if (n.done) return n.value;
+  }
+}
+
+/** What a club should have to spare over the way to the target: an ordinary strike gets 96 to 97 % of what a perfect one does. */
+export const SPARE = 0.025;
+
 /** Club and power that finish at the target. Give `club` to keep the player's choice. */
-export function planTo(hole: Hole, env: Env, from: V3, target: XZ, lie: Lie, club?: ClubId): ShotPlan {
+export const planTo = (hole: Hole, env: Env, from: V3, target: XZ, lie: Lie, club?: ClubId): ShotPlan =>
+  finish(planning(hole, env, from, target, lie, club));
+
+/** The same with a stop after every flight: some ten of them hold up a picture. */
+export function* planning(
+  hole: Hole,
+  env: Env,
+  from: V3,
+  target: XZ,
+  lie: Lie,
+  club?: ClubId,
+  more = SPARE,
+): Generator<void, ShotPlan> {
   const calm = quiet(env);
   const want = Math.hypot(target[0] - from[0], target[1] - from[2]);
   if (
@@ -236,31 +265,34 @@ export function planTo(hole: Hole, env: Env, from: V3, target: XZ, lie: Lie, clu
       puttRange,
     };
   }
-  if (club) return solve(hole, calm, from, target, lie, club, typeFor(club, lie, want, env.air)).plan;
+  if (club)
+    return (yield* solving(hole, calm, from, target, lie, club, typeFor(club, lie, want, env.air))).plan;
   for (const [id, type] of short(lie, want)) {
     if (!usable(id, lie)) continue;
-    const s = solve(hole, calm, from, target, lie, id, type);
+    const s = yield* solving(hole, calm, from, target, lie, id, type);
     if (s.over >= 0) return s.plan;
   }
-  // The shortest club that gets there. Start from the yardage book and look on either side.
+  // The shortest club that gets there with something to spare. Start from the yardage book and look on either side.
   const bag = BAG.filter((c) => usable(c.id, lie));
   const drop = from[1] - hole.ground.height(target[0], target[1]);
   const tries = new Map<number, number>();
-  const over = (i: number): number => {
+  const over = function* (i: number): Generator<void, number> {
     let o = tries.get(i);
     if (o === undefined)
-      tries.set(i, (o = solve(hole, calm, from, target, lie, bag[i]!.id, 'full', true).over));
+      tries.set(i, (o = (yield* solving(hole, calm, from, target, lie, bag[i]!.id, 'full', true)).over));
     return o;
   };
+  const spare = want * more;
   let i = bag.length - 1;
   while (i > 0 && carryOf(bag[i]!.id, env.air) * lie.speed + drop < want) i--;
-  if (over(i) >= 0) while (i < bag.length - 1 && over(i + 1) >= 0) i++;
+  if ((yield* over(i)) >= spare) while (i < bag.length - 1 && (yield* over(i + 1)) >= spare) i++;
   else {
-    while (i > 0 && over(i) < 0) i--;
+    while (i > 0 && (yield* over(i)) < spare) i--;
     // A bank in front may stop the long clubs and let a lofted one through.
-    if (over(i) < 0) for (let k = 0; k < bag.length; k++) if (over(k) > over(i)) i = k;
+    if ((yield* over(i)) < spare)
+      for (let k = 0; k < bag.length; k++) if ((yield* over(k)) > (yield* over(i))) i = k;
   }
-  return solve(hole, calm, from, target, lie, bag[i]!.id, 'full').plan;
+  return (yield* solving(hole, calm, from, target, lie, bag[i]!.id, 'full')).plan;
 }
 
 /** How far the shot to the pin plays, metres: the distance on level ground without wind that asks for the same swing. */
@@ -273,14 +305,17 @@ export function playsLike(hole: Hole, env: Env, from: V3, pin: V3): number {
     const s = stroke(hole, calm, from, target, 0.12);
     return s ? s.length : want;
   }
-  const plan = planTo(hole, env, from, target, LEVEL);
+  // A ball comes down at about 40 degrees.
+  const plain = want + (pin[1] - from[1]) / Math.tan(40 * RAD);
+  // Far out of reach there is no swing to compare with, and no need to try them all.
+  if (carryOf('dr', env.air) * 1.2 + Math.max(0, from[1] - pin[1]) * 1.2 + 20 < want) return plain;
+  // The yardage is that of the club that just gets there, whatever the caddie leaves to spare.
+  const plan = finish(planning(hole, env, from, target, LEVEL, undefined, 0));
   if (plan.type === 'putt') return want;
   const l = launchFor(plan, LEVEL, perfect(plan));
   const level = flat(l, env.air).carry;
   const shot = play(hole, hole, calm, from, l, { trees: false });
   const far = Math.hypot(shot.end[0] - pin[0], shot.end[2] - pin[2]);
-  // A ball comes down at about 40 degrees.
-  const plain = want + (pin[1] - from[1]) / Math.tan(40 * RAD);
   const plays = want + level - shot.carry;
   // Out of reach, no ground there that holds a ball, or a bank in front of the ball that cut the carry short.
   const slack = 0.3 * want + 5;
@@ -431,20 +466,22 @@ export function puttLine(
 const THUMB = { flick: 4, cross: 0.03, tempo: 0.14 };
 const POWER: Record<Difficulty, number> = { casual: 0.01, standard: 0.015, pro: 0.022, sim: 0.028 };
 
-/**
- * One standard deviation of where the ball lands, metres along and across the line. Give `plan` for a shot other
- * than the full swing of the club.
- */
-export function spread(
-  id: ClubId,
-  lie: Lie,
-  difficulty: Difficulty,
-  plan?: ShotPlan,
-): { along: number; across: number } {
+export interface Scatter {
+  /** One standard deviation of where the ball lands on level ground, metres along and across the line. */
+  along: number;
+  across: number;
+  /** How far it flies there, and the degrees of open face that alone would carry it `across` off the line. */
+  carry: number;
+  face: number;
+}
+
+/** How the strokes of a thumb scatter. Give `plan` for a shot other than the full swing of the club. */
+export function spread(id: ClubId, lie: Lie, difficulty: Difficulty, plan?: ShotPlan): Scatter {
   const w = WINDOWS[difficulty];
   if (id === 'pt') {
     const d = plan ? plan.power * (plan.puttRange ?? 10) : 10;
-    return { along: Math.max(0.05, 0.03 * d), across: d * Math.tan(w.putt * THUMB.cross * RAD) };
+    const face = w.putt * THUMB.cross;
+    return { along: Math.max(0.05, 0.03 * d), across: d * Math.tan(face * RAD), carry: d, face };
   }
   const air = { rho: 0.92, mu: 1.81e-5 };
   const p: ShotPlan = { club: id, type: 'full', power: 1, shape: 0, height: 0, ...plan, aimDeg: 0 };
@@ -485,7 +522,13 @@ export function spread(
       (sq / 0.03) * (slow[k] - base[k]),
       (POWER[difficulty] / 0.03) * (less[k] - base[k]),
     );
-  return { along: Math.max(0.5, mix('carry')), across: Math.max(0.5, mix('side')) };
+  const across = Math.max(0.5, mix('side'));
+  return {
+    along: Math.max(0.5, mix('carry')),
+    across,
+    carry: base.carry,
+    face: across / Math.max(0.01, face.side - base.side),
+  };
 }
 
 /** Speed at which a putt of this plan leaves on a green of the given stimp, m/s. For sounds and read-outs. */

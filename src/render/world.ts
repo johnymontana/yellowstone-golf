@@ -47,11 +47,12 @@ export class World {
   terrain: Terrain | null = null;
   /** Files of the ground that others need as well. */
   land: Land | null = null;
+  /** Grain of turf, sand and rock, the same for every hole. */
+  readonly detail: Detail;
   /** The point the live shadow map follows: usually the ball or golfer. */
   readonly focus = new THREE.Vector3();
   time = 0;
   private actors: Actor[] = [];
-  private readonly detail: Detail;
   private scale = 1;
   private day = 0.7;
   private eye = 1;
@@ -240,7 +241,11 @@ export class World {
     c.z = -wind.x * 2.2 * this.time * c.y + 3.1;
     c.w = -wind.z * 2.2 * this.time * c.y + 7.7;
     this.camera.updateMatrixWorld();
-    this.sky.follow(this.focus.x, this.focus.y, this.focus.z, this.quality.shadowRadius);
+    // Live shadows fall on the ground. Laid round a ball high over a canyon, their square would miss the slope below it,
+    // and trees there would lose their shade or keep it in a strip.
+    const { x, y, z } = this.focus;
+    const floor = this.hole ? this.hole.ground.height(x, z) + 8 : y;
+    this.sky.follow(x, Math.min(y, floor), z, this.quality.shadowRadius);
     this.terrain?.update(this.camera, this.quality);
     this.adapt(dt);
     for (const a of this.actors) a.update?.(dt, this);

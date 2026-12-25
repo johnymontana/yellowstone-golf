@@ -40,19 +40,20 @@ export function material(g: GLTF, name: string): THREE.MeshStandardMaterial {
 
 /**
  * Walls and roofs repeat a two-metre sheet. This evens out the blotches that give the repeat away and lays the
- * sheet's own grain over it again at building scale.
+ * sheet's own grain over it again at building scale. Of masonry it evens out only what is wider than a stone, and leaves
+ * out the runs of rain: laid over the courses, both blur them.
  */
-export function untile(s: THREE.WebGLProgramParametersWithUniforms): void {
+export const untile = (stone: boolean) => (s: THREE.WebGLProgramParametersWithUniforms) => {
   s.fragmentShader = s.fragmentShader.replace(
     '#include <map_fragment>',
     /* glsl */ `
     vec3 sheetMean = textureLod(map, vMapUv, 12.0).rgb;
-    vec3 sheetLow = max(texture2D(map, vMapUv, 4.0).rgb, 0.01);
+    vec3 sheetLow = max(${stone ? 'textureLod(map, vMapUv, 7.0)' : 'texture2D(map, vMapUv, 4.0)'}.rgb, 0.01);
     vec3 sheet = texture2D(map, vMapUv).rgb * mix(vec3(1.0), sheetMean / sheetLow, 0.8);
-    float weather = textureLod(map, vMapUv * 0.071 + 0.37, 4.0).g * textureLod(map, vMapUv.yx * vec2(0.19, 0.027) + 0.11, 4.0).g / (sheetMean.g * sheetMean.g);
+    float weather = textureLod(map, vMapUv * 0.071 + 0.37, 4.0).g * ${stone ? 'sheetMean.g' : 'textureLod(map, vMapUv.yx * vec2(0.19, 0.027) + 0.11, 4.0).g'} / (sheetMean.g * sheetMean.g);
     diffuseColor.rgb *= sheet * clamp(mix(1.0, weather, 0.85), 0.55, 1.5);`,
   );
-}
+};
 
 /** Strips of the wood sheet, see tools/blender/course_tex.py. */
 export const WOOD = { log: 6, planks: 6, px: 1 / 8 } as const;
@@ -64,6 +65,15 @@ export const PATCH = { steel: [0.33, 0.94], white: [0.58, 0.94], grey: [0.83, 0.
 const A = new THREE.Vector3();
 const B = new THREE.Vector3();
 const C = new THREE.Vector3();
+
+/** The part of a round post under the foot of a model, `down` metres long; its top at the origin. */
+export function postFoot(down: number): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(0.081, 0.084, down, 14, 1, true).translate(0, -down / 2, 0);
+  const uv = g.getAttribute('uv');
+  // The grain of the wood sheet runs along it.
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getY(i) * down) / 2, stripV(WOOD.log, uv.getX(i)));
+  return g;
+}
 
 /** Collects triangles for one material. Positions are world metres relative to `origin`. */
 export class Builder {

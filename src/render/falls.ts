@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { loadBy } from '../course/files.ts';
 import type { Hole } from '../course/hole.ts';
 import type { FallsDef, XZ } from '../course/types.ts';
-import { WATER_LIGHT } from './geysers.ts';
+import { thin } from './fall-path.ts';
+import { sprayTexture, WATER_LIGHT } from './geysers.ts';
 import { COMMON_GLSL, shared } from './shared.ts';
 import { Vapor, Volume } from './steam.ts';
+import { thinFall, type ThinFall } from './thin-falls.ts';
 import type { Actor, World } from './world.ts';
 
 const G = 9.81;
@@ -30,7 +32,8 @@ varying vec3 vRay;
 void main() {
   vFlow = aFlow;
   vRay = position - cameraPosition;
-  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+  // Far ground is drawn coarser than the water knows it, and would come through: the sheet is drawn a little nearer.
+  gl_Position = projectionMatrix * viewMatrix * vec4(position - vRay * 0.011, 1.0);
 }`;
 /**
  * The pattern is indexed by the moment each drop left the lip. Water that left a second apart is metres
@@ -70,7 +73,7 @@ void main() {
   alpha *= 1.0 - 0.55 * smoothstep(0.75, 1.0, k);
   if (alpha < 0.01) discard;
   vec3 rd = normalize(vRay);
-  vec2 l = textureLod(uLightMap, (cameraPosition + vRay).xz / uHoleSize + 0.5, 1.5).rg;
+  vec2 l = textureLod(uLightMap, (cameraPosition + vRay).xz / uHoleSize + 0.5, 3.5).rg;
   float lit = (0.66 + 0.5 * body) * (0.8 + 0.1 * sheet);
   vec3 c = whitewater(rd, lit, 0.85 * body, l.r) * vec3(0.98, 1.0, 1.0);
   // Smooth deep water at the lip lets green light through before it breaks up.
@@ -155,31 +158,56 @@ function sheets(
   const flow: number[] = [];
   const idx: number[] = [];
   const foot = new THREE.Vector3();
+  /**
+   * The way out from the wall for each row of a column. Where rock comes forward the water has been thrown clear of it
+   * from the lip on: the least path that nowhere turns outward again, so that no ledge shows as a fold in the sheet.
+   */
+  const thrown = (rock: Float32Array): Float32Array => {
+    const need = Float32Array.from(rock, (at, r) =>
+      Math.max(lip + (LIP * last * r) / ROWS, Math.min(at, mid[r]! + 4) + 0.8),
+    );
+    need[0] = lip - 0.6;
+    const out = new Float32Array(ROWS + 1);
+    for (let r = 0; r < ROWS;) {
+      let to = r + 1;
+      for (let k = r + 2; k <= ROWS; k++)
+        if ((need[k]! - need[r]!) * (to - r) >= (need[to]! - need[r]!) * (k - r)) to = k;
+      for (let k = r; k <= to; k++) out[k] = need[r]! + ((need[to]! - need[r]!) * (k - r)) / (to - r);
+      r = to;
+    }
+    return out;
+  };
+  const main = thrown(mid);
   const half = [-1, 1].map((side) => {
     const wide = new Float32Array(ROWS + 1);
     for (let r = 0; r <= ROWS; r++) {
       const k = (r / ROWS) ** 2;
-      const s = Math.max(lip + (LIP * last * r) / ROWS, mid[r]! + 0.8) + 1.5;
+      const s = main[r]! + 1.5;
       const open = f.width * 0.5 * (1 + 0.95 * k ** 0.8);
       const want = THREE.MathUtils.clamp(room(s, ty - drop * k, side) + 0.5, f.width * 0.42, open);
       // It leaves the lip as wide as the river and never jumps sideways.
       wide[r] = r ? THREE.MathUtils.clamp(want, wide[r - 1]! - 0.25, wide[r - 1]! + 0.35) : f.width * 0.5;
     }
+    // The rock beside it is rough, the edge of falling water is not.
+    for (let pass = 0; pass < 12; pass++)
+      for (let r = 1; r < ROWS; r++) wide[r] = (wide[r - 1]! + 2 * wide[r]! + wide[r + 1]!) / 4;
     return wide;
   });
+  // Neighbouring strands hold together: what pushes one out takes the next ones along.
+  const way = Array.from({ length: COLS + 1 }, (_, c) => thrown(bed((c / COLS - 0.5) * f.width)));
+  for (let pass = 0; pass < 6; pass++)
+    for (let c = 0; c <= COLS; c++)
+      for (let r = 0; r <= ROWS; r++)
+        way[c]![r] = (way[Math.max(0, c - 1)]![r]! + 2 * way[c]![r]! + way[Math.min(COLS, c + 1)]![r]!) / 4;
   for (let layer = 0; layer < SHEETS; layer++) {
     const base = pos.length / 3;
     for (let c = 0; c <= COLS; c++) {
       const u = c / COLS - 0.5;
-      const rock = bed(u * f.width);
-      let s = lip - 0.6;
       for (let r = 0; r <= ROWS; r++) {
         // Rows are even in time, so they are dense at the lip where the curve is.
         const k = (r / ROWS) ** 2;
         const t = last * (r / ROWS);
-        const rockAt = Math.min(rock[r]!, mid[r]! + 4);
-        s = Math.max(s, lip + LIP * t, rockAt + 0.8);
-        const out = s + layer * (0.25 + 0.9 * (r / ROWS));
+        const out = way[c]![r]! + layer * (0.25 + 0.9 * (r / ROWS));
         const wide = 2 * u * half[u < 0 ? 0 : 1]![r]! * (1 + layer * 0.03);
         const x = tx + dir[0] * out - dir[1] * wide;
         const z = tz + dir[1] * out + dir[0] * wide;
@@ -205,189 +233,7 @@ function sheets(
   return { geometry, last, foot, dir };
 }
 
-const RAPID_VERT = /* glsl */ `
-attribute vec4 aFoam; // metres along, -1..1 across, how broken the water is, half width
-varying vec4 vFoam;
-varying vec3 vRay;
-void main() {
-  vFoam = aFoam;
-  vRay = position - cameraPosition;
-  gl_Position = projectionMatrix * viewMatrix * vec4(position - vRay * 0.003, 1.0);
-}`;
-const RAPID_FRAG = /* glsl */ `
-uniform sampler2D uFall;
-uniform float uSpeed;
-varying vec4 vFoam;
-varying vec3 vRay;
-${COMMON_GLSL}
-void main() {
-  float s = vFoam.x, x = vFoam.y * vFoam.w;
-  float foot = length(fwidth(vec2(s, x))), blur = log2(max(foot, 1.0));
-  // Standing waves stay behind their stones while foam streams through them. Only their broad shape decides where
-  // the water turns white; the fine threads just break it up, or every fleck would end in a hard edge.
-  float still = textureLod(uFall, vec2(x / 37.0, s / 61.0), 4.0 + blur).g * 0.55 + textureLod(uFall, vec2(x / 17.0 + 0.4, s / 23.0), 5.0 + blur).g * 0.45;
-  float run = s - uTime * uSpeed;
-  vec2 a = texture2D(uFall, vec2(x / 9.0, -run / 17.0)).rb;
-  float b = texture2D(uFall, vec2(x / 4.1 + 0.6, -(run - uTime * uSpeed * 0.25) / 7.0)).b;
-  float lace = (a.y + b) * 0.5;
-  float broken = vFoam.z * smoothstep(1.0, 0.7, abs(vFoam.y));
-  float crest = broken * smoothstep(0.2, 0.85, still + broken * 0.12);
-  float foam = crest * smoothstep(0.0, 0.95, crest * 0.62 + lace * 0.38 + a.x * 0.36) + broken * 0.08;
-  vec2 l = bakedLight((cameraPosition + vRay).xz).rg;
-  // Far off, the pattern settles to its mean.
-  foam = mix(foam, broken * 0.4, smoothstep(12.0, 50.0, foot));
-  // Only on water: the banks are finer than the cross-sections.
-  foam *= smoothstep(0.45, 0.8, textureLod(uLightMap, (cameraPosition + vRay).xz / uHoleSize + 0.5, 0.0).b);
-  if (foam < 0.01) discard;
-  vec3 c = uSunColor * max(uSunDir.y, 0.05) * 0.3 * l.r * (0.75 + 0.35 * lace) + textureLod(uSkyMap, vec2(0.5, 0.86), 6.0).rgb * 0.85 * l.g;
-  // Water full of air is milky green before it is white.
-  c *= mix(vec3(0.56, 0.74, 0.72), vec3(1.0), smoothstep(0.1, 0.65, crest));
-  foam *= 0.92;
-  gl_FragColor = vec4(aerial(c, vRay) * foam, foam);
-}`;
-
-/** White water along the river, as strong as its bed is steep. Null where the river is calm. */
-export function rapids(
-  hole: Hole,
-  pts: XZ[],
-  falls: FallsDef[],
-): { geometry: THREE.BufferGeometry; speed: number } | null {
-  const water = (x: number, z: number) =>
-    hole.ground.contains(x, z, 2) && hole.plane(hole.light[2]!, x, z) > 128;
-  const STEP = 4;
-  const at: { x: number; z: number; dx: number; dz: number; s: number }[] = [];
-  let s = 0;
-  for (let i = 1; i < pts.length; i++) {
-    const [ax, az] = pts[i - 1]!;
-    const [bx, bz] = pts[i]!;
-    const len = Math.hypot(bx - ax, bz - az);
-    const n = Math.max(1, Math.round(len / STEP));
-    for (let k = 0; k < n; k++) {
-      const f = k / n;
-      at.push({
-        x: ax + (bx - ax) * f,
-        z: az + (bz - az) * f,
-        dx: (bx - ax) / len,
-        dz: (bz - az) / len,
-        s: s + len * f,
-      });
-    }
-    s += len;
-  }
-  // Banks of each cross-section, probed from the line that the map gives. The line has corners; the river turns.
-  const BEND = 7;
-  const cross = at.map((p, i) => {
-    let nx = 0;
-    let nz = 0;
-    for (let k = -BEND; k <= BEND; k++) {
-      const q = at[Math.min(Math.max(i + k, 0), at.length - 1)]!;
-      nx -= q.dz * (BEND + 1 - Math.abs(k));
-      nz += q.dx * (BEND + 1 - Math.abs(k));
-    }
-    const len = Math.hypot(nx, nz) || 1;
-    nx /= len;
-    nz /= len;
-    let c = NaN;
-    for (let k = 0; k <= 14 && Number.isNaN(c); k++)
-      for (const q of [k, -k]) if (Number.isNaN(c) && water(p.x + nx * q, p.z + nz * q)) c = q;
-    if (Number.isNaN(c)) return null;
-    let lo = c;
-    let hi = c;
-    while (hi < c + 34 && water(p.x + nx * (hi + 1), p.z + nz * (hi + 1))) hi++;
-    while (lo > c - 34 && water(p.x + nx * (lo - 1), p.z + nz * (lo - 1))) lo--;
-    const mid = (lo + hi) / 2;
-    return {
-      x: p.x + nx * mid,
-      z: p.z + nz * mid,
-      nx,
-      nz,
-      half: (hi - lo) / 2 + 0.5,
-      s: p.s,
-      y: hole.ground.height(p.x + nx * mid, p.z + nz * mid),
-      foam: 0,
-    };
-  });
-  const REACH = 4;
-  let strongest = 0;
-  let speed = 0;
-  let wet = 0;
-  cross.forEach((c, i) => {
-    if (!c) return;
-    const a = cross[i - REACH];
-    const b = cross[i + REACH];
-    // A drop steeper than this is a fall, drawn as one.
-    const slope = a && b ? Math.abs(a.y - b.y) / (b.s - a.s) : 0;
-    if (slope < 0.4) c.foam = THREE.MathUtils.smoothstep(slope, 0.002, 0.024);
-    // The pool under a fall boils whatever its slope.
-    for (const f of falls)
-      if (Math.abs(c.y - f.bottom[2]) < 5)
-        c.foam = Math.max(
-          c.foam,
-          Math.exp(-Math.max(0, Math.hypot(c.x - f.bottom[0], c.z - f.bottom[1]) - f.width) / 55) * 0.95,
-        );
-    strongest = Math.max(strongest, c.foam);
-    speed += Math.sqrt(Math.min(slope, 0.1));
-    wet++;
-  });
-  if (strongest < 0.08) return null;
-  // The banks jump about from one section to the next: take the run of them.
-  const even = cross.map((c, i) => {
-    if (!c) return null;
-    const m = { ...c, x: 0, z: 0, half: 0 };
-    let n = 0;
-    for (let k = -3; k <= 3; k++) {
-      const q = cross[i + k];
-      if (!q || Math.abs(q.y - c.y) > 4) continue;
-      m.x += q.x;
-      m.z += q.z;
-      m.half += q.half;
-      n++;
-    }
-    return { ...m, x: m.x / n, z: m.z / n, half: m.half / n };
-  });
-  const N = 6;
-  const pos: number[] = [];
-  const foam: number[] = [];
-  const idx: number[] = [];
-  let before: (typeof even)[number] = null;
-  for (const c of even) {
-    if (!c || c.half < 1) {
-      before = null;
-      continue;
-    }
-    // On a tight bend the inner ends would cross: hold them where they are.
-    if (
-      before &&
-      [-1, 1].some(
-        (v) =>
-          (c.x + c.nx * v * c.half - before!.x - before!.nx * v * before!.half) * c.nz -
-            (c.z + c.nz * v * c.half - before!.z - before!.nz * v * before!.half) * c.nx <
-          0.2,
-      )
-    )
-      continue;
-    const base = pos.length / 3;
-    for (let k = 0; k <= N; k++) {
-      const v = (k / N) * 2 - 1;
-      const x = c.x + c.nx * v * c.half;
-      const z = c.z + c.nz * v * c.half;
-      pos.push(x, hole.ground.height(x, z) + 0.05, z);
-      foam.push(c.s, v, c.foam, c.half);
-    }
-    if (before)
-      for (let k = 0; k < N; k++)
-        idx.push(base - N - 1 + k, base - N + k, base + k, base + k, base - N + k, base + k + 1);
-    before = c;
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geometry.setAttribute('aFoam', new THREE.Float32BufferAttribute(foam, 4));
-  geometry.setIndex(idx);
-  geometry.computeBoundingSphere();
-  return { geometry, speed: THREE.MathUtils.clamp(14 * (speed / Math.max(wet, 1)), 0.8, 3.5) };
-}
-
-/** Waterfalls of hole.json, the spray under them, and white water where the river runs steep. */
+/** Waterfalls of hole.json and the spray under them. */
 export async function create(w: World): Promise<Actor> {
   const hole = w.hole!;
   const defs = hole.json.falls ?? [];
@@ -397,29 +243,29 @@ export async function create(w: World): Promise<Actor> {
   tex.anisotropy = w.quality.anisotropy;
   const uFall = { value: tex };
 
-  for (const st of hole.json.streams) {
-    if (st.kind !== 'river' && st.kind !== 'stream') continue;
-    const r = rapids(hole, st.pts, defs);
-    if (!r) continue;
-    const m = new THREE.Mesh(
-      r.geometry,
-      new THREE.ShaderMaterial({
-        ...premultiplied,
-        vertexShader: RAPID_VERT,
-        fragmentShader: RAPID_FRAG,
-        uniforms: { ...shared, uFall, uSpeed: { value: r.speed } },
-        side: THREE.DoubleSide,
-      }),
-    );
-    m.renderOrder = 21;
-    object.add(m);
-  }
-
   const vapor = defs.length ? await Vapor.for(w) : null;
   const sprays: { v: Volume; foot: THREE.Vector4; at: THREE.Vector3 }[] = [];
+  /** `H`: the height of fall that the cloud at the foot is made for. */
+  const spray = (at: THREE.Vector3, dir: XZ, H: number, width: number) => {
+    const foot = { value: new THREE.Vector4(at.y, H, width, 0) };
+    const v = new Volume(vapor!, SPRAY, { uFoot: foot }, 2);
+    v.frame.value.set(at.x, at.z, dir[0], dir[1]);
+    vapor!.add(v);
+    sprays.push({ v, foot: foot.value, at });
+  };
+  const narrow: ThinFall[] = [];
+  const drops = defs.some(thin) ? await sprayTexture('spray', w.quality.anisotropy) : null;
   for (const f of defs) {
-    const s = sheets(hole, f);
     const drop = f.top[2] - f.bottom[2];
+    if (thin(f)) {
+      const t = thinFall(hole, f, w.quality.tier, uFall, { value: drops! });
+      narrow.push(t);
+      object.add(...t.meshes);
+      // A slim stream strikes with less: its cloud is that of a lower fall.
+      if (t.free) spray(new THREE.Vector3(...t.path.foot), t.path.dir, drop * 0.42, f.width);
+      continue;
+    }
+    const s = sheets(hole, f);
     const m = new THREE.Mesh(
       s.geometry,
       new THREE.ShaderMaterial({
@@ -439,11 +285,7 @@ export async function create(w: World): Promise<Actor> {
     );
     m.renderOrder = 30;
     object.add(m);
-    const foot = { value: new THREE.Vector4(f.bottom[2], drop, f.width, 0) };
-    const v = new Volume(vapor!, SPRAY, { uFoot: foot }, 2);
-    v.frame.value.set(s.foot.x, s.foot.z, s.dir[0], s.dir[1]);
-    vapor!.add(v);
-    sprays.push({ v, foot: foot.value, at: s.foot });
+    spray(s.foot, s.dir, drop, f.width);
   }
   const min = new THREE.Vector3();
   const max = new THREE.Vector3();
@@ -476,6 +318,8 @@ export async function create(w: World): Promise<Actor> {
     dispose() {
       for (const s of sprays) vapor!.remove(s.v);
       tex.dispose();
+      drops?.dispose();
+      for (const n of narrow) n.dispose();
       for (const c of object.children as THREE.Mesh[]) {
         c.geometry.dispose();
         (c.material as THREE.Material).dispose();

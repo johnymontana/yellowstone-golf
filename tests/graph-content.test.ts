@@ -1,10 +1,24 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { Surface } from '../src/course/surfaces.ts';
+import { Hole } from '../src/course/hole.ts';
+import { isThermal, isWater, Surface } from '../src/course/surfaces.ts';
 import { Atlas, type Content } from '../src/graph/content.ts';
 import { canHit, fallGain, windCarry } from '../src/graph/model.ts';
 import { farWords, goal, puttWords, speak, standing, strokeWords, when } from '../src/graph/words.ts';
+import {
+  airFor,
+  CLUBS,
+  launchFor,
+  lieAt,
+  makeWind,
+  perfect,
+  planTo,
+  RADIUS,
+  simulate,
+} from '../src/physics/index.ts';
+import type { V3 } from '../src/physics/types.ts';
 import { askEngine, check } from '../tools/graph/check.ts';
+import { diskFetcher, holeIds } from './helpers.ts';
 
 vi.setConfig({ testTimeout: 120_000 });
 const wasm = readFileSync(new URL('../node_modules/@relate/relate-wasm/relate_bg.wasm', import.meta.url));
@@ -17,7 +31,7 @@ describe('the content', () => {
   it('has no problems in the engine', async () => expect(await askEngine(content, wasm)).toEqual([]));
 
   it('stays small enough to load beside a hole', () =>
-    expect(JSON.stringify(content).length).toBeLessThan(600_000));
+    expect(JSON.stringify(content).length).toBeLessThan(120_000 + 45_000 * content.holes.length));
 
   it('would be refused with a mistake in it', () => {
     const broken = (f: (c: Content) => void) => {
@@ -44,6 +58,75 @@ describe('the content', () => {
         for (let i = 6; i < h.plays.length; i += 7) h.plays[i] = 1;
       }),
     ).toMatch(/closes every way from tee/);
+  });
+});
+
+const ids = await holeIds();
+
+describe('strokes from a tee high above the hole', () => {
+  // The book of a level hole promises a run that a ball falling a hundred metres does not have.
+  it.each(ids)('%s: go to where a ball ends that is struck well', async (id) => {
+    const h = content.holes.find((q) => q.id === id)!;
+    const tee = h.zones.findIndex((z) => z[0] === 'tee-white');
+    const hole = await Hole.load(id, diskFetcher);
+    const { from, min, max } = hole.json.wind;
+    const [x, z] = hole.json.tees.white!.at;
+    const y = hole.json.tees.white!.y;
+    const ball: V3 = [x, y + RADIUS, z];
+    const lie = lieAt(hole, x, z, 0, () => 0.5);
+    const wind = makeWind({ from, speed: (min + max) / 2 }).steady;
+    const env = { air: airFor(y, 18), wind, obstacles: [], stimp: 10, wet: 0.4 };
+    for (let i = 0; i < h.plays.length; i += 7) {
+      const to = h.zones[h.plays[i + 1]!]!;
+      const way = Math.hypot(to[3] - x, to[4] - z);
+      if (h.plays[i] !== tee || y - to[5] < 30 || way < 60) continue;
+      const plan = planTo(hole, env, ball, [to[3], to[4]], lie, CLUBS[h.plays[i + 2]!]!.id);
+      const r = simulate(hole, env, ball, launchFor(plan, lie, perfect(plan)), { seed: 1 });
+      const off = Math.hypot(r.end[0] - to[3], r.end[2] - to[4]);
+      expect(off / way, `${plan.club} to ${to[9]} ends ${off.toFixed()} m off`).toBeLessThan(
+        to[0].startsWith('f') ? 0.11 : 0.06,
+      );
+      expect(isWater(r.endSurface) || isThermal(r.endSurface), `${plan.club} to ${to[9]} is lost`).toBe(
+        false,
+      );
+    }
+  });
+});
+
+describe('the journal in metres', () => {
+  /** "At the foot of" and "warm feet" are no lengths. */
+  const strange = (text: string): string[] =>
+    text
+      .replace(/\bat the foot of\b|\bfoot of a\b|\b(warm|its) feet\b/g, '')
+      .match(
+        /\b(feet|foot|miles?|yards?|inch(es)?|pounds?|acres?|gallons?|Fahrenheit|quarts?|tons?|half a mile)\b|°F/gi,
+      ) ?? [];
+  const texts = [...content.features, ...content.links, ...content.reasons];
+
+  it('has a second text wherever the first holds feet, miles, pounds or Fahrenheit', () => {
+    expect(texts.filter((t) => strange(t.text).length && !t.metric).map((t) => t.text)).toEqual([]);
+    expect(texts.filter((t) => t.metric).length).toBeGreaterThan(30);
+  });
+  it('says the same in both, but for the figures', () => {
+    for (const { text, metric } of texts) {
+      if (!metric) continue;
+      expect(strange(metric), metric).toEqual([]);
+      expect(strange(text).length, `${text} needs no second text`).toBeGreaterThan(0);
+      const bare = (s: string) =>
+        s
+          .replace(/\d[\d,.]*/g, '')
+          .split(/[^\p{L}]+/u)
+          .filter((w) => w.length > 3 && !/^(metres?|feet|foot|miles?)$/.test(w));
+      const kept = bare(text).filter((w) => bare(metric).includes(w)).length;
+      expect(kept / bare(text).length, metric).toBeGreaterThan(0.6);
+    }
+  });
+  it('keeps lengths out of what has no second text', () => {
+    const others = [
+      ...content.features.flatMap((f) => [f.hint, f.starter ?? '', f.geyser?.note ?? '', f.name]),
+      ...Object.values(content.kinds).flatMap((k) => [k.clue, k.clueBack, k.rel, k.back]),
+    ];
+    expect(others.filter((t) => strange(t).length)).toEqual([]);
   });
 });
 

@@ -102,3 +102,14 @@ export function stroke(
 /** Largest letter height up to `max` at which the line fits `width`. */
 export const fit = (s: string, width: number, max: number): number =>
   Math.min(max, (width * 10) / Math.max(lineWidth(s), 1));
+
+/**
+ * Where the number and the lettering of a hole sign stand, on a board 1024 wide: the middle and the height of the
+ * number, and where the name begins. Two digits are cut smaller, and the name starts after them.
+ */
+export function signColumns(n: number): { number: number; high: number; name: number } {
+  const high = n < 10 ? 190 : 152;
+  const wide = (lineWidth(String(n)) * high) / 10;
+  const number = Math.max(128, 74 + wide / 2);
+  return { number, high, name: Math.max(262, number + wide / 2 + 66) };
+}

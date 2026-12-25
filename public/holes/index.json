@@ -133,7 +133,7 @@
   "name": "Home Water",
   "place": "West Thumb Geyser Basin",
   "par": 3,
-  "blurb": "The last shot home goes between Abyss Pool and Black Pool to a white headland on the lake. To protect a good card, play short and left, where there is turf; long is water.",
+  "blurb": "One shot, between Abyss Pool and Black Pool, to a white headland on the lake. To protect a good card, play short and left, where there is turf; long is water.",
   "lon": -110.5712,
   "lat": 44.417,
   "yards": {
@@ -141,6 +141,150 @@
    "blue": 174,
    "white": 141,
    "red": 121
+  }
+ },
+ {
+  "id": "lake-butte",
+  "number": 10,
+  "name": "Lake Butte",
+  "place": "Yellowstone Lake",
+  "par": 4,
+  "blurb": "The back tee stands five hundred feet above a plain beside Yellowstone Lake. A ridge of dune sand splits the fairway: the side along the bluff leaves the shorter iron to the headland, the wide side keeps the lake at a distance.",
+  "lon": -110.2795,
+  "lat": 44.5085,
+  "yards": {
+   "gold": 566,
+   "blue": 553,
+   "white": 535,
+   "red": 392
+  }
+ },
+ {
+  "id": "south-rim",
+  "number": 11,
+  "name": "Artist's Rim",
+  "place": "Grand Canyon of the Yellowstone",
+  "par": 4,
+  "blurb": "From the south rim of the canyon, with Lower Falls at the head of the gorge, the drive crosses the gulf to a meadow on the edge. What remains is a wedge over sand, down to a green on the brink with the painted wall behind the flag; right and long belong to the canyon.",
+  "lon": -110.490123,
+  "lat": 44.719044,
+  "yards": {
+   "gold": 430,
+   "blue": 420,
+   "white": 411,
+   "red": 401
+  }
+ },
+ {
+  "id": "tower-fall",
+  "number": 12,
+  "name": "Tower Fall",
+  "place": "Tower Creek",
+  "par": 3,
+  "blurb": "A wedge down to a shelf in the bend of Tower Creek, 130 feet below the gold tee, with Tower Fall and its stone towers behind the flag. The bank on the left feeds a ball back to the turf; the creek on the right and behind gives nothing back.",
+  "lon": -110.3868,
+  "lat": 44.8945,
+  "yards": {
+   "gold": 135,
+   "blue": 126,
+   "white": 122,
+   "red": 103
+  }
+ },
+ {
+  "id": "narrows",
+  "number": 13,
+  "name": "The Narrows",
+  "place": "Yellowstone River at Calcite Springs",
+  "par": 4,
+  "blurb": "From the rim, 430 feet down to the Yellowstone, between the stone columns of the Narrows and the white slope of Calcite Springs. The meadow on the near bank is long and narrow: stop short on it and the river is a long carry, go far up it and the flag is close, but so is the bank.",
+  "lon": -110.3925,
+  "lat": 44.9035,
+  "yards": {
+   "gold": 433,
+   "blue": 428,
+   "white": 423,
+   "red": 408
+  }
+ },
+ {
+  "id": "thunderer",
+  "number": 14,
+  "name": "The Thunderer",
+  "place": "Soda Butte Creek",
+  "par": 5,
+  "blurb": "The Thunderer stands more than three thousand feet over every shot. A dry channel of dark sand crosses in front of the green: carry it with the second, or lay up in its bend, where a short iron looks straight down the green.",
+  "lon": -110.1,
+  "lat": 44.914,
+  "yards": {
+   "gold": 544,
+   "blue": 512,
+   "white": 463,
+   "red": 425
+  }
+ },
+ {
+  "id": "golden-gate",
+  "number": 15,
+  "name": "Golden Gate",
+  "place": "Golden Gate Canyon and Swan Lake Flat",
+  "par": 5,
+  "blurb": "The road leaves its canyon on a viaduct and climbs past Rustic Falls, and the tee shot follows it to a shelf in the gap of pale rock. Go for the green from there with a long wood, or lay up by the creek and pitch out onto the high plain.",
+  "lon": -110.7255,
+  "lat": 44.9335,
+  "yards": {
+   "gold": 544,
+   "blue": 534,
+   "white": 522,
+   "red": 492
+  }
+ },
+ {
+  "id": "fairy-falls",
+  "number": 16,
+  "name": "Fairy Falls",
+  "place": "Fairy Falls, below the Madison Plateau",
+  "par": 3,
+  "blurb": "All carry, over a wet meadow to a terrace at the foot of Fairy Falls. The low tongue in front is safe and leaves a chip up; the shelf behind the sand has the falls straight above the flag.",
+  "lon": -110.869,
+  "lat": 44.5255,
+  "yards": {
+   "gold": 189,
+   "blue": 163,
+   "white": 129,
+   "red": 113
+  }
+ },
+ {
+  "id": "riverside",
+  "number": 17,
+  "name": "Morning Glory",
+  "place": "Riverside Geyser and Morning Glory Pool",
+  "par": 4,
+  "blurb": "Riverside Geyser arches over the Firehole beside the line, and a full drive past it cuts the bend and leaves a pitch to the green near Morning Glory Pool. The shorter way crosses to turf on the old loop road first, and has the river to cross again with a long iron.",
+  "lon": -110.842,
+  "lat": 44.473,
+  "yards": {
+   "gold": 395,
+   "blue": 374,
+   "white": 354,
+   "red": 335
+  }
+ },
+ {
+  "id": "old-faithful-inn",
+  "number": 18,
+  "name": "Old Faithful",
+  "place": "Observation Point to the Firehole",
+  "par": 4,
+  "blurb": "The last tee shot falls from Observation Point toward Old Faithful, which stands behind the flag with the Inn to its right. Stay up on the brow and the second over the Firehole is long; let the drive run on down the slope and it is a short iron, played from just above the river.",
+  "lon": -110.8281,
+  "lat": 44.4618,
+  "yards": {
+   "gold": 468,
+   "blue": 425,
+   "white": 393,
+   "red": 364
   }
  }
 ]

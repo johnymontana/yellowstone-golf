@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { Hole } from '../src/course/hole.ts';
 import { smoothShadows, snap } from '../src/render/atmosphere.ts';
-import { cloudRadius, jet } from '../src/render/geysers.ts';
+import { cloudRadius, jet, launchSpeed, riseTime, wander } from '../src/render/geyser-jets.ts';
 import { breath, clear, lone, ORDER, sources } from '../src/render/steam.ts';
 import { diskFetcher, holeIds } from './helpers.ts';
 
@@ -96,6 +96,27 @@ describe('geysers', () => {
     // The steam moves off downwind instead of wrapping the jet.
     expect(cloudRadius(0, bee, 50)).toBeLessThan(1.5);
     expect(cloudRadius(15, bee, 50)).toBeGreaterThan(8);
+  });
+});
+
+describe('the column of Old Faithful', () => {
+  it('comes to a point: what gets highest strays least from the axis', () => {
+    const old = jet('old-faithful', 45, false);
+    /** How far a gout is from the axis at its top. */
+    const off = (share: number) => {
+      const v = launchSpeed(45 * share, 0.12);
+      return v * old.fan * wander(share) * riseTime(v, 0.12);
+    };
+    expect(off(1)).toBeLessThan(2);
+    expect(off(0.6)).toBeGreaterThan(off(1) * 1.5);
+    expect(off(0.8)).toBeGreaterThan(off(1));
+  });
+  it('splashes a few metres high before it goes, and steams all day', () => {
+    const old = jet('old-faithful', 45, false);
+    expect(old.splash).toBeGreaterThanOrEqual(10);
+    expect(old.splash).toBeLessThanOrEqual(15);
+    expect(old.idle).toBeGreaterThan(0);
+    expect(jet('lion', 20, false).idle).toBe(0);
   });
 });
 

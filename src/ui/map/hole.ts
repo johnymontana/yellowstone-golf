@@ -83,6 +83,7 @@ const STYLES: Record<string, TypeStyle> = {
   spring: { px: 12.5, weight: 700, italic: true, color: HOT, ground: GROUND },
   river: { px: 13.5, weight: 700, italic: true, color: BLUE, ground: WATER, track: 0.04, spread: 1.4 },
   creek: { px: 12, weight: 400, italic: true, color: BLUE, ground: GROUND, spread: 1.25 },
+  lake: { px: 15, weight: 700, italic: true, color: BLUE, ground: WATER, track: 0.08 },
   falls: { px: 13, weight: 700, color: BLUE, ground: GROUND },
   road: { px: 12, weight: 400, color: INK, ground: 'rgba(243,240,233,.9)', spread: 1.15 },
   trail: { px: 12, weight: 400, italic: true, color: '#4d5632', ground: GROUND, spread: 1.15 },
@@ -90,6 +91,10 @@ const STYLES: Record<string, TypeStyle> = {
   peak: { px: 13, weight: 400, italic: true, color: INK, ground: GROUND, sub: { px: 12, color: INK } },
   view: { px: 12, weight: 400, color: INK, ground: GROUND },
 };
+/** Metres from the middle of a hole to a sight that its plate still points to. */
+const FAR = 2500;
+/** Below this width, CSS pixels, the names of the lines stand in the list under the plate alone. */
+const WIDE = 700;
 /** Scale (CSS pixels to a metre) from which names of each rank are set. */
 const FROM = [0, 0, 1.15, 1.5, 2.4];
 const FIGURE: TypeStyle = {
@@ -100,6 +105,8 @@ const FIGURE: TypeStyle = {
   family: '"National Park"',
   sub: { px: 12, color: INK },
 };
+/** Size of a name at the edge. */
+const POINTER = 13;
 const TEES: Record<string, string> = { gold: '#e2ae2b', blue: '#2f6ea5', white: '#ffffff', red: '#c23b2b' };
 const KINDS: Record<PlayLine['kind'], { colour: string; dash: number[] }> = {
   safe: { colour: '#2f6b46', dash: [] },
@@ -107,6 +114,12 @@ const KINDS: Record<PlayLine['kind'], { colour: string; dash: number[] }> = {
   bold: { colour: '#b3392a', dash: [] },
   untried: { colour: '#7a3a86', dash: [2, 6] },
 };
+
+/** Eight points round a place, 26 metres off. */
+const SPOT = Array.from({ length: 8 }, (_, i): XZ => [
+  Math.cos((i * Math.PI) / 4) * 26,
+  Math.sin((i * Math.PI) / 4) * 26,
+]);
 
 const dist = (a: XZ, b: XZ) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const same = (a: XZ | null, b: XZ | null) => a === b || (!!a && !!b && a[0] === b[0] && a[1] === b[1]);
@@ -170,25 +183,80 @@ export function holeReach(
 export const leastZoom = (view: Pick<MapView, 'w' | 'h'>, size: number) =>
   Math.min(view.w, view.h) / (size * 1.02);
 
-/** The corner where the inset hides least of the hole. A covered tee, ball or flag is worse than any piece of fairway. */
+/**
+ * The corner where the inset hides least of the hole. A covered tee, ball or flag is worse than any piece of fairway, and
+ * `known`, what the hole is famous for, needs room for its name too.
+ */
 export function insetCorner(
   view: Pick<MapView, 'w' | 'h' | 'px'>,
   way: readonly XZ[],
   ends: readonly XZ[],
+  known: readonly XZ[] = [],
 ): number {
   let best = Infinity;
   let at = 0;
   for (let c = 0; c < 4; c++) {
     const b = insetBox(view.w, view.h, c);
     if (b.y + b.s + b.foot > view.h - 8) continue;
-    const under = (p: XZ) => {
+    const under = (p: XZ, room = 12) => {
       const [x, y] = view.px(...p);
-      return x > b.x - 12 && x < b.x + b.s + 12 && y > b.y - 12 && y < b.y + b.s + b.foot + 12;
+      return x > b.x - room && x < b.x + b.s + room && y > b.y - 12 && y < b.y + b.s + b.foot + 12;
     };
-    const cost = way.filter(under).length + ends.filter(under).length * 1000;
+    const cost =
+      way.filter((p) => under(p)).length +
+      ends.filter((p) => under(p)).length * 1000 +
+      known.filter((p) => under(p, 70)).length * 100;
     if (cost < best) [best, at] = [cost, c];
   }
   return at;
+}
+
+type Named = Plate['labels'][number];
+
+/**
+ * What the hole is famous for, among the names of its plate: the sight that hole.json names and what the hole is called
+ * after. It is named before every other place. A mountain that stands off the plate has no name on it and gets one here.
+ */
+export function famous(j: Pick<HoleJson, 'name' | 'sight'>, labels: readonly Named[]): (Named & { p: XZ })[] {
+  const { name, sight } = j;
+  const out = labels.filter(
+    (q): q is Named & { p: XZ } =>
+      !!q.p && (q.t === sight?.name || (q.r === 1 && q.k !== 'building' && q.t.startsWith(name))),
+  );
+  if (sight && !out.some((q) => q.t === sight.name) && Math.hypot(sight.at[0], sight.at[1]) < FAR)
+    out.push({ k: 'view', t: sight.name, r: 1, p: [sight.at[0], sight.at[1]] });
+  return out;
+}
+
+export type Rect = readonly [number, number, number, number];
+
+/**
+ * A place in the window for the name of something that lies outside it, `size` pixels large: at the edge, as near to the
+ * way there as the other things in the window (`taken`) allow. Null if there is no room.
+ */
+export function atEdge(
+  w: number,
+  h: number,
+  [x, y]: readonly [number, number],
+  size: readonly [number, number],
+  taken: readonly Rect[],
+): Rect | null {
+  const [a, b] = [w / 2 - 6 - size[0] / 2, h / 2 - 6 - size[1] / 2];
+  const [dx, dy] = [x - w / 2, y - h / 2];
+  const t = Math.min(a / Math.max(1e-6, Math.abs(dx)), b / Math.max(1e-6, Math.abs(dy)));
+  const from = [dx * t, dy * t] as const;
+  // Round the edge in steps, nearest first.
+  const round: [number, number][] = [];
+  for (let u = -a; u <= a; u += 6) round.push([u, -b], [u, b]);
+  for (let v = -b; v <= b; v += 6) round.push([-a, v], [a, v]);
+  const off = (q: readonly [number, number]) => Math.hypot(q[0] - from[0], q[1] - from[1]);
+  for (const [u, v] of [[...from] as [number, number], ...round.sort((p, q) => off(p) - off(q))]) {
+    const [l, o] = [w / 2 + u - size[0] / 2, h / 2 + v - size[1] / 2];
+    const box = [l, o, l + size[0], o + size[1]] as const;
+    if (taken.every((q) => box[0] > q[2] + 3 || box[2] < q[0] - 3 || box[1] > q[3] + 3 || box[3] < q[1] - 3))
+      return box;
+  }
+  return null;
 }
 
 class HolePlate implements HoleMap {
@@ -222,6 +290,9 @@ class HolePlate implements HoleMap {
   private first: Camera | null = null;
   /** Where the line of play meets water and leaves it. */
   private edges: XZ[] = [];
+  /** What the hole is famous for, and where at the edge its name points the way. */
+  private fame: (Named & { p: XZ })[] = [];
+  private pointers: { t: string; style: TypeStyle; box: Rect; turn: number }[] = [];
   private touched = false;
   private dead = false;
   private readonly box: [number, number, number, number];
@@ -259,6 +330,7 @@ class HolePlate implements HoleMap {
         resized: () => {
           this.type.scale = this.view.w > 900 ? 1.1 : 1;
           this.type.reset();
+          this.relabel = true;
           this.insetAt = '';
           if (!this.touched) this.home(0);
         },
@@ -300,7 +372,9 @@ class HolePlate implements HoleMap {
     const plate = await json<Plate>(`${at}map.json`).catch(() => null);
     if (this.dead) return;
     this.plate = plate;
+    this.fame = famous(this.hole.json, plate?.labels ?? []);
     this.relabel = true;
+    if (!this.touched && this.view.w) this.home(0);
     this.view.invalidate();
     await fonts;
     if (!plate) return;
@@ -322,7 +396,8 @@ class HolePlate implements HoleMap {
     const now = { ...this.view.cam };
     Object.assign(this.view.cam, to);
     const ends = [...Object.values(j.tees).map((t) => t.at), this.ball, this.pin].filter((p) => p !== null);
-    this.at = insetCorner(this.view, [...j.green, ...j.path, ...this.ways(8)], ends);
+    const known = this.fame.filter((q) => q.k !== 'lake').map((q) => q.p);
+    this.at = insetCorner(this.view, [...j.green, ...j.path, ...this.ways(8)], ends, known);
     Object.assign(this.view.cam, now);
     this.view.flyTo(to, dur);
   }
@@ -544,13 +619,19 @@ class HolePlate implements HoleMap {
               `${this.long(l.left)} left`,
             );
         });
-      plate.labels.forEach((q, i) => {
+      // A geyser that is at work is named as such.
+      const works = this.shut();
+      const fame = this.fame.filter((q) => !works.some((c) => c.text && dist(c.at, q.p) < 20));
+      const known = new Set(this.fame.map((q) => q.t));
+      const names = plate.labels.filter((q) => !q.p || !known.has(q.t));
+      [...fame, ...names].forEach((q, i) => {
+        const first = i < fame.length;
         const l: Label = {
           id: `n:${q.k}:${q.t}`,
           text: [q.t],
           style: STYLES[q.k]!,
-          rank: 100 + q.r * 100 + i / 10,
-          from: FROM[q.r]!,
+          rank: first ? 2 + i / 10 : 100 + q.r * 100 + i / 10,
+          from: first ? 0 : FROM[q.r]!,
         };
         if (q.s) l.line = q.s;
         else {
@@ -560,6 +641,13 @@ class HolePlate implements HoleMap {
           if (words.length > 2 && q.t.length > 16) {
             const cut = Math.ceil(words.length / 2);
             l.text = [words.slice(0, cut).join(' '), words.slice(cut).join(' ')];
+          }
+          // A lake is named wherever the window has water enough.
+          if (first && q.k === 'lake') {
+            l.text = words;
+            l.at = q.p!;
+            l.or = this.water(q.p!);
+            delete l.dot;
           }
         }
         if (q.y)
@@ -604,12 +692,15 @@ class HolePlate implements HoleMap {
           text: [c.text],
           style: { ...FIGURE, px: 12.5, family: '"Noto Sans"', color: '#9b2a1d' },
           rank: 9,
-          at: c.at,
-          or: [this.off(c.at, c.radius + 9)],
+          dot: c.at,
+          reach: c.radius,
+          side: this.rightOfPlay(c.at) ? 'r' : 'l',
+          gap: 5,
           from: 0,
         }),
     );
-    this.lines.forEach((l) => {
+    const named = this.view.w >= WIDE ? this.lines : [];
+    named.forEach((l) => {
       const p =
         l.points.length > 2 ? l.points[1]! : l.points.length === 2 ? mid(l.points[0]!, l.points[1]!) : null;
       if (p)
@@ -633,10 +724,26 @@ class HolePlate implements HoleMap {
     return out;
   }
 
-  /** A point below another on the screen, `m` metres away. */
-  private off(p: XZ, m: number): XZ {
-    const b = (this.bearing * Math.PI) / 180;
-    return [p[0] - Math.sin(b) * m, p[1] + Math.cos(b) * m];
+  /** Does this lie to the right of the way from the ball to the flag, as the plate is turned? */
+  private rightOfPlay(p: XZ): boolean {
+    const way = this.route();
+    const [a, b] = [way[0]!, way.at(-1)!];
+    return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0;
+  }
+
+  /** Places in open water, the nearest to `p` first: where the name of a lake can stand. */
+  private water(p: XZ): XZ[] {
+    const { hole } = this;
+    const wet = hole.light[2];
+    const half = hole.json.size / 2;
+    const out: XZ[] = [];
+    if (!wet) return out;
+    const step = 40;
+    for (let x = -half + step; x < half; x += step)
+      for (let z = -half + step; z < half; z += step)
+        if ([0, 1, 2, 3, 4, 5, 6, 7].every((i) => hole.plane(wet, x + SPOT[i]![0], z + SPOT[i]![1]) > 128))
+          out.push([x, z]);
+    return out.sort((a, b) => dist(a, p) - dist(b, p));
   }
 
   /** Closures that are not simply the room around a herd, which has its own drawing. */
@@ -721,6 +828,76 @@ class HolePlate implements HoleMap {
   }
 
   private obstacles(): [number, number, number, number][] {
+    return [...this.markers(), ...this.pointers.map((q): [number, number, number, number] => [...q.box])];
+  }
+
+  /** The names of famous places that lie outside the window or under the inset, each at the edge with an arrow there. */
+  private point(ctx: CanvasRenderingContext2D): void {
+    const { view } = this;
+    const { w, h, cam } = view;
+    const now: typeof this.pointers = [];
+    // Close to the green it is about the green.
+    if (this.first && cam.k < this.first.k * 1.6) {
+      const shown = new Set(this.type.shown().map((q) => q.id));
+      const taken: Rect[] = this.markers();
+      const way = this.route();
+      for (let i = 1; i < way.length; i++) {
+        const [a, b] = [view.px(...way[i - 1]!), view.px(...way[i]!)];
+        const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 12);
+        for (let k = 0; k <= n; k++) {
+          const [x, y] = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
+          taken.push([x - 9, y - 9, x + 9, y + 9]);
+        }
+      }
+      const i = this.insetBox();
+      for (const q of this.fame) {
+        if (q.k === 'lake' || shown.has(`n:${q.k}:${q.t}`)) continue;
+        const [x, y] = view.px(...q.p);
+        const under = x > i.x && x < i.x + i.s && y > i.y && y < i.y + i.s + i.foot;
+        if (x > 8 && x < w - 8 && y > 8 && y < h - 8 && !under) continue;
+        const style = STYLES[q.k]!;
+        ctx.font = `${style.italic ? 'italic ' : ''}700 ${POINTER * this.type.scale}px "Noto Sans", sans-serif`;
+        const box = atEdge(w, h, [x, y], [ctx.measureText(q.t).width + 34, 24], taken);
+        if (!box) continue;
+        taken.push(box);
+        const turn = Math.atan2(y - (box[1] + box[3]) / 2, x - (box[0] + box[2]) / 2);
+        now.push({ t: q.t, style, box, turn });
+      }
+    }
+    const key = (l: typeof now) => l.map((q) => `${q.t}${q.box.map(Math.round).join()}`).join();
+    if (key(now) !== key(this.pointers)) {
+      this.pointers = now;
+      this.type.touch();
+    }
+    for (const { t, style, box, turn } of now) {
+      const [l, o, r, b] = box;
+      ctx.fillStyle = 'rgba(247,245,234,.94)';
+      ctx.fillRect(l, o, r - l, b - o);
+      ctx.fillStyle = ctx.strokeStyle = style.color;
+      ctx.font = `${style.italic ? 'italic ' : ''}700 ${POINTER * this.type.scale}px "Noto Sans", sans-serif`;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      // The arrow stands on the side it points to.
+      const right = Math.cos(turn) > 0;
+      const mid = (o + b) / 2;
+      ctx.fillText(t, right ? l + 7 : l + 27, mid + 0.5);
+      ctx.save();
+      ctx.translate(right ? r - 14 : l + 14, mid);
+      ctx.rotate(turn);
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-7, 0);
+      ctx.lineTo(7, 0);
+      ctx.moveTo(2.5, -4.5);
+      ctx.lineTo(7, 0);
+      ctx.lineTo(2.5, 4.5);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  private markers(): [number, number, number, number][] {
     const { w, h } = this.view;
     const i = this.insetBox();
     const out: [number, number, number, number][] = [
@@ -785,6 +962,7 @@ class HolePlate implements HoleMap {
       ctx.stroke();
     }
     this.type.draw(ctx, dt);
+    this.point(ctx);
     this.drawMarks(ctx);
     this.drawInset(ctx);
     this.drawBar(ctx);

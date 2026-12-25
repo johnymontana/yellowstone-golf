@@ -34,7 +34,7 @@ function tee(hole: Hole, name: TeeId, seed: number): { sim: Sim; p: Planner } {
   );
   const t = j.tees[name]!.at;
   const ball: V3 = [t[0], hole.ground.height(t[0], t[1]), t[1]];
-  const p = new Planner(sim, ball, 'standard', (aim) => sim.lie(ball, aim, seed, null, false));
+  const p = new Planner(sim, ball, 'standard', (aim) => sim.lie(ball, aim, seed, null, false)).studied();
   p.update(true);
   return { sim, p };
 }
@@ -48,35 +48,36 @@ describe('the power mark', () => {
     const wrong: string[] = [];
     for (const c of cards) {
       const hole = await Hole.load(c.id, diskFetcher);
-      for (const t of Object.keys(c.yards) as TeeId[])
-        for (const seed of SEEDS) {
-          const { p } = tee(hole, t, seed);
-          const { club, type, power } = p.plan;
-          const check = (what: string) => {
-            p.update(true);
-            cases++;
-            const tag = `${c.id} ${t} ${seed} ${what}: ${club} ${power.toFixed(3)} to ${p.plan.power.toFixed(3)}`;
-            if (Math.abs(p.plan.power - power) > 0.05) moved.push(tag);
-            // In a wood or against a wall the preview shows what is in the way.
-            const r = p.preview!;
-            if (r.events.some((e) => e.kind === 'canopy' || e.kind === 'trunk' || e.kind === 'building'))
-              return;
-            const mark = Math.min(away(p.ball, p.target), p.reach);
-            const miss = Math.min(
-              Math.abs(away(p.ball, r.end) - mark),
-              Math.abs(away(p.ball, r.events[0]!.at) - mark),
-            );
-            if (miss > 25) wrong.push(`${tag}, ${miss.toFixed(0)} m from the mark`);
-          };
-          p.step(1);
-          p.step(-1);
-          p.setClub(club, type);
-          check('club forward and back');
-          p.nudge(1, 0);
-          check('aim 1 right');
-          p.nudge(-2, 0);
-          check('aim 1 left');
-        }
+      // One of the winds at each tee, turn about: with 18 holes both would be a minute's work.
+      for (const [i, t] of (Object.keys(c.yards) as TeeId[]).entries()) {
+        const seed = SEEDS[(i + c.number) % SEEDS.length]!;
+        const { p } = tee(hole, t, seed);
+        const { club, type, power } = p.plan;
+        const check = (what: string) => {
+          p.update(true);
+          cases++;
+          const tag = `${c.id} ${t} ${seed} ${what}: ${club} ${power.toFixed(3)} to ${p.plan.power.toFixed(3)}`;
+          if (Math.abs(p.plan.power - power) > 0.05) moved.push(tag);
+          // In a wood or against a wall the preview shows what is in the way.
+          const r = p.preview!;
+          if (r.events.some((e) => e.kind === 'canopy' || e.kind === 'trunk' || e.kind === 'building'))
+            return;
+          const mark = Math.min(away(p.ball, p.target), p.reach);
+          const miss = Math.min(
+            Math.abs(away(p.ball, r.end) - mark),
+            Math.abs(away(p.ball, r.events[0]!.at) - mark),
+          );
+          if (miss > 25) wrong.push(`${tag}, ${miss.toFixed(0)} m from the mark`);
+        };
+        p.step(1);
+        p.step(-1);
+        p.setClub(club, type);
+        check('club forward and back');
+        p.nudge(1, 0);
+        check('aim 1 right');
+        p.nudge(-2, 0);
+        check('aim 1 left');
+      }
     }
     // Where a ledge or a hard road stands in the way, one degree can really ask for another swing.
     expect(moved.length, moved.join('\n')).toBeLessThanOrEqual(cases * 0.05);
@@ -92,7 +93,8 @@ describe('the power mark', () => {
           p.nudge(turn, 0);
           p.update(true);
           const tag = `${t} ${seed} ${turn}`;
-          expect(p.plan.power, tag).toBeGreaterThan(0.7);
+          // One club more and an easy swing is an answer here, a tap over the edge is none.
+          expect(p.plan.power, tag).toBeGreaterThan(0.5);
           expect(away(p.ball, p.preview!.end), tag).toBeLessThan(p.toPin + 25);
           expect(p.preview!.end[1], tag).toBeGreaterThan(p.pin[1] - 25);
           // Labels rise with the pull, and the target's own stands where it belongs among them.

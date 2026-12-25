@@ -379,6 +379,7 @@ export class Input {
   /** Every frame: the needle, and keys held down. */
   frame(t: number, dt: number): void {
     const m = this.meter;
+    if (m || this.fingers.size || this.keys.size) this.game.attend();
     if (m) {
       const n = m.needle(t);
       this.view.needle(n);

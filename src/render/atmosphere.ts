@@ -3,21 +3,24 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { Quality } from './quality.ts';
 import { shared } from './shared.ts';
 
-/** Sky moods. `cover` 0-1 is cumulus cover, `cirrus` 0-1 high streaks, `haze` scales aerosols, `mist` ground mist per metre. */
+/** Sky moods. `cover` 0-1 is cumulus cover, `cirrus` 0-1 high streaks, `haze` scales aerosols, `mist`: see uMist. */
 export interface Mood {
   cover: number;
   cirrus: number;
   haze: number;
-  mist: number;
+  mist: readonly [density: number, height: number, banks: number];
   exposure: number;
 }
+const NONE = [0, 40, 0] as const;
 export const MOODS: Record<string, Mood> = {
-  clear: { cover: 0.12, cirrus: 0.25, haze: 0.8, mist: 0, exposure: 1 },
-  fair: { cover: 0.38, cirrus: 0.3, haze: 1, mist: 0, exposure: 1 },
-  steamy: { cover: 0.25, cirrus: 0.45, haze: 1.3, mist: 0.0011, exposure: 1.05 },
-  dramatic: { cover: 0.62, cirrus: 0.35, haze: 1.2, mist: 0, exposure: 1.1 },
-  golden: { cover: 0.32, cirrus: 0.6, haze: 1.7, mist: 0.0003, exposure: 1.1 },
-  smoky: { cover: 0.1, cirrus: 0.2, haze: 4, mist: 0, exposure: 1.1 },
+  clear: { cover: 0.12, cirrus: 0.25, haze: 0.8, mist: NONE, exposure: 1 },
+  fair: { cover: 0.38, cirrus: 0.3, haze: 1, mist: NONE, exposure: 1 },
+  /** A cold morning on a basin with houses round it: steam over the springs, the far side still sharp. */
+  crisp: { cover: 0.25, cirrus: 0.45, haze: 0.7, mist: [0.00022, 22, 1], exposure: 1.05 },
+  steamy: { cover: 0.25, cirrus: 0.45, haze: 0.9, mist: [0.0007, 26, 1], exposure: 1.05 },
+  dramatic: { cover: 0.62, cirrus: 0.35, haze: 1.2, mist: NONE, exposure: 1.1 },
+  golden: { cover: 0.32, cirrus: 0.6, haze: 1.7, mist: [0.0003, 40, 0], exposure: 1.1 },
+  smoky: { cover: 0.1, cirrus: 0.2, haze: 4, mist: NONE, exposure: 1.1 },
 };
 
 /**
@@ -317,9 +320,12 @@ export class Atmosphere {
             float el = asin(clamp(d.y, -1.0, 1.0)), u = atan(d.x, -d.z) * 0.15915494 + 0.5;
             vec4 s = el > 0.0 ? high(vec2(u, sqrt(el * 0.63661977))) : textureLod(uMap, vec2(u, el * 0.31830989 + 0.5), 0.0);
             float c = dot(d, uSunDir);
-            // A limb-darkened disc a little larger than life, so bloom has something to hold on to.
-            float disc = smoothstep(0.99993, 0.99998, c);
-            gl_FragColor = vec4(s.rgb + uSunColor * disc * 45.0 * s.a * s.a, 1.0);
+            // Larger than life and soft at the rim, in the glow that air lays round it: a hard white disc reads as a button.
+            float off = sqrt(max(2.0 - 2.0 * c, 0.0)) * 57.3;
+            float disc = exp(-off * off / 0.05);
+            vec3 gold = uSunColor * uSunColor / max(max(uSunColor.r, uSunColor.g), 1e-3);
+            vec3 glow = gold * (0.55 * exp(-off / 0.6) + 0.05 * exp(-off / 3.0)) * (0.35 + 0.65 * s.a);
+            gl_FragColor = vec4(s.rgb + glow + uSunColor * disc * 45.0 * s.a * s.a, 1.0);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
           }`,
@@ -356,7 +362,7 @@ export class Atmosphere {
       3.4e-5 + 0.65e-5 * mood.haze,
     );
     shared.uHazeBase.value = elevation;
-    shared.uMist.value = mood.mist;
+    shared.uMist.value.set(...mood.mist);
     this.exposure = mood.exposure;
     const u = this.bake.uniforms;
     u.uAlt!.value = elevation;

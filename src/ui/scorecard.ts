@@ -9,6 +9,7 @@ import {
   type HoleScore,
   type Round,
 } from '../game/state.ts';
+import { SIDE, roundName, sides } from '../game/stretch.ts';
 import { button, h } from './dom.ts';
 import type { Screens } from './screens.ts';
 
@@ -28,11 +29,19 @@ const mark = (s: HoleScore): HTMLElement => {
   return h('span', { class: `mark ${cls}` }, s.done || s.strokes ? String(s.strokes) : '\u00a0');
 };
 
-export function cardTable(round: Round, cards: Map<string, HoleCard>): HTMLElement {
-  const t = totals(round.scores);
-  const row = (s: HoleScore, i: number) => {
+const cell = (cls: string, text: string | HTMLElement) => h('td', { class: cls }, text);
+
+/** One side of the card, or the `whole` of a round too short to have two. */
+function side(
+  name: string,
+  rows: { s: HoleScore; now: boolean }[],
+  cards: Map<string, HoleCard>,
+  sum: string,
+  whole = false,
+): HTMLElement {
+  const t = totals(rows.map((r) => r.s));
+  const row = ({ s, now }: { s: HoleScore; now: boolean }, i: number) => {
     const c = cards.get(s.hole);
-    const now = i === round.index && !s.done;
     return h(
       'tr',
       { class: now ? 'is-now' : '' },
@@ -55,14 +64,14 @@ export function cardTable(round: Round, cards: Map<string, HoleCard>): HTMLEleme
         },
         mark(s),
       ),
-      h('td', { class: 'wide' }, s.done ? String(s.putts) : ''),
-      h('td', { class: 'wide' }, s.penalties ? String(s.penalties) : ''),
+      cell('wide', s.done ? String(s.putts) : ''),
+      cell('wide', s.penalties ? String(s.penalties) : ''),
     );
   };
   return h(
     'table',
     { class: 'card' },
-    h('caption', { class: 'hidden-text' }, 'Scorecard'),
+    h('caption', { class: 'hidden-text' }, name),
     h(
       'thead',
       null,
@@ -76,19 +85,49 @@ export function cardTable(round: Round, cards: Map<string, HoleCard>): HTMLEleme
         h('th', { scope: 'col', class: 'wide' }, 'Penalties'),
       ),
     ),
-    h('tbody', null, round.scores.map(row)),
+    h('tbody', null, rows.map(row)),
     h(
       'tfoot',
       null,
       h(
         'tr',
         null,
-        h('th', { scope: 'row' }, t.holes === round.scores.length ? 'Total' : `After ${t.holes}`),
-        h('td', null, String(t.par)),
-        h('td', null, t.holes ? `${t.strokes} (${toParText(t.toPar)})` : ''),
-        h('td', { class: 'wide' }, t.holes ? String(t.putts) : ''),
-        h('td', { class: 'wide' }, t.penalties ? String(t.penalties) : ''),
+        h('th', { scope: 'row' }, sum),
+        // The par of the holes behind the player, so that it can be held against the strokes.
+        h('td', null, t.holes ? String(t.par) : ''),
+        h(
+          'td',
+          { class: 'card-score' },
+          t.holes ? `${t.strokes}${whole ? ` (${toParText(t.toPar)})` : ''}` : '',
+        ),
+        cell('wide', t.holes ? String(t.putts) : ''),
+        cell('wide', t.penalties ? String(t.penalties) : ''),
       ),
+    ),
+  );
+}
+
+/**
+ * The card. More than nine holes are set as on paper, Out beside In and in order of number, whatever hole the round began
+ * at. A shorter round is one table in the order it is played.
+ */
+export function cardTable(round: Round, cards: Map<string, HoleCard>): HTMLElement {
+  const t = totals(round.scores);
+  const rows = round.scores.map((s, i) => ({ s, now: i === round.index && !s.done }));
+  const sum = t.holes === round.scores.length ? 'Total' : `After ${t.holes}`;
+  const numbered = rows.map((r, i) => ({ ...r, number: cards.get(r.s.hole)?.number ?? i + 1 }));
+  const both = rows.length > SIDE ? sides(numbered) : [];
+  if (both.length < 2) return h('div', { class: 'cards' }, side('Scorecard', rows, cards, sum, true));
+  return h(
+    'div',
+    { class: 'cards is-two' },
+    both.map((b) => side(`Scorecard, ${b.out ? 'out' : 'in'}`, b.holes, cards, b.out ? 'Out' : 'In')),
+    h(
+      'dl',
+      { class: 'card-total' },
+      h('dt', null, sum),
+      h('dd', { class: 'quiet' }, t.holes ? `Par ${t.par}` : ''),
+      h('dd', null, t.holes ? `${t.strokes} (${toParText(t.toPar)})` : ''),
     ),
   );
 }
@@ -112,11 +151,34 @@ export function openCard(screens: Screens, game: Game): void {
   screens.open(
     {
       title: 'Scorecard',
-      side:
-        r.setup.mode === 'expedition' ? 'Expedition' : r.setup.mode === 'loop' ? 'Grand Loop' : 'One hole',
+      side: r.setup.mode === 'hole' ? 'One hole' : roundName(r.setup, game.cards),
     },
     () => ({ el: h('div', { class: 'page' }, cardTable(r, game.cardMap), statLine(r)) }),
   );
+}
+
+/** On a phone held upright the card covers the picture behind the last putt: there it is one line until it is asked for. */
+function folded(r: Round, cards: Map<string, HoleCard>): HTMLElement {
+  const t = totals(r.scores);
+  const more = button(
+    'Show the card',
+    () => {
+      const open = box.classList.toggle('is-open');
+      more.textContent = open ? 'Hide the card' : 'Show the card';
+      more.setAttribute('aria-expanded', String(open));
+    },
+    'text-button',
+    { 'aria-expanded': 'false' },
+  );
+  const sum = h(
+    'p',
+    { class: 'fold-line' },
+    h('strong', null, `${t.strokes} (${toParText(t.toPar)})`),
+    ` after ${t.holes} ${t.holes === 1 ? 'hole' : 'holes'}`,
+    more,
+  );
+  const box = h('div', { class: 'fold' }, sum, cardTable(r, cards));
+  return box;
 }
 
 /** After the last putt of a hole. `best` is from before this score. */
@@ -156,7 +218,7 @@ export function openHoled(
           { class: 'page' },
           h('p', { class: 'holed-name' }, scoreName(score)),
           h('p', { class: 'lead' }, facts.join('. '), '.'),
-          r.scores.length > 1 ? cardTable(r, game.cardMap) : null,
+          r.scores.length > 1 ? folded(r, game.cardMap) : null,
           h(
             'div',
             { class: 'actions' },

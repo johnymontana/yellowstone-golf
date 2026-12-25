@@ -125,12 +125,13 @@ export function faults(dir, source) {
       bad.push(`holes/${id}/ is on the list and has no hole.json`);
       continue;
     }
-    const { rings } = JSON.parse(read(data.get(`holes/${id}/hole.json`)));
+    const { rings, sector } = JSON.parse(read(data.get(`holes/${id}/hole.json`)));
     const want = [
       ...HOLE,
       ...PLATE,
       ...RINGS.filter((r) => rings?.[r]).flatMap((r) => [`${r}.bin`, `${r}.webp`]),
       ...(rings?.ring128 ? ['ringwater.bin'] : []),
+      ...(sector ? ['sector.bin', 'sectorlight.bin', 'sector.webp'] : []),
     ];
     const gaps = want.filter((n) => !has(n));
     if (gaps.length) bad.push(`holes/${id}/ lacks ${gaps.join(', ')}`);

@@ -13,9 +13,10 @@ Every file under `public/`, where it comes from, which tool writes it and on wha
 | `holes/<id>/height.bin` | Ground, one height a metre | `tools/geo/bake.py` | USGS 3DEP 1 m elevation (lidar survey of 2020), public domain, shaped for golf |
 | `holes/<id>/masks.bin` | Edges of fairway, green, sand and tee | `tools/geo/bake.py` | Made here |
 | `holes/<id>/cover.bin`, `holes/<id>/surface.bin`, `holes/<id>/light.bin` | What grows, what the ball meets, sun and water | `tools/geo/bake.py` | USGS and USDA data, public domain; a part of the water, boards, roads and springs: OpenStreetMap, ODbL 1.0 |
-| `holes/<id>/trees.bin`, `holes/<id>/canopy4.bin` | Place, height and crown of every tree; share of woods round the hole | `tools/geo/bake.py` | USGS lidar point cloud and USDA NAIP photographs, public domain |
+| `holes/<id>/trees.bin`, `holes/<id>/canopy4.bin` | Place, height, crown and kind of every tree, fallen trunks; share of woods round the hole | `tools/geo/bake.py`, `tools/geo/woods.py` | USGS lidar point cloud and USDA NAIP photographs, public domain |
 | `holes/<id>/albedo.webp` | Photograph of the ground without trees and shadows | `tools/geo/bake.py` | USDA NAIP, public domain |
 | `holes/<id>/ring*.bin`, `holes/<id>/ring*.webp` | The country round the hole, 4, 33 and 131 km wide | `tools/geo/bake.py` | USGS 3DEP and USDA NAIP, public domain; Sentinel-2: contains modified Copernicus Sentinel data 2022 to 2025 |
+| `holes/<id>/sector.bin`, `holes/<id>/sectorlight.bin`, `holes/<id>/sector.webp` | A mountain close by in a finer survey, where the design asks for one | `tools/geo/rocks.py`, `tools/geo/bake.py` | USGS 3DEP 1 m elevation and USDA NAIP, public domain |
 | `holes/<id>/map.webp`, `holes/<id>/map-wide.webp` | Map of the hole, without lettering | `tools/maps/hole.py` | Drawn here from the files above; © OpenStreetMap contributors |
 | `holes/<id>/map.json` | Names, distances and hazards for that map | `tools/maps/hole.py` | Names: OpenStreetMap, ODbL 1.0 |
 | `maps/park-*.webp`, `maps/first.webp` | Park map in natural colour; `first.webp` is a small copy for the first moment on the title | `tools/maps/park.py`; `first.webp` was scaled down by hand | USGS elevation and land cover, public domain; water and boundaries from the National Park Service map, public domain |
@@ -36,10 +37,12 @@ Every file under `public/`, where it comes from, which tool writes it and on wha
 | `models/clubs.glb` | Clubs | `tools/blender/golfer_clubs.py` | Made here |
 | `models/animal-*.glb` | Animals and birds | `tools/blender/wildlife.py` | Made here |
 | `models/landmarks.glb` | Liberty Cap, Fishing Cone, Beehive | `tools/blender/landmarks.py` | Made here |
+| `models/stone.glb` | Pinnacles of Tower Fall in three shapes, the pillar at the Golden Gate | `tools/blender/stone.py` | Made here |
 | `models/course-kit.glb`, `models/course-lodge.glb` | Tee markers, flagpoles, benches, rakes, signs, planks, building materials | `tools/blender/course_tex.py`, `course_kit.py` | Models made here; photographs of wood and stone from Poly Haven, CC0 1.0 |
 | `models/course-inn.glb` | Old Faithful Inn | `tools/blender/course_inn.py` | Modelled here on the outline in OpenStreetMap (ODbL 1.0) and heights from USGS lidar (public domain) |
-| `models/flora-*.glb`, `textures/flora-*.webp` | Trees, plants and rocks | `tools/blender/flora.py` | Photographs and scans from Poly Haven, CC0 1.0 |
+| `models/flora-*.glb`, `textures/flora-*.webp` | Trees, plants and rocks | `tools/blender/flora.py` | Photographs and scans from Poly Haven, CC0 1.0. Aspens, willows, burnt trunks (`flora-groves`) and the plants of meadows, springs and beaches (`flora-herbs`) are painted by code, over a photograph of wood grain on dead trunks |
 | `textures/ground-*.webp` | Close-up ground | `tools/textures/ground.py` | Scans from Poly Haven and ambientCG, CC0 1.0 |
+| `textures/rock-*.webp` | Cliffs, sand and stones seen from the front | `tools/textures/rock.py` | Basalt columns, the rock of Tower Fall, the crust of Calcite Springs and the stones of slopes are sewn from three photographs by the National Park Service (public domain). The canyon, tuff and andesite are formed here, with breaks and grain from scans by Poly Haven, CC0 1.0 |
 | `textures/fx-*.webp` | Steam, spray and falling water | `tools/textures/fx.py` | Made here |
 | `textures/cloud64.bin` | Noise behind the clouds | `tools/textures/clouds.py` | Made here |
 
@@ -47,7 +50,7 @@ Every file under `public/`, where it comes from, which tool writes it and on wha
 
 | Files | What | Written by | Sources and terms |
 |---|---|---|---|
-| `audio/*.mp3` | Water, wind, animals and birds | `tools/audio/build.py` | Yellowstone Sound Library, National Park Service, public domain; each recording and its author is in the Credits. Strokes, bounces and the drop in the cup are computed in `src/audio/synth.ts` |
+| `audio/*.mp3` | Water, wind, animals and birds | `tools/audio/build.py` | Yellowstone Sound Library, National Park Service, public domain; each recording and its author is in the Credits. Strokes, bounces, the drop in the cup and the small waves of the lake are computed in `src/audio/synth.ts` |
 | `fonts/*.woff2`, `fonts/fonts.css`, `fonts/*-OFL.txt` | National Park, Noto Sans, Source Serif 4, cut down to Latin letters | `tools/maps/fonts.py` | SIL Open Font License 1.1; the texts lie beside the fonts |
 | `licenses.txt` | Licence texts and terms of the open data | By hand | |
 

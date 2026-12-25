@@ -1,11 +1,15 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { HerdState, PlayLine, ShotRecord } from '../src/graph/types.ts';
 import { leaning } from '../src/graph/words.ts';
-import { APART } from '../src/game/plan.ts';
-import { club } from '../src/game/sim.ts';
+import { Hole } from '../src/course/hole.ts';
+import type { XZ } from '../src/course/types.ts';
+import { APART, Planner } from '../src/game/plan.ts';
+import { gauss, rng } from '../src/game/random.ts';
+import { club, Sim } from '../src/game/sim.ts';
 import { noGraph } from '../src/game/graph-null.ts';
 import type { HudState } from '../src/game/view.ts';
-import type { ClubId } from '../src/physics/types.ts';
+import type { ClubId, ShotPlan, V3 } from '../src/physics/types.ts';
+import { diskFetcher } from './helpers.ts';
 import { newPark, PERFECT, Stand } from './stand.ts';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -148,6 +152,40 @@ describe('the caddie', () => {
     }
   });
 
+  it('weighs what a miss costs: an ordinary player seldom loses the ball with the stroke it names', async () => {
+    for (const hole of ['mammoth', 'washburn', 'midway', 'narrows', 'golden-gate', 'lake-butte'])
+      for (const tee of ['red', 'gold'] as const) {
+        await s.tee(hole, { tee, seed: 7, difficulty: 'standard' });
+        const { ball, lie, idea, own } = s.planner;
+        const { sim } = s.inside;
+        // The planner's own stroke, or the one the graph remembered and the planner has weighed.
+        const taken = idea as typeof idea & { power?: number };
+        const plan: ShotPlan =
+          taken.power === undefined
+            ? own
+            : {
+                ...own,
+                club: idea.club,
+                type: idea.type,
+                power: taken.power,
+                aimDeg: heading([ball[0], ball[2]], idea.target) + idea.lead,
+              };
+        const r = rng(77);
+        let lost = 0;
+        for (let i = 0; i < 120; i++) {
+          const swing = {
+            power: plan.power * (1 + 0.015 * gauss(r)),
+            faceDeg: 1.2 * gauss(r),
+            pathDeg: 0.8 * gauss(r),
+            strikeQ: 0.98,
+            tempo: 0,
+          };
+          if (sim.relief(sim.shoot(plan, swing, ball, lie, 1000 + i)).strokes) lost++;
+        }
+        expect(lost / 120, `${hole} ${tee}: ${advice(s)!.line}`).toBeLessThan(0.23);
+      }
+  }, 120_000);
+
   it('stays on the safe side of a flag at the edge of the canyon', async () => {
     for (const seed of [1, 8, 9]) {
       await s.tee('lower-falls', { tee: 'white', seed });
@@ -227,6 +265,57 @@ describe('the caddie', () => {
       expect(s.words.filter((w) => / is closed: /.test(w))).toHaveLength(closed.length);
     }
     expect(told).toBeGreaterThan(1);
+  });
+
+  /** What the caddie plays from `from` on a calm day, with a ranger's cabin standing at `at`. */
+  const past = (hole: Hole, pin: XZ, from: XZ, at?: XZ) => {
+    if (at) {
+      const [x, z] = at;
+      hole.json.buildings.push({
+        name: null,
+        poly: [
+          [x - 4, z - 4],
+          [x + 4, z - 4],
+          [x + 4, z + 4],
+          [x - 4, z + 4],
+        ],
+        height: 4,
+      });
+    }
+    const sim = new Sim(hole, [pin[0], hole.ground.height(pin[0], pin[1]), pin[1]], 'standard');
+    const calm = { from: 0, speed: 0, gust: 0, seed: 1 };
+    sim.set({ wind: calm, tempC: 15, stimp: 10, wet: 0.3 }, { herds: [], geysers: [], flag: true });
+    const ball: V3 = [from[0], hole.ground.height(...from), from[1]];
+    const p = new Planner(sim, ball, 'standard', (aim) => sim.lie(ball, aim, 1, null, false)).studied();
+    const end = sim.preview(p.own, ball, p.lie).end;
+    return { sim, p, end: [end[0], end[2]] as XZ };
+  };
+  const toward = (a: XZ, b: XZ, m: number): XZ => {
+    const k = m / apart(a, b);
+    return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+  };
+
+  it('sends nobody into a house that stands in the way', async () => {
+    const hole = await Hole.load('lamar', diskFetcher);
+    const [x, z] = hole.json.pins[0]!;
+    const pin: XZ = [x, z];
+    const from = toward(pin, hole.json.path.at(-2)!, 130);
+    const { p, end } = past(hole, pin, from, toward(from, pin, 12));
+    expect(apart(end, pin), p.own.club).toBeLessThan(65);
+    expect(apart(end, p.idea.target), p.own.club).toBeLessThan(25);
+  });
+
+  it('leaves no ball behind a house', async () => {
+    const hole = await Hole.load('lamar', diskFetcher);
+    const [x, z] = hole.json.pins[0]!;
+    const pin: XZ = [x, z];
+    const from = toward(pin, hole.json.path.at(-2)!, 400);
+    const { end } = past(hole, pin, from);
+    const cabin = toward(end, pin, 14);
+    const { sim, end: now, p } = past(hole, pin, from, cabin);
+    expect(sim.shut(end, pin)).toBe(true);
+    expect(sim.shut(now, pin), `${p.own.club} to ${now}`).toBe(false);
+    expect(apart(now, pin)).toBeLessThan(apart(end, pin) + 40);
   });
 
   it('tells nobody to aim at a spot that is out of reach', async () => {

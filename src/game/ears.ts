@@ -79,7 +79,7 @@ export class Ears {
     this.sound?.herd(species, at);
   }
 
-  geyser(id: string, at: V3, power: number): void {
-    this.sound?.geyser(id, at, power);
+  geyser(id: string, at: V3, power: number, splashing: boolean): void {
+    this.sound?.geyser(id, at, power, splashing);
   }
 }

@@ -150,6 +150,15 @@ vec3 toFrame(vec3 v) { return vec3(dot(v.xz, uFrame.zw), v.y, dot(v.xz, vec2(-uF
 vec2 puff(vec3 q, float lod) { return textureLod(uPuff, q, lod).rg; }
 const float ORDER[16] = float[16](${ORDER.map((v) => v.toFixed(1)).join(', ')});
 ${body}
+#ifndef BILLOW
+#define BILLOW 1.0 // size of the folds, against those over a pool
+#define THROUGH vec3(1.0, 0.13, 0.2) // how fast sunlight fades in it; how much is left after many turns, and how fast that fades
+#endif
+#ifndef LENS
+// Never blind the player: vapour right at the lens thins out. \`t\`: metres from the lens.
+#define LENS(t) (smoothstep(1.0, 16.0, t) * 0.85 + 0.15 * smoothstep(0.5, 3.0, t))
+#define VEIL(t) 1.0 // the most a wall of it hides, by how far off it stands
+#endif
 void main() {
   vec3 ray = vWorld - cameraPosition;
   vec3 rd = normalize(ray);
@@ -170,7 +179,7 @@ void main() {
   vec3 sky = textureLod(uSkyMap, vec2(0.5, 0.86), 6.0).rgb;
   // Light that has bounced many times between droplets has lost most of its colour. Beside the blue of a clear
   // sky the eye takes it for white, so it is a little cooler than grey.
-  const float WHITE = 0.85, SOFT = 0.13;
+  const float WHITE = 0.85;
   vec3 sunlight = mix(uSunColor, dot(uSunColor, vec3(0.3, 0.5, 0.2)) * vec3(0.97, 1.0, 1.06), WHITE);
   // Along a line of sight the steam between lens and target thins, in a soft cone round the target.
   vec3 sight = uSight.xyz - cameraPosition;
@@ -184,21 +193,20 @@ void main() {
     vec3 p = cameraPosition + rd * t;
     float h;
     float s = vapor(p, log2(max(dt * 0.07, t * 0.0025)), true, h);
-    // Never blind the player: vapour right at the lens thins out.
-    s *= smoothstep(1.0, 16.0, t) * 0.85 + 0.15 * smoothstep(0.5, 3.0, t);
+    s *= LENS(t);
     s *= 1.0 - open * smoothstep(goal + 6.0, goal - 14.0, t);
     if (s <= 0.0) continue;
     float od = 0.0, hh;
 #if SUN_TAPS > 1
     // The nearer sample keeps the fine shape: it is what models one billow against the next.
-    od += vapor(p + uSunDir * 1.4, 0.3, true, hh) * 3.0;
-    od += vapor(p + uSunDir * 6.0, 2.0, false, hh) * 7.0;
+    od += vapor(p + uSunDir * 1.4 * BILLOW, 0.3, true, hh) * 3.0;
+    od += vapor(p + uSunDir * 6.0 * BILLOW, 2.0, false, hh) * 7.0;
 #else
-    od += vapor(p + uSunDir * 3.0, 1.5, false, hh) * 6.0;
+    od += vapor(p + uSunDir * 3.0 * BILLOW, 1.5, false, hh) * 6.0;
 #endif
     float vis; vec3 bounce;
     shade(p, h, vis, bounce);
-    vec3 light = sunlight * vis * (phase * exp(-od) + SOFT * exp(-od * 0.2)) + sky * 0.85 + bounce * 0.4;
+    vec3 light = sunlight * vis * (phase * exp(-od * THROUGH.x) + THROUGH.y * exp(-od * THROUGH.z)) + sky * 0.85 + bounce * 0.4;
 #ifdef BOW
     light += bow(rd) * uSunColor * vis * exp(-od) * 0.05;
 #endif
@@ -212,7 +220,9 @@ void main() {
   float alpha = 1.0 - trans;
   if (alpha < 0.002) discard;
   float mean = depth / alpha;
-  vec3 col = aerial(sum / alpha, rd * mean) * alpha;
+  vec3 col = aerial(sum / alpha, rd * mean);
+  alpha *= VEIL(mean);
+  col *= alpha;
   oColor = vec4(col, alpha);
   // Things standing in the vapour are cut by one depth per pixel: take it well toward the front.
   oDepth = vec4(mix(first, mean, 0.3) * dot(rd, uForward) * alpha, 0.0, 0.0, alpha);
@@ -785,6 +795,12 @@ export function sources(hole: Hole): { heat: Float32Array; tall: Float32Array } 
     const b = breath(p.at, 20, p.name);
     add(p.at[0], p.at[1], 1.2 + p.height * 0.02, 1.6 * b.rate, b.tall);
   }
+  for (const p of hole.json.pools ?? []) {
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++)
+        if (Math.hypot((i + 0.5 - n / 2) * CELL - p.at[0], (j + 0.5 - n / 2) * CELL - p.at[1]) < p.radius + 3)
+          heat[j * n + i]! *= p.steam ?? 1;
+  }
   return { heat, tall };
 }
 
@@ -819,7 +835,7 @@ export function coldness(hole: Hole): number {
   const [hour = 12] = hole.json.light.time.split(':').map(Number);
   const season = (Math.cos(((m - 1) / 6) * Math.PI) + 1) / 2;
   const early = Math.max(0, 1 - Math.abs(hour - 6) / 6);
-  const mood = hole.json.light.mood === 'steamy' ? 0.3 : 0;
+  const mood = /^(steamy|crisp)$/.test(hole.json.light.mood ?? '') ? 0.3 : 0;
   return Math.min(1.5, 0.62 + 0.42 * early + 0.3 * season + mood);
 }
 

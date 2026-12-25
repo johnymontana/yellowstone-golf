@@ -103,8 +103,8 @@ The number of holes is not fixed. Read it from `public/holes/index.json`, in cod
 - Models are made by scripts in `tools/blender/` with Blender's Python module. Change the script, run it, pack the result with `node tools/models/pack.mjs in.glb public/models/out.glb`, and commit the script and the GLB together. Working scenes stay out of Git.
 - Golfer: the first lines of `tools/blender/golfer.py` list the sources, the steps and the pack commands. `src/render/golfer.ts` expects one node for each joint, all children of the root, and clips by phase, not by seconds. Run `npx vitest run tests/golfer.test.ts`.
 - Animals: `tools/blender/wildlife.py`. Keep bone slots, levels of detail and the origin at the feet or the waterline. Run `npx vitest run tests/wildlife.test.ts`.
-- Trees and plants: `tools/blender/flora.py`. Trunk and crown are stretched to what the lidar measured, so keep the vertex data described in `flora_trees.py`. Run `npx vitest run tests/flora.test.ts`.
-- Clubs, course furniture, lodges, the inn and the cones: `golfer_clubs.py`, `course_*.py`, `landmarks.py`, packed with `--keep-names`, because the game looks parts up by name.
+- Trees and plants: `tools/blender/flora.py`. Trunk and crown are stretched to what the lidar measured, so keep the vertex data described in `flora_trees.py`. Aspens, willows and burnt trunks are in `flora_groves.py`; their models and textures are loaded only where a hole has them. Run `npx vitest run tests/flora.test.ts tests/groves.test.ts`.
+- Clubs, course furniture, lodges, the inn and the cones: `golfer_clubs.py`, `course_*.py`, `landmarks.py`, `stone.py`, packed with `--keep-names`, because the game looks parts up by name.
 
 ## Edit sound
 

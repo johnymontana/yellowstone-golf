@@ -18,6 +18,8 @@ export class Hud {
   private readonly arrow: SVGElement;
   private readonly game: Game;
   private noteTimer = 0;
+  /** What came up while the words about the hole stood where it is said. */
+  private later: Parameters<Hud['say']> | null = null;
 
   constructor(game: Game, act: HudActions) {
     this.game = game;
@@ -166,6 +168,7 @@ export class Hud {
       h(
         'div',
         { class: 'hud-intro' },
+        id('sight', h('p', { class: 'hud-sight' })),
         id('introNum', h('p', { class: 'intro-num' })),
         h(
           'div',
@@ -212,10 +215,11 @@ export class Hud {
     const swing = s.stage === 'swing';
     this.el.dataset.stage = s.stage;
     this.el.classList.toggle('is-putting', s.putting);
+    if (this.later && s.stage !== 'intro') this.say(...this.later);
 
     put(r.num!, String(s.hole.number));
     put(r.name!, s.hole.name);
-    put(r.par!, `Par ${s.hole.par}, ${holeLength(s.yards, u)}`);
+    put(r.par!, `Par\u00a0${s.hole.par}, ${holeLength(s.yards, u)}`);
     put(
       r.stroke!,
       s.stage === 'holed' ? `${s.stroke} ${s.stroke === 1 ? 'stroke' : 'strokes'}` : `Shot ${s.stroke}`,
@@ -291,8 +295,13 @@ export class Hud {
     if (s.stage === 'intro') {
       put(r.introNum!, String(s.hole.number));
       put(r.introName!, s.hole.name);
-      put(r.introPlace!, `${s.hole.place}. Par ${s.hole.par}, ${holeLength(s.yards, u, true)}`);
+      put(r.introPlace!, `${s.hole.place}. Par\u00a0${s.hole.par}, ${holeLength(s.yards, u, true)}`);
       put(r.introText!, prose(s.hole.blurb, u));
+      // A caption that only says again what stands below it would be one too many.
+      const said = [s.hole.name, s.hole.place].some((t) => t.includes(s.sight ?? ''));
+      const caption = said ? '' : s.sight!;
+      put(r.sight!, caption);
+      show(r.sight!, caption !== '');
     }
     show(r.skip!, s.stage === 'intro' || s.stage === 'flight');
     show(r.free!, s.free && aim);
@@ -303,8 +312,16 @@ export class Hud {
     }
   }
 
-  /** A line that stays for a few seconds. */
+  /** Middle of the picture between the band and the words about the hole, 0 (top) to 1. */
+  get middle(): number {
+    const intro = this.refs.intro!;
+    return intro.hidden ? 0.5 : (this.el.firstElementChild!.clientHeight + intro.offsetTop) / 2 / innerHeight;
+  }
+
+  /** A line that stays for a few seconds. While the hole is introduced it waits, or it would lie across the words. */
   say(text: string, ms = 5200, action?: { label: string; run: () => void }): void {
+    this.later = this.game.stage === 'intro' ? [text, ms, action] : null;
+    if (this.later) return;
     const e = this.refs.say!;
     e.replaceChildren(
       h('p', { class: 'strip-text' }, text),
@@ -320,6 +337,7 @@ export class Hud {
   }
 
   hush(): void {
+    this.later = null;
     show(this.refs.say!, false);
   }
 }

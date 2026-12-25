@@ -97,6 +97,8 @@ export interface FeatureRow {
   geyser?: Geyser;
   /** ReasonRow.id: why it runs when it does. */
   because?: string;
+  /** `text` for players who have chosen metres, where it holds feet, miles, pounds, acres or degrees Fahrenheit. */
+  metric?: string;
 }
 
 /** Something true about the park that answers a "Why?". */
@@ -106,6 +108,8 @@ export interface ReasonRow {
   source: [title: string, url: string];
   /** The reason behind it. */
   because?: string;
+  /** As FeatureRow.metric. */
+  metric?: string;
 }
 /** Why animals of one kind are found somewhere: the first that fits the place, the season and the day is the answer. */
 export interface HabitRow {
@@ -137,6 +141,8 @@ export interface LinkRow {
   type: string;
   /** What the journal says once both ends are known. */
   text: string;
+  /** As FeatureRow.metric. */
+  metric?: string;
   source: 'usgs' | 'nps' | 'paper' | 'game';
   url?: string;
   /** Of the page at `url`. */
@@ -183,8 +189,8 @@ export interface Content {
   habits: HabitRow[];
   /** Road junctions and villages. */
   places: { id: string; name: string }[];
-  /** [from, to, miles]; ends are hole ids or place ids. */
-  roads: [string, string, number][];
+  /** [from, to, miles]; ends are hole ids or place ids. With 'foot': a path that nobody can drive. */
+  roads: ([string, string, number] | [string, string, number, 'foot'])[];
 }
 
 export interface Zone {
@@ -211,6 +217,8 @@ export class Atlas {
   readonly herds = new Map<string, HerdRow>();
   /** Links at each end of which a feature stands. */
   readonly links = new Map<string, LinkRow[]>();
+  /** From each text that holds feet or miles to the one that says the same in metres. The graph holds only the first. */
+  readonly metric = new Map<string, string>();
   private readonly byId = new Map<string, Zone>();
 
   constructor(content: Content) {
@@ -240,6 +248,8 @@ export class Atlas {
       this.links.get(l.from)!.push(l);
       this.links.get(l.to)!.push(l);
     }
+    for (const { text, metric } of [...content.features, ...content.links, ...content.reasons])
+      if (metric) this.metric.set(text, metric);
   }
 
   zone(id: string): Zone | undefined {

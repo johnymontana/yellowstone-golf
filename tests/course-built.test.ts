@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { Hole } from '../src/course/hole.ts';
 import { planes8 } from '../src/course/planes.ts';
@@ -12,6 +12,9 @@ import { Builder } from '../src/render/course-parts.ts';
 import { fit, lineWidth } from '../src/render/course-sign.ts';
 import { clip, layDecks, resample } from '../src/render/course-walks.ts';
 import { diskFetcher, holeIds } from './helpers.ts';
+
+// Some of these look at every metre of every hole, and there are eighteen.
+vi.setConfig({ testTimeout: 120_000 });
 
 describe('ball', () => {
   it('has 332 dimples, evenly spread', () => {
@@ -155,7 +158,13 @@ describe('the edge of a bunker', () => {
       const hole = await Hole.load(id, diskFetcher);
       hole.json.bunkers.forEach((poly, k) => {
         const sod = new Builder(new THREE.Vector3());
-        lip(hole, poly, k, 1, sod);
+        const { tufts } = lip(hole, poly, k, 1, sod);
+        // The bank of a wash runs for hundreds of metres: what grows on it is drawn a stretch at a time.
+        for (const { matrices: m } of tufts)
+          for (let i = 0; i < m.length; i += 160)
+            expect(Math.hypot(m[i + 12]! - m[12]!, m[i + 14]! - m[14]!), `${id} bunker ${k}`).toBeLessThan(
+              40,
+            );
         let high = 0;
         for (let i = 0; i < sod.pos.length; i += 6)
           high = Math.max(high, sod.pos[i + 1]! - hole.ground.height(sod.pos[i]!, sod.pos[i + 2]!));
@@ -224,6 +233,32 @@ describe('the baked land', () => {
       for (let i = 0; i < canopy!.length; i++) if (water![i]! > 128 && canopy![i]! > 0) wet++;
       expect(wet, id).toBe(0);
     }
+  });
+
+  it('has one strip of asphalt along the roads of a hole that is about a road', async () => {
+    let looked = 0;
+    for (const id of await holeIds()) {
+      const hole = await Hole.load(id, diskFetcher);
+      if (!hole.json.asphalt) continue;
+      const paved = (x: number, z: number) => hole.natural(x, z) === Surface.paved;
+      const deck = hole.json.landmarks!.flatMap((l) => (l.model === 'viaduct' ? (l.line ?? []) : []));
+      let gaps = 0;
+      for (const road of hole.json.roads.filter((r) => r.kind === 'secondary'))
+        for (const { x, z } of resample(road.pts, 10)) {
+          // The viaduct carries the road over ground that is none, and the map draws it up to 6 m beside its bed.
+          if (
+            Math.max(Math.abs(x), Math.abs(z)) > 495 ||
+            deck.some((p) => Math.hypot(p[0] - x, p[1] - z) < 30)
+          )
+            continue;
+          looked++;
+          let near = false;
+          for (let dx = -6; dx <= 6; dx++) for (let dz = -6; dz <= 6; dz++) near ||= paved(x + dx, z + dz);
+          if (!near) gaps++;
+        }
+      expect(gaps, id).toBe(0);
+    }
+    expect(looked).toBeGreaterThan(50);
   });
 
   it('carries no slur and none of the known slips in a name', async () => {

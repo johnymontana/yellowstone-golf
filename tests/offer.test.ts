@@ -13,7 +13,7 @@ import { bestScore, setBest } from '../src/game/records.ts';
 import { rule } from '../src/game/rules.ts';
 import * as S from '../src/game/state.ts';
 import { keys, write } from '../src/game/store.ts';
-import { byRoad, holeLength, length, prose } from '../src/game/units.ts';
+import { byRoad, holeLength, length, prose, wayWords } from '../src/game/units.ts';
 import { Surface } from '../src/course/surfaces.ts';
 
 beforeEach(() => {
@@ -151,10 +151,26 @@ describe('metres', () => {
       '31 km',
       '1 mile',
     ]);
+    expect([byRoad(0.4, 'yards'), byRoad(0.4, 'metres')]).toEqual(['0.4 miles', '0.6 km']);
     expect(prose('From Lookout Point, 230 feet down, 1,000 yards on.', 'metres')).toBe(
       'From Lookout Point, 70 metres down, 914 metres on.',
     );
     expect(prose('230 feet', 'yards')).toBe('230 feet');
+    // In words it is meant loosely.
+    expect(prose('five hundred feet above, more than three thousand feet over it', 'metres')).toBe(
+      '150 metres above, more than 900 metres over it',
+    );
+    expect(prose('two thousand yards', 'metres')).toBe('1,800 metres');
+    expect(prose('five hundred feet', 'yards')).toBe('five hundred feet');
+  });
+  it('say how to get there, by road, on foot or both', () => {
+    expect(wayWords(['Tower Junction', 'Mammoth', 'Norris'], [false, false, false])).toBe(
+      'By Tower Junction and Mammoth',
+    );
+    expect(wayWords([], [true, true])).toBe('On foot');
+    expect(wayWords(['the trailhead'], [false, true])).toBe('By the trailhead, then on foot');
+    expect(wayWords(['the trailhead'], [true, false])).toBe('On foot, then by the trailhead');
+    expect(wayWords([], [])).toBe('');
   });
   it('reach the rules', () => {
     const herd = {
