@@ -1850,6 +1850,28 @@ p .text-button {
 .sheet-holed .quiet {
   padding-top: 10px;
 }
+.fold-line {
+  display: none;
+}
+@media (max-width: 759px) {
+  .fold-line {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--rule);
+  }
+  .fold-line strong {
+    font: 700 1.25rem/1.2 var(--sign);
+  }
+  .fold-line .text-button {
+    margin-left: auto;
+  }
+  .fold:not(.is-open) .cards {
+    display: none;
+  }
+}
 /* The way on stays in view under a long card, also on a phone held sideways. */
 .sheet-holed .page {
   padding-bottom: 0;

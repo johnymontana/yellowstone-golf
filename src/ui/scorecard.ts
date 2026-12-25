@@ -157,6 +157,30 @@ export function openCard(screens: Screens, game: Game): void {
   );
 }
 
+/** On a phone held upright the card covers the picture behind the last putt: there it is one line until it is asked for. */
+function folded(r: Round, cards: Map<string, HoleCard>): HTMLElement {
+  const t = totals(r.scores);
+  const more = button(
+    'Show the card',
+    () => {
+      const open = box.classList.toggle('is-open');
+      more.textContent = open ? 'Hide the card' : 'Show the card';
+      more.setAttribute('aria-expanded', String(open));
+    },
+    'text-button',
+    { 'aria-expanded': 'false' },
+  );
+  const sum = h(
+    'p',
+    { class: 'fold-line' },
+    h('strong', null, `${t.strokes} (${toParText(t.toPar)})`),
+    ` after ${t.holes} ${t.holes === 1 ? 'hole' : 'holes'}`,
+    more,
+  );
+  const box = h('div', { class: 'fold' }, sum, cardTable(r, cards));
+  return box;
+}
+
 /** After the last putt of a hole. `best` is from before this score. */
 export function openHoled(
   screens: Screens,
@@ -194,7 +218,7 @@ export function openHoled(
           { class: 'page' },
           h('p', { class: 'holed-name' }, scoreName(score)),
           h('p', { class: 'lead' }, facts.join('. '), '.'),
-          r.scores.length > 1 ? cardTable(r, game.cardMap) : null,
+          r.scores.length > 1 ? folded(r, game.cardMap) : null,
           h(
             'div',
             { class: 'actions' },
