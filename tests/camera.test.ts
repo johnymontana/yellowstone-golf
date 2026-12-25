@@ -3,6 +3,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { heading, type Hole } from '../src/course/hole.ts';
 import { POST } from '../src/course/posts.ts';
+import { Surface } from '../src/course/surfaces.ts';
 import { Room } from '../src/game/room.ts';
 import type { ShotResult, V3 } from '../src/physics/types.ts';
 import { Golfer } from '../src/render/golfer.ts';
@@ -234,6 +235,32 @@ describe('the lens in flight', () => {
       }
       expect(spots.length, t.id).toBeLessThanOrEqual(2);
     }
+  });
+});
+
+describe('behind a putt', () => {
+  it('has the hole in the picture with room for the flag, downhill too, and the ball', () => {
+    const bad: string[] = [];
+    let seen = 0;
+    for (const { id, hole, pin } of tees.filter((t) => t.tee === 'white'))
+      for (const far of [4, 7, 11])
+        for (let k = 0; k < 8; k++) {
+          const a = (k * Math.PI) / 4;
+          const [x, z] = [pin[0] + Math.sin(a) * far, pin[2] - Math.cos(a) * far];
+          if (hole.surfaceAt(x, z) !== Surface.green) continue;
+          const ball: V3 = [x, hole.ground.height(x, z), z];
+          for (const size of [PHONES[0]!, [1280, 800]] as const) {
+            seen++;
+            const { screen } = settle(hole, ball, heading([x, z], [pin[0], pin[2]]), size, false, true);
+            const [cup, at] = [screen(new THREE.Vector3(...pin)), screen(new THREE.Vector3(...ball))];
+            if (cup.y < size[1] * 0.22 || at.y > size[1] * 0.88)
+              bad.push(
+                `${id} ${far} m from ${k * 45}, ${size.join('x')}: hole ${Math.round(cup.y)}, ball ${Math.round(at.y)}`,
+              );
+          }
+        }
+    expect(seen).toBeGreaterThan(200);
+    expect(bad).toEqual([]);
   });
 });
 

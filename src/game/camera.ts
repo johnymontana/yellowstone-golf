@@ -608,6 +608,26 @@ export class CameraRig {
     // The hole must not stand behind the player's head or hands.
     if (this.portrait) this.toward(2.7 + d * 0.06, up, lerp(-0.02, 0.08, smooth(2, 6, d)), 56, 0.34);
     else this.toward(3 + d * 0.08, up, 0.1, 40, 0.24);
+    this.lookUp(this.portrait ? -0.5 : -0.72);
+  }
+
+  /**
+   * From a slope above the green the lens looks steeply down at the ball, and the hole stands at the upper rim or beyond it.
+   * Tilt it up until the hole is in the upper third, with the flag and what lies behind; the ball goes down to `low` at most
+   * (-1 is the lower rim), and what is still missing comes from a wider lens.
+   */
+  private lookUp(low: number): void {
+    const HIGH = 0.5;
+    const d = along(this.aim);
+    const angle = (p: THREE.Vector3) =>
+      Math.atan2(p.y - goal.y, (p.x - goal.x) * d[0] + (p.z - goal.z) * d[1]);
+    const ball = angle(this.ball);
+    const hole = angle(this.pin);
+    const at = (y: number) => Math.atan(y * Math.tan((this.fov * DEG) / 2));
+    const pitch = Math.atan2(look.y - goal.y, 30);
+    if (hole <= pitch + at(HIGH) || hole > 0.5) return;
+    while (this.fov < 60 && hole - at(HIGH) > ball - at(low)) this.fov += 1;
+    look.y = goal.y + Math.tan(Math.max(pitch, Math.min(hole - at(HIGH), ball - at(low)))) * 30;
   }
 
   /** What the picture of the green has behind it: a famous pool right beside it, or else the sight of the hole. */
