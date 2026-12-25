@@ -51,8 +51,12 @@ const CATCH = 1.63;
 export const MARGIN = 8;
 const RAD = Math.PI / 180;
 
+/** Metres a ball goes before it looks again for what stands about it. */
+const ABOUT = 12;
+
 const MODE = { fly: 0, ground: 1, cup: 2, done: 3 } as const;
 
+/** What stands in the way, as the ball asks for it. It is the same for every shot past it. */
 interface Solid {
   o: Obstacle;
   x: number;
@@ -62,7 +66,6 @@ interface Solid {
   high: number;
   /** Per wall: first corner x, z, outward normal x, z, length. */
   walls: Float64Array | null;
-  seen: boolean;
 }
 
 const TRACK = new Float32Array((MAX_TIME * RATE + 4) * 4);
@@ -90,7 +93,14 @@ export function inside(poly: readonly (readonly [number, number])[], x: number, 
   return odd;
 }
 
+const SOLIDS = new WeakMap<Obstacle, Solid>();
 function solid(o: Obstacle): Solid {
+  let s = SOLIDS.get(o);
+  if (!s) SOLIDS.set(o, (s = shape(o)));
+  return s;
+}
+
+function shape(o: Obstacle): Solid {
   const s: Solid = {
     o,
     x: o.at[0],
@@ -99,7 +109,6 @@ function solid(o: Obstacle): Solid {
     low: o.at[1],
     high: o.at[1] + o.height,
     walls: null,
-    seen: false,
   };
   const p = o.poly;
   if (o.kind !== 'building' || !p || p.length < 3) return s;
@@ -144,6 +153,8 @@ class Shot extends Ball {
   private readonly woods: Woods | null;
   private readonly logs: Logs | null;
   private readonly solids: Solid[];
+  /** Animals and jets that this ball has met. */
+  private readonly met = new Set<Solid>();
   private readonly rnd: Rnd | null;
   private readonly mercy: number;
   private readonly putt: boolean;
@@ -420,8 +431,8 @@ class Shot extends Ball {
     if ((first && !this.putt) || vn > 0.6) {
       this.log(this.surf === Surface.sand ? 'sand' : isHard(this.surf) ? 'hard' : 'bounce');
       for (const s of this.solids) {
-        if (s.o.kind === 'herd' && !s.seen && Math.hypot(x - s.x, z - s.z) < s.r) {
-          s.seen = true;
+        if (s.o.kind === 'herd' && Math.hypot(x - s.x, z - s.z) < s.r && !this.met.has(s)) {
+          this.met.add(s);
           this.log('herd', s.o.id);
         }
       }
@@ -901,7 +912,9 @@ class Shot extends Ball {
         this.what = null;
       }
     }
-    const list = this.solids;
+    // A village has a hundred houses, and the ball is near two or three of them.
+    if (Math.abs(this.ax - this.aboutX) + Math.abs(this.az - this.aboutZ) > ABOUT) this.lookAbout();
+    const list = this.about;
     for (let i = 0; i < list.length; i++) {
       const s = list[i]!;
       const ox = this.ax - s.x;
@@ -909,6 +922,19 @@ class Shot extends Ball {
       const reach = s.r + this.len + RADIUS;
       if (ox * ox + oz * oz < reach * reach) this.near(s, rolling);
     }
+  }
+
+  /** The solids that the ball can meet before it has gone on by `ABOUT`. */
+  private readonly about: Solid[] = [];
+  private aboutX = Infinity;
+  private aboutZ = 0;
+  private lookAbout(): void {
+    this.aboutX = this.ax;
+    this.aboutZ = this.az;
+    this.about.length = 0;
+    for (const s of this.solids)
+      // A step is under a metre long.
+      if (Math.hypot(this.ax - s.x, this.az - s.z) < s.r + ABOUT + 2) this.about.push(s);
   }
 
   private readonly bark = { when: 2, x: 0, z: 0 };
@@ -1000,7 +1026,7 @@ class Shot extends Ball {
       if (this.bodies < this.bump) return;
       this.bodies = 0;
       this.bump = this.rnd ? -Math.log(1 - this.rnd()) : Math.LN2;
-      s.seen = true;
+      this.met.add(s);
       this.log('herd', o.id);
       // Off a flank: little speed left, any direction.
       if (this.rnd) this.deflect(Math.PI * this.rnd(), 2 * Math.PI * this.rnd());
@@ -1086,7 +1112,7 @@ class Shot extends Ball {
     const kind = s ? s.o.kind : 'trunk';
     const vn = this.vx * nx + this.vz * nz;
     if (vn < -0.4) this.log(kind === 'post' ? 'hard' : (kind as ShotEventKind), s?.o.id);
-    if (s?.o.kind === 'herd') s.seen = true;
+    if (s?.o.kind === 'herd') this.met.add(s);
     if (this.rnd && kind !== 'building' && vn < -1) {
       // Bark is rough: 10 degrees of scatter, less for smooth things.
       const q = (kind === 'trunk' ? 10 : 4) * RAD;
@@ -1133,8 +1159,8 @@ class Shot extends Ball {
   /** Inside an erupting column: water going up carries the ball with it and throws it aside. */
   private erupt(s: Solid, ox: number, oz: number): void {
     const h = this.step;
-    if (!s.seen) {
-      s.seen = true;
+    if (!this.met.has(s)) {
+      this.met.add(s);
       this.log('geyser', s.o.id);
     }
     this.jet += h;
