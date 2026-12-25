@@ -326,11 +326,10 @@ export async function build(ids) {
     const d = deriveZones(hole);
     const visits = herds.filter((h) => h.home.startsWith(`${j.id}/`)).length;
     const guest = herds.some((h) => !h.home.startsWith(`${j.id}/`) && h.range.some((r) => r.hole === j.id));
+    const own = wild.get(j.id).length;
     let grounds = visits || guest ? deriveGrounds(hole, d, wild.get(j.id)) : [];
     if (grounds.length)
-      grounds = addGrounds(d, deriveStrokes(hole, d, []), grounds, wild.get(j.id).length, (t) =>
-        say(`${j.id}: ${t}`),
-      );
+      grounds = addGrounds(d, deriveStrokes(hole, d, []), grounds, own, (t) => say(`${j.id}: ${t}`));
     // An eruption may close a good deal, but never the only way to the green.
     let scale = 1;
     let strokes;
@@ -343,10 +342,17 @@ export async function build(ids) {
       strokes = deriveStrokes(hole, d, closers);
       strokes.closers = closers.map((c) => c.id);
       const tees = strokes.stuck.filter((s) => s.zones.some((z) => z.startsWith('tee')));
-      if (!tees.length || scale < 0.3) break;
+      if (!tees.length || scale < 0.3) {
+        // On a line without closing it: it would count as beside the way, and stand there together with one that does close it.
+        const k = inTheWay(d, strokes, grounds).findLastIndex((w, i) => w.on && !w.shuts && i >= own);
+        if (k < 0) break;
+        say(`${j.id}: no ground at ${grounds[k].name}, which only narrows the way`);
+        grounds.splice(k, 1);
+        continue;
+      }
       const herd = tees
         .map((s) => grounds.findIndex((_, i) => s.closed === `${j.id}/h${i}`))
-        .filter((i) => i >= wild.get(j.id).length);
+        .filter((i) => i >= own);
       if (herd.length) for (const i of herd.sort((a, b) => b - a)) grounds.splice(i, 1);
       else scale -= 0.2;
       say(
