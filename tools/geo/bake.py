@@ -174,6 +174,16 @@ def sculpt(dem, d, g, masks):
         for x, y, r, h in d["raise"]:
             z += h * np.exp(-((X - x) ** 2 + (Z - y) ** 2) / (2 * (r / 2) ** 2))
 
+    for k in d.get("shelves", []):  # ground drawn toward a plane, so that a ball dropped there can be played: {poly, tilt, keep, blend}
+        one = post(g.polys([k["poly"]]))
+        on = one > 0
+        az, pct = k["tilt"]  # falls toward azimuth az by pct percent, at the mean height of the ground it replaces
+        run = (X * math.sin(math.radians(az)) - Z * math.cos(math.radians(az))) * pct / 100
+        flat = np.mean((soft + run)[on]) - run
+        flat += (z - flat) * k.get("keep", 0.2)  # some of its own relief stays
+        w = smooth(-k.get("blend", 5), 0, one)
+        z = z * (1 - w) + flat * w
+
     G = d["green"]
     m = post(gr)
     poly = closed_spline(G["poly"])
@@ -418,8 +428,12 @@ def main():
     ap.add_argument("--id", required=True)
     ap.add_argument("--preview", action="store_true", help="also write CACHE/<id>/plan.png")
     ap.add_argument("--plan-only", action="store_true", help="sculpt and write plan.png, skip the exports")
+    ap.add_argument("--words", action="store_true", help="only take name, place and blurb over from the design: the ground stays as it was baked")
     a = ap.parse_args()
     d = load_json(HOLES / f"{a.id}.json")
+    if a.words:
+        save_json(OUT / a.id / "hole.json", load_json(OUT / a.id / "hole.json") | {k: d[k] for k in ("name", "place", "blurb")})
+        return write_index()
     c = CACHE / a.id
     site = load_json(c / "site.json")
     size = site["size"]
@@ -697,7 +711,7 @@ def main():
     length = lambda t: sum(math.dist(p, q_) for p, q_ in zip([t["at"], *path], path))
     for t in tees.values():
         t["yards"] = round(length(t) * 1.09361)
-    skip = {"green", "tees", "fairways", "bunkers", "clear", "path", "raise", "max_trees", "tree_margin", "fairway_smooth", "rim", "fill", "boulders", "thermal", "survey", "walks", "bridges", "driftwood", "trees_first"}
+    skip = {"green", "tees", "fairways", "bunkers", "clear", "path", "raise", "shelves", "max_trees", "tree_margin", "fairway_smooth", "rim", "fill", "boulders", "thermal", "survey", "walks", "bridges", "driftwood", "trees_first"}
     save_json(out / "hole.json", {
         **{k: v for k, v in d.items() if k not in skip},
         **({"sector": near} if near else {}), **({"ragged": True} if ragged else {}),
