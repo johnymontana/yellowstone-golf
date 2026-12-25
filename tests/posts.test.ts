@@ -102,6 +102,23 @@ describe('an aiming post', () => {
     expect(box(ball).min.y).toBeLessThan(box(pole).max.y);
     posts.dispose();
   });
+
+  it('makes way for the second shot from beside it, and stands again from the tee', async () => {
+    const hole = await posted('lamar', [spot]);
+    const posts = new Posts(hole);
+    const post = posts.group.children[0]!;
+    const from = (d: number) => {
+      posts.update(post.position.clone().add(new THREE.Vector3(d, 2, 0)), 0.001);
+      return post.visible ? ((post.children[0] as THREE.Mesh).material as THREE.Material).opacity : 0;
+    };
+    expect(from(4)).toBe(0);
+    expect(from(12)).toBe(0);
+    expect(from(18)).toBeGreaterThan(0.2);
+    expect(from(18)).toBeLessThan(0.8);
+    expect(from(30)).toBe(1);
+    expect(from(250)).toBe(1);
+    posts.dispose();
+  });
 });
 
 describe.each(await holeIds())('roads and boardwalks of %s', (id) => {

@@ -154,6 +154,11 @@ ${body}
 #define BILLOW 1.0 // size of the folds, against those over a pool
 #define THROUGH vec3(1.0, 0.13, 0.2) // how fast sunlight fades in it; how much is left after many turns, and how fast that fades
 #endif
+#ifndef LENS
+// Never blind the player: vapour right at the lens thins out. \`t\`: metres from the lens.
+#define LENS(t) (smoothstep(1.0, 16.0, t) * 0.85 + 0.15 * smoothstep(0.5, 3.0, t))
+#define VEIL(t) 1.0 // the most a wall of it hides, by how far off it stands
+#endif
 void main() {
   vec3 ray = vWorld - cameraPosition;
   vec3 rd = normalize(ray);
@@ -188,8 +193,7 @@ void main() {
     vec3 p = cameraPosition + rd * t;
     float h;
     float s = vapor(p, log2(max(dt * 0.07, t * 0.0025)), true, h);
-    // Never blind the player: vapour right at the lens thins out.
-    s *= smoothstep(1.0, 16.0, t) * 0.85 + 0.15 * smoothstep(0.5, 3.0, t);
+    s *= LENS(t);
     s *= 1.0 - open * smoothstep(goal + 6.0, goal - 14.0, t);
     if (s <= 0.0) continue;
     float od = 0.0, hh;
@@ -216,7 +220,9 @@ void main() {
   float alpha = 1.0 - trans;
   if (alpha < 0.002) discard;
   float mean = depth / alpha;
-  vec3 col = aerial(sum / alpha, rd * mean) * alpha;
+  vec3 col = aerial(sum / alpha, rd * mean);
+  alpha *= VEIL(mean);
+  col *= alpha;
   oColor = vec4(col, alpha);
   // Things standing in the vapour are cut by one depth per pixel: take it well toward the front.
   oDepth = vec4(mix(first, mean, 0.3) * dot(rd, uForward) * alpha, 0.0, 0.0, alpha);
@@ -829,7 +835,7 @@ export function coldness(hole: Hole): number {
   const [hour = 12] = hole.json.light.time.split(':').map(Number);
   const season = (Math.cos(((m - 1) / 6) * Math.PI) + 1) / 2;
   const early = Math.max(0, 1 - Math.abs(hour - 6) / 6);
-  const mood = hole.json.light.mood === 'steamy' ? 0.3 : 0;
+  const mood = /^(steamy|crisp)$/.test(hole.json.light.mood ?? '') ? 0.3 : 0;
   return Math.min(1.5, 0.62 + 0.42 * early + 0.3 * season + mood);
 }
 

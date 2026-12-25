@@ -19,11 +19,22 @@ const REACH: Record<Tier, [number, number, number]> = {
   high: [40, 150, 760],
 };
 
+/** Radius on the screen, in pixels, from which a trunk casts a shadow. */
+const SHADOW_PIXELS = 2.5;
+
 // aA: root end xyz, radius    aB: tip xyz, fade    aC: random, baked sun, sky, model
 const HEAD = /* glsl */ `
 attribute vec4 aA;
 attribute vec4 aB;
 attribute vec4 aC;
+`;
+/** Colour of the wood: silver where the sun bleached it, brown where it rots, dark where fire charred it. By chance `r`, the same near and far. */
+const WOOD = /* glsl */ `
+vec3 woodTint(float r) {
+  float age = fract(r * 7.3), burnt = step(0.86, fract(r * 23.0));
+  vec3 c = mix(vec3(0.62, 0.52, 0.42), vec3(1.12, 1.10, 1.06), smoothstep(0.0, 0.75, age));
+  return mix(c, vec3(0.34, 0.32, 0.31), burnt * 0.8);
+}
 `;
 const MESH = /* glsl */ `
   vec3 run = aB.xyz - aA.xyz;
@@ -39,7 +50,7 @@ const MESH = /* glsl */ `
 const MESH_LIGHT = /* glsl */ `
   // The underside lies in its own shade, on the ground.
   vPlant = vec4(aFlora.x * mix(0.30, 1.0, smoothstep(-0.9, 0.35, plantN.y)), aC.y, aC.z, 0.0);
-  vTint = vec3(0.80 + 0.42 * fract(aC.x * 7.3)) * mix(vec3(1.0), vec3(1.06, 0.97, 0.86), fract(aC.x * 23.0));
+  vTint = woodTint(aC.x);
   plantSky();
 `;
 const RIBBON = /* glsl */ `
@@ -55,7 +66,7 @@ const RIBBON = /* glsl */ `
   // Farther out it covers less than its pixel.
   vThin = min(r / thin, 1.0) * clamp((dist - uMid.x) / uMid.y, 0.0, 1.0) * (1.0 - smoothstep(uMid.z * 0.7, uMid.z, dist));
   vPlant = vec4(0.88, aC.y, aC.z, 0.0);
-  vTint = (aC.w > 1.5 && aC.w < 2.5 ? vec3(0.085, 0.080, 0.077) : vec3(0.292, 0.278, 0.255)) * (0.80 + 0.42 * fract(aC.x * 7.3));
+  vTint = (aC.w > 1.5 && aC.w < 2.5 ? vec3(0.085, 0.080, 0.077) : vec3(0.292, 0.278, 0.255) * woodTint(aC.x));
   plantSky();
 `;
 
@@ -69,6 +80,7 @@ export class Deadfall {
   private readonly reach: [number, number, number];
   private readonly materials: THREE.Material[];
   private readonly uPixel = { value: 0.001 };
+  private readonly eye = new THREE.Vector3();
 
   constructor(hole: Hole, q: Quality, models: Model[], stock: Stock) {
     const rests = restsOf(hole);
@@ -99,7 +111,7 @@ export class Deadfall {
       plantMaterial({
         key: `log${lod}`,
         uniforms,
-        vertexHead: `${HEAD}attribute vec4 aFlora;\nvarying vec2 vUvL;\nvarying float vFade;\n`,
+        vertexHead: `${HEAD}${WOOD}attribute vec4 aFlora;\nvarying vec2 vUvL;\nvarying float vFade;\n`,
         vertex: MESH + MESH_LIGHT,
         fragmentHead: `varying vec2 vUvL;\nvarying float vFade;\nuniform sampler2D uBranch, uBranchN;\n`,
         fragment: /* glsl */ `
@@ -123,7 +135,7 @@ export class Deadfall {
         uPixel: this.uPixel,
         uMid: { value: new THREE.Vector3(this.reach[1] * 0.88, this.reach[1] * 0.12, this.reach[2]) },
       },
-      vertexHead: `${HEAD}uniform float uPixel;\nuniform vec3 uMid;\nvarying float vThin;\n`,
+      vertexHead: `${HEAD}${WOOD}uniform float uPixel;\nuniform vec3 uMid;\nvarying float vThin;\n`,
       vertex: RIBBON,
       fragmentHead: 'varying float vThin;\n',
       fragment: 'diffuseColor = vec4(vTint, vThin);',
@@ -145,6 +157,7 @@ export class Deadfall {
   /** `pixel`: width of a pixel at one metre. */
   cull(p: THREE.Vector3, frustum: THREE.Frustum, pixel: number): void {
     this.uPixel.value = pixel;
+    this.eye.copy(p);
     const [r0, r1, r2] = this.reach;
     const { near, far, data } = this;
     for (const l of near) for (const s of l) s.begin();
@@ -182,14 +195,20 @@ export class Deadfall {
     far.end();
   }
 
-  /** Trunks inside the live shadow map. */
+  /** Trunks inside the live shadow map. One so thin on the screen that its shadow would break up into dots casts none. */
   cast(at: THREE.Vector3, radius: number): void {
+    const { data, eye } = this;
+    const thin = SHADOW_PIXELS * this.uPixel.value;
     for (const s of this.casters) s.begin();
     for (const c of this.chunks.list) {
       const dx = Math.max(c.box.min.x - at.x, 0, at.x - c.box.max.x);
       const dz = Math.max(c.box.min.z - at.z, 0, at.z - c.box.max.z);
       if (Math.max(dx, dz) > radius) continue;
-      for (let i = c.from; i < c.to; i++) this.casters[this.data[i * STRIDE + 11]!]!.push(this.data, i);
+      for (let i = c.from; i < c.to; i++) {
+        const o = i * STRIDE;
+        const away = Math.hypot(data[o]! - eye.x, data[o + 1]! - eye.y, data[o + 2]! - eye.z);
+        if (data[o + 3]! > away * thin) this.casters[data[o + 11]!]!.push(data, i);
+      }
     }
     for (const s of this.casters) s.end();
   }

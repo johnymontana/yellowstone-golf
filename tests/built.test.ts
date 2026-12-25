@@ -138,7 +138,7 @@ describe('a timber tee', () => {
     });
     const wood = new Builder(new THREE.Vector3());
     const strip = () => {};
-    placeDecks(high, wood, { strip }, { color: null, normal: null } as unknown as GroundTextures);
+    placeDecks(high, wood, { strip }, { sheets: null } as unknown as GroundTextures);
     expect(wood.empty).toBe(false);
     let rail = 0;
     for (let i = 0; i < wood.pos.length; i += 3) {

@@ -9,12 +9,13 @@ import type { TeeId, XZ } from '../course/types.ts';
 import { holeLength, type Units } from '../game/units.ts';
 import { lodge, plainLog, type LodgeKit } from './course-lodges.ts';
 import { tower } from './course-tower.ts';
-import { Builder, material, part, rand, untile, type P3 } from './course-parts.ts';
+import { Builder, material, part, postFoot, rand, untile, type P3 } from './course-parts.ts';
 import { benches } from './course-benches.ts';
+import { coarse } from './course-coarse.ts';
 import { placeDecks } from './course-decks.ts';
 import { placeInn } from './course-inn.ts';
 import { placeLandmarks } from './course-landmarks.ts';
-import { fit, stroke } from './course-sign.ts';
+import { fit, signColumns, stroke } from './course-sign.ts';
 import { Walks, layDecks } from './course-walks.ts';
 import { loadModel } from './models.ts';
 import { Posts } from './posts.ts';
@@ -457,14 +458,15 @@ function signTextures(
   h.fillStyle = '#fff';
   h.fillRect(0, 0, W, H);
   const k = W / 1024;
+  const col = signColumns(lines.n);
   const text = (ink: OffscreenCanvasRenderingContext2D, grow: number) => {
     ink.lineCap = 'round';
-    stroke(ink, String(lines.n), 128 * k, 130 * k, 190 * k, 27 * k + grow, true);
-    const nh = fit(lines.name, 700 * k, 104 * k);
-    stroke(ink, lines.name, 262 * k, (130 + 52) * k - nh / 2, nh, nh * 0.155 + grow);
+    stroke(ink, String(lines.n), col.number * k, (225 - col.high / 2) * k, col.high * k, 27 * k + grow, true);
+    const nh = fit(lines.name, (962 - col.name) * k, 104 * k);
+    stroke(ink, lines.name, col.name * k, (130 + 52) * k - nh / 2, nh, nh * 0.155 + grow);
     const facts = `Par ${lines.par}   ${lines.length}`;
-    const fh = fit(facts, 660 * k, 56 * k);
-    stroke(ink, facts, 262 * k, 314 * k - fh / 2, fh, fh * 0.165 + grow);
+    const fh = fit(facts, (922 - col.name) * k, 56 * k);
+    stroke(ink, facts, col.name * k, 314 * k - fh / 2, fh, fh * 0.165 + grow);
     ink.lineWidth = 7 * k + grow;
     ink.beginPath();
     ink.roundRect(26 * k, 26 * k, W - 52 * k, H - 52 * k, 26 * k);
@@ -763,6 +765,9 @@ export async function create(w: World): Promise<CourseActor> {
       for (const k of [-0.835, 0.835]) {
         v3.set(k, 0, 0).applyMatrix4(m);
         shades.foot(hole, v3.x, v3.z, 0.085);
+        // On a slope the post of the lower side goes on down to the ground.
+        const gap = v3.y - ground.height(v3.x, v3.z);
+        if (gap > -0.05) props.add(own(postFoot(gap + 0.25)), m4.makeTranslation(v3.x, v3.y, v3.z));
       }
       const seat = stand(
         hole,
@@ -814,6 +819,13 @@ export async function create(w: World): Promise<CourseActor> {
   if (landmarks) group.add(own(landmarks).group);
 
   // ---------------------------------------------------------------- buildings
+  const play = Object.values(j.tees).flatMap((t) => stations([t.at, ...j.path], 15));
+  /** Placed in the world, and on the lowest level without what is too small to be seen. */
+  const lean = (m: THREE.Mesh): THREE.Mesh => {
+    m.updateMatrixWorld();
+    if (w.quality.tier === 'low') m.geometry = own(coarse(m.geometry, m.matrixWorld, play));
+    return m;
+  };
   const shadeMat = own(
     new THREE.ShaderMaterial({
       vertexShader: SHADE_VERT,
@@ -838,7 +850,6 @@ export async function create(w: World): Promise<CourseActor> {
       log: part(kit, 'log'),
     };
     const far: LodgeKit = { ...k, log: own(plainLog()) };
-    const play = Object.values(j.tees).flatMap((t) => stations([t.at, ...j.path], 15));
     j.buildings.forEach((b, i) => {
       const near = play.some((s) => b.poly.some((p) => Math.hypot(p[0] - s.x, p[1] - s.z) < 90));
       if (/lookout/i.test(b.name ?? '')) tower(k, hole, b);
@@ -859,14 +870,16 @@ export async function create(w: World): Promise<CourseActor> {
       for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = w.quality.anisotropy;
       if (n === 'window') m.envMapIntensity = 1.1;
       // A century of sun and creosote: the sheets are new wood.
-      else if (n === 'shingle') m.color.setRGB(0.86, 0.9, 0.97);
+      else if (n === 'shingle') m.color.setRGB(0.92, 0.89, 0.86);
       else if (n === 'logs') m.color.setRGB(0.68, 0.54, 0.43);
       mats[n] = m;
     }
     for (const n of ['logs', 'shingle', 'stone', 'window', 'wood'] as const)
-      if (!k[n].empty) group.add(k[n].mesh(mats[n]!));
+      if (!k[n].empty) group.add(lean(k[n].mesh(mats[n]!)));
     if (innModel) {
       const house = placeInn(innModel, hole, j.buildings[inn]!.poly, mats);
+      house.group.updateMatrixWorld(true);
+      house.walls.forEach(lean);
       owned.push(house);
       group.add(house.group);
     }
@@ -900,7 +913,7 @@ export async function create(w: World): Promise<CourseActor> {
   group.add(posts.group);
   group.add(shades.mesh(shadeMat));
 
-  if (!props.empty) group.add(props.mesh(painted));
+  if (!props.empty) group.add(lean(props.mesh(painted)));
   if (!disc.empty) {
     const m = own(
       attach(
@@ -990,7 +1003,7 @@ function inView(eye: XZ, to: XZ, p: XZ): number {
 }
 
 /** Level ground beside the tee, out of the way of every tee's view of the landing ground and the green. */
-function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: number } | null {
+export function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: number } | null {
   const [fx, fz] = along(yaw);
   const j = hole.json;
   const targets: XZ[] = [j.path[0]!, [j.pins[0]![0], j.pins[0]![1]]];
@@ -1001,7 +1014,8 @@ function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: n
   const hides = (p: XZ) => Math.max(...eyes.flatMap((e) => targets.map((t) => inView(e, t, p))));
   let best = Infinity;
   let hit: { at: XZ; bench: XZ; side: number } | null = null;
-  const { decks } = hole.ground;
+  const { ground } = hole;
+  const { decks } = ground;
   // The rail of a deck needs room beside it.
   const rail = deckAt(decks, ...at) ? 0.9 : 0;
   for (const side of [-1, 1]) {
@@ -1026,7 +1040,18 @@ function signSpot(hole: Hole, at: XZ, yaw: number): { at: XZ; bench: XZ; side: n
             Math.abs(hole.ground.height(...r) - y) * 1.6
           );
         }, 0);
-        const score = bad + hides(q) * 34 + (s - rail - 4.7) * 0.3 + (3.4 - f) * 0.4 + (side > 0 ? 0.1 : 0);
+        // Not over an edge: each of its two posts wants ground under it.
+        const turn = 0.85 / Math.hypot(s, f + 2.2);
+        const drop = [-turn, turn].map((d) =>
+          Math.abs(ground.height(...p(f + s * d, s - (f + 2.2) * d)) - ground.height(...q)),
+        );
+        const score =
+          bad +
+          Math.max(...drop) * 14 +
+          hides(q) * 34 +
+          (s - rail - 4.7) * 0.3 +
+          (3.4 - f) * 0.4 +
+          (side > 0 ? 0.1 : 0);
         if (score < best) {
           best = score;
           hit = { at: q, bench: b, side };
@@ -1162,7 +1187,13 @@ function soil(s: THREE.WebGLProgramParametersWithUniforms): void {
       float rough = crumb(vec2(far * 2.3, down * 1.5)) * 0.6 + crumb(vec2(far * 13.0, down * 5.0)) * 0.4;
       float fine = 1.0 - smoothstep(0.01, 0.05, fwidth(far));
       float grit = mix(0.5, crumb(vec2(far * 90.0, down * 9.0)), fine);
-      diffuseColor.rgb = mix(vec3(0.050, 0.042, 0.026), vec3(0.150, 0.116, 0.074), smoothstep(0.0, 0.75, down + (rough - 0.5) * 0.9)) * (0.6 + 0.8 * grit);`,
+      diffuseColor.rgb = mix(vec3(0.085, 0.068, 0.044), vec3(0.210, 0.165, 0.110), smoothstep(0.0, 0.75, down + (rough - 0.5) * 0.9)) * (0.6 + 0.8 * grit);`,
+    )
+    // It faces bright sand: turned away from the sun it stands in the light of that, not in the dark.
+    .replace(
+      '#include <aomap_fragment>',
+      `#include <aomap_fragment>
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * max(uSunDir.y, 0.0) * 0.1 * bakedL.r * cloudL;`,
     );
 }
 

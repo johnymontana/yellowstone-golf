@@ -74,12 +74,30 @@ export interface LayerOptions {
   material: THREE.Material;
 }
 
+/** Metres that a mesh of every `JUMP`th post may be off the ground before a chunk counts as crossed by a cliff. */
+const OFF = 3;
+const JUMP = 4;
+/** A chunk with a cliff in it is drawn as if it were this much nearer, or the brink becomes a row of teeth. */
+const CLIFF = 0.5;
+
+/** How far a coarse mesh is off the ground at most, on the square of `c` cells from post (i0, j0). */
+export function meshError(f: Pick<Heightfield, 'post'>, i0: number, j0: number, c: number): number {
+  let most = 0;
+  for (let j = 0; j < c; j += JUMP)
+    for (let i = 0; i < c; i += JUMP) {
+      const at = (u: number, v: number) => f.post(i0 + i + u, j0 + j + v);
+      // The middle lies on the diagonal of the cell: see chunkGeometry.
+      most = Math.max(most, Math.abs(at(JUMP / 2, JUMP / 2) - (at(JUMP, 0) + at(0, JUMP)) / 2));
+    }
+  return most;
+}
+
 /** A square height field drawn as instanced chunks: one draw call per level of detail. */
 export class TerrainLayer {
   readonly group = new THREE.Group();
   private readonly meshes: THREE.Mesh[] = [];
   private readonly attrs: THREE.InstancedBufferAttribute[] = [];
-  private readonly chunks: { x: number; z: number; box: THREE.Box3 }[] = [];
+  private readonly chunks: { x: number; z: number; box: THREE.Box3; near: number }[] = [];
   private readonly o: LayerOptions;
 
   constructor(o: LayerOptions) {
@@ -106,6 +124,7 @@ export class TerrainLayer {
         this.chunks.push({
           x,
           z,
+          near: f.cell <= 1 && meshError(f, i0, j0, c) > OFF ? CLIFF : 1,
           box: new THREE.Box3(
             new THREE.Vector3(x, lo - 1, z),
             new THREE.Vector3(x + o.chunk, hi + 1, z + o.chunk),
@@ -135,7 +154,7 @@ export class TerrainLayer {
     const p = cam.position;
     for (const c of this.chunks) {
       if (!frustum.intersectsBox(c.box)) continue;
-      const d = c.box.distanceToPoint(p);
+      const d = c.box.distanceToPoint(p) * c.near;
       let l = this.o.lods.findIndex((q) => d < q.reach * detail);
       if (l < 0) l = this.o.lods.length - 1;
       this.attrs[l]!.setXYZW(n[l]!++, c.x, c.z, this.o.chunk, this.o.chunk / this.o.lods[l]!.cells);
@@ -205,10 +224,11 @@ export function planesTexture(p: Uint8Array[], n: number, mips = true): THREE.Da
 export const DETAIL = ['turf', 'grass', 'dry', 'litter', 'sinter', 'rock', 'sand', 'gravel'] as const;
 
 export interface GroundTextures {
-  /** RGB: albedo divided by its mean and halved; A: height. */
-  color: THREE.DataArrayTexture;
-  /** RG: normal xy, B: roughness, A: occlusion. */
-  normal: THREE.DataArrayTexture;
+  /**
+   * A layer for each kind, RGB: albedo divided by its mean and halved, A: height. Then again one for each, RG: normal xy,
+   * B: roughness, A: occlusion. In one texture, because many phones bind no more than sixteen.
+   */
+  sheets: THREE.DataArrayTexture;
 }
 
 /** Linear albedo of each cut, for turf at 2,000 m in September: olive, not emerald. Grass blades take the same tones. */
@@ -281,8 +301,8 @@ uniform vec4 uGrade; // gain, saturation, gamma, detail strength
 #ifdef HOLE
 uniform sampler2D uMasks;
 uniform sampler2D uCover;
-uniform sampler2DArray uDetail;
-uniform sampler2DArray uDetailN;
+uniform sampler2DArray uDetail; // Colour of each kind of ground, then the surface of each.
+#define SURFACES ${DETAIL.length}.0
 uniform vec3 uMow; // direction of play (x, z), stripe width
 uniform vec3 uTurfTone;
 uniform float uThirst;
@@ -330,8 +350,8 @@ void sideways(vec2 u, vec2 v, float tile, float layer, float kx, out vec4 c, out
   vec2 ux = dFdx(u) / tile, uy = dFdy(u) / tile, vx = dFdx(v) / tile, vy = dFdy(v) / tile;
   vec4 cx = vec4(0.5), cz = vec4(0.5);
   nx = nz = vec4(0.5, 0.5, 0.9, 1.0);
-  if (kx > 0.0) { cx = textureGrad(uDetail, vec3(u / tile, layer), ux, uy); nx = textureGrad(uDetailN, vec3(u / tile, layer), ux, uy); }
-  if (kx < 1.0) { cz = textureGrad(uDetail, vec3(v / tile, layer), vx, vy); nz = textureGrad(uDetailN, vec3(v / tile, layer), vx, vy); }
+  if (kx > 0.0) { cx = textureGrad(uDetail, vec3(u / tile, layer), ux, uy); nx = textureGrad(uDetail, vec3(u / tile, layer + SURFACES), ux, uy); }
+  if (kx < 1.0) { cz = textureGrad(uDetail, vec3(v / tile, layer), vx, vy); nz = textureGrad(uDetail, vec3(v / tile, layer + SURFACES), vx, vy); }
   c = mix(cz, cx, kx);
 }
 #endif
@@ -482,19 +502,19 @@ ${ROCK_HOLE}
     bool two = near > 0.04 && patchF > 0.3 && patchF < 0.7;
     if (patchF >= 0.7) tu = tv;
     da = textureGrad(uDetail, vec3(tu, la), dx, dy);
-    na = textureGrad(uDetailN, vec3(tu, la), dx, dy);
+    na = textureGrad(uDetail, vec3(tu, la + SURFACES), dx, dy);
     if (two) {
       vec4 d2 = textureGrad(uDetail, vec3(tv, la), dx, dy);
       float k = smoothstep(0.3, 0.7, patchF + 0.6 * (d2.a - da.a) * (0.2 - abs(patchF - 0.5)) * 5.0);
       da = mix(da, d2, k);
-      na = mix(na, textureGrad(uDetailN, vec3(tv, la), dx, dy), k);
+      na = mix(na, textureGrad(uDetail, vec3(tv, la + SURFACES), dx, dy), k);
     }
     if (la != lb) {
       vec4 db = textureGrad(uDetail, vec3(tu, lb), dx, dy);
       float k = wb / max(wa + wb, 1e-3);
       bl = smoothstep(-0.12, 0.12, (k - 0.5) * 1.4 + (db.a - da.a) * 0.5);
       da = mix(da, db, bl);
-      na = mix(na, textureGrad(uDetailN, vec3(tu, lb), dx, dy), bl);
+      na = mix(na, textureGrad(uDetail, vec3(tu, lb + SURFACES), dx, dy), bl);
     }
   }
   // Steep faces: the same rock seen from the side, so that it does not smear down the slope.
@@ -510,10 +530,12 @@ ${ROCK_HOLE}
     na = mix(na, vec4(0.5, 0.5, on.b, on.a), cliff);
   }
   // The bank of a raised tee or green is turf and just as steep: grass from the side, or its blades run down it in streaks.
-  float bank = smoothstep(0.22, 0.40, 1.0 - groundN.y) * rough * (1.0 - max(mown, sandM)) * step(0.5, la);
+  // So it goes on where the rough ends beside them, in what grows there.
+  float beside = max(rough, smoothstep(-7.95, -7.7, max(sd.r, sd.g)));
+  float bank = smoothstep(0.10, 0.24, 1.0 - groundN.y) * beside * (1.0 - max(mown, sandM)) * (1.0 - cliff) * step(0.5, la);
   if (bank > 0.0 && near >= CLOSE) {
     vec4 side, ox, oz;
-    sideways(wp.zy, wp.xy, 2.6, 1.0, kx, side, ox, oz);
+    sideways(wp.zy, wp.xy, 2.6, la, kx, side, ox, oz);
     da = mix(da, side, bank);
     na = mix(na, vec4(0.5, 0.5, mix(oz.ba, ox.ba, kx)), bank);
   }
@@ -620,8 +642,17 @@ ${ROCK_HOLE}
     lip = 1.0 - smoothstep(0.14, 0.22, rim);
     float reach = 0.17 * -dot(inward, uSunDir.xz) / max(uSunDir.y, 0.12);
     lipSun = 1.0 - (1.0 - smoothstep(reach - 0.04, reach + 0.10, rim - 0.12)) * step(0.0, reach) * (1.0 - lip);
-    base = mix(base, mix(vec3(0.085, 0.066, 0.042), photo * 0.6, crust), lip * sandM);
+    base = mix(base, mix(vec3(0.17, 0.132, 0.084), photo * 0.6, crust), lip * sandM);
     rake *= 1.0 - lip;
+  }
+  if (sandM > 0.0) {
+    // Nobody rakes a river bed: far from the edge lie bars of paler sand and gravel as the last flood left them.
+    float open_ = smoothstep(3.0, 6.5, sd.b);
+    rake *= 1.0 - open_;
+    vec2 bar = vXZ + 9.0 * vec2(vnoise(vXZ * 0.05), vnoise(vXZ.yx * 0.05 + 7.3));
+    float pale = smoothstep(0.35, 0.6, vnoise(bar * 0.085) * 0.55 + vnoise(bar * 0.31) * 0.27 + hand * 0.18);
+    vec3 bars = mix(vec3(2.05, 1.92, 1.68), vec3(1.08), smoothstep(0.08, 0.25, uSand.g));
+    base *= mix(vec3(1.0), mix(vec3(0.84), bars, pale), open_ * sandM);
   }
   if (rake > 0.0) rake *= smoothstep(0.25, 0.6, vnoise(vXZ * 1.3) * 0.6 + hand * 0.4) * 0.8 + 0.2;
   base *= 1.0 + 0.09 * rake * sin(ruts);
@@ -641,6 +672,10 @@ const RING_COLOR = /* glsl */ `
   vec2 nt = texture2D(uNormals, (fuv * (uField.x - 1.0) + 0.5) / uField.x).rg;
   vec3 groundN = vec3(nt.x, sqrt(max(1.0 - dot(nt, nt), 0.0)), nt.y);
   vec3 photo = texture2D(uPhoto, vec2(fuv.x, 1.0 - fuv.y)).rgb;
+  // Seen from the side, the shadows of single trees on an open slope draw out to the teeth of a comb: the photo gives its colour there, no more.
+  float slope = 1.0 - groundN.y;
+  vec3 wash = texture2D(uPhoto, vec2(fuv.x, 1.0 - fuv.y), 3.5).rgb;
+  photo = mix(photo, wash, 0.8 * smoothstep(0.08, 0.18, slope) * smoothstep(0.1, 0.22, wash.g));
   photo = pow(photo, vec3(uGrade.z)) * uGrade.x;
   photo = max(mix(vec3(dot(photo, vec3(0.2126, 0.7152, 0.0722))), photo, chroma(photo)), 0.0);
   photo = cured(photo, 1.0);
@@ -648,12 +683,18 @@ const RING_COLOR = /* glsl */ `
   float lift = clamp(photo.g / 0.24, 0.016, 1.0);
   photo = mix(photo, vec3(0.274, 0.24, 0.182) * pow(lift, 0.35),
     smoothstep(0.62, 0.92, (photo.b + 0.006) / (photo.g + 0.006)) * (1.0 - smoothstep(0.4, 1.0, lift)) * smoothstep(0.16, 0.26, 1.0 - groundN.y));
-  // On a wall the grain is read from the side and runs down it in gullies; from above it would only smear.
-  float gs = uField.y / 700.0, steep = smoothstep(0.20, 0.32, 1.0 - groundN.y);
+  // A slope that faced the sun of the photo is bright in it already, and the sun of the hour comes on top.
+  float bright = dot(photo, vec3(0.2126, 0.7152, 0.0722));
+  photo *= mix(1.0, (0.13 + 0.4 * (bright - 0.13)) / max(bright, 0.13), smoothstep(0.13, 0.2, bright) * smoothstep(0.04, 0.16, slope));
+  // On a wall the grain is read from the side and wanders down it in gullies; from above it would only smear.
+  float gs = uField.y / 700.0, steep = smoothstep(0.20, 0.32, slope);
   vec2 an = abs(groundN.xz), gq = vXZ / gs;
-  if (steep > 0.5) gq = vec2((an.x > an.y ? vXZ.y : vXZ.x) / gs, (cameraPosition.y + vRay.y) / (gs * 2.6));
+  if (steep > 0.5) {
+    float up = (cameraPosition.y + vRay.y) / gs;
+    gq = vec2((an.x > an.y ? vXZ.y : vXZ.x) / gs * 1.6 + 1.5 * vnoise(vec2(up * 0.5, dot(vXZ, vec2(0.13)) / gs)), up * 0.9);
+  }
   float grain = 0.5 + (fbm(gq) - 0.5) * mix(1.0, smoothstep(0.0, 0.2, abs(an.x - an.y) / (an.x + an.y + 1e-4)), steep) * abs(steep * 2.0 - 1.0);
-  diffuseColor.rgb = photo * (1.0 + (grain - 0.5) * mix(0.36, 1.3, steep * exp(-length(vRay) / (gs * 250.0))));
+  diffuseColor.rgb = photo * (1.0 + (grain - 0.5) * mix(0.36, 0.9, steep * exp(-length(vRay) / (gs * 250.0))));
   vec4 rl = texture2D(uRingLight, fuv), rw = texture2D(uRingWater, fuv);
   vec2 ringL = vec2(dot(vec3(rl.rb, rw.a), uRing), dot(vec3(rl.ga, 0.95), uRing));
   float waterM = smoothstep(0.35, 0.65, dot(rw.rgb, uRing)), thermalNear = 0.0;
@@ -761,6 +802,8 @@ function patchTerrain(
         `#include <aomap_fragment>
          float back = pow(max(dot(normalize(vRay), uSunDir), 0.0), 3.0) * turf * (1.0 - waterM);
          reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.42, 1.46, 1.1), back) * mix(1.0, lipSun, sandM);
+         // What lies in the shade of the lip looks out on bright sand, and that lights it.
+         reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * max(uSunDir.y, 0.0) * 0.1 * sandM * max(lip, 0.6 * (1.0 - lipSun)) * bakedL.r * cloudL;
          // A rib cannot catch the sun on a wall that is turned away from it.
          reflectedLight.directDiffuse *= mix(1.0, smoothstep(0.02, 0.36, dot(groundN, uSunDir)), max(steep, stone.share)) * stone.lit;
          reflectedLight.indirectDiffuse *= mix(1.0, na.a, near);`,
@@ -799,7 +842,7 @@ export class Terrain {
   constructor(hole: Hole, a: GroundAssets, q: Quality) {
     const n = hole.n;
     const keep = <T extends THREE.Texture>(t: T) => (this.textures.push(t), t);
-    if (a.rock) this.textures.push(a.rock.tone, a.rock.form);
+    if (a.rock) this.textures.push(a.rock.walls);
     const wet = moisture(hole);
     const [, sky, water] = hole.light;
     const light = keep(planesTexture([sunWithBuildings(hole), sky!, water!, ...(wet ? [wet] : [])], n));
@@ -887,8 +930,7 @@ export class Terrain {
             uGrade: grade,
             uMasks: { value: masks },
             uCover: { value: cover },
-            uDetail: { value: a.detail.color },
-            uDetailN: { value: a.detail.normal },
+            uDetail: { value: a.detail.sheets },
             uMow: { value: new THREE.Vector3(Math.sin(play), -Math.cos(play), 5.5) },
             uTurfTone: { value: new THREE.Vector3(...now.tint) },
             uThirst: { value: now.thirst },

@@ -37,7 +37,8 @@ vec3 seaLight(vec3 vd, vec2 g, float mss, float disc, vec3 body, float sunV, flo
   float c = max(nv, sig * 0.75);
   float fres = 0.02 + 0.98 * graze(c) / (1.0 + 7.0 * sig);
   vec3 rd = reflect(vd, n); rd.y = abs(rd.y) + sig * 0.55;
-  vec3 sky = textureLod(uSkyMap, skyUv(normalize(rd)), 1.0 + sig * 16.0).rgb;
+  // Waves smear what they mirror: sharper than this, a bright cloud would lie on the lake like a second sun.
+  vec3 sky = textureLod(uSkyMap, skyUv(normalize(rd)), 1.0 + sig * 32.0).rgb;
   // The far bank: where the sky is hemmed in, low reflections see trees and slope instead.
   float bank = smoothstep(0.09, -0.05, rd.y - (1.0 - skyV) * 0.9 - 0.04);
   sky = mix(sky, vec3(0.030, 0.042, 0.022) * uSunColor * 0.16, bank * 0.85);
@@ -48,6 +49,7 @@ vec3 seaLight(vec3 vd, vec2 g, float mss, float disc, vec3 body, float sunV, flo
     float lobe = exp(-tan2 / m) / (3.14159 * m * cn * cn * cn * cn);
     float f = 0.02 + 0.98 * graze(dot(h, uSunDir));
     float spec = f * lobe / (4.0 * (nv + sig * 0.7 + 0.02)) * smoothstep(0.0, 0.05, uSunDir.y);
+    float flash = 0.0;
     // Each pixel holds a few faces that happen to catch the sun, not the mean of thousands: they flash and go out.
     if (glitter > 0.0) {
       vec2 px = vec2(atan(vd.x, vd.z), -vd.y / max(length(vd.xz), 0.05)) / 0.0021;
@@ -56,9 +58,14 @@ vec3 seaLight(vec3 vd, vec2 g, float mss, float disc, vec3 body, float sunV, flo
       float r = hash12(id), beat = fract(r * 17.0 + uTime * (0.7 + 1.6 * hash12(id + 17.3)));
       vec2 q = fract(px) - 0.5;
       float on = smoothstep(0.25, 0.0, abs(beat - 0.3)) * step(0.62, hash12(id + floor(r * 17.0 + uTime * (0.7 + 1.6 * hash12(id + 17.3))) * 3.7));
-      spec *= mix(1.0, 0.45 + 6.5 * on * smoothstep(0.7, 0.1, length(q)), glitter);
+      flash = min(spec * 6.5 * on * smoothstep(0.7, 0.1, length(q)) * glitter, 1.1);
+      spec *= mix(1.0, 0.45, glitter);
     }
-    col += uSunColor * min(spec, 14.0) * sunV;
+    // The mean of the lane keeps the colour of the sun: were it let go far beyond what a screen shows, it would burn to a
+    // white column. White are the flashes in it.
+    float most = mix(1.1, 0.34, glitter);
+    vec3 gold = uSunColor * uSunColor / max(max(uSunColor.r, uSunColor.g), 1e-3);
+    col += (gold * most * spec / (spec + mix(1.1, 1.5, glitter)) + uSunColor * flash) * sunV;
   }
   return col;
 }
@@ -175,10 +182,16 @@ export const WATER_OUT = /* glsl */ `
       float f = still * 0.5 + trail * 0.2 + lace * 0.3, edge = mix(0.90, 0.40, sqrt(broken)) + (0.5 - patchy) * 0.42;
       foam = smoothstep(edge, edge + 0.24, f) * smoothstep(0.03, 0.2, broken);
       milk = smoothstep(edge - 0.22, edge + 0.12, f) * smoothstep(0.03, 0.25, broken);
-      foam = mix(foam, broken * smoothstep(0.35, 0.8, patchy) * 0.55, smoothstep(2.5, 9.0, foot));
+      // Threads narrower than a pixel would lie on it as hatching: from up there white water is a shimmer without a drawing.
+      #ifdef LITE
+      float blur = smoothstep(0.25, 1.1, foot);
+      #else
+      float blur = smoothstep(1.2, 6.0, foot);
+      #endif
+      foam = mix(foam, broken * smoothstep(0.35, 0.8, patchy) * 0.55, blur);
       // Flecks in rows down the current, more of them along the eddy line.
       float rows = smoothstep(0.60, 0.86, trail * 0.6 + lace * 0.4) * (0.05 + 0.10 * smoothstep(1.0, 2.6, v) + 0.45 * line);
-      foam = max(foam, rows * exp(-foot * 0.7)) * river;
+      foam = max(foam, rows * exp(-foot * 0.7) * (1.0 - blur)) * river;
 
       vec3 deep = mix(texture2D(uPhoto, vec2(fuv.x, 1.0 - fuv.y), 3.5).rgb * uGrade.x * vec3(0.50, 0.66, 0.60), uCurrent.rgb, uCurrent.a);
       deep *= 0.86 + 0.5 * boil * smoothstep(0.0, 1.0, v - 0.6) + 0.35 * (well - 0.5);

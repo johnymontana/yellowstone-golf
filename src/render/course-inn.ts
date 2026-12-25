@@ -126,33 +126,56 @@ function flags(): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
   return mesh;
 }
 
+/**
+ * Stain on the timber: walls in warm brown, roofs a dark weathered brown of nearly the same depth. In the model a roof is
+ * three times as bright as the wall under it, and with the sky on it the house fell apart into pale sheets and black holes.
+ */
+const STAIN = { roof: [0.62, 0.5, 0.4], skirt: [0.46, 0.35, 0.26], wall: [1.9, 1.85, 1.7] } as const;
+
+/** Shingles that look up are roof, those of the steep skirt round the wings lie between, the others are wall. */
+export function stain(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const [normal, old] = [g.getAttribute('normal'), g.getAttribute('color')];
+  const color = new THREE.Float32BufferAttribute(new Float32Array(normal.count * 3), 3);
+  for (let i = 0; i < normal.count; i++) {
+    const up = normal.getY(i);
+    const t = STAIN[up > 0.45 ? 'roof' : up > 0.25 ? 'skirt' : 'wall'];
+    color.setXYZ(i, old.getX(i) * t[0], old.getY(i) * t[1], old.getZ(i) * t[2]);
+  }
+  return g.clone().setAttribute('color', color);
+}
+
 /** The model is north-up around the middle of the footprint's bounding box. */
 export function placeInn(
   model: GLTF,
   hole: Hole,
   poly: XZ[],
   mats: Record<string, THREE.Material>,
-): { group: THREE.Group; dispose(): void } {
+): { group: THREE.Group; walls: THREE.Mesh[]; dispose(): void } {
   const xs = poly.map((p) => p[0]);
   const zs = poly.map((p) => p[1]);
   const x = (Math.min(...xs) + Math.max(...xs)) / 2;
   const z = (Math.min(...zs) + Math.max(...zs)) / 2;
   const group = new THREE.Group();
+  let shingles: THREE.BufferGeometry | undefined;
   group.position.set(x, hole.ground.height(x + PORCH[0], z + PORCH[1]) - PORCH[2], z);
   model.scene.updateMatrixWorld(true);
   model.scene.traverse((n) => {
     const s = n as THREE.Mesh;
     if (!s.isMesh) return;
     const m = new THREE.Mesh(s.geometry, mats[s.name] ?? mats.wood);
+    if (s.name === 'shingle') m.geometry = shingles = stain(s.geometry);
     m.applyMatrix4(s.matrixWorld);
     m.castShadow = m.receiveShadow = true;
     group.add(m);
   });
+  const walls = group.children.slice() as THREE.Mesh[];
   const cloth = flags();
   group.add(cloth);
   return {
     group,
+    walls,
     dispose() {
+      shingles?.dispose();
       cloth.geometry.dispose();
       cloth.material.map?.dispose();
       cloth.material.dispose();
