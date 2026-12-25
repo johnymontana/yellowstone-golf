@@ -87,7 +87,7 @@ The element needs a size of its own. The map fills it and follows its changes. C
 
 Drag, pinch, wheel and double tap move the map. With the keyboard: arrows, plus and minus; on the park map Tab goes from hole to hole; on a hole map Shift with an arrow moves the aim.
 
-Lettering rules live in `src/ui/map/type.ts`. The important name goes first, no two names touch, none is cut by the edge of the window, the name of a river moves along it when something lies on its middle, and none is smaller than 12 pixels. To try the maps alone, run `npx vite` and open `/src/dev/map.html`; its script lists the parameters.
+Lettering rules live in `src/ui/map/type.ts`. The important name goes first, no two names touch, none is cut by the edge of the window, the name of a river moves along it when something lies on its middle, and none is smaller than 12 pixels. On a hole the place it is famous for comes before every other name (`famous` in `src/ui/map/hole.ts`: the `sight` of the hole and what the hole is called after). If it lies outside the window, its name stands at the edge with an arrow that points there. A lake is named wherever the window has water enough, and the inset of the green leaves a corner with a famous place in it if another is free. Below 700 pixels of width the play lines carry no names on the map; the list under it has them. To try the maps alone, run `npx vite` and open `/src/dev/map.html`; its script lists the parameters.
 
 ## Fonts
 
