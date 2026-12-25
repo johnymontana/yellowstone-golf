@@ -101,6 +101,7 @@ export class App {
     this.input = new Input(canvas, game, this.swing);
     this.input.onKey = (k) => this.key(k);
     this.large();
+    const bar = this.hud.el.querySelector('.hud-foot')!.lastElementChild!;
     game.listen((e) => {
       switch (e.type) {
         case 'hud':
@@ -110,6 +111,7 @@ export class App {
           this.swing.teach(
             game.hud.teach && game.stage === 'aim' && !game.free && (game.hud.stroke === 1 || !SMALL.matches),
             game.hud.ballAt,
+            bar,
           );
           break;
         case 'stage':

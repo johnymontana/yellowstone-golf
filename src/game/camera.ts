@@ -335,10 +335,11 @@ export class CameraRig {
     return this.sight?.vent ?? null;
   }
 
-  /** Where the ball stands across the picture, 0 at the left edge and 1 at the right. */
-  get ballAt(): number {
+  /** Where the ball stands in the picture: 0 at the left edge and 1 at the right, 0 at the top and 1 at the bottom. */
+  get ballAt(): XZ {
     this.camera.updateMatrixWorld();
-    return (_v.copy(this.ball).project(this.camera).x + 1) / 2;
+    const { x, y } = _v.copy(this.ball).project(this.camera);
+    return [(x + 1) / 2, (1 - y) / 2];
   }
 
   /** The lens looks over at the sight, or is on its way there or back. */
@@ -606,7 +607,8 @@ export class CameraRig {
     const d = Math.hypot(this.pin.x - this.ball.x, this.pin.z - this.ball.z);
     const up = clamp(0.95 + d * 0.05, 1, 1.9);
     // The hole must not stand behind the player's head or hands.
-    if (this.portrait) this.toward(2.7 + d * 0.06, up, lerp(-0.02, 0.08, smooth(2, 6, d)), 56, 0.34);
+    // On a phone the cap stays below the numbers in the corner.
+    if (this.portrait) this.toward(3.2 + d * 0.06, up, lerp(-0.02, 0.08, smooth(2, 6, d)), 56, 0.29);
     else this.toward(3 + d * 0.08, up, 0.1, 40, 0.24);
     this.lookUp(this.portrait ? -0.5 : -0.72);
   }

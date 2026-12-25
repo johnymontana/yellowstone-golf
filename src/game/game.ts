@@ -2082,7 +2082,7 @@ export class Game {
       result: null,
       free: this.isFree,
       away: this.rig?.away ?? false,
-      ballAt: this.rig?.ballAt ?? 0.5,
+      ballAt: this.rig?.ballAt ?? [0.5, 0.75],
       canReplay: this.lastShot !== null,
       teach: read('swung') === null && this.settings.swing === 'flick',
     };
