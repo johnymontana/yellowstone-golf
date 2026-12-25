@@ -766,6 +766,10 @@ p .text-button {
   z-index: 2;
   border-bottom: 1px solid #45403b;
 }
+/* It takes the place of the caddie: his words may be taller than it and would look out above. */
+.hud:has(.say:not([hidden])) .caddie {
+  visibility: hidden;
+}
 .hud[data-stage='flight'] .say,
 .hud[data-stage='rest'] .say {
   bottom: calc(64px + var(--b));

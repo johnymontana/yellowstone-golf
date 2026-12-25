@@ -18,6 +18,8 @@ export class Hud {
   private readonly arrow: SVGElement;
   private readonly game: Game;
   private noteTimer = 0;
+  /** What came up while the words about the hole stood where it is said. */
+  private later: Parameters<Hud['say']> | null = null;
 
   constructor(game: Game, act: HudActions) {
     this.game = game;
@@ -213,6 +215,7 @@ export class Hud {
     const swing = s.stage === 'swing';
     this.el.dataset.stage = s.stage;
     this.el.classList.toggle('is-putting', s.putting);
+    if (this.later && s.stage !== 'intro') this.say(...this.later);
 
     put(r.num!, String(s.hole.number));
     put(r.name!, s.hole.name);
@@ -315,8 +318,10 @@ export class Hud {
     return intro.hidden ? 0.5 : (this.el.firstElementChild!.clientHeight + intro.offsetTop) / 2 / innerHeight;
   }
 
-  /** A line that stays for a few seconds. */
+  /** A line that stays for a few seconds. While the hole is introduced it waits, or it would lie across the words. */
   say(text: string, ms = 5200, action?: { label: string; run: () => void }): void {
+    this.later = this.game.stage === 'intro' ? [text, ms, action] : null;
+    if (this.later) return;
     const e = this.refs.say!;
     e.replaceChildren(
       h('p', { class: 'strip-text' }, text),
@@ -332,6 +337,7 @@ export class Hud {
   }
 
   hush(): void {
+    this.later = null;
     show(this.refs.say!, false);
   }
 }
