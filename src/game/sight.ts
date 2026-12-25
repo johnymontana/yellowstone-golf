@@ -18,6 +18,8 @@ export interface Sight {
   top: number;
   /** The geyser whose column it is. */
   vent?: string;
+  /** A pool beside the green: from the height of a player a thin line, from above all its colours. */
+  pool?: boolean;
 }
 
 export interface Pose {
@@ -118,6 +120,7 @@ function facing(
     const fov = clamp(tall / 0.42, least, portrait ? 66 : 50);
     return { look: ahead(eye, s.at, top - tall / 2), fov };
   }
+  if (s.pool) return { look: ahead(eye, s.at, top), fov: portrait ? 44 : 30 };
   const fov = portrait ? 60 : 44;
   // A mountain nearly fills the picture; over a lake or a valley the horizon stands in its upper third.
   const middle = top > 6 ? top - 0.24 * fov : Math.min(-0.12 * fov, top + 0.06 * fov);
@@ -378,7 +381,7 @@ export function lookOver(room: Room, from: Pose, s: Sight, aspect: number, p: St
   const spots: V3[] = Math.sign(offLine(p.ball, s.at, p.aimDeg)) === p.side ? [from.eye] : [from.eye, past];
   let best: Pose | null = null;
   let least = 2.6;
-  for (const up of [0, 1.2, 2.5, 4, 6.5, 10])
+  for (const up of s.pool ? [6.5, 10, 14] : [0, 1.2, 2.5, 4, 6.5, 10])
     for (const [i, at] of spots.entries()) {
       const eye: V3 = [at[0], at[1] + up, at[2]];
       const pose = { eye, ...facing(eye, s, portrait, NARROW) };

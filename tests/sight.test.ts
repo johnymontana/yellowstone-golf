@@ -308,6 +308,30 @@ describe('a look over at the sight from the ball', () => {
     expect(at.at(-1)!.distanceTo(from)).toBeLessThan(0.1);
   });
 
+  it('goes from the green to the famous pool beside it, from above, where the hole is there for something else', () => {
+    const { hole } = tees.find((k) => k.id === 'riverside')!;
+    const morning = hole.json.springs.find((s) => /^Morning Glory/.test(s.name ?? ''))!;
+    for (const [px, pz] of hole.json.pins)
+      for (const size of [PHONES[0]!, ...WIDE]) {
+        const ball: V3 = [px + 5, hole.ground.height(px + 5, pz - 4), pz - 4];
+        const { rig, camera, run } = settle(hole, ball, 230, size, false, true);
+        expect(rig.pool).toBe(true);
+        expect(rig.lookOver(5)).toBe(true);
+        run(5);
+        const rims = [-4, 0, 4].map((k): V3 => [morning.at[0], morning.y, morning.at[1] + k]);
+        for (const r of rims) {
+          const p = new THREE.Vector3(...r).project(camera);
+          expect(Math.abs(p.x)).toBeLessThan(0.6);
+          expect(Math.abs(p.y)).toBeLessThan(0.5);
+          expect(cut(hole, camera.position, r)).toBe(0);
+        }
+        // Seen from above enough for its colours to be more than a line.
+        expect(elevation(camera.position, rims[1]!)).toBeLessThan(-7);
+      }
+    for (const t of tees.filter((k) => k.id !== 'riverside'))
+      expect(lens(t.hole, WIDE[0]!).rig.pool).toBe(false);
+  });
+
   it('never carries the lens into a stroke', () => {
     const t = tees.find((k) => k.id === 'riverside')!;
     const { rig } = settle(t.hole, t.ball, t.plan.plan.aimDeg, PHONES[0]!);
@@ -319,9 +343,9 @@ describe('a look over at the sight from the ball', () => {
 });
 
 describe('when the player looks up', () => {
-  const watch = (shown = false) => {
+  const watch = (shown = false, pool = false) => {
     const asked: [number, boolean][] = [];
-    const lens = { shown, lookOver: (stay: number, big = false) => (asked.push([stay, big]), true) };
+    const lens = { shown, pool, lookOver: (stay: number, big = false) => (asked.push([stay, big]), true) };
     const g = new Glances();
     const run = (s: number, place: 'tee' | 'green' | null, jet: number | null, still = false) => {
       for (let t = 0; t < s; t += 1 / 30) g.step(1 / 30, place, jet, still, lens);
@@ -367,6 +391,12 @@ describe('when the player looks up', () => {
     run(1, 'green', 0);
     run(5, 'green', 0.8);
     expect(asked.length).toBe(2);
+    // A famous pool beside the green has its turn while the geyser of the hole rests.
+    const pool = watch(true, true);
+    pool.run(9, 'tee', 0);
+    expect(pool.asked).toEqual([]);
+    pool.run(9, 'green', 0);
+    expect(pool.asked).toEqual([[expect.any(Number), false]]);
   });
 });
 

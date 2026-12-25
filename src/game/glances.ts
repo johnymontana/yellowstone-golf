@@ -1,6 +1,6 @@
 /**
  * When the player looks up from the ball at what people came to see: once on the tee and once on the green, where it does
- * not stand in the picture anyway, and each time the geyser of the hole goes up. Never while the hand is busy.
+ * not stand in the picture anyway (or at a famous pool beside the green), and each time the geyser of the hole goes up. Never while the hand is busy.
  */
 
 /** Seconds without a touch before the lens looks away by itself. */
@@ -15,6 +15,8 @@ const RISEN = 0.3;
 /** The lens, as far as it matters here. */
 interface Lens {
   readonly shown: boolean;
+  /** Beside the green lies a famous pool, which is not the sight of the hole. */
+  readonly pool: boolean;
   lookOver(stay: number, eruption?: boolean): boolean;
 }
 
@@ -57,8 +59,9 @@ export class Glances {
     }
     // A view that stands still is no reason to move the picture of somebody who asked for less motion. A geyser at rest is
     // hardly a view: it has its turn when it goes.
-    if (!place || still || jet !== null || this.done.has(place)) return;
+    const pool = place === 'green' && lens.pool;
+    if (!place || still || (jet !== null && !pool) || this.done.has(place)) return;
     this.done.add(place);
-    if (!lens.shown) lens.lookOver(STAY);
+    if (pool || !lens.shown) lens.lookOver(STAY);
   }
 }

@@ -364,15 +364,22 @@ export class CameraRig {
     );
   }
 
+  /** A famous pool beside the green that is not the sight of the hole itself: what there is to look over at from the green. */
+  get pool(): boolean {
+    const [s, p] = [this.sight, this.behindGreen()];
+    return !!s && !!p?.pool && Math.hypot(p.at[0] - s.at[0], p.at[2] - s.at[2]) > 20;
+  }
+
   /**
    * Look over at the sight for `stay` seconds, and back to the ball. False: nothing of it is seen from here, or it is too
    * far round and too far off for a look that nobody asked for. An eruption is worth every turn.
    */
   lookOver(stay: number, eruption = false): boolean {
-    if (!this.sight || (this.mode !== 'address' && this.mode !== 'putt')) return false;
+    const sight = this.mode === 'putt' && !eruption && this.pool ? this.behindGreen() : this.sight;
+    if (!sight || (this.mode !== 'address' && this.mode !== 'putt')) return false;
     const from: Pose = { eye: this.pos.x.toArray(), look: this.at.x.toArray(), fov: this.camera.fov };
     const { x, y, z } = this.ball;
-    const pose = lookOver(this.room, from, this.sight, this.camera.aspect, {
+    const pose = lookOver(this.room, from, sight, this.camera.aspect, {
       ball: [x, y, z],
       aimDeg: this.aim,
       side: this.lefty ? 1 : -1,
@@ -380,7 +387,7 @@ export class CameraRig {
     if (!pose) return false;
     const yaw = (p: Pose) => Math.atan2(p.look[0] - p.eye[0], p.look[2] - p.eye[2]);
     const turn = Math.abs(Math.atan2(Math.sin(yaw(pose) - yaw(from)), Math.cos(yaw(pose) - yaw(from)))) / DEG;
-    const far = Math.hypot(this.sight.at[0] - x, this.sight.at[2] - z);
+    const far = Math.hypot(sight.at[0] - x, sight.at[2] - z);
     const up = Math.abs(pose.eye[1] - from.eye[1]);
     if (!eruption && (turn > 110 || (this.mode === 'putt' && far > 400))) return false;
     this.over = { pose, stay, way: clamp(Math.max(turn / PACE, up / 6), ...TURNING), u: 0, back: 0 };
@@ -617,7 +624,7 @@ export class CameraRig {
       this.hole.json.springs.find(
         (s) => s.name && FAMOUS.test(s.name) && Math.hypot(s.at[0] - this.pin.x, s.at[1] - this.pin.z) < 90,
       );
-    return pool ? { at: [pool.at[0], pool.y, pool.at[1]], low: pool.y, top: pool.y } : this.sight;
+    return pool ? { at: [pool.at[0], pool.y, pool.at[1]], low: pool.y, top: pool.y, pool: true } : this.sight;
   }
 
   /** An inn that stands near the sight, seen from the green: the last picture of the hole has both. */
