@@ -68,10 +68,12 @@ describe('fallen trunks', () => {
     }
   });
 
-  it('do not cut through a hump between their ends', () => {
+  it('rest on a hump between their ends, sunk into it by no more than half their thickness', () => {
     const hump = { height: (x: number) => (Math.abs(x) < 2 ? 0.4 : 0) };
     const [r] = layDown([log(0, 0, 0)], hump);
-    expect((r!.root[1] + r!.tip[1]) / 2).toBeGreaterThan(0.38);
+    const middle = (r!.root[1] + r!.tip[1]) / 2;
+    expect(middle + r!.girth * (1 + TAPER) * 0.5).toBeGreaterThan(0.4); // its back shows
+    expect(middle).toBeLessThan(0.4);
   });
 
   it('lie across each other, not through each other', () => {
@@ -87,7 +89,7 @@ describe('fallen trunks', () => {
 
   it('never float high in a heap', () => {
     const heap = Array.from({ length: 30 }, (_, i) => log((i % 5) - 2, (i % 3) - 1, i * 0.7));
-    for (const r of layDown(heap, flat)) expect(Math.min(r.root[1], r.tip[1])).toBeLessThan(101.4);
+    for (const r of layDown(heap, flat)) expect(Math.max(r.root[1], r.tip[1])).toBeLessThan(100.8);
   });
 });
 

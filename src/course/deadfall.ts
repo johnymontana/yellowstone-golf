@@ -15,8 +15,11 @@ export interface Rest {
 export const TAPER = 0.4;
 /** Share of the thickness that has sunk into the ground. */
 const SUNK = 0.3;
-/** No end is lifted higher than this above where it would lie: in a deep heap trunks break and settle. */
-const LIFT = 1.1;
+/**
+ * How far an end is lifted at most above where it would lie, in thicknesses of the trunk and as a share of its length.
+ * They have lain there since the fires of 1988: in a heap they broke and settled, and few still point into the air.
+ */
+const LIFT = { girths: 2.5, slant: 0.04 };
 const CELL = 24;
 
 /** Where two trunks cross, as shares of their lengths; null when they do not. */
@@ -52,16 +55,17 @@ export function layDown(trunks: readonly FallenTree[], ground: Pick<Heightfield,
     };
     r.root[1] = ground.height(r.root[0], r.root[2]) + low;
     r.tip[1] = ground.height(r.tip[0], r.tip[2]) + low * TAPER;
-    // A stiff trunk rests on the humps between its ends.
+    // A stiff trunk rests on the humps between its ends, and has sunk into them by half its thickness.
     let hump = 0;
     for (const s of [0.25, 0.5, 0.75])
       hump = Math.max(
         hump,
-        ground.height(f.x + dx * (2 * s - 1), f.z + dz * (2 * s - 1)) + low * 0.6 - at(r, s),
+        ground.height(f.x + dx * (2 * s - 1), f.z + dz * (2 * s - 1)) + low * 0.6 - at(r, s) - thick(r, s),
       );
     r.root[1] += Math.min(hump, 0.5);
     r.tip[1] += Math.min(hump, 0.5);
-    const most = [r.root[1] + LIFT, r.tip[1] + LIFT];
+    const lift = Math.min(LIFT.girths * f.girth, LIFT.slant * f.length);
+    const most = [r.root[1] + lift, r.tip[1] + lift];
     const [i0, i1] = [f.x - Math.abs(dx), f.x + Math.abs(dx)].map((v) => Math.floor(v / CELL));
     const [j0, j1] = [f.z - Math.abs(dz), f.z + Math.abs(dz)].map((v) => Math.floor(v / CELL));
     const near = new Set<Rest>();
