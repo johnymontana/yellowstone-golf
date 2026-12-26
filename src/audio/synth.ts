@@ -5,7 +5,11 @@
 import type { ShotEventKind } from '../physics/types.ts';
 
 export type StrikeKind = 'strike-wood' | 'strike-iron' | 'strike-wedge' | 'strike-putter';
-export type SoundKind = ShotEventKind | StrikeKind | 'ui-tick' | 'ui-page' | 'found';
+/** What a poor strike adds to the sound of the club: the ground before the ball, or the edge of the club on it. */
+export type MissKind = 'strike-fat' | 'strike-thin';
+/** Marks on the way back: the power that is marked, all of the swing, and the turn at the top. */
+export type MarkKind = 'ui-mark' | 'ui-full' | 'ui-top';
+export type SoundKind = ShotEventKind | StrikeKind | MissKind | MarkKind | 'ui-tick' | 'ui-page' | 'found';
 export type Synth = SoundKind | 'hooves' | 'wash';
 
 /** Small seeded generator, so that a sound is the same on every device. */
@@ -167,6 +171,34 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
         .ring(0, 1120 * r, 0.6, 0.018)
         .ring(0, 2310 * r, 0.32, 0.014)
         .ring(0, 3890 * r, 0.1, 0.006);
+    },
+  ],
+  // The sole digs in first: a dull thump, tearing turf, and hardly any click.
+  'strike-fat': [
+    0.34,
+    (c) => {
+      const r = 0.93 + c.rnd() * 0.14;
+      c.ring(0, 84 * r, 1, 0.07, 0.4).ring(0, 171 * r, 0.5, 0.035, 0.3);
+      c.noise(0, 0.26, 60, 700, 0.75, decay(0.06, 0.006)).noise(
+        0.01,
+        0.3,
+        700,
+        3200,
+        0.16,
+        decay(0.07, 0.02),
+      );
+    },
+  ],
+  // The leading edge on the middle of the ball: a hard, high clack that rings in the shaft.
+  'strike-thin': [
+    0.24,
+    (c) => {
+      const r = 0.97 + c.rnd() * 0.06;
+      c.noise(0, 0.003, 2500, 15000, 0.9, decay(0.0006, 0.0001));
+      c.ring(0, 2780 * r, 0.6, 0.02)
+        .ring(0, 4120 * r, 0.5, 0.026)
+        .ring(0.0002, 6350 * r, 0.3, 0.018)
+        .ring(0, 540 * r, 0.22, 0.03);
     },
   ],
   bounce: [
@@ -400,6 +432,13 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
       c.ring(0, 1180, 0.5, 0.005).ring(0, 2360, 0.16, 0.003).ring(0, 410, 0.3, 0.007);
     },
   ],
+  // Three marks that differ in pitch and number, so that they can be told apart without looking.
+  'ui-mark': [0.09, (c) => void c.ring(0, 1760, 0.6, 0.012).ring(0, 3520, 0.18, 0.006)],
+  'ui-full': [
+    0.13,
+    (c) => void c.ring(0, 990, 0.5, 0.009).ring(0.055, 990, 0.55, 0.012).ring(0.055, 1980, 0.15, 0.006),
+  ],
+  'ui-top': [0.1, (c) => void c.ring(0, 392, 0.7, 0.016, 0.2).ring(0, 784, 0.2, 0.008)],
   'ui-page': [
     0.34,
     (c) => {
@@ -433,7 +472,7 @@ const MAKE: Record<Exclude<Synth, 'rest' | 'out'>, [seconds: number, (c: Clip) =
 
 /** Variants of each sound: the same knock twice in a row is what gives a recording away. */
 export const VARIANTS = 4;
-const SINGLE: ReadonlySet<Synth> = new Set(['ui-tick', 'found', 'geyser']);
+const SINGLE: ReadonlySet<Synth> = new Set(['ui-tick', 'ui-mark', 'ui-full', 'ui-top', 'found', 'geyser']);
 export const variants = (k: Synth): number => (SINGLE.has(k) ? 1 : VARIANTS);
 
 /** Samples of one sound, or null for events that make none. */

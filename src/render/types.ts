@@ -16,7 +16,15 @@ export interface GolferActor extends Actor {
   lefty: boolean;
   /** 0 = address, 1 = top. Follows the player's thumb; may go back down. */
   backswing(k: number): void;
-  /** Swing down and through. `onImpact` runs in the update where the club meets the ball. */
+  /**
+   * The thumb is on its way up: this share of the way from the top of its pull to the ball, 0-1. The club comes down with
+   * it, and may go back up.
+   */
+  downswing(x: number): void;
+  /**
+   * Swing down and through. `onImpact` runs in the update where the club meets the ball: the next one, if the club has come
+   * down with the thumb.
+   */
   strike(power: number, onImpact: () => void): void;
   /** Back to address without hitting. */
   cancel(): void;
@@ -43,9 +51,17 @@ export interface CourseActor extends Actor {
 }
 
 export interface GuidesActor extends Actor {
-  /** Dashed aim arc and landing ellipse; null hides them. */
+  /** What is drawn of the stroke before it is made; null hides it all. */
   preview(
-    p: { track: Float32Array; land: V3; spreadAlong: number; spreadAcross: number; aimDeg: number } | null,
+    p: {
+      aimDeg: number;
+      /** The flight as a dashed arc and its shadow on the ground. */
+      track: Float32Array | null;
+      /** Where it lands, and the ellipse of a usual miss round that. */
+      land: { at: V3; along: number; across: number } | null;
+      /** Without a flight: chalk on the ground from here, along the aim. */
+      start: V3 | null;
+    } | null,
   ): void;
   /** Putting grid with beads running downhill, and the read line if given. `open`: the line only shows the way the putt starts. */
   grid(p: { from: V3; to: V3; line: V3[] | null; open?: boolean } | null): void;

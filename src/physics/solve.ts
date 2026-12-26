@@ -5,16 +5,17 @@ import type { XZ } from '../course/types.ts';
 import { CLUBS, club as clubOf } from './clubs.ts';
 import { G } from './flight.ts';
 import { flat, launchFor, perfect, puttSpeed, STIMP } from './launch.ts';
+import { JUMP } from './lie.ts';
 import { pinOf } from './relief.ts';
 import { play, RATE, type Flown } from './sim.ts';
-import { WINDOWS } from './swing.ts';
+import { strikeOf, THUMB, WINDOWS } from './swing.ts';
 import { greenRoll } from './turf.ts';
 import type { Air, ClubId, Difficulty, Env, Lie, ShotPlan, ShotType, Swing, V3 } from './types.ts';
 import type { Wind } from './wind.ts';
 
 const RAD = Math.PI / 180;
 /** A perfect lie, for shots worked out on paper. */
-const LEVEL: Lie = {
+export const LEVEL: Lie = {
   surface: Surface.tee,
   quality: 'tee',
   up: 0,
@@ -462,70 +463,85 @@ export function puttLine(
   return { aimDeg: s.aimDeg, power: s.length / puttRange, puttRange, points };
 }
 
-/** Assumed scatter of a thumb (research 9.2): flick angle in degrees, crossing in pull lengths, tempo, power. */
-const THUMB = { flick: 4, cross: 0.03, tempo: 0.14 };
+/** One standard deviation of the power, by how much the difficulty snaps and forgives. */
 const POWER: Record<Difficulty, number> = { casual: 0.01, standard: 0.015, pro: 0.022, sim: 0.028 };
 
 export interface Scatter {
   /** One standard deviation of where the ball lands on level ground, metres along and across the line. */
   along: number;
   across: number;
+  /** The same for what the lie does to the distance, whoever plays from it. */
+  chance: number;
   /** How far it flies there, and the degrees of open face that alone would carry it `across` off the line. */
   carry: number;
   face: number;
 }
 
-/** How the strokes of a thumb scatter. Give `plan` for a shot other than the full swing of the club. */
+/** Tempos to look at, in standard deviations. */
+const TEMPOS = [-2.4, -1.8, -1.2, -0.6, 0, 0.6, 1.2, 1.8, 2.4];
+
+/** How the strokes of a practised thumb scatter. Give `plan` for a shot other than the full swing of the club. */
 export function spread(id: ClubId, lie: Lie, difficulty: Difficulty, plan?: ShotPlan): Scatter {
   const w = WINDOWS[difficulty];
   if (id === 'pt') {
     const d = plan ? plan.power * (plan.puttRange ?? 10) : 10;
     const face = w.putt * THUMB.cross;
-    return { along: Math.max(0.05, 0.03 * d), across: d * Math.tan(face * RAD), carry: d, face };
+    return {
+      along: Math.max(0.05, 0.03 * d),
+      across: d * Math.tan(face * RAD),
+      chance: 0,
+      carry: d,
+      face,
+    };
   }
   const air = { rho: 0.92, mu: 1.81e-5 };
   const p: ShotPlan = { club: id, type: 'full', power: 1, shape: 0, height: 0, ...plan, aimDeg: 0 };
-  const from = (d: Partial<Swing>): { carry: number; side: number } => {
-    const l = launchFor(p, lie, { ...perfect(p), ...d });
+  const from = (d: Partial<Swing>, on = lie): { carry: number; side: number } => {
+    const l = launchFor(p, on, { ...perfect(p), ...d });
     const f = flat(l, air);
     const a = (l.azDeg > 180 ? l.azDeg - 360 : l.azDeg) + f.angle;
     return { carry: f.carry, side: f.carry * Math.sin(a * RAD) };
   };
-  // Response of carry and side to each error, then the errors' own spread.
+  // Response of carry and side to a small error, then the errors' own spread.
   const base = from({});
   const face = from({ faceDeg: 1 });
   const path = from({ pathDeg: 1 });
-  const slow = from({ strikeQ: 0.97 });
   const less = from({ power: p.power * 0.97 });
-  // Tempo is free inside the perfect window; average what lies beyond it.
-  let te2 = 0;
-  let q2 = 0;
-  let q1 = 0;
-  let sum = 0;
-  for (let i = -40; i <= 40; i++) {
-    const t = i / 10;
-    const g = Math.exp((-t * t) / 2);
-    const e = Math.max(0, Math.abs(t) * THUMB.tempo - w.tempoPerfect);
-    const q = 0.1 * e + 0.35 * Math.max(0, Math.abs(t) * THUMB.tempo - w.tempoGood);
-    sum += g;
-    te2 += g * e * e;
-    q2 += g * q * q;
-    q1 += g * q;
-  }
   const sp = 0.4 * THUMB.flick * w.err;
-  const sf = w.err * Math.hypot(38 * THUMB.cross, 4 * Math.sqrt(te2 / sum));
-  const sq = Math.sqrt(q2 / sum - (q1 / sum) ** 2);
-  const mix = (k: 'carry' | 'side'): number =>
+  const sf = w.err * 38 * THUMB.cross;
+  // Tempo is free inside its window and turns into fat and thin strikes outside it: that takes a look at each.
+  const sum = { n: 0, carry: 0, carry2: 0, side2: 0 };
+  for (const t of TEMPOS) {
+    const g = Math.exp((-t * t) / 2);
+    const hands = { power: Math.min(1, p.power), flick: 0, cross: 0, tempo: t * THUMB.tempo, slows: 0 };
+    const { faceDeg, strikeQ, low } = strikeOf(hands, w);
+    const f = strikeQ === 1 && !faceDeg ? base : from({ faceDeg, strikeQ, low });
+    sum.n += g;
+    sum.carry += g * f.carry;
+    sum.carry2 += g * f.carry ** 2;
+    sum.side2 += g * (f.side - base.side) ** 2;
+  }
+  const mean = sum.carry / sum.n;
+  const mix = (k: 'carry' | 'side', tempo: number): number =>
     Math.hypot(
       sf * (face[k] - base[k]),
       sp * (path[k] - base[k] + 0.45 * (face[k] - base[k])),
-      (sq / 0.03) * (slow[k] - base[k]),
       (POWER[difficulty] / 0.03) * (less[k] - base[k]),
+      tempo,
     );
-  const across = Math.max(0.5, mix('side'));
+  const across = Math.max(0.5, mix('side', Math.sqrt(sum.side2 / sum.n)));
+  let chance = 0;
+  if (lie.range && w.luck) {
+    const { speed, jump } = lie.range;
+    const gain = (JUMP.least + JUMP.most) / 2;
+    const more = from({}, { ...lie, speed: lie.speed * 1.03 }).carry - base.carry;
+    const sd = Math.hypot(speed / Math.sqrt(3), jump ? gain * Math.sqrt(JUMP.share * (1 - JUMP.share)) : 0);
+    chance = (more / 0.03) * sd * w.luck;
+  }
   return {
-    along: Math.max(0.5, mix('carry')),
+    along: Math.max(0.5, mix('carry', Math.sqrt(Math.max(0, sum.carry2 / sum.n - mean ** 2)))),
     across,
+    chance,
     carry: base.carry,
     face: across / Math.max(0.01, face.side - base.side),
   };

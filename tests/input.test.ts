@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '../src/game/game.ts';
-import { ClubWheel, FASTER, FURTHER, HOW, Input, missed, onPlayer } from '../src/game/input.ts';
+import { ClubWheel, FASTER, FURTHER, HIGHER, HOW, Input, missed, onPlayer } from '../src/game/input.ts';
 import { ASSIST, RHYTHM, evaluateSwing, type Sample } from '../src/game/swing.ts';
 import type { SwingView } from '../src/ui/swingview.ts';
 
@@ -88,6 +88,8 @@ describe('the hands on the game', () => {
   let said: (string | null)[];
   let focus: { blur(): void } | null;
   let calls: string[];
+  let ticks: string[];
+  let down: number[];
   let game: { stage: string; hud: { putting: boolean; teach: boolean } } & Record<string, unknown>;
   let input: Input;
 
@@ -101,6 +103,8 @@ describe('the hands on the game', () => {
     wide = {};
     said = [];
     calls = [];
+    ticks = [];
+    down = [];
     focus = null;
     const kept = new Map<string, string>();
     vi.stubGlobal('localStorage', {
@@ -143,13 +147,22 @@ describe('the hands on the game', () => {
         lefty: false,
         meterPace: 1,
       },
-      planner: { plan: { power: 1 }, scale: () => ({ marks: [], target: null, targetLabel: '' }), types: [] },
+      planner: {
+        plan: { power: 1 },
+        mark: 0.9,
+        wanted: null,
+        tapped: 1,
+        scale: () => ({ marks: [], target: 0.9, targetLabel: '', note: '', live: null }),
+        types: [],
+      },
       touched: () => {},
       attend: () => {},
       learn: () => {},
       backswing: () => {
         game.stage = 'swing';
       },
+      downswing: (x: number) => down.push(x),
+      tick: (m: string) => ticks.push(m),
       cancelSwing: () => {
         game.stage = 'aim';
       },
@@ -166,6 +179,7 @@ describe('the hands on the game', () => {
       meter: () => {},
       needle: () => {},
       hint: () => said.push('hint'),
+      higher: (_x: number, y: number, words: string) => said.push(`${words} ${Math.round(y)}`),
       end: (w: string | null) => said.push(w),
     };
     const el = { style: {}, addEventListener: (k: string, f: (e: unknown) => void) => (on[k] = f) };
@@ -201,6 +215,33 @@ describe('the hands on the game', () => {
       thumb([300, 60]).map((s) => ({ ...s, x: s.y })),
     );
     expect(new Set(calls.map((c) => c.split(' ')[0]))).toEqual(new Set(['nudge']));
+  });
+
+  it('marks the power, the full swing and the top, each once', () => {
+    press(200, 500, thumb([600, 225], [780, -6]));
+    expect(ticks).toEqual(['mark', 'full', 'top']);
+    // Back over the mark and out again: it is not told twice.
+    ticks.length = 0;
+    press(200, 500, thumb([400, 206], [500, 190], [700, 210], [880, -6]));
+    expect(ticks.filter((t) => t === 'mark')).toHaveLength(1);
+  });
+
+  it('brings the club down with the thumb', () => {
+    press(200, 500, thumb([600, 200], [780, -6]));
+    expect(down.length).toBeGreaterThan(5);
+    for (let i = 1; i < down.length; i++) expect(down[i]!).toBeGreaterThan(down[i - 1]!);
+    expect(down.at(-1)!).toBeGreaterThan(0.85);
+  });
+
+  it('asks for a higher start where a full pull has no room, and is one length everywhere else', () => {
+    press(200, 640, thumb([600, 180], [780, -6]));
+    expect(calls).toEqual([]);
+    expect(said).toEqual([`${HIGHER} 591`]);
+    const powers: number[] = [];
+    game.hit = (s: { power: number }) => ((game.stage = 'aim'), powers.push(s.power));
+    for (const y of [420, 500, 590]) press(200, y, thumb([600, 120], [780, -6]));
+    expect(powers).toHaveLength(3);
+    expect(new Set(powers).size).toBe(1);
   });
 
   it('knows where the player stands for either hand and on the green', () => {

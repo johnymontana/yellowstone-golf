@@ -263,6 +263,29 @@ describe('golfer', () => {
     expect(g.face(new THREE.Vector3()).distanceTo(a)).toBeLessThan(0.02);
   });
 
+  it('comes down with the thumb, and meets the ball in the picture after it does', () => {
+    const w = world(LANDS.flat!);
+    const g = make(w);
+    for (const [club, type] of SHOTS) {
+      g.address([0, 2200, 0], 0, club, type);
+      for (let i = 0; i < 90; i++) g.update(1 / 60, w);
+      const ball = g.face(new THREE.Vector3());
+      for (let i = 0; i < 30; i++) (g.backswing(i / 30), g.update(1 / 60, w));
+      let far = g.face(new THREE.Vector3()).distanceTo(ball);
+      for (let i = 1; i <= 10; i++) (g.downswing(i / 10), g.update(1 / 60, w));
+      const down = g.face(new THREE.Vector3()).distanceTo(ball);
+      expect(down).toBeLessThan(far * 0.6);
+      let hits = 0;
+      g.strike(1, () => hits++);
+      far = 0;
+      for (; !hits && far < 5; far++) g.update(1 / 60, w);
+      expect(far).toBeLessThanOrEqual(1);
+      expect(hits).toBe(1);
+      g.address([0, 2200, 0], 0, club, type);
+      for (let i = 0; i < 90; i++) g.update(1 / 60, w);
+    }
+  });
+
   it('never keeps the game waiting, whatever the frame rate', () => {
     const w = world(LANDS.flat!);
     const g = make(w);

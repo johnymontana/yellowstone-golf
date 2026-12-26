@@ -221,7 +221,8 @@ describe('the caddie', () => {
         expect(words).toBe('');
         expect(off).toBeLessThan(12);
       } else {
-        expect(words).toMatch(/^ Start it \d+ yd (left|right)\.$/);
+        // The arc leaves the wind out here, so the words do not give away how much it takes.
+        expect(words).toMatch(/^ Start it to the (left|right) of that\.$/);
         expect(off).toBeGreaterThan(12);
       }
     }

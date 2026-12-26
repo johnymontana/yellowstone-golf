@@ -4,6 +4,7 @@ import type { Hole } from '../course/hole.ts';
 import type { ClubId, ShotEvent, Swing, V3 } from '../physics/types.ts';
 import { soundModule } from './modules.ts';
 import { clamp } from './random.ts';
+import { SLIGHT } from './swing.ts';
 
 const WOODS = new Set<ClubId>(['dr', '3w', '5w']);
 const WEDGES = new Set<ClubId>(['pw', 'gw', 'sw', 'lw']);
@@ -61,7 +62,18 @@ export class Ears {
           : WEDGES.has(c)
             ? 'strike-wedge'
             : 'strike-iron';
-    this.play(kind, at, c === 'pt' ? 0.25 + s.power * 0.6 : (0.3 + 0.7 * s.power) * (0.6 + 0.4 * s.strikeQ));
+    if (c === 'pt') return this.play(kind, at, 0.25 + s.power * 0.6);
+    const low = s.low ?? 0;
+    const hard = 0.3 + 0.7 * Math.min(1, s.power);
+    // Only the middle of the face rings out. Off it, and with turf between, the click goes: quieter is also duller.
+    const clean = 1 - 0.7 * Math.min(1, Math.abs(low) * 1.6) - 0.35 * Math.min(1, Math.abs(s.off ?? 0) / 20);
+    this.play(kind, at, hard * clean * (0.7 + 0.3 * s.strikeQ));
+    if (Math.abs(low) >= SLIGHT)
+      this.play(
+        low > 0 ? 'strike-fat' : 'strike-thin',
+        at,
+        hard * (0.45 + 0.55 * Math.min(1, Math.abs(low) * 2)),
+      );
   }
 
   event(e: ShotEvent): void {

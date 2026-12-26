@@ -314,7 +314,8 @@ export class Golfer implements GolferActor {
   private readonly planted = new THREE.Vector3();
 
   // Where we are in it.
-  private state: 'address' | 'back' | 'lift' | 'down' | 'through' | 'hold' | 'lower' | 'stand' = 'address';
+  private state: 'address' | 'back' | 'follow' | 'lift' | 'down' | 'through' | 'hold' | 'lower' | 'stand' =
+    'address';
   private k = 0;
   private t = 0;
   private from = 0;
@@ -810,13 +811,35 @@ export class Golfer implements GolferActor {
   }
 
   backswing(k: number): void {
-    if (this.state !== 'address' && this.state !== 'back') return;
+    if (this.state !== 'address' && this.state !== 'back' && this.state !== 'follow') return;
+    // The thumb has turned round once more: up again from where the club is.
+    if (this.state === 'follow') this.keep(0.12);
     this.state = 'back';
     this.k = clamp(k);
   }
 
+  downswing(x: number): void {
+    if (this.state === 'back') {
+      this.from = this.turnAt();
+      // The hands start down before the club does.
+      this.keep(0.09);
+      this.state = 'follow';
+    }
+    if (this.state === 'follow') this.t = clamp(x);
+  }
+
   strike(power: number, onImpact: () => void): void {
     if (this.hit) return;
+    if (this.state === 'follow') {
+      this.hit = onImpact;
+      this.power = clamp(power, 0.05, 1);
+      this.finish();
+      // The thumb is at the ball: so is the club, in the next picture.
+      this.pastT = 1;
+      this.state = 'down';
+      this.t = Infinity;
+      return;
+    }
     if (this.state !== 'back' && this.state !== 'address') {
       this.state = 'address';
       this.k = 0;
@@ -833,21 +856,30 @@ export class Golfer implements GolferActor {
   /** From wherever the club is, start down. */
   private drop(): void {
     const play = PLAY[this.type];
-    const u = this.k * play.top;
-    const top = this.sweep(1);
-    const whole = this.sweep(2) - top;
-    // The point of the downswing that is as far from the ball as the backswing got.
-    const left = min((this.sweep(u) / top) * whole, whole);
-    this.keep(play.down * (0.3 + 0.3 * (1 - u)));
-    this.from = this.phase(top + whole - left, 1, 2);
+    this.keep(play.down * (0.3 + 0.3 * (1 - this.k * play.top)));
+    this.from = this.turnAt();
     this.state = 'down';
     this.t = 0;
+    this.finish();
+  }
+
+  /** The point of the downswing that is as far from the ball as the backswing got. */
+  private turnAt(): number {
+    const top = this.sweep(1);
+    const whole = this.sweep(2) - top;
+    const left = min((this.sweep(this.k * PLAY[this.type].top) / top) * whole, whole);
+    return this.phase(top + whole - left, 1, 2);
+  }
+
+  /** How far through a swing of this power goes. */
+  private finish(): void {
+    const play = PLAY[this.type];
     const full = 0.35 + 0.65 * smooth(0.1, 0.9, this.power);
     this.end = this.power > 0.86 ? play.ends : 2 + (play.ends - 2) * full * 0.86;
   }
 
   cancel(): void {
-    if (this.state !== 'back' && this.state !== 'lift') return;
+    if (this.state !== 'back' && this.state !== 'follow' && this.state !== 'lift') return;
     this.keep(0.45);
     this.state = 'address';
     this.k = 0;
@@ -860,7 +892,12 @@ export class Golfer implements GolferActor {
       this.next = next;
       return;
     }
-    if (this.state === 'back' || (!next && (this.state === 'hold' || this.state === 'lower'))) return;
+    if (
+      this.state === 'back' ||
+      this.state === 'follow' ||
+      (!next && (this.state === 'hold' || this.state === 'lower'))
+    )
+      return;
     if (this.state !== 'stand') this.rise(0.75, next);
     else if (next && !this.mood) this.feel(next, 0);
   }
@@ -931,7 +968,7 @@ export class Golfer implements GolferActor {
     this.clock += dt;
     this.pastT = min(this.pastT + dt / this.pastLength, 1);
     this.idle = this.state === 'address' ? min(this.idle + dt / 1.2, 1) : this.idle * Math.exp(-dt * 14);
-    this.t += dt;
+    if (this.state !== 'follow') this.t += dt;
     switch (this.state) {
       case 'lift': {
         const time = 0.22 + 0.5 * (this.power - this.from);
@@ -988,11 +1025,14 @@ export class Golfer implements GolferActor {
       case 'lift':
         this.swing(this.k * play.top, pose);
         break;
+      case 'follow':
       case 'down': {
-        const x = clamp(this.t / this.downTime());
+        const led = this.state === 'follow';
+        const x = clamp(led ? this.t : this.t / this.downTime());
         const s0 = this.sweep(this.from);
         const s2 = this.sweep(2);
-        const f = this.type === 'putt' ? x ** 1.6 : 0.05 * x + 0.95 * x * x;
+        // A thumb gathers speed by itself: the club only has to lag a little behind it.
+        const f = led ? 0.45 * x + 0.55 * x * x : this.type === 'putt' ? x ** 1.6 : 0.05 * x + 0.95 * x * x;
         this.swing(this.phase(mix(s0, s2, f), this.from, 2), pose);
         break;
       }

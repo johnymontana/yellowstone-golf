@@ -53,6 +53,8 @@ export interface ShotPlan {
   height: -1 | 0 | 1;
   /** Putts only: metres on flat ground at power 1. */
   puttRange?: number;
+  /** Splash only: where the club goes into the sand. 1 close behind the ball, -1 well behind it, 0 or missing between the two. */
+  sand?: -1 | 0 | 1;
 }
 
 /** What the player's hands did. A perfect swing is { power: plan.power, pathDeg: 0, faceDeg: 0, strikeQ: 1, tempo: 0 }. */
@@ -61,10 +63,14 @@ export interface Swing {
   /** Degrees, positive = right. */
   pathDeg: number;
   faceDeg: number;
-  /** Ball speed multiplier, 0.7-1 */
+  /** Ball speed multiplier of the strike, 0.6-1: what a poor tempo, a fat or a thin one leave of it. */
   strikeQ: number;
   /** ln(downswing / reference): negative quick, positive slow. */
   tempo: number;
+  /** Where the club reaches the ground: 0 just past the ball, up to 1 well before it (fat), down to -1 not at all (thin). Missing: 0. */
+  low?: number;
+  /** Where on the face the ball is met: millimetres right (+) or left of its middle as seen from behind. Missing: 0. */
+  off?: number;
 }
 
 export interface Lie {
@@ -78,6 +84,11 @@ export interface Lie {
   launch: number;
   spin: number;
   error: number;
+  /**
+   * How far speed and spin may lie from the values above, as shares of them, and whether one ball in three jumps. Nobody
+   * knows which it will be before the strike. Missing: they are certain.
+   */
+  range?: { speed: number; spin: number; jump: boolean };
   /** Too steep or impossible: offer a drop. */
   blocked: boolean;
   /** "First cut, ball below your feet" */

@@ -3,6 +3,7 @@ import { along, heading } from '../course/hole.ts';
 import { Surface, isThermal, isWater, type SurfaceId } from '../course/surfaces.ts';
 import type { XZ } from '../course/types.ts';
 import { perfect, SPARE } from '../physics/index.ts';
+import { AIDS, type Aids } from './aids.ts';
 import type { Club, ClubId, Difficulty, Lie, ShotPlan, ShotResult, ShotType, V3 } from '../physics/types.ts';
 import { clamp } from './random.ts';
 import { averse, FAN, LOOSE, ragged, SURE, THIN, TRIAL, type Spread, type Trial } from './scatter.ts';
@@ -114,17 +115,26 @@ export class Planner {
   private readonly sim: Sim;
   private readonly helped: boolean;
   private readonly casual: boolean;
+  private readonly aids: Aids;
   private readonly lieFor: (aimDeg: number) => Lie;
   /** Aim the lie was worked out for: a tree or a slope is in the way of some lines and not of others. */
   private lieAim: number;
   private stale = true;
   /** Aim of the shot the preview was worked out for. */
   private aimed = 0;
-  private cost = 0;
+  /** Milliseconds that the last preview took. */
+  private took = 0;
   private last = -1e9;
 
-  constructor(sim: Sim, ball: V3, difficulty: Difficulty, lie: (aimDeg: number) => Lie) {
+  constructor(
+    sim: Sim,
+    ball: V3,
+    difficulty: Difficulty,
+    lie: (aimDeg: number) => Lie,
+    aids: Aids = AIDS[difficulty],
+  ) {
     this.sim = sim;
+    this.aids = aids;
     this.ball = ball;
     this.pin = sim.pin;
     this.casual = difficulty === 'casual';
@@ -143,9 +153,10 @@ export class Planner {
       const plays = this.read ? this.read.power * this.read.puttRange : this.toPin + 0.45;
       this.plays = Math.max(0.1, plays - 0.45);
       this.plan = { ...this.plan, club: 'pt', type: 'putt', puttRange: sim.puttRange(plays), power: 0.5 };
-      // Casual starts on the right line; everyone else has to find it.
-      if (difficulty === 'casual' && this.read) this.plan.aimDeg = this.read.aimDeg;
-      this.plan.power = clamp((this.helped ? plays : this.toPin + 0.45) / this.plan.puttRange!, 0.03, 1);
+      // Whoever is shown the line starts on it; everyone else has to find it.
+      if (aids.green === 'line' && this.read) this.plan.aimDeg = this.read.aimDeg;
+      const exact = aids.mark === 'exact';
+      this.plan.power = clamp((exact ? plays : this.toPin + 0.45) / this.plan.puttRange!, 0.03, 1);
       this.own = { ...this.plan };
       this.idea = { club: 'pt', type: 'putt', target: pin, lead: 0 };
       return;
@@ -248,6 +259,13 @@ export class Planner {
 
   /** The distance to a spot that asks for the same swing on the level, in still air. */
   playsTo(at: XZ): number {
+    const [x, z] = this.target;
+    const told = Math.hypot(x - at[0], z - at[1]) < 0.01 ? this.told : null;
+    return told ?? this.measured(at);
+  }
+
+  /** The same without a look at the stroke in hand. It is worked out once for each spot. */
+  private measured(at: XZ): number {
     if (at[0] === this.pin[0] && at[1] === this.pin[2]) return this.plays;
     const key = at.join();
     let d = this.played.get(key);
@@ -259,6 +277,22 @@ export class Planner {
     return d;
   }
   private readonly played = new Map<string, number>();
+
+  /**
+   * What the stroke in hand plays by the yardage book: whoever pulls to that figure gets to the target. What the lie takes is
+   * not in it. Where all of the stroke is just enough or too little, it is all of the stroke, or more. Null for a putt, and for
+   * a ball that cannot get out this way.
+   */
+  private get told(): number | null {
+    if (this.putting) return null;
+    const { power } = this.plan;
+    const c = this.cost;
+    const reach = Math.max(1, this.book.reach(power) - (c ? (c.least + c.most) / 2 : 0));
+    if (power <= 0.995) return reach;
+    const { ball, target } = this;
+    if (Math.hypot(target[0] - ball[0], target[1] - ball[2]) < 0.3 * reach) return null;
+    return Math.max(reach, this.measured(target));
+  }
 
   /** Clubs this lie allows, longest first. */
   get clubs(): Club[] {
@@ -702,8 +736,9 @@ export class Planner {
     let s = this.spreads.get(key);
     if (!s) {
       const f = this.sim.spread({ ...plan, aimDeg: 0, shape: 0, height: 0, power: 1 }, this.lie);
-      const k = LOOSE / Math.max(1, f.carry);
-      s = { along: f.along * k, across: f.across * k, face: f.face * LOOSE, carry: Math.max(1, f.carry) };
+      const far = Math.max(1, f.carry);
+      const along = Math.hypot(f.along * LOOSE, f.chance) / far;
+      s = { along, across: (f.across * LOOSE) / far, face: f.face * LOOSE, carry: far };
       this.spreads.set(key, s);
     }
     return s;
@@ -728,7 +763,7 @@ export class Planner {
       for (const [i, [right, on, share]] of TRIAL.entries()) {
         const power = clamp(plan.power * (1 + on * s.along), 0.02, 1.04);
         const swing = { ...perfect(plan), power, faceDeg: right * s.face, strikeQ: THIN };
-        const r = this.sim.shoot(plan, swing, this.ball, this.lie, luck * 100 + i);
+        const r = this.sim.shoot(plan, swing, this.ball, this.lie, luck * 100 + i, true);
         const drop = this.lost(r);
         done += share;
         value += share * (this.after(r, drop && drop.at) + (drop ? 0 : ragged(r.endSurface)));
@@ -951,6 +986,13 @@ export class Planner {
     this.solve(4);
   }
 
+  /** Where the club goes into the sand: 1 close behind the ball, -1 well behind it. */
+  dig(sand: -1 | 0 | 1): void {
+    this.touched = true;
+    this.plan.sand = sand;
+    this.solve(5);
+  }
+
   aimAt(p: XZ): void {
     if (to(this.ball, p) < 0.3) return;
     this.touched = true;
@@ -990,7 +1032,7 @@ export class Planner {
   private readonly solved = new Map<string, { power: number; reach: number }>();
   private get swing(): string {
     const p = this.plan;
-    return `${p.club} ${p.type} ${p.shape} ${p.height}`;
+    return `${p.club} ${p.type} ${p.shape} ${p.height} ${p.sand ?? 0}`;
   }
 
   private get asked(): string {
@@ -1030,10 +1072,10 @@ export class Planner {
       if (!this.putting) this.loose = true;
     }
     if (still && this.loose) this.solve(4);
-    if (this.stale && (still || t - this.last > this.cost * 5)) {
-      this.preview = this.sim.preview(this.plan, this.ball, this.lie);
+    if (this.stale && (still || t - this.last > this.took * 5)) {
+      this.preview = this.seen();
       this.last = now();
-      this.cost = this.last - t;
+      this.took = this.last - t;
       this.aimed = this.plan.aimDeg;
       this.stale = false;
       return true;
@@ -1075,32 +1117,122 @@ export class Planner {
     this.solved.clear();
   }
 
+  /** The flight as the player is shown it. Null where nothing of it is drawn. */
+  private seen(): ShotResult | null {
+    const { arc, ring } = this.aids;
+    if (this.putting || arc === 'full') return this.sim.preview(this.plan, this.ball, this.lie);
+    if (arc !== 'still' && ring === 'none') return null;
+    return this.sim.preview({ ...this.plan, power: this.marked }, this.ball, this.lie, true);
+  }
+
   /** Where the preview first touches down, and how far a usual miss spreads. */
   landing(): { at: V3; along: number; across: number } | null {
     const r = this.preview;
     if (!r || this.putting) return null;
     const e = r.events.find((x) => x.kind !== 'canopy' && x.kind !== 'flagstick');
-    return { at: e?.at ?? r.end, ...this.sim.spread(this.plan, this.lie) };
+    const s = this.scatterOf();
+    const k = this.aids.ring === 'likely' ? LOOSE : 1;
+    return { at: e?.at ?? r.end, along: Math.hypot(s.along * k, s.chance), across: s.across * k };
   }
 
-  scale(u: Units, difficulty: Difficulty): GaugeScale {
+  /** The scatter of the stroke in hand: asked at every picture while the aim turns, and the same all that time. */
+  private scatterOf(): ReturnType<Sim['spread']> {
+    const key = `${this.swing} ${this.plan.power.toFixed(2)} ${this.lieAim}`;
+    if (key !== this.scattered?.key) this.scattered = { key, s: this.sim.spread(this.plan, this.lie) };
+    return this.scattered!.s;
+  }
+  private scattered: { key: string; s: ReturnType<Sim['spread']> } | null = null;
+
+  /** The yardage book for the stroke in hand: level, still air, a clean lie, and the ball runs as it does where the target is. */
+  private get book(): ReturnType<Sim['book']> {
+    const [x, z] = this.target;
+    const on = this.sim.hole.surfaceAt(x, z);
+    return this.sim.book(this.plan, isWater(on) || isThermal(on) ? Surface.fairway : on);
+  }
+
+  /** The power the gauge would mark: what the stroke needs, or what it would need by the yardage book. */
+  private get marked(): number {
+    return this.aids.mark === 'exact' || this.putting
+      ? this.plan.power
+      : this.book.power(to(this.ball, this.target));
+  }
+
+  /** The power at which the mark stands. Null: there is none. */
+  get mark(): number | null {
+    return this.aids.mark === 'none' ? null : this.marked;
+  }
+
+  /** The power of a stroke without a pull. It plays the distance that the player is told, with what the lie takes on top. */
+  get tapped(): number {
+    if (this.aids.mark === 'exact' || this.aids.plays !== 'told') return this.marked;
+    const { read, plan } = this;
+    return this.putting && read
+      ? clamp((read.power * read.puttRange) / plan.puttRange!, 0.03, 1)
+      : plan.power;
+  }
+
+  /** The power to which a pull close by snaps: that of the figure the player pulls to. Null: there is none. */
+  get wanted(): number | null {
+    if (this.aids.mark !== 'level' || this.aids.plays !== 'told' || this.putting) return this.mark;
+    return this.book.power(this.playsTo(this.target));
+  }
+
+  /** What a full swing is said to reach: here and now, or by the yardage book. */
+  get full(): number {
+    return this.aids.mark === 'exact' || this.putting ? this.reach : this.book.reach(1);
+  }
+
+  /** Metres that the lie takes off the stroke in hand. Null where it takes nothing worth a word. */
+  get cost(): ReturnType<Sim['cost']> | null {
+    if (this.putting) return null;
+    const key = `${this.swing} ${this.plan.power.toFixed(1)} ${this.lieAim}`;
+    if (key !== this.costs?.key) this.costs = { key, c: this.sim.cost(this.plan, this.lie) };
+    const { c } = this.costs!;
+    return Math.max(Math.abs(c.least), Math.abs(c.most)) < 2.5 && !c.jump ? null : c;
+  }
+  private costs: { key: string; c: ReturnType<Sim['cost']> } | null = null;
+
+  /** Beside a mark that is made for level ground: what the target plays here and now. */
+  private noted(d: number, u: Units): string {
+    if (this.aids.mark !== 'level' || this.aids.plays !== 'told' || this.putting) return '';
+    const plays = this.playsTo(this.target);
+    return Math.abs(plays - d) < 3.6 ? '' : `Plays ${long(plays, u).n}`;
+  }
+
+  scale(u: Units): GaugeScale {
     const p = this.plan;
-    const quarters = [0.25, 0.5, 0.75, 1];
-    if (p.type === 'putt') {
-      const marks = quarters.map((at) => ({ at, label: text(short(p.puttRange! * at, u)) }));
-      return {
-        marks,
-        target: difficulty === 'sim' ? null : p.power,
-        targetLabel: this.helped ? 'Hole' : text(short(this.toPin, u)),
-      };
-    }
+    const exact = this.aids.mark === 'exact';
     const d = to(this.ball, this.target);
     // Two honest points fix the scale: what the target needs, and what a full swing gives.
     const bend =
       p.power > 0.1 && p.power < 0.97 && this.reach > 1
         ? Math.log(clamp(d / this.reach, 0.02, 0.99)) / Math.log(p.power)
         : 1.1;
-    const marks = quarters.map((at) => ({ at, label: long(this.reach * at ** clamp(bend, 0.4, 2.5), u).n }));
-    return { marks, target: p.power, targetLabel: text(long(Math.min(d, this.reach), u)) };
+    const book = p.type === 'putt' || exact ? null : this.book;
+    const worth = (at: number): { n: string; unit: string } =>
+      p.type === 'putt'
+        ? short(p.puttRange! * at, u)
+        : long(book ? book.reach(at) : this.reach * at ** clamp(bend, 0.4, 2.5), u);
+    const live = this.aids.gauge === 'live';
+    const label = (at: number) => (p.type === 'putt' ? text(worth(at)) : worth(at).n);
+    return {
+      marks: QUARTERS.map(([at, name]) => ({ at, label: live ? label(at) : name })),
+      target: this.mark,
+      targetLabel:
+        p.type !== 'putt'
+          ? text(long(Math.min(d, this.full), u))
+          : exact
+            ? 'Hole'
+            : text(short(this.toPin, u)),
+      note: this.noted(d, u),
+      live: live ? (at) => text(worth(at)) : null,
+    };
   }
 }
+
+const QUARTERS = [
+  [0.25, '1/4'],
+  [0.5, '1/2'],
+  [0.75, '3/4'],
+  [1, 'Full'],
+] as const;

@@ -34,6 +34,8 @@ export interface HudState {
   /** "12 ft up" */
   rise: string;
   lie: string;
+  /** What the lie does to the distance: "12 to 30 yd short". Empty where it does nothing, or the level leaves it to the player. */
+  lieCost: string;
   blocked: boolean;
   wind: Quantity & {
     /** Where it blows to, degrees clockwise from the line of play. */ turn: number;
@@ -51,6 +53,8 @@ export interface HudState {
   result: { big: string; small: string } | null;
   free: boolean;
   canReplay: boolean;
+  /** There is a stroke to look back at. */
+  card: boolean;
   /** First swing of a new player: show how. */
   teach: boolean;
 }
@@ -76,9 +80,13 @@ export type GameEvent =
 export interface GaugeScale {
   /** What a full pull is worth, and marks along it. */
   marks: { at: number; label: string }[];
-  /** Power for the target; null hides the tick (Pro and Sim putts). */
+  /** The power at which the mark stands; null: there is none. */
   target: number | null;
   targetLabel: string;
+  /** Under the label: what the target plays, where the mark leaves that out. */
+  note: string;
+  /** What a pull of this share is worth, to run beside the thumb; null: the player has to know. */
+  live: ((power: number) => string) | null;
 }
 
 export type { GraphApi };

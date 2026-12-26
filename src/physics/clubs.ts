@@ -61,6 +61,28 @@ export const SHOTS: Record<ShotType, { speed: number; launch: number; spin: numb
   putt: { speed: 1, launch: 0, spin: 1 },
 };
 
+/**
+ * A ball met beside the middle of the face. `gear`: degrees that each millimetre tilts the spin axis back toward the line,
+ * which only the deep head of a wood does (research 8.5). `loss`: share of the ball speed gone at 25 mm.
+ */
+export const FACE: Record<ClubId, { gear: number; loss: number }> = {
+  dr: { gear: 0.9, loss: 0.07 },
+  '3w': { gear: 0.6, loss: 0.09 },
+  '5w': { gear: 0.5, loss: 0.09 },
+  '4h': { gear: 0.25, loss: 0.11 },
+  '4i': { gear: 0, loss: 0.15 },
+  '5i': { gear: 0, loss: 0.15 },
+  '6i': { gear: 0, loss: 0.15 },
+  '7i': { gear: 0, loss: 0.15 },
+  '8i': { gear: 0, loss: 0.15 },
+  '9i': { gear: 0, loss: 0.15 },
+  pw: { gear: 0, loss: 0.15 },
+  gw: { gear: 0, loss: 0.15 },
+  sw: { gear: 0, loss: 0.15 },
+  lw: { gear: 0, loss: 0.15 },
+  pt: { gear: 0, loss: 0 },
+};
+
 /** How the face and the path share the start direction and the spin axis (research 8.1). `attack`: degrees, tour averages. */
 export const STRIKE: Record<ClubId, { face: number; axis: number; attack: number }> = {
   dr: { face: 0.85, axis: 1.15, attack: -1.3 },

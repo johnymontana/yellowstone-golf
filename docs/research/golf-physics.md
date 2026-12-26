@@ -362,6 +362,22 @@ Multipliers on the launch (ball speed, launch angle offset, spin). Example is a 
 | Mud | 0.80 | +1 | 0.55 | 128 | 37 | x1.6 |
 | Snow | 0.88 | +1 | 0.60 | 148 | 42 | x1.4 |
 
+These are usual values. Outside the fairway the strike draws speed and spin from a range around them, by the seed of the stroke (`LIES` and `drawLie()` in `src/physics/lie.ts`; [ADR 0086](../adr/ADR/0086.md)):
+
+| Lie | Speed | Spin |
+|---|---|---|
+| Tee, fairway, fringe, green | exact | exact |
+| First cut | ±1.5% | ±5% |
+| Flier | ±1%, and one in three jumps 3 to 5.7% | ±12% |
+| Rough, sitting up / sitting down | ±4% / ±8% | ±12% / ±20% |
+| Meadow, thin / sitting up / deep | ±3% / ±5% / ±12% | ±8% / ±15% / ±25% |
+| Between bushes / against a bush | ±4% / ±12% | ±10% / ±25% |
+| Pine needles / among twigs | ±5% / ±10% | ±15% / ±20% |
+| Sand / plugged | ±5% / ±12% | ±15% / ±20% |
+| Road, rock, boardwalk | ±2% | ±5% |
+
+Casual plays without the range, Standard with 70% of it, Pro and Sim with all of it. The lie alone gives a 7-iron this standard deviation in distance: first cut 2 yd, sitting up 6, sitting down 12, deep meadow 16, flier 6 with a tail of up to 18. With the scatter of a practised hand on top, a ball sitting down spreads more than twice as far as one on the fairway on Sim. All of it is design: the sources give how much slower a ball leaves the rough, not how much that varies.
+
 Sources behind the anchored rows; the rest are design values:
 
 - Flier: ball speed 115 against 121 mph, less than half the 7,200 rpm spin, same carry ([GolfWRX](https://www.golfwrx.com/277599/hitting-shots-from-the-rough-at-tpc-scottsdale/)). Sim: 170.5 yd clean, 169.6 yd flier.
@@ -473,6 +489,51 @@ No published ball-through-foliage model was found, so this is all design.
 - **On contact:** 75% light (speed x U(0.6, 0.9), deflect up to 12 deg, spin x0.7) and 25% branch (speed x U(0.15, 0.5), scatter up to 60 deg, spin x0.3).
 - Draw the random numbers from the shot seed, so the aim preview shows a probability and the stored shot replays exactly. Tint the preview arc where cumulative hit chance passes 20%.
 
+### 8.5 Off the middle, fat, thin, and out of the sand
+
+All design values, chosen so that each miss looks like the real one. The code is `strikeOf()` in `src/physics/swing.ts` and `launchFor()` in `src/physics/launch.ts` ([ADR 0085](../adr/ADR/0085.md)).
+
+**Height of the strike**, `low` from 1 (as fat as it gets) to -1 (as thin as it gets):
+
+```
+low    = clamp(tempo beyond the good window / 0.5 + err * slows, -1, 1)
+speed *= 1 - 0.35 * low        low > 0, fat
+speed *= 1 - 0.08 * |low|      low < 0, thin
+launch -= 5 * |low|,  spin *= 1 - 0.30 * |low|        thin only
+```
+
+`slows` is read from the flick between the top and the ring, by the pace in each quarter of the way. It is above 0 when the last quarter has less than 75% of the pace half-way, and 1 at 25%. It is below 0 when the first 30% of the way goes more than 1.2 times as fast as the average, and -1 at 1.7 times. A flick that gathers speed or holds it gives 0.
+
+| | Driver: carry and roll | 7-iron: carry and roll |
+|---|---|---|
+| Middle, in time | 291 yd | 181 yd |
+| `low` 0.3 | 244 yd | 152 yd |
+| `low` 1 | 130 yd | |
+| `low` -1 | 306 yd (182 in the air) | 186 yd (150 in the air) |
+
+A thin iron runs on over dry ground as far as a clean one flies. It holds no green.
+
+**Across the face.** A crossing more than 5% of `L` beside the ring meets the ball `250 mm * err` farther out for each pull length beyond that, 25 mm at most. Speed falls by the share in the table at the edge. The face also turns about the ball and gives it side spin back towards the line, as with a real wood.
+
+| | Gear effect | Speed lost at the edge |
+|---|---|---|
+| Driver | 0.90 | 7% |
+| 3-wood / 5-wood | 0.60 / 0.50 | 9% |
+| 4-hybrid | 0.25 | 11% |
+| Irons and wedges | none | 15% |
+
+On Sim a driver crossed 10% to the right finishes 31 yd right. Without gear effect it would be 55. A 7-iron struck the same way loses 10 yd.
+
+**Splash.** Where the club goes in, multipliers on the shot of 9.4:
+
+| | Speed | Launch | Spin | Face error | Full splash with a sand wedge |
+|---|---|---|---|---|---|
+| Well behind | 0.84 | -3 | 0.45 | x0.8 | 11 yd in the air, 14 on the ground |
+| Behind | 1 | 0 | 1 | x1 | 15 and 10 |
+| Close | 1.12 | -1 | 2.1 | x1.25 | 19 and 6 |
+
+Close to the ball there is hardly any sand to spare. A strike thinner than 0.12 begins to blade it, and at 0.37 it leaves at twice the speed and 24 degrees lower. From behind, that takes 0.4, from well behind 0.7. A fat strike costs 30% more when it is close and 20% less when it is far.
+
 ## 9. Swing controls
 
 ### 9.1 What existing games do
@@ -500,24 +561,25 @@ Frame hitches are likely here (streamed terrain on phones). Section 9.2 scores i
 | Output | Formula |
 |---|---|
 | `L` portrait | `clamp(0.26 * viewportHeight, 150, 230)` CSS px (219 px on 390x844) |
-| `L` landscape / mouse | `clamp(0.42 * viewportHeight, 120, 180)` / 220 px |
-| Power | `pull / L`, 0 to 1.08. Snaps to the target tick within `powerSnap` |
-| Overswing | above 1.00: strike quality falls by the excess (1.08 costs 8% ball speed), so it is never free distance |
+| `L` landscape / mouse | `clamp(0.32 * viewportHeight, 110, 180)` / 220 px |
+| Room for it | `L` is the same from every start. One lower than `viewportHeight - 16 - 1.08 * L` is refused, and a ring shows where to begin |
+| Power | `pull / L`, 0 to 1.08. Snaps within `powerSnap` to the figure that the player pulls to: the tick on Casual, the distance as it plays on Standard |
+| Overswing | above 1.00 a driver gains up to 3% ball speed at 1.08 (291 yd becomes 303). The tempo windows shrink by up to a third and the face error grows by up to half |
 | Reference downswing | `clamp(backswing ms / 3, 160, 320)` |
 | Tempo error | `ln(downswing ms / reference)`. Negative is quick, positive is slow |
 | Path | `0.40 * flick angle from vertical`, clamped to 7 deg, times `err` |
 | Face | `0.45 * path + err * clamp(38 * (crossing offset / L) + 4 * tempo beyond the perfect window, -8, 8)` |
-| Ball speed | x strike quality: -10% per unit of tempo error past perfect, -35% per unit past good, floor 0.70 |
+| Ball speed | x strike quality: -10% per unit of tempo error past perfect, and what a fat, thin or off-centre strike costs (8.5), floor 0.60 |
 | Cancel | pull shorter than 12% of L, release without a flick, or a second finger |
 
-Effects: a diagonal flick through the ball gives a controlled draw or fade that starts one side and returns. Missing the anchor sideways opens or closes the face and is the real miss. A quick swing pulls, a slow one pushes (right-handed; mirrored for left).
+Effects: a diagonal flick through the ball gives a controlled draw or fade that starts one side and returns. Missing the anchor sideways opens or closes the face and is the real miss. A quick swing pulls and strikes thin, a slow one pushes and strikes fat (right-handed; mirrored for left).
 
 | Difficulty | err | Perfect tempo | Good tempo | Power snap | Driver angle spread* |
 |---|---|---|---|---|---|
-| Casual | 0.30 | +/-0.25 (162-267 ms on a 208 ms reference) | +/-0.50 | 5% | 1.0 deg |
-| Standard (default) | 0.55 | +/-0.18 (174-249 ms) | +/-0.38 | 2.5% | 1.9 deg |
-| Pro | 0.80 | +/-0.12 (184-235 ms) | +/-0.28 | off | 2.8 deg |
-| Sim | 1.00 | +/-0.08 (192-225 ms) | +/-0.20 | off | 3.5 deg (tour is 4.0) |
+| Casual | 0.30 | +/-0.25 (162-267 ms on a 208 ms reference) | +/-0.50 | 5% | 0.8 deg |
+| Standard (default) | 0.60 | +/-0.15 (179-242 ms) | +/-0.32 | 1% | 1.7 deg |
+| Pro | 0.80 | +/-0.12 (184-235 ms) | +/-0.28 | off | 2.3 deg |
+| Sim | 1.00 | +/-0.08 (192-225 ms) | +/-0.20 | off | 2.9 deg (tour is 4.0) |
 
 *Monte Carlo with an **assumed** thumb scatter: 4 deg flick angle, 3% of L crossing offset, 14% tempo. Not measured on people. Record real traces in the first playtest and retune `err`. Results were the same at 60 Hz and 120 Hz sampling.
 
@@ -528,7 +590,8 @@ The 3:1 reference follows real swings: about 0.87 s back and 0.23 s down for men
 - One Pointer Events path for touch, pen and mouse. Set `touch-action: none` on the canvas ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/touch-action)) and call `setPointerCapture`.
 - Time everything with `event.timeStamp`, not frame time. Use `getCoalescedEvents()` when it exists; iOS Safari has it from 18.2 ([caniuse](https://caniuse.com/mdn-api_pointerevent_getcoalescedevents)).
 - Ignore touches that start within 24 px of the left or right edge, or inside `env(safe-area-inset-bottom)`, to avoid system gestures (design; test on devices).
-- iOS Safari has no `navigator.vibrate` ([MDN data](https://raw.githubusercontent.com/mdn/browser-compat-data/main/api/Navigator.json)). Confirm strikes with sound and a flash, and add vibration on Android.
+- iOS Safari has no `navigator.vibrate` ([MDN data](https://raw.githubusercontent.com/mdn/browser-compat-data/main/api/Navigator.json)). The mark, the full swing, the top and the strike are heard everywhere and felt on Android. A clean strike is one short knock, a fat one long and dull, a thin one three stings, one off the rim two uneven knocks (`src/game/feel.ts`).
+- The club follows the thumb down from the top, so that both meet the ball in the same picture.
 
 **One-handed layout.** About 49% of people hold a phone one-handed ([Hoober, via Smashing](https://smashingmagazine.com/2016/09/the-thumb-zone-designing-for-mobile-users)).
 
@@ -549,7 +612,8 @@ Tap to start, tap to set power, tap to strike. Works with touch, mouse, Space or
 
 - Face error is `err * 6 deg * (late ms / 80)`, clamped to 8 deg. Path comes from the shape setting.
 - Drive the meter by clock time, and score the tap's `timeStamp` against it.
-- **One-tap mode:** tap once and the swing is made at the target power with the Casual dispersion.
+- Past the good window an early tap strikes thin and a late one fat, all the way at 300 ms.
+- **One-tap mode:** tap once and the swing is made at the distance that the player is told, by an ordinary thumb: 1.8 times the scatter of a practised one, and 8% more. It misses to the side at least as far as a usual flick, on every level.
 - Also ship: colour-blind-safe zones with shape cues, captions for strike quality, reduced camera motion, full key remapping, and a larger swing zone.
 
 ### 9.4 Shot types and shaping
@@ -569,10 +633,10 @@ All design values. Shape control: a 5-step dial from draw to fade sets path to +
 ### 9.5 Putting
 
 - Same gesture. Full pull equals 1.25x the current range (3, 6, 12, 25 or 40 m, picked automatically). Roll distance is **linear** in pull length, not speed.
-- Tempo is ignored. Direction error is `err_p * (crossing offset / L)` degrees, with `err_p` 15 / 25 / 35 / 45 for Casual / Standard / Pro / Sim. With the assumed 3% scatter, Sim gives 1.35 deg, which is tour level.
+- Tempo is ignored. Direction error is `err_p * (crossing offset / L)` degrees, with `err_p` 15 / 30 / 35 / 45 for Casual / Standard / Pro / Sim. With the assumed 3% scatter, Sim gives 1.35 deg, which is tour level.
 - Show the plays-like length: `d * (mu_r + (5/7) slope) / mu_r`, slope positive uphill. A flat 5 m putt up 2% at stimp 10 plays 6.3 m.
 - **Grid:** 0.5 m cells for 8 m around the line. Colour runs blue (below the ball) to orange (above). Beads move downhill at `0.15 m/s per 1% slope`, and none move on flat ground. 2K25 uses moving lines the same way.
-- **Read levels:** Casual draws the full line. Standard draws the grid and an aim-point hint within 20 cm. Pro draws the grid only. Sim draws nothing until a "walk the green" view is used.
+- **Read levels:** Casual draws the full line. Standard draws the grid, and the caddie says to which side it breaks. Pro draws the grid for six seconds, and again after a walk. Sim draws nothing until the player has walked the green.
 - On Casual, multiply `v_max` by 1.15. Keep the visible hole size honest.
 
 ### 9.6 Camera
@@ -594,7 +658,7 @@ Never let the camera go below terrain + 0.5 m or inside a canopy. Draw a tracer 
 ### 9.7 Difficulty
 
 - Ship Standard as default. After three holes, offer (never force) a change if mean strike quality is under 0.85 or over 0.98.
-- Split assists into separate toggles: tempo window, face error, green read, wind compensation in the preview, power snap, lie preview. Presets only set the toggles.
+- What is shown before a stroke is split into seven rows: flight, landing ring, power mark, gauge, distance, lie and green. The level fills them in, and the player can set each by hand. The table is in [ADR 0084](../adr/ADR/0084.md).
 - Give first-time players a bay with three balls: full pull, half pull, then a deliberate draw.
 
 ## 10. Data to store per shot

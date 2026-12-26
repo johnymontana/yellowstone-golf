@@ -149,9 +149,11 @@ The game chooses a quality for the device: low, medium or high. You can choose a
 
 ### The swing
 
-1. **Aim.** Drag the scene sideways, or open the map and tap the spot. A chalk line shows the flight, and the ring at its end is where two shots in three come down.
-2. **Pull back** in the lower part of the screen, with a thumb or with the mouse. The longer the pull, the fuller the swing. A gauge like the scale bar of a map says what each length is worth and marks the power that was planned.
-3. **Flick up** through the ring where you began. A straight flick starts the ball straight, a crooked or hurried one curves it. The game learns the rhythm that is usual for you.
+1. **Aim.** Drag the scene sideways, or open the map and tap the spot. On the easier levels a chalk line shows the flight, and the ring at its end is where two shots in three come down.
+2. **Pull back** in the lower part of the screen, with a thumb or with the mouse. The longer the pull, the fuller the swing, and the same pull is worth the same from wherever you begin. A gauge like the scale bar of a map says what each length is worth. A full pull is the club's distance; a little past it the driver goes farther and is harder to hold.
+3. **Flick up** through the ring where you began. The club comes down with your thumb. A straight flick starts the ball straight, a crooked one curves it. A thumb that slows into the ring hits the ground first, one that snatches from the top hits the ball thin, and one that crosses far beside the ring finds the toe or the heel. The game learns the rhythm that is usual for you.
+
+**Your swing**, a button after each stroke, opens a card with the way of your thumb, the path, the face, the strike, and what the ball made of it. In a bunker the shot sheet lets you choose how far behind the ball the club goes in.
 
 A putt is the same movement without the rhythm: the pull sets the distance, the flick the line. A new player is offered hole 1 from the red tees. Two other ways to swing are in **Settings**:
 
@@ -161,7 +163,7 @@ A putt is the same movement without the rhythm: the pull sets the distance, the 
 |---|---|
 | Pull and flick | One movement, as above |
 | Three taps | Start, power, strike. The meter has three speeds |
-| One tap | A steady swing at the planned power. No timing at all |
+| One tap | An ordinary swing at the distance you are told. No timing at all |
 
 ### On a phone
 
@@ -213,18 +215,20 @@ The mouse does what a thumb does. The menu and Settings show this list too.
 
 You can stop anywhere. The round is kept, and the title offers to go on with it.
 
-| Difficulty | What helps you |
-|---|---|
-| Casual | Small errors, and the line of a putt is drawn |
-| Standard | Fair errors, and a putting grid with a hint |
-| Pro | Your power is your own, and so is the read of the green |
-| Sim | Nothing. Walk the green to see its slope |
+| Difficulty | What helps you | What is up to you |
+|---|---|---|
+| Casual | Small errors. The whole flight, the exact power, what the lie costs, and the line of a putt | The swing |
+| Standard | Fair errors. The flight in still air, a mark for level ground, the distance as it plays, and a grid on the green | The wind, the height and the break |
+| Pro | Your start line, the wind and the height. The grid fades | The power, the lie, the pace |
+| Sim | The distance and the wind. Walk the green to see its slope | Everything else |
+
+A ball in the grass is a gamble from Standard on: it may come out short, and one flier in three jumps. Under **Settings**, "What you are shown before a stroke" sets every one of these by hand, whatever the level.
 
 **Rules worth knowing.** Water costs a stroke. Boardwalks, roads and buildings are free relief. You may pick up at any time, and at five over par the hole ends by itself, so no hole can trap you. "Wait five minutes" in the menu costs nothing.
 
 ### Settings that make it easier to play
 
-- **One tap** takes the timing out of the swing. The meter of **three taps** can run at two slower speeds.
+- **One tap** takes the timing out of the swing. **What you are shown before a stroke** can be all of it on any level. The meter of **three taps** can run at two slower speeds.
 - **Larger controls** makes buttons and type bigger and the pull longer.
 - **Reduce motion** shows cuts and still views in place of camera moves. It follows the setting of your system until you change it.
 - **Left-handed** turns the golfer and the gauge round.
