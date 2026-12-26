@@ -56,11 +56,11 @@ Every hole has its own fixed light: a real date and hour whose sun direction is 
 - **Expedition:** a new one each day, the same for everyone (seeded by date): three holes joined by road or trail, the same herds in the same places, and one condition (wind from the south, cold front, elk rut...).
 - **Field journal** and **park map:** open at any time.
 
-Tees: gold (long), blue, white, red. Difficulty: Casual, Standard, Pro, Sim, which set the swing window and assists (see `research/golf-physics.md`, section 9).
+Tees: gold (long), blue, white, red. Difficulty: Casual, Standard, Pro, Sim. Each sets how much of an error reaches the ball and what is shown before a stroke: the flight, the ring, the power mark, what the lie costs, the slope of the green. The player can set each of these by hand ([ADR 0084](adr/ADR/0084.md); numbers in `research/golf-physics.md`, section 9).
 
 ## 5. Controls
 
-One gesture on both devices: **pull back, then flick through the ball.** Three-tap meter and one-tap swing as alternatives. Full mapping in `research/golf-physics.md` 9.2 to 9.5.
+One gesture on both devices: **pull back, then flick through the ball.** Three-tap meter and one-tap swing as alternatives. A hand can strike fat, thin, off the toe or off the heel, and a card after each stroke shows why the ball flew as it did. Full mapping in `research/golf-physics.md` 8.5 and 9.2 to 9.5.
 
 | | Phone | Desktop |
 |---|---|---|

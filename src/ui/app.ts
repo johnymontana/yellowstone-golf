@@ -21,6 +21,7 @@ import { openCard, openHoled } from './scorecard.ts';
 import { openExpedition, openSetup, quarry, type Resume, type Start } from './setup.ts';
 import { openSettings } from './settings.ts';
 import { openShots } from './shots.ts';
+import { openSwingCard } from './swingcard.ts';
 import { SwingView } from './swingview.ts';
 import { Title } from './title.ts';
 import { openWhy } from './why.ts';
@@ -68,6 +69,7 @@ export class App {
       map: () => this.holeMap(),
       why: (ref, title) => this.why(ref, title),
       shots: () => (game.hud.putting ? game.freeLook(true) : openShots(this.screens, game)),
+      card: () => openSwingCard(this.screens, game),
     });
     this.ruling = h('div', { class: 'ruling', role: 'alert', hidden: true });
     this.veil = h(

@@ -26,14 +26,15 @@ export type { Wind, WindSpec } from './wind.ts';
 export type { Rnd } from './rng.ts';
 export { CLUBS, club } from './clubs.ts';
 export { airFor, RADIUS } from './flight.ts';
-export { launchFor, perfect } from './launch.ts';
-export { lieAt } from './lie.ts';
+export { bladed, flat, launchFor, perfect } from './launch.ts';
+export { drawLie, JUMP, lieAt } from './lie.ts';
 export { keepAway, pinOf, playable, relief, unplayable } from './relief.ts';
 export { gauss, seeded } from './rng.ts';
 export { HOLE_R, MARGIN, RATE } from './sim.ts';
 export {
   carryOf,
   finish,
+  LEVEL,
   planning,
   SPARE,
   planTo,
@@ -47,7 +48,7 @@ export {
   type Scatter,
 } from './solve.ts';
 export { expectedStrokes } from './strokes.ts';
-export { WINDOWS } from './swing.ts';
+export { LOOSE, OVER, quality, strain, strikeOf, THUMB, WINDOWS, type Hands } from './swing.ts';
 export { makeWind } from './wind.ts';
 export { trunkRadius } from './woods.ts';
 

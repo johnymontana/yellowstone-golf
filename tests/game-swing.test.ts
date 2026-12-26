@@ -8,15 +8,19 @@ import {
   evaluatePutt,
   evaluateSwing,
   learnRhythm,
+  lowest,
   meterSwing,
   oneTap,
   pullLength,
   strikeWords,
+  type Finish,
   type Sample,
 } from '../src/game/swing.ts';
 
 const L = 219;
 const d = ASSIST.standard;
+/** A ball that ended `side` metres off its line after it set off for `start`. */
+const ended = (side: number, start = 0, length = 250): Finish => ({ side, start, length });
 
 /** [x, y, t] triples in the form a phone reports them: about 60 Hz back and 120 Hz down, uneven gaps. */
 const rec = (s: string): Sample[] =>
@@ -70,13 +74,50 @@ describe('pull and flick', () => {
     expect(right.pathDeg).toBeGreaterThan(mid.pathDeg);
   });
 
-  it('calls the face open or closed as the hand sees it', () => {
-    const right = evaluateSwing(QUICK, L, ASSIST.sim, 1)!;
-    const left = evaluateSwing(QUICK, L, ASSIST.sim, 1, true)!;
-    expect(strikeWords(right, false)).toMatch(/face closed/);
-    expect(strikeWords(left, false, true)).toBe(strikeWords(right, false));
-    expect(strikeWords({ ...right, faceDeg: 1 }, true)).toBe('Pushed a little');
-    expect(strikeWords({ ...right, faceDeg: 1 }, true, true)).toBe('Pulled a little');
+  it('names a flight by its curve and its finish, as the hand sees it', () => {
+    const s = evaluateSwing(GOOD, L, d)!;
+    const say = (f: Finish, lefty = false) => strikeWords(s, false, d, f, lefty);
+    expect(say(ended(0))).toBe('Pure');
+    // Nobody calls a ball crooked that ends within three yards of its line, however it got there.
+    for (const start of [0, 2, -2, 12, -12])
+      for (const side of [2.7, -2.7, 1, 0])
+        expect(say(ended(side, start))).toMatch(/^Pure(: a touch of (draw|fade))?$/);
+    expect(say(ended(-2, 10))).toBe('Pure: a touch of draw');
+    expect(say(ended(-9, 3))).toBe('Pure: draw');
+    expect(say(ended(-24, 3))).toBe('Pure: hook');
+    expect(say(ended(24, -3))).toBe('Pure: slice');
+    expect(say(ended(12, 12))).toBe('Pure: push');
+    expect(say(ended(30, 14))).toBe('Pure: push slice');
+    // The same picture seen from the other side of the ball.
+    for (const [side, start] of [
+      [-24, 3],
+      [12, 12],
+      [30, 14],
+      [-2, 10],
+    ] as const)
+      expect(say(ended(-side, -start), true)).toBe(say(ended(side, start)));
+  });
+
+  it('names the tempo only outside the good window of the level', () => {
+    const at = (tempo: number, a = d) =>
+      strikeWords({ power: 1, pathDeg: 0, faceDeg: 0, strikeQ: 0.9, tempo }, false, a, ended(0));
+    for (const a of Object.values(ASSIST)) {
+      expect(at(a.tempoGood * 0.99, a)).toBe('Solid');
+      expect(at(a.tempoGood * 1.01, a)).toBe('Solid: slow');
+      expect(at(-a.tempoGood * 1.01, a)).toBe('Solid: quick');
+    }
+  });
+
+  it('says how the ball was struck', () => {
+    const hit = (o: object, lefty = false, f = ended(0)) =>
+      strikeWords({ power: 1, pathDeg: 0, faceDeg: 0, strikeQ: 0.9, tempo: 0, ...o }, false, d, f, lefty);
+    expect(hit({ low: 0.6 })).toBe('Fat');
+    expect(hit({ low: 0.1 })).toBe('A little heavy');
+    expect(hit({ low: -0.1 })).toBe('A little thin');
+    expect(hit({ low: -0.5 })).toBe('Thin');
+    expect(hit({ off: 12 })).toBe('Off the toe');
+    expect(hit({ off: 12 }, true)).toBe('Off the heel');
+    expect(hit({ low: -0.1 }, false, { ...ended(0), bladed: true })).toBe('Bladed');
   });
 
   it('punishes hurry, more on Sim than on Casual, and mirrors it for left-handers', () => {
@@ -95,28 +136,57 @@ describe('pull and flick', () => {
     const left = evaluateSwing(late, L, d, 1, true)!;
     expect(right.faceDeg).toBeGreaterThan(0.6);
     expect(left.faceDeg).toBeLessThan(-0.6);
-    expect(strikeWords(right, false)).toContain('slow, face open');
-    expect(strikeWords(left, false, true)).toContain('slow, face open');
+    // And the club comes to the ground before the ball for either.
+    expect(right.low).toBeGreaterThan(0.3);
+    expect(left.low).toBe(right.low);
     const putt = { power: 1, pathDeg: 2, faceDeg: 2, strikeQ: 1, tempo: 0 };
-    expect(strikeWords(putt, true)).toBe('Pushed a little');
-    expect(strikeWords(putt, true, true)).toBe('Pulled a little');
+    const off = ended(0.15, 0.15, 5);
+    expect(strikeWords(putt, true, d, off)).toBe('Pushed a little');
+    expect(strikeWords(putt, true, d, off, true)).toBe('Pulled a little');
+    expect(strikeWords(putt, true, d, ended(0.4, 0.4, 5))).toBe('Pushed');
+    expect(strikeWords(putt, true, d, ended(0.4, 0.05, 5))).toBe('Rolled true');
   });
 
-  it('does not call a strike pure that flies far off the line', () => {
-    expect(strikeWords(evaluateSwing(GOOD, L, d)!, false)).toMatch(/^(Pure|Solid)/);
-    expect(strikeWords(evaluateSwing(shift(GOOD, 640, 50), L, d)!, false)).toBe('Crooked: face open');
-    expect(strikeWords(evaluateSwing(shift(GOOD, 640, -50), L, d)!, false)).toBe('Crooked: face closed');
+  it('meets the ball off the middle of the face when the thumb crosses far beside it', () => {
+    expect(evaluateSwing(GOOD, L, d)!.off).toBe(0);
+    const toe = evaluateSwing(shift(GOOD, 640, 40), L, d)!;
+    const heel = evaluateSwing(shift(GOOD, 640, -40), L, d)!;
+    expect(toe.off).toBeGreaterThan(7);
+    expect(heel.off).toBeLessThan(-7);
   });
 
-  it('gives no free distance past full', () => {
-    const over = GOOD.map((p) => ({ ...p, y: 585 + (p.y - 585) * 1.1 }));
-    const s = evaluateSwing(over, L, d)!;
-    expect(s.power).toBe(1.08);
-    expect(s.strikeQ).toBeLessThanOrEqual(0.92);
+  it('is harder to hold past full: a narrower window, and a face that errs more', () => {
+    const stretch = (pts: Sample[], k: number) => pts.map((p) => ({ ...p, y: 585 + (p.y - 585) * k }));
+    const full = evaluateSwing(shift(GOOD, 640, 24), L, d)!;
+    const over = evaluateSwing(stretch(shift(GOOD, 640, 24), 1.1), L, d)!;
+    expect(over.power).toBe(1.08);
+    expect(over.faceDeg).toBeGreaterThan(full.faceDeg * 1.25);
+    // Struck in time it costs nothing.
+    expect(evaluateSwing(stretch(GOOD, 1.1), L, d)!.strikeQ).toBeGreaterThan(0.98);
+    // A tempo that is just good enough for a full swing is not good enough past it.
+    const slow = tail(FAST, 1.77);
+    expect(evaluateSwing(slow, L, d)!.low).toBeLessThan(0.05);
+    expect(evaluateSwing(stretch(slow, 1.1), L, d)!.low).toBeGreaterThan(0.05);
+  });
+
+  it('is fat when the thumb slows into the ring, and thin when it snatches from the top', () => {
+    /** Back in 600 ms and up again in 170, by a share of the way for each share of the time. */
+    const flick = (way: (k: number) => number): Sample[] => {
+      const pts: Sample[] = [];
+      for (let t = 0; t <= 600; t += 10)
+        pts.push({ x: 200, y: 560 + L * Math.sin((Math.PI / 2) * (t / 600)), t });
+      for (let t = 0; t <= 190; t += 5) pts.push({ x: 200, y: 560 + L * (1 - way(t / 170)), t: 660 + t });
+      return pts;
+    };
+    const low = (way: (k: number) => number) => evaluateSwing(flick(way), L, ASSIST.sim, null)!.low!;
+    expect(low((k) => k)).toBeCloseTo(0);
+    expect(low((k) => k ** 1.7)).toBeCloseTo(0);
+    expect(low((k) => (k < 0.7 ? k * 1.25 : 0.875 + (k - 0.7) * 0.42))).toBeGreaterThan(0.25);
+    expect(low((k) => (k < 0.2 ? k * 2 : 0.4 + (k - 0.2) * 0.75))).toBeLessThan(-0.25);
   });
 
   it('snaps to the target on Standard and not on Pro', () => {
-    const p76 = GOOD.map((p) => ({ ...p, y: 585 + (p.y - 585) * 0.77 }));
+    const p76 = GOOD.map((p) => ({ ...p, y: 585 + (p.y - 585) * 0.767 }));
     expect(evaluateSwing(p76, L, d, 0.76)!.power).toBe(0.76);
     expect(evaluateSwing(p76, L, ASSIST.pro, 0.76)!.power).not.toBe(0.76);
   });
@@ -162,7 +232,7 @@ describe('pull and flick', () => {
     for (let i = 0; i < 12; i++)
       rhythm = learnRhythm(rhythm, evaluateSwing(QUICK, L, d, 1, false, rhythm)!.rawTempo, i);
     const last = evaluateSwing(QUICK, L, d, 1, false, rhythm)!;
-    expect(first.strikeQ).toBeLessThan(0.93);
+    expect(first.strikeQ).toBeLessThan(0.98);
     expect(last.strikeQ).toBeGreaterThan(0.99);
     expect(evaluateSwing(GOOD, L, d, 1, false, rhythm)!.tempo).toBeGreaterThan(0.3);
   });
@@ -179,6 +249,20 @@ describe('pull and flick', () => {
     expect(evaluateSwing(GOOD, L, d, 1, false, after)!.strikeQ).toBeGreaterThan(0.98);
   });
 
+  it('leaves the whole pull room above the edge of the screen', () => {
+    for (const [w, h] of [
+      [390, 844],
+      [360, 640],
+      [844, 390],
+      [768, 1024],
+    ] as const) {
+      const pull = pullLength(w, h, false);
+      expect(lowest(h, pull) + 1.08 * pull).toBeLessThan(h - 10);
+      // And there is a good part of the screen to begin on.
+      expect(lowest(h, pull)).toBeGreaterThan(h * 0.6);
+    }
+  });
+
   it('reports back, down and through as it happens', () => {
     const f = new PullFlick();
     f.begin(GOOD[0]!, L);
@@ -190,7 +274,7 @@ describe('pull and flick', () => {
 
   it('fits the pull to the screen', () => {
     expect(Math.round(pullLength(390, 844, false))).toBe(219);
-    expect(pullLength(844, 390, false)).toBeCloseTo(163.8);
+    expect(pullLength(844, 390, false)).toBeCloseTo(124.8);
     expect(pullLength(1280, 800, true)).toBe(220);
   });
 });
@@ -242,12 +326,17 @@ describe('meter', () => {
     expect(late.strikeQ).toBeLessThan(0.9);
     expect(meterSwing(0.9, 160, d, 0.9, true).faceDeg).toBe(-late.faceDeg);
   });
-  it('one tap scatters a little around the plan', () => {
+  it('strikes early thin and late fat', () => {
+    expect(meterSwing(0.9, 0, d, null).low).toBe(0);
+    expect(meterSwing(0.9, 250, d, null).low).toBeGreaterThan(0.3);
+    expect(meterSwing(0.9, -250, d, null).low).toBeLessThan(-0.3);
+  });
+  it('one tap scatters around the plan', () => {
     const r = rng(3);
-    const all = Array.from({ length: 200 }, () => oneTap(0.8, false, r));
-    const mean = all.reduce((s, x) => s + x.power, 0) / 200;
+    const all = Array.from({ length: 400 }, () => oneTap(0.8, false, r));
+    const mean = all.reduce((s, x) => s + x.power, 0) / 400;
     expect(mean).toBeCloseTo(0.8, 2);
-    expect(Math.max(...all.map((x) => Math.abs(x.faceDeg)))).toBeLessThan(3);
-    expect(all.every((x) => x.strikeQ <= 1 && x.strikeQ > 0.9)).toBe(true);
+    expect(all.every((x) => x.strikeQ <= 1 && x.strikeQ >= 0.6 && Math.abs(x.faceDeg) < 6)).toBe(true);
+    expect(oneTap(0.8, true, rng(1))).toMatchObject({ strikeQ: 1, tempo: 0 });
   });
 });

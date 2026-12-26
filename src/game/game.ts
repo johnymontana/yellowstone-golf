@@ -26,7 +26,9 @@ import type { Quality, Tier } from '../render/quality.ts';
 import { guessTier, QUALITY } from '../render/quality.ts';
 import { shared } from '../render/shared.ts';
 import { World } from '../render/world.ts';
+import { aidsFor, type Aids } from './aids.ts';
 import { CameraRig } from './camera.ts';
+import { swingCard, type SwingCard } from './card.ts';
 import { Cast, PARTS } from './cast.ts';
 import { loadCards } from './course.ts';
 import { GeyserClock, NEAR_GREEN, notice, splashRadius } from './geysers.ts';
@@ -44,11 +46,12 @@ import { averse } from './scatter.ts';
 import { isStill, loadSettings, saveSettings, type Settings } from './settings.ts';
 import { club, Sim, type Conditions } from './sim.ts';
 import { Ears } from './ears.ts';
+import { buzz, MARKS, strikeBuzz, type Mark } from './feel.ts';
 import * as S from './state.ts';
 import { bestScore, setBest } from './records.ts';
 import { putAside, savedRounds } from './saves.ts';
 import { read, readJson, write } from './store.ts';
-import { ASSIST, RHYTHM, learnRhythm, strikeWords } from './swing.ts';
+import { ASSIST, RHYTHM, learnRhythm, strikeWords, type Finish, type Stroke } from './swing.ts';
 import { duration, long, short, text, windSpeed, windWords } from './units.ts';
 import { windAt } from './weather.ts';
 import type { GameEvent, HudState, Stage } from './view.ts';
@@ -84,6 +87,8 @@ const closedWords = (line: string, by: string): string =>
   `The ${line.replace(/^\D/, (c) => c.toLowerCase()).replace(',', '')} is closed: ${by.replace(/^The /, 'the ')}.`;
 /** With more of its balls than this among the animals a line is closed. */
 const AMONG = 0.25;
+/** Seconds for which a grid that fades is shown. */
+const GLIMPSE = 6;
 /** Milliseconds of work after which the page gets a moment for a frame. */
 const SLICE = 6;
 let since = 0;
@@ -144,6 +149,8 @@ export class Game {
   private restT = 0;
   private replaying = false;
   private lastSwing: Swing | null = null;
+  /** What the hand did at the last stroke, and what came of it. */
+  card: SwingCard | null = null;
   /** Metres to the right that the player's own hands sent the last shot. Slope and wind are not in it. */
   private side = 0;
   private fade = { from: 1, to: 1, t: 1, time: 0.3, then: null as (() => void) | null };
@@ -926,7 +933,11 @@ export class Game {
       if (moved) this.changed(false);
     } else p.idea = idea;
     if (Math.hypot(a.target[0] - this.pin[0], a.target[1] - this.pin[2]) < 6)
-      line = line.replace(/playing \d+/, `playing ${long(p.plays, this.settings.units).n}`);
+      line = line.replace(
+        /playing \d+/,
+        `playing ${long(p.playsTo([this.pin[0], this.pin[2]]), this.settings.units).n}`,
+      );
+    if (this.aids.plays !== 'told') line = line.replace(/, playing \d+/, '');
     line += this.lead(idea.lead, want, p.led);
     if (line !== a.line) this.graph.amend?.(a.ref, line, id === a.club ? null : id);
     return { ref: a.ref, line, club: id, type, target: a.target };
@@ -1121,9 +1132,13 @@ export class Game {
   /** "Start it 12 yd left." where slope or wind asks for it. `led`: the aim is on that line already. */
   private lead(deg: number, d: number, led: boolean): string {
     const off = Math.tan((deg * Math.PI) / 180) * d;
-    return led || (Math.abs(off) < Math.max(3.5, d * 0.03) && Math.abs(deg) < 5)
-      ? ''
-      : ` Start it ${text(long(Math.abs(off), this.settings.units))} ${off > 0 ? 'right' : 'left'}.`;
+    const { arc, plays } = this.aids;
+    if (led || plays !== 'told' || (Math.abs(off) < Math.max(3.5, d * 0.03) && Math.abs(deg) < 5)) return '';
+    const side = off > 0 ? 'right' : 'left';
+    // Who sees the ball bend on the picture is told by how much; everybody else is to find that out.
+    return arc === 'full'
+      ? ` Start it ${text(long(Math.abs(off), this.settings.units))} ${side}.`
+      : ` Start it to the ${side} of that.`;
   }
 
   /** One sentence about a line that is shut, and only one for each line and what shuts it. */
@@ -1145,8 +1160,8 @@ export class Game {
     const { club: id, type, target } = p.idea;
     const base = { ref: null, club: id, type, target };
     if (p.onGreen) {
-      const hard = this.settings.difficulty === 'pro' || this.settings.difficulty === 'sim';
-      if (hard || !p.read) return null;
+      const { green } = this.aids;
+      if (green === 'fade' || green === 'walk' || !p.read) return null;
       const off =
         Math.tan(
           ((p.read.aimDeg - heading([p.ball[0], p.ball[2]], [this.pin[0], this.pin[2]])) * Math.PI) / 180,
@@ -1155,7 +1170,9 @@ export class Game {
       const where =
         cups < 0.5
           ? 'Straight in'
-          : `Aim ${cups < 1.5 ? 'a cup' : cups < 6 ? `${Math.round(cups)} cups` : text(short(Math.abs(off), u))} ${off > 0 ? 'right' : 'left'}`;
+          : green === 'grid'
+            ? `It breaks ${cups < 2 ? 'a little ' : ''}to the ${off > 0 ? 'left' : 'right'}`
+            : `Aim ${cups < 1.5 ? 'a cup' : cups < 6 ? `${Math.round(cups)} cups` : text(short(Math.abs(off), u))} ${off > 0 ? 'right' : 'left'}`;
       const slope = this.pin[1] - p.ball[1];
       const pace =
         Math.abs(slope) < 0.012 * p.toPin ? '' : slope > 0 ? ', and it is uphill' : ', and it is downhill';
@@ -1167,10 +1184,15 @@ export class Game {
     const d = flat(p.ball, target);
     const pinShot = flat(target, this.pin) < 4;
     const shot = type === 'full' ? name : `${name}, ${SHOT_LABEL[type].toLowerCase()}`;
-    const plays = pinShot ? p.plays : p.playsTo(target);
+    const plays = p.playsTo(pinShot ? [this.pin[0], this.pin[2]] : target);
     const diff = Math.round((plays - d) / 0.9144);
     const reason = this.reason(p, target);
-    const why = Math.abs(diff) < 4 ? '' : ` It plays ${text(long(plays, u))}${reason && `, ${reason}`}.`;
+    const why =
+      Math.abs(diff) < 4 || this.aids.plays === 'bare'
+        ? ''
+        : this.aids.plays === 'told'
+          ? ` It plays ${text(long(plays, u))}${reason && `, ${reason}`}.`
+          : reason && ` It is ${reason}.`;
     return {
       ...base,
       line:
@@ -1230,9 +1252,14 @@ export class Game {
     this.cast.ask('course', (c) => c.flagOut(this.flagIsOut));
     this.weather();
     const seed = hash(`${r.setup.seed}/${this.hole!.json.id}/lie/${S.current(r).strokes}`);
-    this.planner = new Planner(this.sim!, r.ball, this.settings.difficulty, (aim) =>
-      this.sim!.lie(r.ball, aim, seed, this.lastShot?.r ?? null, this.settings.lefty),
+    this.planner = new Planner(
+      this.sim!,
+      r.ball,
+      this.settings.difficulty,
+      (aim) => this.sim!.lie(r.ball, aim, seed, this.lastShot?.r ?? null, this.settings.lefty),
+      this.aids,
     );
+    this.looked = 0;
     this.cast.place(r.ball);
     this.stand();
     this.world.focus.set(...r.ball);
@@ -1296,27 +1323,22 @@ export class Game {
       s.sight(() => (this.stage === 'aim' || this.stage === 'swing' ? (this.planner?.target ?? null) : null)),
     );
     this.cast.ask('guides', (g) => {
+      const { arc, ring, green } = this.aids;
       if (p.plan.type === 'putt') {
         g.preview(null);
-        const d = this.settings.difficulty;
-        const gridOn = d !== 'sim' || this.isFree || this.walked;
         const line =
-          d === 'casual' && p.preview ? this.lineOf(p.preview) : d === 'standard' ? this.offLine(p) : null;
-        g.grid(show && gridOn ? { from: p.ball, to: this.pin, line, open: d === 'standard' } : null);
-        const a = ((p.read?.aimDeg ?? 0) * Math.PI) / 180;
-        const at: XZ = [p.ball[0] + Math.sin(a) * p.toPin, p.ball[2] - Math.cos(a) * p.toPin];
-        // Straight in, the hole is the mark.
-        g.target(d === 'standard' && p.read && show && flat(at, this.pin) > 0.054 ? at : null, p.ball);
+          green === 'line' && p.preview ? this.lineOf(p.preview) : green === 'grid' ? this.offLine(p) : null;
+        g.grid(show && this.gridOn ? { from: p.ball, to: this.pin, line, open: green !== 'line' } : null);
+        g.target(null);
       } else {
         g.grid(null);
         g.preview(
-          show && l && p.preview
+          show
             ? {
-                track: p.preview.track,
-                land: l.at,
-                spreadAlong: l.along,
-                spreadAcross: l.across,
                 aimDeg: p.plan.aimDeg,
+                track: arc === 'full' || arc === 'still' ? (p.preview?.track ?? null) : null,
+                land: ring === 'none' ? null : l,
+                start: arc === 'start' ? p.ball : null,
               }
             : null,
         );
@@ -1324,8 +1346,23 @@ export class Game {
       }
     });
   }
-  /** On Sim the grid shows once the player has walked round the green. */
+  /** The player has walked round the green since the last stroke. */
   private walked = false;
+  /** Seconds that the grid has been looked at from here. */
+  private looked = 0;
+
+  /** The grid of the green, by what the level shows of it: always, for a while, or only to those who walk. */
+  private get gridOn(): boolean {
+    const { green } = this.aids;
+    return green === 'fade'
+      ? this.isFree || this.looked < GLIMPSE
+      : green !== 'walk' || this.isFree || this.walked;
+  }
+
+  /** What is shown before a stroke: that of the level, and what the player has set by hand. */
+  get aids(): Aids {
+    return aidsFor(this.settings.difficulty, this.settings.aids);
+  }
 
   private lineOf(r: ShotResult): V3[] {
     const out: V3[] = [];
@@ -1396,6 +1433,11 @@ export class Game {
     this.changed();
   }
 
+  setSand(sand: -1 | 0 | 1): void {
+    this.canPlan?.dig(sand);
+    this.changed();
+  }
+
   takeAdvice(): void {
     const p = this.canPlan;
     if (!this.advice || !p || p.onGreen) return;
@@ -1426,12 +1468,29 @@ export class Game {
     if (this.stage === 'aim') this.setStage('swing');
     if (this.stage !== 'swing') return;
     this.attend();
+    this.coming = false;
     this.rig.lean = k;
     this.cast.ask('golfer', (g) => g.backswing(Math.min(1, k)));
   }
 
+  /** The hand is on its way to the ball: this share of the way, 0-1. The club comes down with it. */
+  downswing(x: number): void {
+    if (this.stage !== 'swing' || this.busy) return;
+    this.coming = true;
+    this.cast.ask('golfer', (g) => g.downswing(x));
+  }
+  /** The club is coming down with the hand, and meets the ball when the hand does. */
+  private coming = false;
+
+  /** A mark was passed on the way back: heard, and felt where the device can. */
+  tick(m: Mark): void {
+    this.ears.play(`ui-${m}`);
+    buzz(MARKS[m], this.settings.buzz);
+  }
+
   cancelSwing(): void {
     if (this.stage !== 'swing') return;
+    this.coming = false;
     this.rig.lean = 0;
     this.cast.ask('golfer', (g) => g.cancel());
     this.setStage('aim');
@@ -1451,7 +1510,8 @@ export class Game {
     write('rhythm', JSON.stringify(this.rhythm));
   }
 
-  hit(s: Swing): boolean {
+  /** `trace`: the way of the thumb, for the swing card. */
+  hit(s: Swing & Partial<Stroke>, trace: SwingCard['trace'] = null): boolean {
     const p = this.planner;
     if (!p || !this.sim || (this.stage !== 'aim' && this.stage !== 'swing')) return false;
     // The picture is fading: the ball is about to lie somewhere else, or the clock to move on.
@@ -1466,30 +1526,60 @@ export class Game {
     this.round = S.strike(this.round!, putt);
     const seed = hash(`${this.round.setup.seed}/${this.hole!.json.id}/${S.current(this.round).strokes}`);
     this.setEnv();
-    this.result = this.sim.shoot(p.plan, s, p.ball, p.lie, seed);
+    const plan = { ...p.plan };
+    const out = this.sim.strike(plan, s, p.lie, seed);
+    const mark = p.mark;
+    this.result = this.sim.shoot(plan, s, p.ball, p.lie, seed);
     this.lastSwing = s;
     this.lastShot = { r: this.result, aim: p.plan.aimDeg, putt, plan: { ...p.plan } };
-    this.side = putt
-      ? this.result.side
-      : this.sim.miss(p.plan, this.result, this.sim.preview({ ...p.plan, power: s.power }, p.ball, p.lie));
+    let finish: Finish;
+    if (putt) {
+      this.side = this.result.side;
+      const start = Math.sin((s.faceDeg * Math.PI) / 180) * p.toPin;
+      finish = { side: this.side, start, length: p.toPin };
+    } else {
+      const straight = this.sim.preview({ ...plan, power: s.power }, p.ball, p.lie);
+      this.side = this.sim.miss(plan, this.result, straight);
+      finish = this.sim.finish(plan, s, out.launch, p.lie, this.result, straight);
+    }
+    const { lefty, difficulty } = this.settings;
+    const words = strikeWords(s, putt, this.assist, finish, lefty);
+    const shot = plan.type === 'full' || putt ? '' : `, ${SHOT_LABEL[plan.type].toLowerCase()}`;
+    this.card = swingCard({
+      plan,
+      shot: `${nameOf(plan.club)}${shot}`,
+      swing: s,
+      words,
+      trace,
+      mark,
+      launch: out.launch,
+      result: this.result,
+      finish,
+      lie: { usual: p.lie, drawn: out.lie },
+      level: difficulty,
+      lefty,
+    });
     this.struck = false;
     this.playT = 0;
     this.event = 0;
     this.flying = '';
-    this.impactIn = 0.12;
+    // The hand has brought the club down already, or the golfer still has to swing it.
+    const { coming } = this;
+    this.coming = false;
+    this.impactIn = coming ? 0 : 0.12;
     this.setStage('flight');
     this.cast.ask('guides', (g) => {
       g.preview(null);
       g.target(null);
-      if (this.settings.difficulty !== 'casual') g.grid(null);
+      if (this.aids.green !== 'line') g.grid(null);
     });
     this.cast.ask('golfer', (g) => {
       // The club decides when it meets the ball, but never leaves the game waiting.
-      this.impactIn = 1.6;
+      this.impactIn = coming ? 0.05 : 1.6;
       g.strike(Math.min(1, s.power), () => (this.impactIn = 0));
     });
     write('played', '1');
-    this.emit({ type: 'strike', words: strikeWords(s, putt, this.settings.lefty), swing: s, putt });
+    this.emit({ type: 'strike', words, swing: s, putt });
     return true;
   }
 
@@ -1500,6 +1590,8 @@ export class Game {
     this.rig.lean = 0;
     this.rig.follow(s.r, s.aim, s.putt);
     this.ears.strike(s.plan.club, this.lastSwing!, s.r.start);
+    if (!this.replaying)
+      buzz(strikeBuzz(this.lastSwing!, s.putt, this.card?.finish.bladed), this.settings.buzz);
     if (!s.putt) {
       const surface = this.planner?.lie.surface ?? Surface.fairway;
       const kind =
@@ -2013,6 +2105,7 @@ export class Game {
     if (on) {
       this.rig.free(this.planner.ball, this.planner.plan.aimDeg);
       if (this.planner.putting) this.walked = true;
+      this.looked = 0;
     } else this.rig.address(this.planner.ball, this.planner.plan.aimDeg, this.planner.putting);
     this.guide();
     this.dirty = true;
@@ -2048,7 +2141,7 @@ export class Game {
         if (this.round) this.round = S.eased(this.round, was, this.settings.difficulty);
       }
       if (this.stage === 'aim' && patch.units) void this.think();
-      if (this.stage === 'aim' && ('lefty' in patch || 'difficulty' in patch)) {
+      if (this.stage === 'aim' && ('lefty' in patch || 'difficulty' in patch || 'aids' in patch)) {
         if ('lefty' in patch) this.stand();
         this.toBall();
         this.rig.cut();
@@ -2078,6 +2171,7 @@ export class Game {
       playsLike: null,
       rise: '',
       lie: '',
+      lieCost: '',
       blocked: false,
       wind: { n: '', unit: '', turn: 0, words: '', calm: true },
       club: { id: '7i', name: '', short: '', reach: '' },
@@ -2092,6 +2186,7 @@ export class Game {
       away: this.rig?.away ?? false,
       ballAt: this.rig?.ballAt ?? [0.5, 0.75],
       canReplay: this.lastShot !== null,
+      card: this.card !== null,
       teach: read('swung') === null && this.settings.swing === 'flick',
     };
     if (!r || !h || !card) return base;
@@ -2105,16 +2200,17 @@ export class Game {
     const d = p.toPin;
     base.putting = p.putting;
     base.toPin = base.putting ? short(d, u) : long(d, u);
-    const pl = base.putting ? short(p.plays, u) : long(p.plays, u);
-    base.playsLike =
-      pl.n !== base.toPin.n && !(base.putting && this.settings.difficulty === 'sim') ? pl : null;
+    const pl = base.putting ? short(p.plays, u) : long(p.playsTo([this.pin[0], this.pin[2]]), u);
+    const { plays } = this.aids;
+    base.playsLike = pl.n !== base.toPin.n && plays === 'told' ? pl : null;
     const rise = this.pin[1] - p.ball[1];
-    if (base.putting ? Math.abs(rise) > 0.03 && this.settings.difficulty !== 'sim' : Math.abs(rise) > 1.5) {
+    if (plays !== 'bare' && Math.abs(rise) > (base.putting ? 0.03 : 1.5)) {
       base.rise = base.putting
         ? `${u === 'yards' ? `${Math.round(Math.abs(rise) / 0.0254)} in` : `${Math.round(Math.abs(rise) * 100)} cm`} ${rise > 0 ? 'uphill' : 'downhill'}`
         : `${text(short(Math.abs(rise), u))} ${rise > 0 ? 'up' : 'down'}`;
     }
     base.lie = p.lie.label;
+    base.lieCost = this.costWords(p);
     base.blocked = p.lie.blocked;
     const w = windSpeed(this.wind.speed, u);
     base.wind = {
@@ -2131,7 +2227,7 @@ export class Game {
       reach:
         p.plan.type === 'putt'
           ? `Full pull ${text(short(p.plan.puttRange!, u))}`
-          : `Full ${p.plan.type === 'full' ? 'swing' : SHOT_LABEL[p.plan.type].toLowerCase()} ${text(long(p.reach, u))}`,
+          : `Full ${p.plan.type === 'full' ? 'swing' : SHOT_LABEL[p.plan.type].toLowerCase()} ${text(long(p.full, u))}`,
     };
     base.type = { id: p.plan.type, label: SHOT_LABEL[p.plan.type] };
     base.types = p.types.map((id) => ({ id, label: SHOT_LABEL[id] }));
@@ -2139,6 +2235,25 @@ export class Game {
     base.height = p.plan.height;
     base.advice = this.advice;
     return base;
+  }
+
+  /** What the lie takes off the stroke, as far as the level says: "21 yd short", "12 to 30 yd short", or nothing. */
+  private costWords(p: Planner): string {
+    const c = this.aids.lie === 'words' ? null : p.cost;
+    if (!c) return '';
+    const u = this.settings.units;
+    const n = (m: number) => Number(long(Math.abs(m), u).n);
+    const unit = long(0, u).unit;
+    const usual = (c.least + c.most) / 2;
+    if (this.aids.lie === 'exact' || n(c.least) === n(c.most))
+      return n(usual) < 2 ? '' : `${n(usual)} ${unit} ${usual > 0 ? 'short' : 'long'}`;
+    const range =
+      c.least > 0
+        ? `${n(c.least)} to ${n(c.most)} ${unit} short`
+        : c.most < 0
+          ? `${n(c.most)} to ${n(c.least)} ${unit} long`
+          : `Up to ${n(c.most)} ${unit} short`;
+    return c.jump ? `${range}, or it jumps ${n(c.jump[0])} to ${n(c.jump[1])} ${unit}` : range;
   }
 
   private geyserLine(): HudState['geyser'] {
@@ -2243,6 +2358,11 @@ export class Game {
     } else if (this.stage === 'flight') this.fly(dt);
     else if (this.stage === 'rest') this.rest(dt);
     if (this.stage === 'aim' && this.planner?.update(performance.now() - this.lastTouch > 160)) this.draw();
+    if (this.stage === 'aim' && this.planner?.putting && !this.paused && !this.isFree) {
+      const was = this.gridOn;
+      this.looked += dt;
+      if (was !== this.gridOn) this.draw();
+    }
     if (this.stage === 'aim' && !this.paused && !this.isFree && !this.busy && this.fade.t >= 1)
       this.glance(dt);
     this.rig.update(dt);

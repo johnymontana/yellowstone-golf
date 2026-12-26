@@ -1,5 +1,6 @@
 import type { Difficulty } from '../physics/types.ts';
 import type { Tier } from '../render/quality.ts';
+import { knownAids, type Aids } from './aids.ts';
 import { readJson, write } from './store.ts';
 
 export type SwingMethod = 'flick' | 'meter' | 'tap';
@@ -19,6 +20,10 @@ export interface Settings {
   large: boolean;
   /** Slower meter for players who need more time. */
   meterPace: 1 | 1.5 | 2.2;
+  /** Aids set by hand; the others follow the level. */
+  aids: Partial<Aids>;
+  /** Feel the swing, on a device that can shake. */
+  buzz: boolean;
 }
 
 export const DEFAULTS: Settings = {
@@ -32,6 +37,8 @@ export const DEFAULTS: Settings = {
   still: null,
   large: false,
   meterPace: 1,
+  aids: {},
+  buzz: true,
 };
 
 export function loadSettings(): Settings {
@@ -45,6 +52,8 @@ export function loadSettings(): Settings {
   one('units', ['yards', 'metres']);
   one('quality', ['auto', 'low', 'medium', 'high']);
   one('meterPace', [1, 1.5, 2.2]);
+  s.aids = knownAids(s.aids);
+  s.buzz = s.buzz !== false;
   if (!(s.volume >= 0 && s.volume <= 1)) s.volume = DEFAULTS.volume;
   return s;
 }

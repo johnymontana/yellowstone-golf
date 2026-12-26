@@ -801,8 +801,9 @@ describe('planning', () => {
     const wide = (['casual', 'standard', 'pro', 'sim'] as const).map(
       (d) => (Math.atan(spread('dr', FLAT, d).across / carryOf('dr', env.air)) * 180) / Math.PI,
     );
-    [1, 1.9, 2.8, 3.5].forEach((deg, i) =>
-      expect(Math.abs(wide[i]! / deg - 1), `level ${i}`).toBeLessThan(0.25),
+    // The table in golf-physics.md, 9.2.
+    [0.8, 1.7, 2.3, 2.9].forEach((deg, i) =>
+      expect(Math.abs(wide[i]! / deg - 1), `level ${i}`).toBeLessThan(0.1),
     );
     const seven = spread('7i', FLAT, 'standard');
     expect(seven.across).toBeLessThan(spread('dr', FLAT, 'standard').across);

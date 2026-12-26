@@ -58,7 +58,7 @@ export interface Trial {
   end: V3;
 }
 /** `Sim.spread` is that of a practised thumb. The caddie knows that most are not. */
-export const LOOSE = 1.8;
+export { LOOSE } from '../physics/index.ts';
 /** What a caddie holds against a stroke that loses this share of its balls, over what they cost: he hates to look for them. */
 export const averse = (lost: number): number => lost + 3 * Math.max(0, lost - 0.08);
 /** What he holds against a ball in high grass, over what it costs: between two ways as good he names the mown one. */

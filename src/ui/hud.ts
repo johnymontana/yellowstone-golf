@@ -10,6 +10,7 @@ export interface HudActions {
   map(): void;
   why(ref: NonNullable<HudState['advice']>['ref'] & object, title: string): void;
   shots(): void;
+  card(): void;
 }
 
 export class Hud {
@@ -73,6 +74,8 @@ export class Hud {
           id('plays', h('p')),
           id('rise', h('p')),
           id('lie', h('p', { class: 'hud-lie' })),
+          id('cost', h('p', { class: 'hud-lie' })),
+          id('card', button('Last swing', act.card, 'hud-card')),
         ),
         id(
           'wind',
@@ -156,7 +159,13 @@ export class Hud {
 
     const result = id(
       'result',
-      h('div', { class: 'hud-result' }, id('resultBig', h('p', { class: 'big' })), id('resultSmall', h('p'))),
+      h(
+        'div',
+        { class: 'hud-result' },
+        id('resultBig', h('p', { class: 'big' })),
+        id('resultSmall', h('p')),
+        id('resultCard', button('Your swing', act.card, 'hud-card')),
+      ),
     );
     const say = id('say', h('div', { class: 'strip say', role: 'status', hidden: true }));
     const skip = id(
@@ -244,6 +253,9 @@ export class Hud {
     put(r.rise!, s.rise);
     show(r.rise!, s.rise !== '');
     put(r.lie!, s.lie);
+    put(r.cost!, s.lieCost);
+    show(r.cost!, s.lieCost !== '');
+    show(r.card!, aim && s.card && !s.teach);
     show(r.wind!, !s.putting);
     this.arrow.style.transform = `rotate(${Math.round(s.wind.turn)}deg)`;
     this.arrow.classList.toggle('is-calm', s.wind.calm);
@@ -309,6 +321,7 @@ export class Hud {
     if (s.result) {
       put(r.resultBig!, s.result.big);
       put(r.resultSmall!, s.result.small);
+      show(r.resultCard!, s.stage === 'rest' && s.card);
     }
   }
 

@@ -14,6 +14,8 @@ import { COMMON_GLSL, shared } from './shared.ts';
 
 /** The ring holds two shots in three: 1.5 standard deviations of a spread in two dimensions. */
 const RING = 1.5;
+/** Length of the line on the ground that only shows which way a shot sets off, metres. */
+const WAY = 24;
 /** Bead speed for a 1% slope, m/s. */
 const BEAD = 0.15;
 const CELL = 0.5;
@@ -720,9 +722,12 @@ export async function create(w: World): Promise<GuidesActor> {
   const land = new Landing();
   const mark = new Mark();
   const grid = new Grid(hole, w.quality.tier === 'low' ? 200 : 360);
-  group.add(grid.object, aim.mesh, arc.mesh, land.mesh, read.mesh, mark.object);
+  const way = new Line(130, { width: 5.2, dash: 0, fill: 1, alpha: 0.95, edge: 0.8 });
+  group.add(grid.object, aim.mesh, arc.mesh, land.mesh, read.mesh, way.mesh, mark.object);
 
   const shots: Fade = { k: 0, want: 0 };
+  const rings: Fade = { k: 0, want: 0 };
+  const starts: Fade = { k: 0, want: 0 };
   const slope: Fade = { k: 0, want: 0 };
   const lines: Fade = { k: 0, want: 0 };
   const goal: Fade = { k: 0, want: 0 };
@@ -767,12 +772,36 @@ export async function create(w: World): Promise<GuidesActor> {
   return {
     object: group,
     preview(p) {
-      shots.want = p ? 1 : 0;
-      if (!p) return;
+      shots.want = p?.track ? 1 : 0;
+      rings.want = p?.land ? 1 : 0;
+      starts.want = p?.start && !p.track ? 1 : 0;
+      if (p?.land)
+        land.lay(
+          hole,
+          p.land.at,
+          Math.max(p.land.along * RING, 0.3),
+          Math.max(p.land.across * RING, 0.3),
+          p.aimDeg,
+        );
+      if (p?.start && !p.track) {
+        const [x, , z] = p.start;
+        const a = (p.aimDeg * Math.PI) / 180;
+        way.begin(p.start);
+        drape(
+          way,
+          2,
+          (i) => [x + Math.sin(a) * WAY * i, z - Math.cos(a) * WAY * i],
+          (s, total) => Math.min(Math.max((s - 0.35) / 0.5, 0), 1) * Math.min((total - s) / (total * 0.7), 1),
+          120,
+        );
+        way.end();
+      }
+      if (!p?.track) return;
       const t = p.track;
       const n = t.length / 4;
       // Index of the landing: the first sample past the landing's distance from the start.
-      const reach = Math.hypot(p.land[0] - t[1]!, p.land[2] - t[3]!);
+      const down = p.land?.at ?? [t[n * 4 - 3]!, 0, t[n * 4 - 1]!];
+      const reach = Math.hypot(down[0] - t[1]!, down[2] - t[3]!);
       let end = n - 1;
       for (let i = 1; i < n; i++) {
         if (Math.hypot(t[i * 4 + 1]! - t[1]!, t[i * 4 + 3]! - t[3]!) >= reach - 0.05) {
@@ -802,13 +831,6 @@ export async function create(w: World): Promise<GuidesActor> {
         240,
       );
       aim.end();
-      land.lay(
-        hole,
-        p.land,
-        Math.max(p.spreadAlong * RING, 0.3),
-        Math.max(p.spreadAcross * RING, 0.3),
-        p.aimDeg,
-      );
     },
     grid(p) {
       slope.want = p ? 1 : 0;
@@ -844,7 +866,9 @@ export async function create(w: World): Promise<GuidesActor> {
       const css = Math.max(world.renderer.domElement.clientHeight, 1);
       own.uView.value.set(size.width, size.height, Math.max(size.height / css, 0.6));
       const s = ease(shots, dt);
-      aim.show = arc.show = land.show = s;
+      aim.show = arc.show = s;
+      land.show = ease(rings, dt);
+      way.show = ease(starts, dt);
       const g = ease(slope, dt);
       grid.show = g;
       if (g > 0.01) grid.step(Math.min(dt, 0.1));
@@ -857,7 +881,7 @@ export async function create(w: World): Promise<GuidesActor> {
       );
     },
     dispose() {
-      for (const o of [aim, arc, read, land, mark, grid]) o.dispose();
+      for (const o of [aim, arc, read, way, land, mark, grid]) o.dispose();
     },
   };
 }

@@ -2,14 +2,15 @@
 import { heading, type Hole } from '../course/hole.ts';
 import type { GeyserDef, XZ } from '../course/types.ts';
 import type { HerdState } from '../graph/types.ts';
-import { isThermal, isWater, Surface } from '../course/surfaces.ts';
+import { isThermal, isWater, Surface, type SurfaceId } from '../course/surfaces.ts';
 import * as P from '../physics/index.ts';
-import { play } from '../physics/sim.ts';
+import { play, type Site } from '../physics/sim.ts';
 import { RUN } from '../physics/solve.ts';
 import type {
   ClubId,
   Difficulty,
   Env,
+  Launch,
   Lie,
   Obstacle,
   ShotPlan,
@@ -18,12 +19,26 @@ import type {
   V3,
 } from '../physics/types.ts';
 import { clamp } from './random.ts';
+import type { Finish } from './swing.ts';
 import { herdGap, type Found } from './rules.ts';
 
 /** Metres below both the player and the green from which a ball is not fetched, where the hole does not say itself how far down. */
 const EDGE = 30;
 const BALL = 0.02135;
 const DEG = Math.PI / 180;
+const NO_WIND: V3 = [0, 0, 0];
+/** Keeps the draw of a lie apart from the bounces, which come from the same seed. */
+const LIE_SEED = 0x5bd1e995;
+/** Powers of which the yardage book holds the distance. */
+const PAGES = [0, 0.1, 0.2, 0.3, 0.45, 0.6, 0.75, 0.9, 1, 1 + P.OVER];
+
+/** Straight between the entries of two lists that rise together. */
+function between(xs: readonly number[], ys: readonly number[], x: number): number {
+  let i = 1;
+  while (i < xs.length - 1 && x > xs[i]!) i++;
+  const k = clamp((x - xs[i - 1]!) / (xs[i]! - xs[i - 1]!), 0, 1);
+  return ys[i - 1]! + (ys[i]! - ys[i - 1]!) * k;
+}
 
 export interface Conditions {
   wind: { from: number; speed: number; gust: number; seed: number };
@@ -47,6 +62,8 @@ export class Sim {
   private calm!: Env;
   /** The same without the flagstick: how far a club goes does not depend on what it happens to hit. */
   private bare!: Env;
+  /** The mean day without its wind. */
+  private still!: Env;
   private herds: readonly HerdState[] = [];
   private readonly walls: Obstacle[];
 
@@ -90,6 +107,8 @@ export class Sim {
     };
     this.calm = P.steady(this.env);
     this.bare = { ...this.calm, obstacles: obstacles.filter((o) => o.kind !== 'flagstick') };
+    this.still = { ...this.calm, wind: () => NO_WIND };
+    this.books.clear();
   }
 
   lie(at: V3, aimDeg: number, seed: number, last: ShotResult | null, lefty: boolean): Lie {
@@ -99,9 +118,16 @@ export class Sim {
     return { ...l, blocked: l.blocked && (barred || /trunk/.test(l.label)) };
   }
 
-  /** What the player's hands did to the plan. */
-  shoot(plan: ShotPlan, swing: Swing, from: V3, lie: Lie, seed: number): ShotResult {
-    const r = P.simulate(this.hole, this.env, from, P.launchFor(plan, lie, swing), {
+  /** The ball as it leaves the club, and the lie as it turned out this time: only the strike itself draws from its range. */
+  strike(plan: ShotPlan, swing: Swing, lie: Lie, seed: number): { launch: Launch; lie: Lie } {
+    const out = P.drawLie(lie, P.seeded(seed ^ LIE_SEED), P.WINDOWS[this.difficulty].luck);
+    return { launch: P.launchFor(plan, out, swing), lie: out };
+  }
+
+  /** What the player's hands did to the plan. `sure`: the ball comes out of its lie as most do, for weighing a stroke. */
+  shoot(plan: ShotPlan, swing: Swing, from: V3, lie: Lie, seed: number, sure = false): ShotResult {
+    const launch = sure ? P.launchFor(plan, lie, swing) : this.strike(plan, swing, lie, seed).launch;
+    const r = P.simulate(this.hole, this.env, from, launch, {
       pin: this.pin,
       seed,
       putt: plan.type === 'putt',
@@ -134,9 +160,46 @@ export class Sim {
     return { ...r, track, duration: r.duration + n / 120 };
   }
 
-  /** The same shot struck perfectly, without gusts or luck. */
-  preview(plan: ShotPlan, from: V3, lie: Lie): ShotResult {
-    const f = play(this.hole, this.hole, this.calm, from, P.launchFor(plan, lie, P.perfect(plan)), {
+  /**
+   * The same shot on level ground in still air, from a clean lie and struck well: how far each power goes, and the power
+   * for a distance. It is worked out once for each kind of shot. `on`: what the ball runs over.
+   */
+  book(plan: ShotPlan, on: SurfaceId): { reach(power: number): number; power(metres: number): number } {
+    const key = `${plan.club} ${plan.type} ${plan.shape} ${plan.height} ${plan.sand ?? 0} ${on}`;
+    let far = this.books.get(key);
+    if (!far) {
+      const y = this.pin[1];
+      const site = { surfaceAt: () => on, ground: { sample: () => [y, 0, 0], max: y, size: 4096 } };
+      const lie =
+        plan.type === 'splash' ? { ...P.LEVEL, surface: Surface.sand, quality: 'clean' as const } : P.LEVEL;
+      const env = { ...this.still, obstacles: [] };
+      far = PAGES.map((power) => {
+        const p = { ...plan, aimDeg: 0, power };
+        const { end } = play(
+          site as unknown as Site,
+          null,
+          env,
+          [0, y + BALL, 0],
+          P.launchFor(p, lie, P.perfect(p)),
+        );
+        return Math.hypot(end[0], end[2]);
+      });
+      // A bounce more or less must not make a harder stroke the shorter one.
+      for (let i = 1; i < far.length; i++) far[i] = Math.max(far[i]!, far[i - 1]! + 0.01);
+      this.books.set(key, far);
+    }
+    const d = far;
+    return {
+      reach: (power) => between(PAGES, d, power),
+      power: (metres) => clamp(between(d, PAGES, metres), 0.02, 1),
+    };
+  }
+  private readonly books = new Map<string, number[]>();
+
+  /** The same shot struck perfectly, without gusts or luck. `still`: without the wind, too. */
+  preview(plan: ShotPlan, from: V3, lie: Lie, still = false): ShotResult {
+    const env = still ? this.still : this.calm;
+    const f = play(this.hole, this.hole, env, from, P.launchFor(plan, lie, P.perfect(plan)), {
       pin: this.pin,
       putt: plan.type === 'putt',
     });
@@ -169,6 +232,35 @@ export class Sim {
     const [a, b] = [r.events[0]!.at, straight.events[0]!.at];
     const deg = (plan.aimDeg * Math.PI) / 180;
     return (a[0] - b[0]) * Math.cos(deg) + (a[2] - b[2]) * Math.sin(deg);
+  }
+
+  /**
+   * What the hands made of a stroke that left the club as `launch`: how far beside its line it ended, and how much of that
+   * is the way it set off. `straight`: the same stroke without a fault. A ball that a tree or a rock turned away, or that ran
+   * off, is judged by its flight.
+   */
+  finish(
+    plan: ShotPlan,
+    swing: Swing,
+    launch: Launch,
+    lie: Lie,
+    r: ShotResult,
+    straight: ShotResult,
+  ): Finish {
+    const turn = (deg: number) => ((deg + 540) % 360) - 180;
+    const clean = P.launchFor(plan, lie, { ...P.perfect(plan), power: swing.power });
+    const [a, b] = [P.flat(launch, this.env.air), P.flat(clean, this.env.air)];
+    const off = turn(launch.azDeg - clean.azDeg);
+    const flown = a.carry * Math.sin((off + a.angle - b.angle) * DEG);
+    const knocked = [r, straight].some(
+      (x) => this.ranAway(plan, x) || x.events.some((e) => e.kind === 'canopy' || e.kind === 'trunk'),
+    );
+    return {
+      side: knocked ? flown : r.side - straight.side,
+      start: a.carry * Math.sin(off * DEG),
+      length: Math.max(1, a.carry),
+      bladed: P.bladed(plan, swing) > 0.3,
+    };
   }
 
   /** Metres the shot travels along the ground. */
@@ -294,6 +386,25 @@ export class Sim {
 
   spread(plan: ShotPlan, lie: Lie): P.Scatter {
     return P.spread(plan.club, lie, this.difficulty, plan);
+  }
+
+  /**
+   * Metres that a lie takes off a stroke, slope and all else aside: least and most, and what a flier may add to that. Below
+   * zero it adds.
+   */
+  cost(plan: ShotPlan, lie: Lie): { least: number; most: number; jump: [number, number] | null } {
+    const level = { ...lie, up: 0, side: 0 };
+    const carry = (l: Lie) => P.flat(P.launchFor(plan, l, P.perfect(plan)), this.env.air).carry;
+    const clean = carry({ ...P.LEVEL, surface: lie.surface });
+    const { luck } = P.WINDOWS[this.difficulty];
+    const wide = (lie.range?.speed ?? 0) * luck;
+    const usual = carry(level);
+    const more = (gain: number) => carry({ ...level, speed: lie.speed * (1 + gain * luck) }) - usual;
+    return {
+      least: clean - carry({ ...level, speed: lie.speed * (1 + wide) }),
+      most: clean - carry({ ...level, speed: lie.speed * (1 - wide) }),
+      jump: lie.range?.jump && luck ? [more(P.JUMP.least), more(P.JUMP.most)] : null,
+    };
   }
 
   usable(id: ClubId, lie: Lie): boolean {

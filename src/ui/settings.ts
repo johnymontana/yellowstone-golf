@@ -1,3 +1,4 @@
+import { AIDS, type Aids } from '../game/aids.ts';
 import type { Game } from '../game/game.ts';
 import type { Settings } from '../game/settings.ts';
 import { forgetRecords } from '../game/records.ts';
@@ -8,10 +9,26 @@ import { hasKeys, keyTable } from './keys.ts';
 import type { Screens } from './screens.ts';
 
 export const DIFFICULTY = [
-  { value: 'casual', label: 'Casual', note: 'Small errors, the line of a putt drawn for you.' },
-  { value: 'standard', label: 'Standard', note: 'Fair errors, a putting grid with a hint.' },
-  { value: 'pro', label: 'Pro', note: 'Your power is your own, and so is the read.' },
-  { value: 'sim', label: 'Sim', note: 'Nothing helps you but your feet. Walk the green to see its slope.' },
+  {
+    value: 'casual',
+    label: 'Casual',
+    note: 'Small errors. Flight, power and the line of a putt are drawn for you.',
+  },
+  {
+    value: 'standard',
+    label: 'Standard',
+    note: 'Fair errors. The arc leaves out the wind and the gauge is for level ground: the rest is up to you.',
+  },
+  {
+    value: 'pro',
+    label: 'Pro',
+    note: 'Larger errors. You see your start line, the wind and the height, and a grid that fades.',
+  },
+  {
+    value: 'sim',
+    label: 'Sim',
+    note: 'A distance, the wind and your feet. Walk the green to see its slope.',
+  },
 ] as const;
 
 const SWING = [
@@ -21,8 +38,98 @@ const SWING = [
     label: 'Three taps',
     note: 'Tap low on the screen to start, again for power, again to strike.',
   },
-  { value: 'tap', label: 'One tap', note: 'Tap low on the screen for a steady swing at the planned power.' },
+  {
+    value: 'tap',
+    label: 'One tap',
+    note: 'Tap low on the screen: an ordinary swing at the distance you are told.',
+  },
 ] as const;
+
+/** The aids one by one. The words of a value also say what the level itself shows. */
+const AID: { [K in keyof Aids]: { name: string; are: readonly [Aids[K], label: string, note: string][] } } = {
+  arc: {
+    name: 'Flight',
+    are: [
+      ['full', 'All of it', 'The whole flight, with the wind in it.'],
+      ['still', 'No wind', 'The flight as it would be in still air.'],
+      ['start', 'Start line', 'Only the way it sets off.'],
+      ['none', 'None', 'No flight.'],
+    ],
+  },
+  ring: {
+    name: 'Landing ring',
+    are: [
+      ['steady', 'Steady hand', 'Two of three balls of a practised hand.'],
+      ['likely', 'Likely miss', 'Two of three balls of most hands.'],
+      ['none', 'None', 'No ring.'],
+    ],
+  },
+  mark: {
+    name: 'Power mark',
+    are: [
+      ['exact', 'Exact', 'The power that this stroke needs.'],
+      ['level', 'Level and calm', 'The power for level ground in still air.'],
+      ['none', 'None', 'No mark.'],
+    ],
+  },
+  gauge: {
+    name: 'Gauge',
+    are: [
+      ['live', 'Distance', 'The distance runs along with your pull.'],
+      ['quarters', 'Quarters', 'Quarters of a swing.'],
+    ],
+  },
+  plays: {
+    name: 'Distance',
+    are: [
+      ['told', 'As it plays', 'What the distance plays with wind and height.'],
+      ['parts', 'Wind and height', 'The bare distance, and wind and height beside it.'],
+      ['bare', 'Bare', 'The bare distance and the wind.'],
+    ],
+  },
+  lie: {
+    name: 'Lie',
+    are: [
+      ['exact', 'To the yard', 'What the lie takes off, to the yard.'],
+      ['range', 'A range', 'What the lie may take off, from and to.'],
+      ['words', 'In words', 'How the ball lies, in words.'],
+    ],
+  },
+  green: {
+    name: 'Green',
+    are: [
+      ['line', 'The line', 'The line of the putt.'],
+      ['grid', 'Grid', 'A grid with beads that run downhill.'],
+      ['fade', 'Grid that fades', 'A grid for six seconds. Walk round to see it again.'],
+      ['walk', 'Walk it', 'A grid once you have walked round.'],
+    ],
+  },
+};
+
+/** No aid has a value of this name. */
+const BY_LEVEL = 'by-level';
+
+/** One row for each aid, on "By level" until the player sets it. */
+function aidRows(game: Game): HTMLElement[] {
+  const { difficulty } = game.settings;
+  const level = DIFFICULTY.find((d) => d.value === difficulty)!.label;
+  return (Object.keys(AID) as (keyof Aids)[]).map((k) => {
+    const are = AID[k].are as readonly (readonly [string, string, string])[];
+    const own = are.find(([v]) => v === AIDS[difficulty][k])!;
+    return choice<string>(
+      AID[k].name,
+      [
+        { value: BY_LEVEL, label: 'By level', note: `${level}: ${own[2]}` },
+        ...are.map(([value, label, note]) => ({ value, label, note })),
+      ],
+      game.settings.aids[k] ?? BY_LEVEL,
+      (v) => {
+        const { [k]: _, ...rest } = game.settings.aids;
+        game.change({ aids: v === BY_LEVEL ? rest : { ...rest, [k]: v } });
+      },
+    );
+  });
+}
 
 /** Inside another page's frame downloads may be refused. */
 const framed = window.self !== window.top;
@@ -43,6 +150,7 @@ export function openSettings(screens: Screens, game: Game, onLook: () => void): 
       (v) => set({ meterPace: v as Settings['meterPace'] }),
     );
     pace.hidden = s.swing !== 'meter';
+    const aids = h('div', null, aidRows(game));
     const keys = h('div', null, keyTable(s));
     const save = h('p', { class: 'quiet', role: 'status' });
     /** Says so and answers false when the record is out of reach. `not`: what did not happen. */
@@ -148,7 +256,17 @@ export function openSettings(screens: Screens, game: Game, onLook: () => void): 
       el: h(
         'div',
         { class: 'page settings' },
-        choice('Difficulty', DIFFICULTY, s.difficulty, (v) => set({ difficulty: v })),
+        choice('Difficulty', DIFFICULTY, s.difficulty, (v) => {
+          set({ difficulty: v });
+          aids.replaceChildren(...aidRows(game));
+        }),
+        h(
+          'details',
+          { class: 'aids', open: Object.keys(s.aids).length > 0 },
+          h('summary', null, 'What you are shown before a stroke'),
+          h('p', { class: 'quiet' }, 'Each row follows the difficulty until you set it yourself.'),
+          aids,
+        ),
         choice('Swing', SWING, s.swing, (v) => {
           set({ swing: v });
           pace.hidden = v !== 'meter';
@@ -190,6 +308,11 @@ export function openSettings(screens: Screens, game: Game, onLook: () => void): 
             oninput: (e: Event) => set({ volume: Number((e.target as HTMLInputElement).value) }),
           }),
         ),
+        'vibrate' in navigator
+          ? toggle('Feel the swing', 'Short knocks at the mark, at the top and at the strike', s.buzz, (v) =>
+              set({ buzz: v }),
+            )
+          : null,
         choice(
           'Picture',
           [

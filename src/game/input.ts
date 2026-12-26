@@ -5,17 +5,18 @@
  */
 import type { Swing } from '../physics/types.ts';
 import type { SwingView } from '../ui/swingview.ts';
+import { traced } from './card.ts';
 import type { Game } from './game.ts';
 import { rng } from './random.ts';
 import { write } from './store.ts';
 import {
   CANCEL,
-  MAX_POWER,
   METER,
   Meter,
   PullFlick,
   evaluatePutt,
   evaluateSwing,
+  lowest,
   meterPutt,
   meterSwing,
   oneTap,
@@ -35,6 +36,9 @@ const IDLE = 2600;
 export const FASTER = 'Flick up faster';
 export const FURTHER = 'Flick up past the ring';
 export const HOW = 'Pull down, then flick up';
+export const HIGHER = 'Start higher: put your thumb on the ring';
+/** Milliseconds before the strike at which the club starts down for whoever strikes by taps. */
+const DOWN = 280;
 
 /**
  * What to tell somebody whose gesture was not a swing, judged by what the thumb did. Null where the swing was called off
@@ -206,21 +210,19 @@ export class Input {
     // Whoever has not learnt the swing yet and only swipes up wants to strike: it is to say how, not to move the target.
     const swipe = low && this.game.hud.teach && -dy > Math.abs(dx) * 1.7;
     if (((dy > 0 && down) || swipe) && this.game.settings.swing === 'flick' && this.canSwing) {
+      const L = pullLength(innerWidth, innerHeight, mouse) * (this.game.settings.large ? 1.12 : 1);
+      // One length for the whole screen: a pull that got shorter near the bottom would hit the ball harder for the same way.
+      const low = lowest(innerHeight, L);
+      if (this.start.y > low) {
+        this.grip = null;
+        this.view.higher(this.start.x, low, HIGHER);
+        return;
+      }
       this.grip = 'swing';
-      // Started low, the pull is shortened so that full power still fits on the screen.
-      const room = (innerHeight - 16 - this.start.y) / MAX_POWER;
-      const L = Math.max(
-        84,
-        Math.min(room, pullLength(innerWidth, innerHeight, mouse) * (this.game.settings.large ? 1.12 : 1)),
-      );
+      const scale = this.game.planner!.scale(this.game.settings.units);
       this.pull.begin(this.start, L);
-      this.view.begin(
-        this.start.x,
-        this.start.y,
-        L,
-        this.game.planner!.scale(this.game.settings.units, this.game.settings.difficulty),
-        this.game.settings.lefty ? 1 : -1,
-      );
+      this.view.begin(this.start.x, this.start.y, L, scale, this.game.settings.lefty ? 1 : -1);
+      this.ticks = { mark: scale.target, last: 0, top: false };
       this.game.backswing(0.01);
     } else this.grip = 'aim';
   }
@@ -237,16 +239,35 @@ export class Input {
   /** Returns false once the swing is over. */
   private swinging(s: Sample): boolean {
     const now = this.pull.add(s);
-    this.view.pull(this.pull.power, this.pull.dx);
-    if (now === 'back') this.game.backswing(this.pull.power);
+    const { power, peak } = this.pull;
+    this.view.pull(power, this.pull.dx);
+    if (now === 'back') {
+      this.passed(power);
+      this.game.backswing(power);
+    } else if (now === 'down') {
+      if (!this.ticks.top) this.game.tick('top');
+      this.ticks.top = true;
+      this.game.downswing(1 - power / peak);
+    }
     if (now !== 'through') return true;
     this.finish();
     return false;
   }
 
+  /** Marks that the pull has gone by are told once, on the way back. */
+  private passed(power: number): void {
+    const { mark, last } = this.ticks;
+    if (power <= last) return;
+    this.ticks.last = power;
+    const over = (at: number) => last < at && power >= at;
+    if (mark !== null && over(mark)) this.game.tick('mark');
+    else if (over(1)) this.game.tick('full');
+  }
+  private ticks: { mark: number | null; last: number; top: boolean } = { mark: null, last: 0, top: false };
+
   private finish(): void {
     const g = this.game;
-    const target = g.planner!.plan.power;
+    const target = g.planner!.wanted;
     const putt = g.hud.putting;
     const r = putt
       ? evaluatePutt(this.pull.pts, this.pull.L, g.assist, target)
@@ -260,13 +281,13 @@ export class Input {
       return;
     }
     if (!putt) g.learn(r.rawTempo);
-    if (!this.hit(r)) this.view.end(null);
+    if (!this.hit(r, traced(this.pull.pts, this.pull.L))) this.view.end(null);
   }
 
   /** The lesson has done its work after the first good swing. */
-  private hit(s: Swing): boolean {
-    if (!this.game.hit(s)) return false;
-    if (s.strikeQ > 0.85) write('swung', '1');
+  private hit(s: Swing, trace: ReturnType<typeof traced> | null = null): boolean {
+    if (!this.game.hit(s, trace)) return false;
+    if (s.strikeQ > 0.85 && Math.abs(s.low ?? 0) < 0.4) write('swung', '1');
     return true;
   }
 
@@ -335,18 +356,17 @@ export class Input {
     const p = g.planner;
     if (!p || !this.canSwing) return;
     if (g.settings.swing === 'tap') {
-      g.hit(oneTap(p.plan.power, g.hud.putting, rng(g.chance('tap')), g.settings.difficulty));
+      const { difficulty, lefty } = g.settings;
+      g.hit(oneTap(p.tapped, g.hud.putting, rng(g.chance('tap')), difficulty, lefty));
       return;
     }
     const k = g.settings.meterPace;
     this.meter = new Meter({ rise: METER.rise * k, over: METER.over * k, fall: METER.fall * k });
     this.meter.start(t);
     const fall = METER.fall * k;
-    this.view.meter(
-      p.scale(g.settings.units, g.settings.difficulty),
-      g.assist.meterPerfect / fall,
-      g.assist.meterGood / fall,
-    );
+    const scale = p.scale(g.settings.units);
+    this.ticks = { mark: scale.target, last: 0, top: false };
+    this.view.meter(scale, g.assist.meterPerfect / fall, g.assist.meterGood / fall);
   }
 
   private meterTap(t: number): void {
@@ -360,7 +380,7 @@ export class Input {
     const g = this.game;
     const m = this.meter!;
     this.meter = null;
-    const target = g.planner!.plan.power;
+    const target = g.planner!.wanted;
     const s = g.hud.putting
       ? meterPutt(m.power, late, g.assist, target)
       : meterSwing(m.power, late, g.assist, target, g.settings.lefty);
@@ -383,7 +403,11 @@ export class Input {
     if (m) {
       const n = m.needle(t);
       this.view.needle(n);
-      this.game.backswing(m.phase === 'rise' ? Math.max(0.01, n) : m.power);
+      if (m.phase === 'rise') this.passed(n);
+      // The club has to be at the ball when the needle is at the mark.
+      const left = m.power > 0 ? (n / m.power) * m.timing.fall : 0;
+      if (m.phase === 'fall' && left < DOWN) this.game.downswing(1 - Math.max(0, left) / DOWN);
+      else this.game.backswing(m.phase === 'rise' ? Math.max(0.01, n) : m.power);
       // The menu, opened in the middle of a swing, stops it.
       const over = this.enabled ? m.expired(t) : 'cancel';
       if (over === 'cancel') this.dropMeter();

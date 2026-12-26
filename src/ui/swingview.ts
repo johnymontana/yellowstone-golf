@@ -25,8 +25,13 @@ export class SwingView {
   private level: SVGElement | null = null;
   private thumb: SVGElement | null = null;
   private fill: SVGElement | null = null;
+  /** What the pull is worth right now, beside the thumb. */
+  private worth: SVGElement | null = null;
+  private live: GaugeScale['live'] = null;
   private tick: SVGElement | null = null;
   private L = 200;
+  /** Farthest the needle of the meter has been. */
+  private shown = 0;
   private ax = 0;
   private ay = 0;
   private target: number | null = null;
@@ -50,6 +55,7 @@ export class SwingView {
   /** `side`: -1 puts the gauge left of the thumb, 1 right. */
   begin(ax: number, ay: number, L: number, scale: GaugeScale, side: -1 | 1): void {
     this.hintOver();
+    clearTimeout(this.raised);
     this.L = L;
     this.ax = ax;
     this.ay = ay;
@@ -92,7 +98,8 @@ export class SwingView {
     });
     g.append(this.fill);
     for (const m of scale.marks) {
-      if (scale.target !== null && Math.abs(m.at - scale.target) * L < 15) continue;
+      const off = scale.target === null ? 99 : (m.at - scale.target) * L;
+      if (off > -15 && off < (scale.note ? 32 : 15)) continue;
       g.append(
         svg(
           'text',
@@ -112,9 +119,21 @@ export class SwingView {
           { x: gx + out * 12, y: ty + 5, 'text-anchor': out < 0 ? 'end' : 'start', class: 'g-target-label' },
           scale.targetLabel,
         ),
+        svg(
+          'text',
+          { x: gx + out * 12, y: ty + 22, 'text-anchor': out < 0 ? 'end' : 'start', class: 'g-label' },
+          scale.note,
+        ),
       );
       g.append(this.tick);
     } else this.tick = null;
+    this.live = scale.live;
+    this.worth = svg('text', {
+      x: ax - out * 34,
+      y: ay,
+      'text-anchor': out < 0 ? 'start' : 'end',
+      class: 'g-worth',
+    });
     this.level = svg('path', { d: '', class: 'g-level' });
     this.thumb = svg('circle', { r: 5, cx: ax, cy: ay, class: 'g-thumb' });
     s.append(
@@ -123,6 +142,7 @@ export class SwingView {
       svg('circle', { cx: ax, cy: ay, r: RING, class: 'g-ring' }),
       this.level,
       this.thumb,
+      this.worth,
     );
     this.level.dataset.x = `${gx - W} ${gx + W}`;
     s.classList.add('is-on');
@@ -136,14 +156,48 @@ export class SwingView {
     this.fill?.setAttribute('height', String(Math.max(0, power * this.L)));
     this.thumb?.setAttribute('cx', String(this.ax + dx));
     this.thumb?.setAttribute('cy', String(y));
+    if (this.worth) {
+      // Clear of the thumb, which hides what is under it.
+      this.worth.setAttribute('y', String(y - 30));
+      this.worth.textContent = this.live && power > 0.04 ? this.live(power) : '';
+    }
     this.tick?.classList.toggle('is-hit', this.target !== null && Math.abs(power - this.target) < 0.03);
     this.svg.classList.toggle('is-over', power > 1.005);
   }
 
+  /** The thumb landed so low that a full pull has no room: show the ring where it has, and say so. */
+  higher(x: number, y: number, words: string): void {
+    this.hintOver();
+    this.ax = Math.min(innerWidth - 70, Math.max(70, x));
+    this.ay = y;
+    const s = this.svg;
+    s.setAttribute('viewBox', `0 0 ${innerWidth} ${innerHeight}`);
+    s.replaceChildren(
+      svg('path', {
+        d: `M${this.ax - 58} ${y}H${this.ax - RING}M${this.ax + RING} ${y}H${this.ax + 58}`,
+        class: 'g-cross',
+      }),
+      svg('circle', { cx: this.ax, cy: y, r: RING, class: 'g-ring' }),
+      svg('path', {
+        d: `M${this.ax} ${y + 78}V${y + 42}M${this.ax - 11} ${y + 54}L${this.ax} ${y + 42}L${this.ax + 11} ${y + 54}`,
+        class: 'g-cross',
+      }),
+    );
+    this.level = this.thumb = this.fill = this.tick = this.worth = null;
+    s.classList.add('is-on');
+    clearTimeout(this.raised);
+    this.raised = window.setTimeout(() => s.classList.remove('is-on'), 1700);
+    this.tell(words);
+  }
+  private raised = 0;
+
   /** Put the gauge away, with a word about the strike if there was one. */
   end(word: string | null): void {
     this.svg.classList.remove('is-on', 'is-over');
-    if (!word) return;
+    if (word) this.tell(word);
+  }
+
+  private tell(word: string): void {
     this.word.textContent = word;
     // The style sheet keeps this half width clear of both edges.
     this.word.style.setProperty('--half', `${this.word.offsetWidth / 2}px`);
@@ -172,6 +226,8 @@ export class SwingView {
     this.ax = innerWidth / 2;
     this.ay = y - 24;
     const X = (p: number) => x0 + p * len;
+    clearTimeout(this.raised);
+    this.live = scale.live;
     const s = this.svg;
     s.setAttribute('viewBox', `0 0 ${innerWidth} ${innerHeight}`);
     s.replaceChildren();
@@ -199,12 +255,13 @@ export class SwingView {
         svg(
           'text',
           { x: X(scale.target), y: y - 14, 'text-anchor': 'middle', class: 'g-target-label' },
-          scale.targetLabel,
+          scale.note ? `${scale.targetLabel}, ${scale.note.toLowerCase()}` : scale.targetLabel,
         ),
       );
     this.level = svg('path', { d: '', class: 'g-needle' });
     this.level.dataset.m = `${x0} ${len} ${y}`;
-    s.append(g, this.level);
+    this.worth = svg('text', { x: X(1.08), y: y - 14, 'text-anchor': 'end', class: 'g-worth' });
+    s.append(g, this.level, this.worth);
     s.classList.add('is-on');
   }
 
@@ -216,6 +273,9 @@ export class SwingView {
     ];
     const x = x0 + Math.max(-0.09, p) * len;
     this.level?.setAttribute('d', `M${x} ${y - 7}V${y + 19}`);
+    // It runs up with the needle; on the way down it is the strike that counts.
+    if (this.worth && this.live && p > this.shown) this.worth.textContent = this.live(p);
+    this.shown = p < 0.02 ? 0 : Math.max(this.shown, p);
   }
 
   /**

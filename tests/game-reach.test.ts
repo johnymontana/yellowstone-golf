@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Hole } from '../src/course/hole.ts';
 import type { TeeId } from '../src/course/types.ts';
+import { AIDS } from '../src/game/aids.ts';
 import { loadCards } from '../src/game/course.ts';
 import { Planner } from '../src/game/plan.ts';
 import { hash } from '../src/game/random.ts';
@@ -12,8 +13,8 @@ import { diskFetcher } from './helpers.ts';
 const cards = await loadCards(diskFetcher);
 const SEEDS = [77, 23757];
 
-/** A tee shot as the game sets it up. */
-function tee(hole: Hole, name: TeeId, seed: number): { sim: Sim; p: Planner } {
+/** A tee shot as the game sets it up, unless told otherwise for somebody who is shown the whole flight and the exact power. */
+function tee(hole: Hole, name: TeeId, seed: number, aids = AIDS.casual): { sim: Sim; p: Planner } {
   const j = hole.json;
   const pin = j.pins[hash(`${seed}/${j.id}`) % j.pins.length]!;
   const sim = new Sim(hole, [pin[0], hole.ground.height(pin[0], pin[1]), pin[1]], 'standard');
@@ -34,7 +35,8 @@ function tee(hole: Hole, name: TeeId, seed: number): { sim: Sim; p: Planner } {
   );
   const t = j.tees[name]!.at;
   const ball: V3 = [t[0], hole.ground.height(t[0], t[1]), t[1]];
-  const p = new Planner(sim, ball, 'standard', (aim) => sim.lie(ball, aim, seed, null, false)).studied();
+  const lie = (aim: number) => sim.lie(ball, aim, seed, null, false);
+  const p = new Planner(sim, ball, 'standard', lie, aids).studied();
   p.update(true);
   return { sim, p };
 }
@@ -84,6 +86,28 @@ describe('the power mark', () => {
     expect(wrong.length, wrong.join('\n')).toBeLessThanOrEqual(cases * 0.01);
   }, 120_000);
 
+  it('gets there for whoever pulls to the distance that the gauge names on Standard', async () => {
+    const wrong: string[] = [];
+    let cases = 0;
+    for (const c of cards) {
+      const hole = await Hole.load(c.id, diskFetcher);
+      const { p, sim } = tee(hole, 'white', SEEDS[c.number % SEEDS.length]!, AIDS.standard);
+      if (p.plan.power > 0.995) continue;
+      cases++;
+      const { end } = sim.preview({ ...p.plan, power: p.wanted! }, p.ball, p.lie);
+      const miss = Math.abs(away(p.ball, end) - away(p.ball, p.target));
+      if (miss > 12) wrong.push(`${c.id}: ${miss.toFixed(0)} m from the target`);
+      // It is the figure on the gauge, and in the words under its mark if it is another one.
+      const g = p.scale('yards');
+      const told = p.playsTo(p.target) / 0.9144;
+      expect(parseInt(g.live!(p.wanted!)), c.id).toBeCloseTo(told, -1);
+      if (g.note) expect(parseInt(g.note.replace(/\D/g, '')), c.id).toBeCloseTo(told, -1);
+    }
+    expect(cases).toBeGreaterThan(9);
+    // A ball that runs off a ledge is another matter.
+    expect(wrong.length, wrong.join('\n')).toBeLessThanOrEqual(1);
+  }, 60_000);
+
   it('does not count the fall into the canyon at Red Rock', async () => {
     const hole = await Hole.load('lower-falls', diskFetcher);
     for (const t of ['gold', 'blue', 'white', 'red'] as const)
@@ -98,7 +122,7 @@ describe('the power mark', () => {
           expect(away(p.ball, p.preview!.end), tag).toBeLessThan(p.toPin + 25);
           expect(p.preview!.end[1], tag).toBeGreaterThan(p.pin[1] - 25);
           // Labels rise with the pull, and the target's own stands where it belongs among them.
-          const g = p.scale('yards', 'standard');
+          const g = p.scale('yards');
           const row = [
             ...g.marks.map((m) => ({ at: m.at, d: Number(m.label) })),
             { at: g.target!, d: parseInt(g.targetLabel) },
