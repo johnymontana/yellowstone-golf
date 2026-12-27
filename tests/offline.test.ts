@@ -82,6 +82,7 @@ describe('the keeper', () => {
     ['textures/ground-1024-color.webp', 4 * big],
     ['textures/ground-512-color.webp', big],
     ['maps/park.json', 1e5],
+    ['models/animal-elk.glb', 1e5],
     ['maps/survey-4096-00.webp', 1e5],
     ...['a', 'b', 'c'].flatMap((id): [string, number][] => [
       [`holes/${id}/hole.json`, 1e4],
@@ -137,14 +138,18 @@ describe('the keeper', () => {
     expect(tidied).toBe(1);
   });
 
-  it('adds the maps in a round, but not on a line that costs', async () => {
+  it('adds the maps, every animal and every sound in a round, but not on a line that costs', async () => {
     asked = [...a];
     await keeperWith({ playing: () => true, frugal: () => true }).tend();
     expect([...shelf].sort()).toEqual(a);
     await keeperWith({ playing: () => true }).tend();
     expect(shelf).toContain('holes/a/map.webp');
-    // Of the park map all but the closest sheets, and nothing of another hole.
-    expect([...shelf].filter((f) => !f.startsWith('holes/a/'))).toEqual(['maps/park.json']);
+    // Of the park map all but the closest sheets, what comes by chance, and nothing of another hole.
+    expect([...shelf].filter((f) => !f.startsWith('holes/a/')).sort()).toEqual([
+      'audio/elk.mp3',
+      'maps/park.json',
+      'models/animal-elk.glb',
+    ]);
   });
 
   it('fetches all on a wish, shared files first, hole by hole, without what only a finer picture needs', async () => {
@@ -247,9 +252,14 @@ describe('the keeper', () => {
     await k.tend();
     // Hole a lacked its card and its map. Hole b would be three megabytes: it is kept again when it is played.
     expect(loads.flat().sort()).toEqual(
-      ['holes/a/hole.json', 'holes/a/map.webp', 'maps/park.json', 'textures/ground-512-color.webp'].map(
-        placeOf,
-      ),
+      [
+        'audio/elk.mp3',
+        'holes/a/hole.json',
+        'holes/a/map.webp',
+        'maps/park.json',
+        'models/animal-elk.glb',
+        'textures/ground-512-color.webp',
+      ].map(placeOf),
     );
     expect([...k.holes]).toEqual(['a']);
   });

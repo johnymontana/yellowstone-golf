@@ -1,5 +1,5 @@
 /** Play without a network: the build behind Vercel's headers, with its service worker, and then without a host. */
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -38,6 +38,10 @@ const idle = (page: Page) =>
       timeout: 90_000,
     })
     .toBe(false);
+const shots = (page: Page) =>
+  page.evaluate(
+    async () => (await window.__game.game.graph.cypher('MATCH (s:Shot) RETURN count(s) AS n')).rows[0]?.n,
+  );
 /** Until the hole on the screen can be opened without a network. */
 const keeps = async (page: Page) => {
   const id = await page.evaluate(() => window.__game.game.hole!.json.id);
@@ -65,14 +69,25 @@ test('a hole that was played opens again without a network, with its record and 
   await expect.poll(() => asked.filter((a) => a.path.includes(`/${id}/map-`)).length).toBeGreaterThan(0);
   await idle(page);
   expect(asked.filter((a) => a.status >= 400)).toEqual([]);
+  // Any herd may stand here at the next visit, and any geyser may go off: nothing of that may be missing then.
+  const chance = [
+    ...readdirSync('public/models').filter((f) => f.startsWith('animal-')),
+    ...readdirSync('public/audio').filter((f) => f.endsWith('.mp3')),
+  ].map((f) => f.replace(/\.\w+$/, ''));
+  const missing = () =>
+    page.evaluate(async (names) => {
+      const c = await caches.open((await caches.keys())[0]!);
+      const there = (await c.keys()).map((r) => r.url.replace(/^.*\/|-[0-9a-f]{8}\.\w+$/g, ''));
+      return names.filter((f) => !there.includes(f));
+    }, chance);
+  await expect.poll(missing).toEqual([]);
+  // The stroke is written down in the background, half a second after the ball lies still.
+  await expect.poll(() => shots(page)).toBe(1);
 
   await down();
   await load(page);
   await graph(page);
-  const shots = await page.evaluate(
-    async () => (await window.__game.game.graph.cypher('MATCH (s:Shot) RETURN count(s) AS n')).rows,
-  );
-  expect(shots).toEqual([{ n: 1 }]);
+  expect(await shots(page)).toBe(1);
   // The park map lacks only its closest sheets, which it can do without.
   const lost: string[] = [];
   page.on('requestfailed', (r) => void (/maps\/\w+-4096-/.test(r.url()) || lost.push(r.url())));

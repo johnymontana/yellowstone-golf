@@ -19,8 +19,13 @@ const WISH = 'offline';
 const LOAD = 2e6;
 /** A hole that lacks no more than this is made whole unasked: mostly its map, 0.2 to 0.7 MB. */
 const CRUMBS = 1.5e6;
-/** The park map without its closest sheets, which it can do without. The lists of holes show it too. */
-const PARK = /^maps\/(park\.json|park-far\.webp|(park|survey)-2048\.webp)$/;
+/**
+ * What a hole may come to need by chance, though the last visit did not. Herds move from hole to hole, and the rules know
+ * of one whose model is missing: the player would meet it unseen. Geysers and birds are heard when they feel like it.
+ * The park map lacks its closest sheets, which it can do without.
+ */
+const CHANCE =
+  /^(models\/animal-\w+\.glb|audio\/\w+\.mp3|maps\/(park\.json|park-far\.webp|(park|survey)-2048\.webp))$/;
 /** How often a file is asked for in vain before the next hole or the network's return has to call again. */
 const TRIES = 5;
 
@@ -90,7 +95,7 @@ export class Keeper {
       add(this.mine.filter((f) => !holeOf(f)));
       add(this.mine);
     } else if (this.need.playing() && !this.need.frugal()) {
-      add(this.mine.filter((f) => PARK.test(f)));
+      add(this.mine.filter((f) => CHANCE.test(f)));
       const known = new Set(this.need.files);
       for (const p of this.have) {
         // Kept from an older release, and changed since. Holes are counted below.
