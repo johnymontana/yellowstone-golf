@@ -9,9 +9,28 @@ const marks: Record<string, string> = typeof __MARKS__ === 'undefined' ? {} : __
 
 const marked = (path: string): boolean => path in marks;
 
-/** Address of a file under public/, e.g. "holes/x/hole.json". */
-export const fileUrl = (path: string): URL =>
-  new URL(marked(path) ? `data/${path.replace(/(?=\.[^.]+$)/, `-${marks[path]}`)}` : path, document.baseURI);
+/** Where a file under public/ lies in this build, relative to the page. */
+export const placeOf = (path: string): string =>
+  marked(path) ? `data/${path.replace(/(?=\.[^.]+$)/, `-${marks[path]}`)}` : path;
+
+/** Every file under public/ that has a mark, by its plain name; none in development, in tests and in the packed build. */
+export const published = (): string[] => Object.keys(marks);
+/** Address of the part of the program that holds the marks. It tells one release from another. */
+export const RELEASE = import.meta.url;
+
+const wanted = new Set<string>();
+/** What has been asked for since the last call, for the copy that is played without a network (src/offline/). */
+export function takeAsked(): string[] {
+  const all = [...wanted];
+  wanted.clear();
+  return all;
+}
+
+/** Address of a file under public/, e.g. "holes/x/hole.json", for whoever is about to fetch it. */
+export function fileUrl(path: string): URL {
+  if (marked(path)) wanted.add(path);
+  return new URL(placeOf(path), document.baseURI);
+}
 
 /** A fault that asking again will not mend. */
 class Refused extends Error {}

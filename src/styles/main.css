@@ -1302,6 +1302,31 @@ p .text-button {
 .save-here .button {
   margin-top: 10px;
 }
+.offline [role='status'] {
+  margin-top: 8px;
+}
+.offline progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin: 10px 0 2px;
+  border: 0;
+  appearance: none;
+  background: var(--rule);
+}
+.offline progress::-webkit-progress-bar {
+  background: var(--rule);
+}
+.offline progress::-webkit-progress-value {
+  background: var(--ink);
+}
+.offline progress::-moz-progress-bar {
+  background: var(--ink);
+}
+.offline > .button,
+.offline > .quiet {
+  margin-top: 12px;
+}
 .keys {
   margin-top: 6px;
   border-top: 1px solid var(--rule);

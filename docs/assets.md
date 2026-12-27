@@ -60,7 +60,7 @@ Every file under `public/`, where it comes from, which tool writes it and on wha
 |---|---|---|---|
 | `icons/icon.svg`, `icons/*.png` | Icon of the page and of a home screen | By hand; the PNG files by `tools/icons.mjs` | Made here |
 | `card.jpg` | Picture that a link to the game shows | `tools/card.mjs` | A view of the game, made from the files above |
-| `manifest.webmanifest`, `robots.txt` | Name, icons and colours for a home screen; leave for search engines | By hand | Made here |
+| `manifest.webmanifest`, `robots.txt` | Name, icons and colours of the installed game; leave for search engines | By hand | Made here |
 
 ## Code from others
 

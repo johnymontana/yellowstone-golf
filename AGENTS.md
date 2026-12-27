@@ -24,6 +24,7 @@ Use Node.js 22.18 or later and npm. Run `npm ci`, then `npm run dev`. No API key
 | `src/graph/` | Relate. `types.ts` is the contract with the game, `park.ts` decides what to ask and when to write, `queries.ts` and `sift.ts` hold the questions, `load.ts` fills the graph |
 | `src/ui/`, `src/ui/map/`, `src/styles/` | Screens, head-up display, park map and hole maps |
 | `src/audio/` | Recordings and sounds made in code. `bank.ts` is written by a tool |
+| `src/offline/` | Play without a network: the service worker, and which files are kept. `worker.ts` runs outside the page and imports nothing but `shelf.ts` |
 | `src/content/credits/` | The Credits, one file for each part of the game |
 | `content/park.json` | Everything the journal says about the park |
 | `src/dev/` | Hole viewer and map bench for development. They are not in the build |
@@ -38,6 +39,7 @@ Use Node.js 22.18 or later and npm. Run `npm ci`, then `npm run dev`. No API key
 - **Materials.** Call `attach(material)` from `src/render/shared.ts` on everything added to the scene, or it stands outside the haze and the light of the hole.
 - **Files of `public/` are asked for through `src/course/files.ts`**: `load`, `loadBy` or `fileUrl` with the plain name, such as `holes/midway/hole.json`. In a build they lie under `data/` with a mark of their contents in the name, so a hand-made address works in development and is a 404 on the public site. Addresses are relative to the page, so that a build runs from any folder: write none that starts with `/`. A new folder goes on the list in `tools/stamp.ts`, a new file of a hole on the one in `tools/check-dist.mjs`.
 - **The public site has a strict policy** (`vercel.json`): no `style` attribute in markup, no `<style>`, no inline script, nothing from another host. Setting `element.style` in code is fine. `npm run build && npm run preview:vercel` shows what it blocks, and `e2e/publish.spec.ts` plays under it. See [docs/deploy.md](docs/deploy.md).
+- **A hole that was played opens without a network** ([ADR 0087](docs/adr/ADR/0087.md)). The worker finds files by the marks in their names, so a file that is fetched past `src/course/files.ts` is missing there. A file that only a finer quality asks for goes on the list in `src/offline/holes.ts`. Nothing is fetched ahead unless the player asks for it, and no page is ever loaded again by itself. `npx vitest run tests/offline.test.ts` and `npm run e2e -- --project=phone e2e/offline.spec.ts` check it; all other browser tests run without the worker, because it answers before a test can stop a request.
 - **Nothing leaves the device.** No analytics, no remote fonts, no request to another host.
 
 ### Never per frame

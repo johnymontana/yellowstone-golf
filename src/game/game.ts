@@ -4,6 +4,7 @@
  * contracts. All motion comes from step(dt), so tests can run the world without a screen.
  */
 import { Vector3 } from 'three';
+import { outdated } from '../course/files.ts';
 import { Hole, heading, httpFetcher, type Fetcher } from '../course/hole.ts';
 import { Surface, SURFACE_LABEL, surfaceName } from '../course/surfaces.ts';
 import type { GeyserDef, TeeId, XZ } from '../course/types.ts';
@@ -20,6 +21,8 @@ import type {
   ShotRecord,
   Way,
 } from '../graph/types.ts';
+import { keptHoles } from '../offline/holes.ts';
+import { noNetwork } from '../offline/shelf.ts';
 import type { ClubId, Lie, Penalty, ShotPlan, ShotResult, ShotType, Swing, V3 } from '../physics/types.ts';
 import { landOf, type Land } from '../render/assets.ts';
 import type { Quality, Tier } from '../render/quality.ts';
@@ -223,10 +226,27 @@ export class Game {
     // A new player first sees the most famous water in the park; later the title travels.
     const famous = read('explored') === null ? this.cards.find((c) => c.id === 'midway') : undefined;
     const first = saved?.setup.holes[saved.index] ?? famous?.id ?? this.cards[day % this.cards.length]!.id;
-    await this.loadHole(first, { tier, world });
+    await this.firstHole(first, { tier, world });
     if (this.gone) return;
     this.showTitle();
     void Promise.resolve(this.arriving).then(() => this.ears.load(this.settings.volume));
+  }
+
+  /** The hole behind the title. Without a network it is one that is kept on this device: the choice for today may not be. */
+  private async firstHole(id: string, first: { tier: Tier; world: Promise<void> }): Promise<void> {
+    const other = async () => {
+      const kept = await keptHoles(first.tier);
+      return kept.has(id) ? undefined : [...kept][0];
+    };
+    if (noNetwork()) id = (await other()) ?? id;
+    try {
+      await this.loadHole(id, first);
+    } catch (e) {
+      // The browser believed in a network that does not answer.
+      const kept = outdated() ? undefined : await other();
+      if (!kept) throw e;
+      await this.loadHole(kept, first);
+    }
   }
 
   private tier(): Tier {

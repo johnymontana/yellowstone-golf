@@ -32,6 +32,7 @@ import { dayText, holeLength, prose } from '../game/units.ts';
 import type { Difficulty } from '../physics/types.ts';
 import { button, choice, h, put } from './dom.ts';
 import { parkView } from './maps.ts';
+import { reach, reachText } from './offline.ts';
 import type { Screens } from './screens.ts';
 import { DIFFICULTY } from './settings.ts';
 
@@ -126,7 +127,10 @@ function index(game: Game, cards: HoleCard[], tee: () => TeeId): { el: HTMLEleme
       const row = rows.get(c.id)!;
       const t = teeFor(c, tee());
       const best = bestScore(c.id, t, game.settings.difficulty);
-      put(row.querySelector<HTMLElement>('.hole-len')!, holeLength(c.yards[t] ?? 0, game.settings.units));
+      put(
+        row.querySelector<HTMLElement>('.hole-len')!,
+        reach(c.id) || holeLength(c.yards[t] ?? 0, game.settings.units),
+      );
       put(row.querySelector<HTMLElement>('.hole-best')!, best === null ? '' : `, best ${best}`);
     }
   };
@@ -211,7 +215,8 @@ function board(
       const best = bestScore(c.id, teeFor(c, tee()), game.settings.difficulty);
       put(
         rows.get(c.id)!.querySelector<HTMLElement>('.hole-len')!,
-        `Par\u00a0${c.par}, ${holeLength(yards(c), u)}${best === null ? '' : `, best ${best}`}`,
+        reach(c.id) ||
+          `Par\u00a0${c.par}, ${holeLength(yards(c), u)}${best === null ? '' : `, best ${best}`}`,
       );
     }
     for (const [e, holes] of heads)
@@ -255,6 +260,8 @@ export function openSetup(
       game.hole && game.cardMap.has(game.hole.json.id) && mode === 'hole' && !isNew()
         ? game.hole.json.id
         : holesOf(game.cards, of, own)[0]!.id;
+    // Without a network, one that will open.
+    if (reach(hole)) hole = holesOf(game.cards, of, own).find((c) => !reach(c.id))?.id ?? hole;
     const card = () => game.cardMap.get(hole)!;
     const played = () => (mode === 'hole' ? [hole] : holesOf(game.cards, of, own).map((c) => c.id));
     const terms = new Terms(
@@ -354,10 +361,11 @@ export function openSetup(
       : null;
     show();
     list.tell();
+    const away = reachText(game);
     // Hole 1 from the red tees is what a new player finds chosen, and why.
     const text =
       mode === 'hole'
-        ? forNew()
+        ? forNew() && !away
           ? 'New here? Hole 1 from the red tees is a good start: there is less to carry.'
           : 'Pick a hole on the map or in the list.'
         : [
@@ -379,6 +387,7 @@ export function openSetup(
             { class: 'setup-top' },
             putAside(game, mode, resume),
             text ? h('p', { class: 'reading' }, text) : null,
+            away ? h('p', { class: 'reading' }, away) : null,
             way,
           ),
           h('div', { class: 'setup-pick' }, list.el),
@@ -478,6 +487,7 @@ export function openExpedition(
         if (x.type === 'graph') ask();
       });
       const done = expeditionLog()[e.day];
+      const away = reachText(game);
       return {
         el: h(
           'div',
@@ -492,6 +502,7 @@ export function openExpedition(
               putAside(game, 'expedition', resume),
               h('p', { class: 'lead' }, e.condition.name),
               h('p', { class: 'reading' }, e.condition.text),
+              away ? h('p', { class: 'reading' }, away) : null,
             ),
             h('div', { class: 'setup-pick' }, list.el, find),
             h(

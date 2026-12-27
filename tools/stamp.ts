@@ -5,16 +5,23 @@
  * file of one release beside those of the next. So the files the program asks for by name go to dist/data/ with a mark
  * of their contents in the name, holes/x/height.bin to data/holes/x/height-3fa9c1d2.bin, and the program gets the list
  * of marks (src/course/files.ts). Licence texts, icons and what else has a fixed address keep their names.
+ *
+ * Last comes sw.js, the worker for play without a network (src/offline/worker.ts), which has to know every file of the
+ * program by name. So it is built once all others are there.
  */
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { HtmlTagDescriptor, Plugin } from 'vite';
+import { build, type HtmlTagDescriptor, type Plugin } from 'vite';
 
 /** Folders of public/ that the program reads. */
 const DATA = /^(audio|fonts|graph|holes|maps|models|textures)\/.+(?<!\.txt)$/;
 /** Only of use where the game has an address of its own. */
 const SITE = /^(icons\/\d+\.png|card\.jpg|manifest\.webmanifest|robots\.txt)$/;
+/** What the worker puts away before the page may open without a network: the program, and what every visit asks for. */
+const CORE = /^(assets\/|data\/(fonts\/|graph\/|holes\/index-|maps\/first-))/;
+/** Files with a fixed name that the game shows or reads out. */
+const FIXED = /^(licenses\.txt|icons\/icon\.svg|fonts\/[^/]+\.txt)$/;
 
 export const files = (dir: string): string[] =>
   readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -48,6 +55,25 @@ const WORDS = [
   'Eighteen',
 ];
 
+/** The worker as one plain script: not every browser takes a worker made of modules. */
+async function worker(all: readonly string[]): Promise<string> {
+  const release = { code: all.filter((f) => CORE.test(f)), fixed: all.filter((f) => FIXED.test(f)) };
+  const made = await build({
+    configFile: false,
+    publicDir: false,
+    logLevel: 'error',
+    define: { __RELEASE__: JSON.stringify(release) },
+    build: {
+      write: false,
+      target: 'es2022',
+      lib: { entry: 'src/offline/sw.ts', formats: ['iife'], name: 'sw' },
+    },
+  });
+  const [out] = Array.isArray(made) ? made : [made];
+  if (!out || !('output' in out)) throw new Error('src/offline/sw.ts gave no script');
+  return out.output[0].code;
+}
+
 /** `packed`: for a host that shows the page in a frame of its own and keeps versions apart itself (tools/pack.mjs). */
 export function stamp(packed: boolean): Plugin {
   const dir = 'public';
@@ -72,9 +98,13 @@ export function stamp(packed: boolean): Plugin {
       const data = packed ? [] : files(dir).filter((f) => DATA.test(f));
       for (const f of [...data.filter((f) => !f.endsWith('.css')), ...data.filter((f) => f.endsWith('.css'))])
         marks[f] = markOf(read(f));
-      return { define: { __MARKS__: JSON.stringify(marks) }, build: { copyPublicDir: false } };
+      const sizes = Object.keys(marks).map((f) => statSync(join(dir, f)).size);
+      return {
+        define: { __MARKS__: JSON.stringify(marks), __SIZES__: JSON.stringify(sizes) },
+        build: { copyPublicDir: false },
+      };
     },
-    writeBundle(o) {
+    async writeBundle(o) {
       const out = o.dir!;
       for (const f of files(dir)) {
         if (packed && SITE.test(f)) continue;
@@ -83,6 +113,8 @@ export function stamp(packed: boolean): Plugin {
         if (f.endsWith('.css')) writeFileSync(to, read(f));
         else cpSync(join(dir, f), to);
       }
+      // A page in the frame of another host has no place to keep files.
+      if (!packed) writeFileSync(join(out, 'sw.js'), await worker(files(out)));
     },
     transformIndexHtml: {
       order: 'post',

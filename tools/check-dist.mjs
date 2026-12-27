@@ -33,6 +33,7 @@ const PLATE = ['map.json', 'map.webp', 'map-wide.webp'];
 /** With a fixed address, asked for anew on each visit. */
 const FIXED = [
   'index.html',
+  'sw.js',
   'licenses.txt',
   'robots.txt',
   'manifest.webmanifest',
@@ -97,7 +98,8 @@ export function faults(dir, source) {
   }
 
   // The page.
-  for (const f of FIXED) need(f, 'the page, a home screen or a link sent to somebody shows it');
+  for (const f of FIXED)
+    need(f, 'the page, a home screen, a link sent to somebody or play without a network needs it');
   if (there.has('index.html')) {
     const html = read('index.html');
     if (!/<script type="module"[^>]* src="\.\/assets\//.test(html))
@@ -114,6 +116,15 @@ export function faults(dir, source) {
   for (const f of files.filter((f) => f.endsWith('.css')))
     for (const [, url] of read(f).matchAll(/url\(["']?(?!data:|#)([^"')]+)/g))
       need(posix.join(posix.dirname(f), url), `${f} asks for it`);
+
+  // The worker for play without a network puts the whole program away. One name too many and it never starts to work.
+  if (there.has('sw.js')) {
+    const names = new Set(read('sw.js').match(/\b(?:assets|data)\/[\w./-]+\.[a-z0-9]+/gi));
+    for (const f of names) need(f, 'sw.js puts it away');
+    for (const f of files)
+      if (f.startsWith('assets/') && !STRAY.test(f) && !names.has(f))
+        bad.push(`${f} is not on the list of sw.js, so the game would not open without a network`);
+  }
 
   // The holes.
   const index = data.get('holes/index.json');

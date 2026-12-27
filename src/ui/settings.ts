@@ -6,6 +6,7 @@ import { loadCopy, makeCopy, shut, shutText } from '../game/savefile.ts';
 import { systemStill } from '../game/settings.ts';
 import { button, choice, h, show, toggle } from './dom.ts';
 import { hasKeys, keyTable } from './keys.ts';
+import { offlineSection } from './offline.ts';
 import type { Screens } from './screens.ts';
 
 export const DIFFICULTY = [
@@ -252,6 +253,7 @@ export function openSettings(screens: Screens, game: Game, onLook: () => void): 
     const off = game.listen((e) => {
       if (e.type === 'graph' || e.type === 'tab') state();
     });
+    const offline = offlineSection(game);
     return {
       el: h(
         'div',
@@ -349,6 +351,7 @@ export function openSettings(screens: Screens, game: Game, onLook: () => void): 
           set({ large: v });
           onLook();
         }),
+        offline.el,
         h(
           'section',
           { class: 'save' },
@@ -401,7 +404,10 @@ export function openSettings(screens: Screens, game: Game, onLook: () => void): 
         ),
         hasKeys() ? h('section', { class: 'save' }, h('h3', null, 'Keys'), keys) : null,
       ),
-      close: off,
+      close: () => {
+        off();
+        offline.close();
+      },
     };
   });
 }
