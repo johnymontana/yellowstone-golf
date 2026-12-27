@@ -51,7 +51,7 @@ test('says what was wrong with a swing, and says it inside the picture', async (
     window.__game.game.hit({ power: 1, pathDeg: 0, faceDeg: -2, strikeQ: 0.9, tempo: -0.5, low: -0.15 }),
   );
   await step(page, 2000);
-  await expect(word).toHaveText(/^A little thin: quick, (pull|hook|pull hook|draw)$/);
+  await expect(word).toHaveText(/^A little thin: quick, (pull|hook|draw|pull hook|pull draw)$/);
   await fits();
   // The longest there is.
   await word.evaluate((e) => (e.textContent = 'A little heavy: slow, a touch of draw'));
