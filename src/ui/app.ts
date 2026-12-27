@@ -6,6 +6,7 @@ import { isStill } from '../game/settings.ts';
 import { dayOf, expedition, toParWords, totals } from '../game/state.ts';
 import { readJson, write } from '../game/store.ts';
 import type { Ref } from '../graph/types.ts';
+import { noNetwork } from '../offline/shelf.ts';
 import { BackGesture } from './back.ts';
 import { announce, button, h, show } from './dom.ts';
 import { openCredits } from './credits.ts';
@@ -242,7 +243,13 @@ export class App {
         this.fail(
           'A newer version of the game has come out since this page was opened. It has to be loaded again. What you have played is kept.',
         );
-      else this.fail('This hole could not be loaded. Check the connection and try again.', f);
+      else
+        this.fail(
+          noNetwork()
+            ? 'There is no network, and this hole is not on this device. Holes you have played are, and Settings can fetch the others while there is a network.'
+            : 'This hole could not be loaded. Check the connection and try again.',
+          f,
+        );
     } finally {
       this.busy = false;
     }

@@ -1,6 +1,7 @@
 import { Game } from './game/game.ts';
 import { App } from './ui/app.ts';
 import { carried, kept, restore } from './game/store.ts';
+import { beginKeeping, keeper, watch } from './offline/index.ts';
 
 declare global {
   interface Window {
@@ -41,11 +42,15 @@ const hooksOf = (game: Game, app: App, ready: () => boolean) => ({
   get world() {
     return game.world;
   },
+  get keeper() {
+    return keeper;
+  },
   game,
   app,
 });
 
 async function start(data: unknown): Promise<void> {
+  watch();
   restore(carried());
   restore(data);
   const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
@@ -70,7 +75,7 @@ async function start(data: unknown): Promise<void> {
     ready = true;
     // First the picture, then what the player will hold in hand, then the engine: its download is the largest.
     await Promise.race([game.arriving, new Promise((r) => setTimeout(r, 25_000))]);
-    setTimeout(() => void game.bootGraph(), 400);
+    setTimeout(() => void game.bootGraph().finally(() => beginKeeping(game)), 400);
   } catch (e) {
     console.error(e);
     const gl = !document.createElement('canvas').getContext('webgl2');

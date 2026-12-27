@@ -235,6 +235,14 @@ A ball in the grass is a gamble from Standard on: it may come out short, and one
 - Yards and feet, or metres. The volume of the sound. A golfer in navy or in red.
 - **Your record** saves everything you did to a file, reads it back, or forgets it.
 
+### Without a network
+
+A hole you have played opens again without a network, with the caddie, the journal and the park map. **Settings**, "Without a network", fetches all the others, 110 to 125 MB depending on the quality, and takes them off the device again. Without a network the lists show which holes are there.
+
+The game can be installed, so that it opens from the home screen or the dock in a window of its own. Where the browser allows it, the button is in the same place; on an iPhone or iPad use Share, Add to Home Screen. There the installed game keeps a record of its own, so save a copy first and load it there.
+
+This works in the built game, not under `npm run dev`. [docs/deploy.md](docs/deploy.md#without-a-network) says what it does to a release and to the traffic.
+
 ## The holes
 
 Par 71, and 7,168 yards from the gold tees. The last column is the date and the hour of the light.
@@ -437,6 +445,7 @@ The game is TypeScript with two libraries at run time, three.js and Relate. Ever
 | Picture | [src/render/world.ts](src/render/world.ts). Terrain, sky, water, steam, geysers, forest, grass, animals and golfers each have a file beside it. [src/render/quality.ts](src/render/quality.ts) sets the three levels |
 | Graph | [src/graph/types.ts](src/graph/types.ts) is the contract with the game. [src/graph/park.ts](src/graph/park.ts) decides what to ask and when to write, and [src/graph/queries.ts](src/graph/queries.ts) holds the statements |
 | Screens and maps | [src/ui/app.ts](src/ui/app.ts) and [src/ui/map](src/ui/map) |
+| Play without a network | [src/offline/worker.ts](src/offline/worker.ts) answers from the files on the device, [src/offline/keeper.ts](src/offline/keeper.ts) sees that they are there |
 | Sound | [src/audio/sound.ts](src/audio/sound.ts). The place comes from field recordings, the ball and the club are made in code |
 
 Models are built by script in Blender. Every chance, from wind to eruptions to where a herd stands, comes from the seed of the round, which is why an Expedition is the same for everybody.
@@ -488,7 +497,7 @@ The results of the pipelines are in the repository. You need Python and Blender 
 
 A visitor with an empty cache fetches 27 to 34 MB for one hole and about 120 MB for all eighteen; the next visit costs less than a kilobyte. Vercel's free plan has 100 GB a month and is for personal, non-commercial use. That is enough for about 800 people who play every hole, or 2,900 who play one. [docs/deploy.md](docs/deploy.md) has the measurements, domains, rolling back, and what the free plan does when it runs out.
 
-The game has not been deployed yet. It does not start without a network.
+The game has not been deployed yet.
 
 ## Why it is built this way
 

@@ -7,6 +7,7 @@
 | [vercel.json](../vercel.json) | Install and build commands, the folder to publish, caching, security headers |
 | [.vercelignore](../.vercelignore) | What an upload with the Vercel CLI contains |
 | [tools/stamp.ts](../tools/stamp.ts) | Names in the build, tags in the page's head |
+| [src/offline/](../src/offline/index.ts) | Play without a network, see [below](#without-a-network) |
 | [tools/check-dist.mjs](../tools/check-dist.mjs) | The last step of the build: refuses an incomplete one, prints its size |
 | [tools/preview-vercel.mjs](../tools/preview-vercel.mjs) | `npm run preview:vercel`: `dist/` on your own machine with Vercel's headers |
 
@@ -57,6 +58,7 @@ Open the address that ends in `.vercel.app` in a private window, so that nothing
 - `/holes/nothing.bin` answers 404 and not with the page.
 - `/licenses.txt` is there.
 - Paste the address into a chat: title, text and picture appear.
+- Play a hole, switch the network off and load the page again: the title appears and the hole opens. Put the game on a phone's home screen and do the same there.
 - Play a hole on a real phone, in Safari and in Firefox. The game was only ever tried in Chromium.
 
 In a preview deployment Vercel adds its own toolbar, a script from vercel.live. The policy keeps it out, and the console says so. That is meant: the public site needs no script from elsewhere. Turn the toolbar off in the project's settings, or read [how to let it in](https://vercel.com/docs/vercel-toolbar/managing-toolbar).
@@ -71,7 +73,7 @@ Decide this before people play. [Saves belong to an address](#where-the-saves-ar
 
 | Files | In the browser | Why |
 |---|---|---|
-| `/`, `licenses.txt`, icons, manifest, `robots.txt`, `card.jpg`, licences of the typefaces | Asked about on every visit; the answer is "not changed" when nothing changed | They have fixed names. This is Vercel's default |
+| `/`, `sw.js`, `licenses.txt`, icons, manifest, `robots.txt`, `card.jpg`, licences of the typefaces | Asked about on every visit; the answer is "not changed" when nothing changed | They have fixed names. This is Vercel's default |
 | `/assets/*`: program, styles, graph engine | One year, never asked about again | Vite writes a hash of the contents into each name |
 | `/data/*`: holes, maps, models, textures, sound, typefaces, graph content | One year, never asked about again | `tools/stamp.ts` does the same for the files of `public/` |
 
@@ -117,6 +119,7 @@ Vercel's free plan (Hobby) includes 100 GB of transfer and 1,000,000 requests a 
 - The title already brings the graph engine (4.6 MB), the program (0.4 MB), textures (4.4 or 12.3 MB) and the hole shown behind it (5.2 MB). Each further hole costs 4 to 9 MB with its models and sounds.
 - The first three rows were measured when the course had nine holes. The row for 18 adds the files of holes 10 to 18 and what only they load: rock for the walls, aspens and willows, needles of rock.
 - Looking at the maps comes on top: up to 7 MB for all hole maps, up to 4 MB for the park map.
+- Since then the holes also stay for [play without a network](#without-a-network), which adds what that section says.
 - A return visit costs under a kilobyte. After a release it costs the program and the files that changed.
 - Requests are no concern: nine holes are about 220, so the transfer runs out first.
 - How hard Vercel compresses is not documented. If it only used gzip, each first visit would cost about 1 MB more.
@@ -131,9 +134,35 @@ Rounds, shots, the journal and the settings stay in the player's browser: the gr
 
 A release does not touch them. The graph's fixed part, places, animals and links, is replaced when `public/graph/content.json` has a new version; what the player did stays.
 
-## No offline play
+## Without a network
 
-There is a web manifest, so a phone can put the game on its home screen with its own icon. This was not tried on a real phone. There is no service worker. Without a network the game does not start, even if the browser still has the files.
+The game can be installed like an app and opens without a network. The reasons are in [ADR 0087](adr/ADR/0087.md).
+
+| File | What it does |
+|---|---|
+| `sw.js` | The service worker. The build writes it last, with the names of all parts of the program ([tools/stamp.ts](../tools/stamp.ts), [src/offline/worker.ts](../src/offline/worker.ts)). `check-dist` refuses a build in which it names a file too many or too few |
+| `manifest.webmanifest` | Name, icons and colours for a home screen |
+
+**What a player has on the device.** The worker starts once the first hole and the graph are there. From then on every hole that is played stays, 4 to 8 MB each. **Settings**, "Without a network", fetches all the others, about 110 MB at low quality and 125 at high, and takes them off again. The worker leaves 60 MB of what the browser allows free, for the record.
+
+**What it costs you.** Whoever only looks at the title fetches 0.15 MB more than before. Whoever plays a hole also gets its map, 0.2 to 0.7 MB, and the park map if it was never opened, 1 MB, unless the browser reports a mobile line or is asked to save data. Whoever fetches everything costs as much as a player of all 18 holes, so a thousand such players are more than the free plan's month.
+
+**A release.** `sw.js` is asked about on every visit, like the page. While there is a network the page comes from the host, so a new release shows at once, as before. The new worker puts its release away in the background, ten seconds after the page has opened. A page that is open goes on with its own files, which stay until no page of the old release is left. When the page takes longer than three seconds, or the host answers with an error of its own (402, 429, 5xx), the page on the device opens instead.
+
+**Rolling back** needs nothing. An older release is another set of names, and its worker follows it. A release from before there was a worker runs as well: the page comes from the host, and the worker that is still there passes on what it does not know.
+
+**To be rid of the worker for good**, publish a `sw.js` that removes itself, and leave it there for as long as old visitors may come back:
+
+```js
+addEventListener('install', () => skipWaiting());
+addEventListener('activate', (e) =>
+  e.waitUntil(
+    Promise.all([caches.keys().then((all) => Promise.all(all.map((k) => caches.delete(k)))), registration.unregister()]),
+  ),
+);
+```
+
+The browser clears all of this away together with the rest of the site's data. On an iPhone the game on the home screen is a place of its own, with a record of its own: the settings say so there, and tell the player to take a copy along. That is how WebKit keeps web apps apart; it was not tried on a device. Neither was installing: Chromium reports no obstacle to it.
 
 ## Sources
 

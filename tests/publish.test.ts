@@ -49,6 +49,7 @@ describe('check-dist', () => {
     listed.push(`"${f}":"${markOf(s)}"`);
   };
   const program = () => put('assets/main-AbCd1234.js', `const m={${listed.join()}}`);
+  const worker = (...names: string[]) => put('sw.js', `attend("${names.join()}".split(","))`);
   const at = (f: string, s: string) => join(dir, `data/${f.replace(/(?=\.[^.]+$)/, `-${markOf(s)}`)}`);
 
   beforeEach(() => {
@@ -93,6 +94,7 @@ describe('check-dist', () => {
     ])
       put(f, f);
     program();
+    worker('assets/main-AbCd1234.js');
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -129,10 +131,20 @@ describe('check-dist', () => {
     put('index.html', '<script type="module" src="./assets/main.js"></script>');
     writeFileSync(at('holes/a/height.bin', 'height.bin'), 'other');
     put(`data/models/new-${markOf('m')}.glb`, 'm');
+    worker('assets/main.js');
     expect(faults(dir)).toEqual([
       'assets/main.js has no hash in its name, and browsers keep it for a year',
       `data/holes/a/height-${markOf('height.bin')}.bin was changed after it got its name`,
       `data/models/new-${markOf('m')}.glb is not on the program's list`,
+    ]);
+  });
+
+  it('finds a part of the program that the worker does not know, and one that is gone', () => {
+    put('assets/map-AbCd1234.js', '');
+    worker('assets/main-AbCd1234.js', 'assets/old-AbCd1234.js');
+    expect(faults(dir)).toEqual([
+      'assets/old-AbCd1234.js is missing: sw.js puts it away',
+      'assets/map-AbCd1234.js is not on the list of sw.js, so the game would not open without a network',
     ]);
   });
 

@@ -5,6 +5,7 @@ import { forks } from '../game/state.ts';
 import { byRoad, onFoot, prose, wayWords } from '../game/units.ts';
 import { button, h } from './dom.ts';
 import { parkView } from './maps.ts';
+import { reach } from './offline.ts';
 import type { Screens } from './screens.ts';
 
 export function openRoad(screens: Screens, game: Game, go: (hole: string) => void): void {
@@ -88,7 +89,7 @@ export function openRoad(screens: Screens, game: Game, go: (hole: string) => voi
                     h(
                       'span',
                       { class: 'hole-len' },
-                      w.miles !== null ? byRoad(w.miles, game.settings.units) : '',
+                      reach(w.hole) || (w.miles !== null ? byRoad(w.miles, game.settings.units) : ''),
                     ),
                   ),
                 ),
@@ -96,7 +97,7 @@ export function openRoad(screens: Screens, game: Game, go: (hole: string) => voi
             }),
           ),
         );
-        pick(ids[0]!);
+        pick(ids.find((id) => !reach(id)) ?? ids[0]!);
       });
       return {
         el: h(

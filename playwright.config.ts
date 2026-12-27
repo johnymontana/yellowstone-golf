@@ -11,7 +11,8 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   outputDir: 'node_modules/.cache/e2e',
-  use: { baseURL: `http://localhost:${PORT}/`, trace: 'retain-on-failure' },
+  // A service worker answers before a test can stop a request. e2e/offline.spec.ts plays with it.
+  use: { baseURL: `http://localhost:${PORT}/`, trace: 'retain-on-failure', serviceWorkers: 'block' },
   webServer: {
     // By number: where localhost means ::1 first, the server would not answer as 127.0.0.1, the other site of a test.
     command: `npx vite build --logLevel error && npx vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,

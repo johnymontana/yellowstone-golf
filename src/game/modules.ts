@@ -9,10 +9,12 @@ type Load = () => Promise<unknown>;
 const scene = import.meta.glob([
   '../render/{forest,grass,golfer,course,ball,guides,effects,steam,geysers,falls,wildlife,birds}.ts',
 ]) as Record<string, Load>;
-const parts = import.meta.glob(['../graph/index.ts', '../audio/sound.ts', '../ui/map/index.ts']) as Record<
-  string,
-  Load
->;
+const parts = import.meta.glob([
+  '../graph/index.ts',
+  '../audio/sound.ts',
+  '../ui/map/index.ts',
+  '../offline/keeper.ts',
+]) as Record<string, Load>;
 
 const told = new Set<string>();
 export const trouble: string[] = [];
@@ -43,6 +45,9 @@ export const sceneModule = <T>(name: string): Promise<T | null> =>
 export const graphModule = <T>(): Promise<T | null> => load<T>('graph', parts['../graph/index.ts']);
 export const soundModule = <T>(): Promise<T | null> => load<T>('sound', parts['../audio/sound.ts']);
 export const mapModule = <T>(): Promise<T | null> => load<T>('maps', parts['../ui/map/index.ts']);
+
+export const keeperModule = <T>(): Promise<T | null> =>
+  load<T>('play without a network', parts['../offline/keeper.ts']);
 
 /** Run something that must not stop the game. */
 export function attempt<T>(what: string, f: () => T, otherwise: T): T {
