@@ -138,14 +138,15 @@ describe('the keeper', () => {
     expect(tidied).toBe(1);
   });
 
-  it('adds the maps and every animal in a round, but not on a line that costs', async () => {
+  it('adds the maps, every animal and every sound in a round, but not on a line that costs', async () => {
     asked = [...a];
     await keeperWith({ playing: () => true, frugal: () => true }).tend();
     expect([...shelf].sort()).toEqual(a);
     await keeperWith({ playing: () => true }).tend();
     expect(shelf).toContain('holes/a/map.webp');
-    // Of the park map all but the closest sheets, herds because they move, and nothing of another hole.
+    // Of the park map all but the closest sheets, what comes by chance, and nothing of another hole.
     expect([...shelf].filter((f) => !f.startsWith('holes/a/')).sort()).toEqual([
+      'audio/elk.mp3',
       'maps/park.json',
       'models/animal-elk.glb',
     ]);
@@ -252,6 +253,7 @@ describe('the keeper', () => {
     // Hole a lacked its card and its map. Hole b would be three megabytes: it is kept again when it is played.
     expect(loads.flat().sort()).toEqual(
       [
+        'audio/elk.mp3',
         'holes/a/hole.json',
         'holes/a/map.webp',
         'maps/park.json',

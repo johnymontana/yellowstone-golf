@@ -65,13 +65,16 @@ test('a hole that was played opens again without a network, with its record and 
   await expect.poll(() => asked.filter((a) => a.path.includes(`/${id}/map-`)).length).toBeGreaterThan(0);
   await idle(page);
   expect(asked.filter((a) => a.status >= 400)).toEqual([]);
-  // Any herd may stand here at the next visit, and nobody may run into one that cannot be drawn.
-  const animals = readdirSync('public/models').filter((f) => f.startsWith('animal-'));
+  // Any herd may stand here at the next visit, and any geyser may go off: nothing of that may be missing then.
+  const chance = [
+    ...readdirSync('public/models').filter((f) => f.startsWith('animal-')),
+    ...readdirSync('public/audio').filter((f) => f.endsWith('.mp3')),
+  ].map((f) => f.replace(/\.\w+$/, ''));
   const there = await page.evaluate(async () => {
     const c = await caches.open((await caches.keys())[0]!);
-    return (await c.keys()).filter((r) => r.url.includes('/animal-')).length;
+    return (await c.keys()).map((r) => r.url.replace(/^.*\/|-[0-9a-f]{8}\.\w+$/g, ''));
   });
-  expect(there).toBe(animals.length);
+  expect(there).toEqual(expect.arrayContaining(chance));
 
   await down();
   await load(page);
