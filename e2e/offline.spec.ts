@@ -1,5 +1,5 @@
 /** Play without a network: the build behind Vercel's headers, with its service worker, and then without a host. */
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -65,6 +65,13 @@ test('a hole that was played opens again without a network, with its record and 
   await expect.poll(() => asked.filter((a) => a.path.includes(`/${id}/map-`)).length).toBeGreaterThan(0);
   await idle(page);
   expect(asked.filter((a) => a.status >= 400)).toEqual([]);
+  // Any herd may stand here at the next visit, and nobody may run into one that cannot be drawn.
+  const animals = readdirSync('public/models').filter((f) => f.startsWith('animal-'));
+  const there = await page.evaluate(async () => {
+    const c = await caches.open((await caches.keys())[0]!);
+    return (await c.keys()).filter((r) => r.url.includes('/animal-')).length;
+  });
+  expect(there).toBe(animals.length);
 
   await down();
   await load(page);
