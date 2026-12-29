@@ -8,7 +8,11 @@ export default defineConfig({
   // Relative URLs, so a build runs from any path: a sub-folder, GitHub Pages, a sandboxed frame.
   base: './',
   plugins: [stamp(packed)],
-  define: { __PACKED__: JSON.stringify(packed) },
+  define: {
+    __PACKED__: JSON.stringify(packed),
+    // Vercel counts visits to the builds it makes itself, see src/visits.ts. Its builds set VERCEL.
+    __VISITS__: JSON.stringify(process.env.VERCEL === '1' && !packed),
+  },
   worker: {
     format: 'es',
     rollupOptions: packed

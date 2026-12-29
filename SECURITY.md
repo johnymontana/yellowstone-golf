@@ -6,7 +6,7 @@ Include the commit, the browser or Node.js version, whether you used the public 
 
 What to know before you look:
 
-- The game is static files. It has no server, no account and no key, and it sends nothing about the player anywhere. Rounds and settings stay in the browser.
+- The game is static files. It has no server, no account and no key. Rounds and settings stay in the browser, and nothing of them is sent anywhere. A build made by Vercel loads Vercel's counting script from its own host (`src/visits.ts`), which reports the visit and nothing of the game; no other build has it.
 - It reads two things that somebody else may have written: a copy of a record that the player loads in Settings, and what is stored for the site in the browser. Both are checked before use (`src/game/savefile.ts`, `src/game/saves.ts`, `src/graph/load.ts`). A copy that gets past those checks is worth a report.
 - Statements in Cypher take values as parameters only. A place where text from a copy reaches a statement is worth a report too.
 - The build scripts and the tools under `tools/` download survey data, textures and recordings from the addresses in their source, and are run by hand.

@@ -17,6 +17,7 @@ Use Node.js 22.18 or later and npm. Run `npm ci`, then `npm run dev`. No API key
 | Where | What it owns |
 |---|---|
 | `src/main.ts` | Start of the page, the loop's clock, and `window.__game`, the hooks of the browser tests |
+| `src/visits.ts` | The count of visits on Vercel's builds. It knows nothing of the game |
 | `src/game/` | One round: order of events, rules, swing, input, camera, wind, geysers, saves. `game.ts` owns the loop; `state.ts` holds the round as plain JSON |
 | `src/course/` | Files of a hole: heights, surfaces, trees. `types.ts` defines the world frame |
 | `src/physics/` | Ball flight, bounce, roll, putting, lies. `index.ts` begins with how to use it |
@@ -40,7 +41,7 @@ Use Node.js 22.18 or later and npm. Run `npm ci`, then `npm run dev`. No API key
 - **Files of `public/` are asked for through `src/course/files.ts`**: `load`, `loadBy` or `fileUrl` with the plain name, such as `holes/midway/hole.json`. In a build they lie under `data/` with a mark of their contents in the name, so a hand-made address works in development and is a 404 on the public site. Addresses are relative to the page, so that a build runs from any folder: write none that starts with `/`. A new folder goes on the list in `tools/stamp.ts`, a new file of a hole on the one in `tools/check-dist.mjs`.
 - **The public site has a strict policy** (`vercel.json`): no `style` attribute in markup, no `<style>`, no inline script, nothing from another host. Setting `element.style` in code is fine. `npm run build && npm run preview:vercel` shows what it blocks, and `e2e/publish.spec.ts` plays under it. See [docs/deploy.md](docs/deploy.md).
 - **A hole that was played opens without a network** ([ADR 0087](docs/adr/ADR/0087.md)). The worker finds files by the marks in their names, so a file that is fetched past `src/course/files.ts` is missing there. A file that only a finer quality asks for goes on the list in `src/offline/holes.ts`, and one that is loaded by chance, such as an animal or a sound, on the one in `src/offline/keeper.ts`. Nothing is fetched ahead unless the player asks for it, and no page is ever loaded again by itself. `npx vitest run tests/offline.test.ts` and `npm run e2e -- --project=phone e2e/offline.spec.ts` check it; all other browser tests run without the worker, because it answers before a test can stop a request.
-- **Nothing leaves the device.** No analytics, no remote fonts, no request to another host.
+- **Nothing of the player's game leaves the device**, and nothing is asked of another host: no remote fonts, no script from elsewhere. One thing is counted, the visit itself, and only on a build that Vercel made: `src/visits.ts` loads Vercel Web Analytics from the site's own host ([ADR 0088](docs/adr/ADR/0088.md)). Hand it nothing of a round, a record or a setting, and add no other counter.
 
 ### Never per frame
 

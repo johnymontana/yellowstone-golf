@@ -95,6 +95,7 @@ The format follows the [Agent Memory ADR vault](https://github.com/neo4j-labs/ag
 | [0085](ADR/0085.md) | Simulation   | Fat, thin, toe and heel, and words that follow the ball |
 | [0086](ADR/0086.md) | Simulation   | A bad lie drawn from a range |
 | [0087](ADR/0087.md) | Distribution | What was played opens without a network, and the game can be installed |
+| [0088](ADR/0088.md) | Distribution | The public site counts visits through its own host, and nothing of the game |
 
 `status` tracks review (`proposed`, `accepted`, `rejected` or `superseded`). `availability` tracks the code (`planned`, `implemented` or `historical`). A record stays a proposal until a maintainer reviews it, also when the game already works that way. The records accepted on 23 December 2026 are those that the owner's own requests decided. In these the owner chose the thing itself; how it is carried out is this project's reading and as open to review as a proposal. Use current source and tests to establish behaviour.
 
