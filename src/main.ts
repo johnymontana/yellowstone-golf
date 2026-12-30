@@ -1,7 +1,9 @@
 import { Game } from './game/game.ts';
 import { App } from './ui/app.ts';
 import { carried, kept, restore } from './game/store.ts';
+import { attempt } from './game/modules.ts';
 import { beginKeeping, keeper, watch } from './offline/index.ts';
+import { count, counted } from './visits.ts';
 
 declare global {
   interface Window {
@@ -73,6 +75,8 @@ async function start(data: unknown): Promise<void> {
     game.start();
     requestAnimationFrame(tick);
     ready = true;
+    // After the first picture, so that it costs the start nothing.
+    if (counted) attempt('the count of visits', () => count(), false);
     // First the picture, then what the player will hold in hand, then the engine: its download is the largest.
     await Promise.race([game.arriving, new Promise((r) => setTimeout(r, 25_000))]);
     setTimeout(() => void game.bootGraph().finally(() => beginKeeping(game)), 400);

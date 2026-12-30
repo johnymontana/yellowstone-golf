@@ -24,6 +24,7 @@ This is the way to go. Every push to `main` then becomes the public site, and ev
 3. Leave the root directory as it is and all other fields alone. `vercel.json` names the Vite preset, `npm ci`, `npm run build` and `dist`, and overrules what the form says.
 4. No environment variables are needed. Deploy. Near its end the log has two lines from `check-dist`: number of files, holes and megabytes. If something is missing, the build stops there and says what; the site stays as it was.
 5. Look at **Environment Variables** in the project's settings and see that **Enable access to System Environment Variables** is ticked. The build takes the site's address from there and puts it before the picture that a shared link shows. If it was not ticked, tick it and deploy again. Without it the game is the same, and a shared link has no picture.
+6. Open **Analytics** in the project and press **Enable**, then deploy once more: Vercel adds the addresses of its counting script with the next deployment. Until then the page asks for a script that is not there, and the console has one line about it. See [Counting visits](#counting-visits).
 
 `package.json` asks for Node.js 22 or later, for which Vercel takes its newest version, 26 at present.
 
@@ -53,6 +54,7 @@ Open the address that ends in `.vercel.app` in a private window, so that nothing
 - The title appears, a hole loads, a ball can be hit, there is sound after the first click.
 - Play a hole, then load the page again: the field journal still knows it. So the graph engine runs and its store is on disk.
 - The browser's console is empty. A line with "Content Security Policy" means that something new in the game needs a rule in `vercel.json`.
+- The network panel shows `/_vercel/insights/script.js` with 200 and, after it, one request to `/_vercel/insights/view`. A minute later the visit is on the **Analytics** page. A blocker of advertising may stop both; try without one.
 - `curl -sI` on `/` shows `cache-control: public, max-age=0, must-revalidate` and the policy; on a file under `/data/`, copied from the browser's network panel, `max-age=31536000, immutable`.
 - `curl -sI -H 'Accept-Encoding: br'` on the `.wasm` file under `/assets/` shows `content-encoding: br` or `gzip`. It is 17 MB and must travel as about 5.
 - `/holes/nothing.bin` answers 404 and not with the page.
@@ -104,9 +106,22 @@ Vercel adds `strict-transport-security` itself.
 
 **Other sites may not show the game in a frame.** In a frame its saves are kept apart by the browser or not kept at all, its traffic is paid for by this project, and the notice that this is a work of fiction may be out of sight. To allow one site, write it after `'self'` in `frame-ancestors`. The packed build (`npm run build:packed`) is meant for frames and does not use these headers.
 
+## Counting visits
+
+The public site counts its visits with [Vercel Web Analytics](https://vercel.com/docs/analytics). The reasons are in [ADR 0088](adr/ADR/0088.md), the code is [src/visits.ts](../src/visits.ts).
+
+- **Only a build that Vercel made counts.** Vercel sets `VERCEL=1` while it builds, and `vite.config.ts` turns that into a switch in the program. The development server, a build of your own, the packed build and every other host have no counting script and ask for none.
+- **It comes from the site's own host**, `/_vercel/insights/script.js`, and reports there. The policy needs no exception, and still no request goes to another host.
+- **What Vercel learns of a visit**, by its own account: the time, the page's address, where the visitor came from, country, region and city as read from the request, system, browser and kind of device. It sets no third-party cookie, and tells visitors apart by a hash made from the request, which it throws away after a day.
+- **What it does not learn:** anything of the game. The program hands it nothing, and rounds, shots, the journal and the settings stay where they were.
+- The script is asked for after the first picture, and not at all without a network. A page that opens from the device is therefore not counted. When the script cannot be had the game runs as before.
+- Previews count too. The **Analytics** page can show the public site alone.
+
+To switch it off, turn Web Analytics off in the project; to take the request out as well, remove the call in `src/main.ts`. Counting what players do, such as holes played, would need custom events, which the free plan does not have, and would break the rule that nothing of a round leaves the device. Do not add it without a new decision.
+
 ## Traffic
 
-Vercel's free plan (Hobby) includes 100 GB of transfer and 1,000,000 requests a month. What a visitor fetches, in MB, measured in Chromium with an empty cache against `npm run preview:vercel`:
+Vercel's free plan (Hobby) includes 100 GB of transfer and 1,000,000 requests a month. What it costs beyond that is under [With many visitors](#with-many-visitors). What a visitor fetches, in MB, measured in Chromium with an empty cache against `npm run preview:vercel`:
 
 | A visitor who | Low or medium quality | High quality | Visitors a month within 100 GB |
 |---|---|---|---|
@@ -124,13 +139,45 @@ Vercel's free plan (Hobby) includes 100 GB of transfer and 1,000,000 requests a 
 - Requests are no concern: nine holes are about 220, so the transfer runs out first.
 - How hard Vercel compresses is not documented. If it only used gzip, each first visit would cost about 1 MB more.
 
-So the free plan carries a circle of friends, a talk or a small forum. It does not carry a day on the front page of a large site: 2,000 people who play nine holes fetch 130 to 140 GB. Vercel may then pause the account's projects, and visitors get an error page. In most cases one has to wait 30 days, and a paused project has to be resumed by hand. The **Usage** page of the dashboard shows where the month stands. The way out is the Pro plan, which charges for what goes over its credit, so set a spending limit there first.
+So the free plan carries a circle of friends, a talk or a small forum. It does not carry a day on the front page of a large site: 2,000 people who play nine holes fetch 130 to 140 GB. Vercel may then pause the account's projects, and visitors get an error page. In most cases one has to wait 30 days, and a paused project has to be resumed by hand. The **Usage** page of the dashboard shows where the month stands. More cannot be bought on the free plan. The way out is the Pro plan, see below.
+
+## With many visitors
+
+Reckoned in December 2026 from Vercel's price list and the table above. It is an estimate: nothing has been deployed, and no bill was seen.
+
+**What is paid for.** A static site costs transfer and requests, and now one event for each visit that is counted. There are no functions, so nothing else runs. A visitor who comes back costs under a kilobyte of transfer and one event.
+
+| Plan | A month | Transfer and requests in it | Counted visits in it |
+|---|---|---|---|
+| Hobby | free | 100 GB and 1,000,000 requests. More cannot be bought: the projects may be paused | 50,000. After that the count stops for some days, the site goes on |
+| Pro | $20, with $20 of credit for use | 1 TB and 1,000,000 requests at the flat rate; larger flat rates below. Or by use: $0.15 to $0.35 a GB and $2.00 to $3.20 a million requests, by the region that serves the visitor | None: $0.03 for a thousand |
+| Enterprise | by agreement | | |
+
+**By use**, with new visitors only, at the cheapest and the dearest region. Requests are in it: about 70 for one hole (reckoned), 220 for nine.
+
+| New visitors a month | who play one hole (about 30 MB) | who play nine (about 68 MB) | Counting them |
+|---|---|---|---|
+| 3,000 | 90 GB: free plan | 200 GB: $30 to $75 | within the free plan, or $0.09 |
+| 10,000 | 300 GB: $45 to $110 | 680 GB: $105 to $245 | within the free plan, or $0.30 |
+| 100,000 | 3 TB: $465 to $1,070 | 6.8 TB: $1,060 to $2,450 | $3 |
+| 1,000,000 | 30 TB: $4,600 to $10,700 | 68 TB: $10,600 to $24,500 | $30 |
+
+Add the $20 of the plan and take off its $20 of credit. Washington is at the lower figure; which regions are at the upper one was not looked up. A second seat for somebody else who deploys is $20 more.
+
+**At the flat rate** the same months would cost far less: $20 with 1 TB and 1,000,000 requests, $40 with 50 TB and 10 million requests, $120 with 50 million, $320 with 150 million. Ten thousand players of nine holes make 2.2 million requests, a hundred thousand 22 million, a million 220 million and 68 TB, which is past the largest. **Do not plan on it.** Vercel's terms for the flat rate leave out sites whose transfer is mostly the delivery of large files, and may move such a project to prices by use. With 160 MB of ground and pictures behind a page of half a megabyte this game is such a site, unless Vercel says otherwise. Ask them before a month that matters.
+
+**Before many people come:**
+
+- On Pro, set a limit under **Spend Management** and choose there that the projects are paused when it is reached. A new team is told at $200 of use, and is not stopped unless that is chosen. Without it the bill has no end.
+- The count costs next to nothing beside the transfer. Leave it on: it is what tells you which row of the table you are in.
+- What makes a visit lighter makes it cheaper in the same measure, see the next paragraph. A title that shows a picture in place of a live hole, and fetches the graph engine with the first hole, would save about half of what a visitor costs who only looks.
+- The game uses nothing that only Vercel has ([ADR 0043](adr/ADR/0043.md)). A host that does not charge for transfer needs the same headers written down in its own form, and loses the count of visits, which is Vercel's.
 
 The large parts, if it has to become less: the largest file of most holes is the photo of the country around it (`ring4.webp`, about 1.2 MB), then come light, ground and the photo of the hole itself, and the ground textures at high quality are 8 MB more than at medium.
 
 ## Where the saves are
 
-Rounds, shots, the journal and the settings stay in the player's browser: the graph in the origin private file system, the rest in local storage. Nothing is sent anywhere. The browser keeps them for each address separately. So the `.vercel.app` address, a domain of your own, every preview and `localhost` each have their own record, and clearing the browser's data for the site erases it. **Settings**, "Your record", saves a copy to a file and loads it at another address.
+Rounds, shots, the journal and the settings stay in the player's browser: the graph in the origin private file system, the rest in local storage. Nothing of them is sent anywhere; [the count of visits](#counting-visits) knows only that the page was opened. The browser keeps them for each address separately. So the `.vercel.app` address, a domain of your own, every preview and `localhost` each have their own record, and clearing the browser's data for the site erases it. **Settings**, "Your record", saves a copy to a file and loads it at another address.
 
 A release does not touch them. The graph's fixed part, places, animals and links, is replaced when `public/graph/content.json` has a new version; what the player did stays.
 
@@ -171,6 +218,8 @@ Vercel's documentation, read in December 2026:
 - [Limits](https://vercel.com/docs/limits): 100 MB of source files with the CLI on the free plan, 1 GB on Pro; 15,000 files; no upper limit on the number of output files; 45 minutes and 64 GB of disk for a build; 100 deployments a day
 - [Terms](https://vercel.com/legal/terms): the free plan "for your personal or non-commercial use"
 - [Fair use](https://vercel.com/docs/limits/fair-use-guidelines) and the [free plan](https://vercel.com/docs/plans/hobby): 100 GB of transfer and 1,000,000 requests a month, and what happens beyond
+- [Prices](https://vercel.com/pricing), the [Pro plan](https://vercel.com/docs/plans/pro-plan), [prices by region](https://vercel.com/docs/pricing/regional-pricing) and the [flat rate](https://vercel.com/docs/pricing/flat-rate-cdn): the figures under [With many visitors](#with-many-visitors), and which sites the flat rate leaves out
+- Web Analytics: [how to switch it on](https://vercel.com/docs/analytics/quickstart), [what it costs](https://vercel.com/docs/analytics/limits-and-pricing) and [what it collects](https://vercel.com/docs/analytics/privacy-policy). The address of the script is the one the package `@vercel/analytics` 2.0.1 asks for without a framework
 - [vercel.json](https://vercel.com/docs/project-configuration/vercel-json): `headers`, `cleanUrls`, `trailingSlash`
 - [Cache-Control](https://vercel.com/docs/caching/cache-control-headers), [CDN cache](https://vercel.com/docs/caching/cdn-cache) and [cache keys](https://vercel.com/docs/caching/cdn-cache/purge): defaults, and "query strings are ignored for static files"
 - [Compression](https://vercel.com/docs/how-vercel-cdn-works/compression): which types; WebAssembly, JSON and JavaScript are, `.bin`, `.glb`, WebP and MP3 are not

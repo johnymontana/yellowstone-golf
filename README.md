@@ -46,7 +46,7 @@ You tee off near Old Faithful, play across the Firehole River to Grand Prismatic
 
 Under it runs [Relate](https://github.com/relatedb/relate), an embedded graph database, on the player's own device. It remembers your shots and ties them to the park. That is how the caddie knows your 8-iron, how the map finds a way round a herd on the fairway, and how the game can tell you why the bison stand somewhere else this time.
 
-There is no account and no key, no advertising and no server behind it. The game sends nothing about you anywhere.
+There is no account and no key, no advertising and no server behind it. Your rounds, your shots and your journal stay on your device. The public site counts its visits, without a cookie and through its own host only: [what is counted](docs/deploy.md#counting-visits). A copy you build or host yourself counts nothing.
 
 ## Highlights
 
